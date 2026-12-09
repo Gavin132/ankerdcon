@@ -4,7 +4,7 @@
 <p><em>The private event app for the Ankerd group</em></p>
 
 <p>
-  <img src="https://img.shields.io/badge/version-2.0-57B2F9?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/version-2.2-57B2F9?style=for-the-badge" />
   <img src="https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge" />
   <img src="https://img.shields.io/badge/PWA-installable-f59e0b?style=for-the-badge" />
 </p>
