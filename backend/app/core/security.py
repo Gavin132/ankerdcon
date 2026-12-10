@@ -130,7 +130,9 @@ def rate_limit(settings: Settings):
     async def middleware(request: Request, call_next) -> Response:
         # The API, plus the public link previews (they read the database).
         path = request.url.path
-        if per_minute <= 0 or not (path.startswith(API_PREFIX) or path.startswith("/events/")):
+        # Discord's button clicks come from a few shared addresses and are checked by their signature.
+        signed = path == f"{API_PREFIX}/discord/interactions"
+        if per_minute <= 0 or signed or not (path.startswith(API_PREFIX) or path.startswith("/events/")):
             return await call_next(request)
 
         now = time.monotonic()

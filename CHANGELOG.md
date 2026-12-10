@@ -7,6 +7,7 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ### Added
+- **Vote on tickets from Discord** with buttons under the poll (when set up).
 - **Much more works without internet**: rides, activities, rooms, expenses and the crew are fetched ahead, also pages you have not opened. Changing something needs a connection, and the app says so.
 - **Share a Tikkie straight to Ankerd Con** (Android, installed app): the app asks what the link belongs to.
 - **Expenses where everyone fills in their own amount** (verdeling "Zelf"): the payer enters the total.
@@ -26,6 +27,7 @@ All notable changes to Ankerd Con are documented here.
 - **The splash screen of the installed app is now the dark page colour** (`#0D1216`) instead of white. The status bar keeps the header's colour.
 
 ### Fixed
+- Ticket poll messages name the event again instead of "het evenement".
 - **An admin can confirm a payment that is part of a settle-up payment**; that confirms the whole settlement.
 - **Logging out asks first, and only logs out the device you are on** (it used to log you out everywhere).
 - **Vervoer opens on a day you are going**, not on a day of the trip you skip.
@@ -37,6 +39,10 @@ All notable changes to Ankerd Con are documented here.
 - **The introduction's text can't be selected**, the page no longer shifts sideways between the app and the admin panel,
   and the installed app no longer pinch-zooms.
 - **Pages open on what you saw last time** more often (up to a week back, and no longer cleared by a server restart), instead of loading from nothing.
+- **The installed app could stay white after being in the background** when the connection had gone dead. It now opens
+  from its saved copy, and no longer throws that copy away while the server can't be reached.
+- **A story video your browser can't show says so**, instead of a black screen with sound. This happens with HEVC
+  videos from some phones; download the video, or watch it on a phone.
 - **A deleted story photo disappears at once**, and comes back with a message if deleting failed.
 - **Adding or removing several people at once** (rides, restaurant cars, activities) goes in one go instead of a second or two per person.
 - **Your balance in Financiën starts with + or −** instead of a line saying whether you pay or receive.

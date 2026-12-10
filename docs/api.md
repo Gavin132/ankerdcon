@@ -175,6 +175,12 @@ Best-effort throughout; neither resolving means no pin.
 | `GET /changelog/` | member | release notes |
 | `POST /feedback/` | member | send a bug, idea or remark (`kind`, `message` 5–2000 characters, `anonymous`, `app_version`). Anonymous rows carry no name. At most 5 per member per hour (429), counted in memory per process. |
 
+### Discord — `/discord`
+
+| Method and path | Who | What |
+| --- | --- | --- |
+| `POST /discord/interactions` | Discord (signature checked) | a vote button on a ticket poll was clicked; the clicker is the member with that `discord_id` |
+
 ### Push — `/push`
 
 | Method and path | Who | What |

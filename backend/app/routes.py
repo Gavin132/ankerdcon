@@ -163,6 +163,11 @@ class TicketPollRoutes:
     BOUGHT = "/{trip_id}/bought"
 
 
+class DiscordRoutes:
+    PREFIX = "/discord"
+    INTERACTIONS = "/interactions"  # POST, called by Discord (signed)
+
+
 class AdminRoutes:
     PREFIX = "/admin"
     STATS = "/stats"

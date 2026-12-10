@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # Integrations
     discord_webhook_url: str = ""
     discord_bot_token: str = ""
+    # Voting from Discord (services/discord_polls.py): the application's public key and the channel polls go to.
+    discord_public_key: str = ""
+    discord_poll_channel_id: str = ""
     app_url: str = ""
     # Secret in the calendar subscription link. Empty = derived from
     # SUPABASE_JWT_SECRET; set it explicitly to invalidate every existing link.

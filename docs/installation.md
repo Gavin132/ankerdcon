@@ -148,6 +148,19 @@ posts go there).
 Discord → **User Settings → Advanced → Developer Mode** on. Then right-click your name →
 **Copy User ID**. You need it in [step 8](#8-first-start).
 
+### 2e. Voting on ticket polls in Discord (optional) → `DISCORD_PUBLIC_KEY`, `DISCORD_POLL_CHANNEL_ID`
+
+With these set, opening a ticket poll also posts it in one channel with a button per ticket. Members who vote there
+are found by the Discord account on their profile.
+
+1. Developer Portal > your application > **General Information**: copy the **Public Key** into `DISCORD_PUBLIC_KEY`.
+2. Copy the channel's id (Discord with Developer Mode on: right-click the channel > Copy Channel ID) into
+   `DISCORD_POLL_CHANNEL_ID`, and give the bot "View Channel" and "Send Messages" there.
+3. Restart the app, then set **Interactions Endpoint URL** (same page) to `https://<your domain>/api/discord/interactions`.
+   Discord checks it when you save, so the app has to be running with the public key already.
+
+An application has one endpoint URL: use a second bot for beta if it should have its own polls.
+
 ---
 
 ## 3. Google login (optional)
@@ -421,7 +434,7 @@ old image again.
 | Symptom | Likely cause |
 | --- | --- |
 | The build fails with "set SUPABASE_URL" | a required value is missing from the stack's variables (compose stops on purpose) |
-| The installed app is a white page for up to a minute and then says "kan niet starten" with "Geen foutmelding ontvangen", and pulling the page down fixes it | A stale copy on the phone: the cached shell asked for scripts that were no longer there, or a script request hung while the server was slow or restarting. Since 2.2.3 the service worker keeps hashed scripts across builds and gives a script request 15 seconds (two tries), and `public/boot-guard.js` removes the worker and its caches and reloads once by itself after 20 seconds (or 4 seconds after an error) before it shows the message; it remembers that for ten minutes so a phone that really cannot start gets the message, not a loop |
+| The installed app is a white page for up to a minute and then says "kan niet starten" with "Geen foutmelding ontvangen", and pulling the page down fixes it | A stale copy on the phone: the cached shell asked for scripts that were no longer there, or a script request hung while the server was slow or restarting. Since 2.2.3 the service worker keeps hashed scripts across builds and gives a script request 15 seconds (two tries), and `public/boot-guard.js` removes the worker and its caches and reloads once by itself after 20 seconds (or 4 seconds after an error) before it shows the message, but only when `/api/health` answers (without a server there is nothing to start over with); it remembers that for ten minutes so a phone that really cannot start gets the message, not a loop |
 | One member (often an older iPhone) cannot open the app at all | A screen (added after 2.0.2) says "Ankerd Con kan niet starten" with the errors and browser it saw (`public/boot-guard.js`); ask for a screenshot of it. Usual causes: iOS too old for the bundle, a stale cached copy (Settings → Safari → Clear History and Website Data), a content blocker or DNS filter blocking the site or Supabase, or opening the link inside another app's built-in browser (Google sign-in refuses those) |
 | The page loads but is blank, the console says the Supabase URL is missing | the image was built without `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY`; set them and rebuild |
 | `/api/health` works but `/` returns 404 | the frontend was not built into the image (`backend/dist` missing). Use the root `Dockerfile`, not `backend/Dockerfile`. |

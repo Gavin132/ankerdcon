@@ -30,6 +30,7 @@ from app.models.ticket_poll import (
 from app.routes import TicketPollRoutes
 from app.services import notification_service
 from app.services.discord_bot import escape_markdown
+from app.services.discord_polls import post_poll
 from app.services.notification_service import NotificationCategory
 
 logger = get_logger(__name__)
@@ -110,12 +111,16 @@ def _tell_the_trip(background_tasks: BackgroundTasks, settings: Settings, event_
     )
 
 
-def _event_name(event_id: str) -> str:
+def _event_title(event_id: str) -> str:
     try:
-        rows = supabase.table(Tables.EVENTS).select("title").eq("id", event_id).execute().data
-        return escape_markdown((rows[0].get("title") if rows else "") or "het evenement")
+        rows = supabase.table(Tables.EVENTS).select("event_name").eq("id", event_id).execute().data
+        return (rows[0].get("event_name") if rows else "") or "het evenement"
     except Exception:
         return "het evenement"
+
+
+def _event_name(event_id: str) -> str:
+    return escape_markdown(_event_title(event_id))
 
 
 @router.get(TicketPollRoutes.TRIP, response_model=Optional[TicketPoll])
@@ -152,6 +157,10 @@ def open_ticket_poll(
             options=", ".join(escape_markdown(o["label"]) for o in options),
         ),
     )
+    if settings.discord_bot_token and settings.discord_public_key and settings.discord_poll_channel_id:
+        background_tasks.add_task(
+            post_poll, settings.discord_bot_token, settings.discord_poll_channel_id, row, _event_title(event_id),
+        )
     return _view(row)
 
 
