@@ -191,8 +191,15 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* Room for the scrollbar whether or not a page needs one, so nothing shifts sideways between pages. */
+    scrollbar-gutter: stable;
     /* Anchor height so dvh units work correctly */
     height: 100%;
+  }
+
+  /* The installed app behaves like an app: no pinch zoom. In a browser tab zooming stays, for anyone who needs it. */
+  @media (display-mode: standalone) {
+    html { touch-action: pan-x pan-y; }
   }
 
   body {
