@@ -7,6 +7,8 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ### Added
+- **Confirm a payment from the expense itself**, also when it is part of a settle-up payment.
+- **A short vibration** when something succeeds or fails (Android).
 - **Text fields have a maximum length** (names, descriptions, notes).
 - **You can seek in a story video** with the bar under it.
 - **A new ride starts with your car's number of seats**, the one you chose last.

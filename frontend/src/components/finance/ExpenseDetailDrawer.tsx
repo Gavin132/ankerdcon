@@ -17,6 +17,9 @@ interface Props {
   users: User[];
   /** Every name the signed-in member is stored under (`useMyNames`). */
   myNames: string[];
+  /** The settle-up payments this member is part of; a share paid through one is confirmed there. */
+  settlementIds: string[];
+  onOpenSettlement: (settlementId: string) => void;
 }
 
 function resolveUser(name: string, users: User[]) {
@@ -38,7 +41,7 @@ function StatusIcon({ status }: { status: ExpenseShare["status"] }) {
   return                             <Circle       size={12} />;
 }
 
-export function ExpenseDetailDrawer({ expense, onClose, users, myNames }: Props) {
+export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settlementIds, onOpenSettlement }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editing, setEditing] = useState(false);
   const { data: me } = useCurrentUser();
@@ -186,6 +189,15 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames }: Props)
                         >
                           <Check size={12} />
                           Ontvangen
+                        </button>
+                      )}
+                      {inSettlement && share.settlement_id && settlementIds.includes(share.settlement_id) && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenSettlement(share.settlement_id!)}
+                          className="btn-secondary btn-compact ml-auto px-3"
+                        >
+                          {isPayer && share.status === "claimed" ? "Bevestigen" : "Bekijk afrekening"}
                         </button>
                       )}
                       {share.status === "confirmed" && (

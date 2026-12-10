@@ -341,6 +341,11 @@ export function FinancePage() {
         onClose={closeExpense}
         users={users}
         myNames={myNames}
+        settlementIds={settleUp?.settlements.map((s) => s.id) ?? []}
+        onOpenSettlement={(id) => {
+          const settlement = settleUp?.settlements.find((s) => s.id === id);
+          if (settlement) setSettleTarget({ kind: "settlement", settlement });
+        }}
       />
       <SettlementDrawer
         target={openSettleTarget}
