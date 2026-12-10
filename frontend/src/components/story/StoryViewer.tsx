@@ -8,6 +8,7 @@ import { useBackClose } from "../../hooks/useBackClose";
 import { useDataSaverStore } from "../../store/dataSaver.store";
 import { downloadAllStoryPhotos, downloadStoryPhoto } from "../../services/stories.service";
 import { toast } from "../../store/toast.store";
+import { ApiError } from "../../lib/api/client";
 import { UserAvatar } from "../common/UserAvatar";
 import { fullImage } from "../../utils/storyMedia";
 import type { StoryPhoto } from "../../types";
@@ -283,8 +284,10 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
     try {
       await deleting;
       toast("success", "Foto verwijderd.");
-    } catch {
-      toast("error", "Kon de foto niet verwijderen. Hij staat er weer; probeer het opnieuw.");
+    } catch (err) {
+      // With the reason: "try again" alone left nobody able to say why it keeps failing.
+      const reason = err instanceof ApiError ? ` (${err.status || "geen antwoord"}: ${err.message})` : "";
+      toast("error", `Kon de foto niet verwijderen. Hij staat er weer; probeer het opnieuw.${reason}`);
     }
   }
 
