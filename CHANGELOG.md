@@ -7,6 +7,8 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ### Added
+- **Expenses where everyone fills in their own amount** (verdeling "Zelf"): the payer enters the total.
+- **A payment link on an expense**, shown to everyone who still has to pay.
 - **The old sky blue** is back as an accent colour under Instellingen.
 - **Confirm a payment from the expense itself**, also when it is part of a settle-up payment.
 - **A short vibration** when something succeeds or fails (Android).

@@ -661,6 +661,10 @@ export interface Expense {
   created_at?: string;
   linked_event_id?: string;
   shares: ExpenseShare[];
+  /** Everyone fills in their own amount. */
+  open_split?: boolean;
+  /** Where to pay this bill. */
+  payment_url?: string | null;
 }
 
 /** One payment settling everything open between two members (see Afrekenen). */
@@ -721,6 +725,8 @@ export interface CreateExpenseRequest {
   /** Any day of the trip this expense belongs to. */
   linked_event_id?: string;
   shares: CreateExpenseShareInput[];
+  open_split?: boolean;
+  payment_url?: string;
 }
 
 export interface RestaurantGap {

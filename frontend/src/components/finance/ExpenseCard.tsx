@@ -66,6 +66,9 @@ export function ExpenseCard({ expense, users, myNames, onClick, tripTitle }: Pro
               </>
             )}
           </p>
+          {expense.open_split && !myShare && !iAm && (
+            <span className={`mt-1.5 ${PILL} pill-neutral`}>Zelf invullen</span>
+          )}
           {myShare && !iAm && totalShares > 0 && (
             <span className={`mt-1.5 ${PILL} ${STATUS_PILL[myShare.status]}`}>
               {myShare.status === "confirmed"

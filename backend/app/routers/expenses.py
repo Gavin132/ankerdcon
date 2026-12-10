@@ -6,8 +6,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from app.config import Settings, get_settings
 from app.constants import Tables
 from app.core.logging import get_logger
+from app.routers.settlements import valid_payment_url
 from app.dependencies import act_as, get_current_user, require_owner_or_admin
-from app.models.expense import CreateExpenseRequest, Expense
+from app.models.expense import CreateExpenseRequest, Expense, CreateExpenseShareInput, SetOwnShareRequest
 from app.routes import ExpenseRoutes
 from app.core.database import supabase
 from app.services import notification_service
@@ -128,6 +129,9 @@ def create_expense(
     settings: Settings = Depends(get_settings),
 ):
     paid_by = act_as(current_user, body.paid_by)
+    payment_url = valid_payment_url(body.payment_url)
+    # Only sent when used, so ordinary bills keep working before migration v2.45.
+    extra = ({"open_split": True} if body.open_split else {}) | ({"payment_url": payment_url} if payment_url else {})
     try:
         result = supabase.table(Tables.EXPENSES).insert({
             "paid_by":         paid_by,
@@ -136,6 +140,7 @@ def create_expense(
             "description":     body.description,
             "date":            body.date,
             "linked_event_id": body.linked_event_id or None,
+            **extra,
         }).execute()
     except Exception as e:
         logger.error("Failed to create expense: %s", e)
@@ -193,6 +198,66 @@ def _split_of(paid_by: str, amount: float, currency: str, shares: list[tuple[str
             sorted((name, round(float(value) * 100)) for name, value in shares))
 
 
+def _check_open_edit(old: dict, shares: list[dict], paid_by: str, body: CreateExpenseRequest) -> None:
+    """An open bill keeps the amounts people filled in, so the total may not drop below them."""
+    claimed = sum(round(float(s["amount"]) * 100) for s in shares)
+    if round(body.amount * 100) < claimed:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Er is al {claimed / 100:.2f} ingevuld, dus het totaal kan niet lager.",
+        )
+    if shares and (paid_by != old["paid_by"] or body.currency != old["currency"]):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Er zijn al bedragen ingevuld, dus de betaler en valuta staan vast.",
+        )
+
+
+@router.put(ExpenseRoutes.MY_SHARE, status_code=status.HTTP_204_NO_CONTENT)
+def set_own_share(expense_id: str, body: SetOwnShareRequest, current_user: str = Depends(get_current_user)):
+    """Fill in, change or (with 0) remove what you owe on an open bill."""
+    try:
+        rows = supabase.table(Tables.EXPENSES).select("*").eq("id", expense_id).execute().data
+        shares = supabase.table(Tables.EXPENSE_SHARES).select("*").eq("expense_id", expense_id).execute().data
+    except Exception as e:
+        logger.error("Failed to fetch expense %s: %s", expense_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not rows:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Uitgave niet gevonden.")
+    expense = rows[0]
+    if not expense.get("open_split"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="De betaler heeft deze uitgave al verdeeld.")
+
+    mine = next((s for s in shares if s["participant"] == current_user), None)
+    is_payer = current_user == expense["paid_by"]
+    if mine and not is_payer and (mine["status"] != "pending" or mine.get("settlement_id")):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Je hebt dit bedrag al betaald of het zit in een afrekening. Het staat nu vast.",
+        )
+    others = sum(round(float(s["amount"]) * 100) for s in shares if s is not mine)
+    left = round(float(expense["amount"]) * 100) - others
+    cents = round(body.amount * 100)
+    if cents > left:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Er staat nog {left / 100:.2f} open. Vul niet meer in dan dat.",
+        )
+
+    try:
+        if cents == 0:
+            if mine:
+                supabase.table(Tables.EXPENSE_SHARES).delete().eq("id", mine["id"]).execute()
+        elif mine:
+            supabase.table(Tables.EXPENSE_SHARES).update({"amount": cents / 100}).eq("id", mine["id"]).execute()
+        else:
+            row = _share_rows(expense_id, expense["paid_by"], [CreateExpenseShareInput(participant=current_user, amount=cents / 100)])
+            supabase.table(Tables.EXPENSE_SHARES).insert(row).execute()
+    except Exception as e:
+        logger.error("Failed to set the share of %s on expense %s: %s", current_user, expense_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
 @router.put(ExpenseRoutes.DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def update_expense(expense_id: str, body: CreateExpenseRequest, current_user: str = Depends(get_current_user)):
     """Change a bill. The description, date and event can always change; the money (amount, currency, payer, split)
@@ -215,7 +280,16 @@ def update_expense(expense_id: str, body: CreateExpenseRequest, current_user: st
             detail="Deze uitgave zit in een lopende afrekening. Rond die eerst af of trek hem in.",
         )
 
-    money_changed = _split_of(old["paid_by"], old["amount"], old["currency"],
+    if bool(old.get("open_split")) != body.open_split:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Van verdelen naar zelf invullen (of andersom) kan niet. Maak een nieuwe uitgave.",
+        )
+    payment_url = valid_payment_url(body.payment_url)
+    if body.open_split:
+        _check_open_edit(old, old_shares, paid_by, body)
+
+    money_changed = not body.open_split and _split_of(old["paid_by"], old["amount"], old["currency"],
                               [(s["participant"], s["amount"]) for s in old_shares]) != \
         _split_of(paid_by, body.amount, body.currency, [(s.participant, s.amount) for s in body.shares])
     if money_changed and any(
@@ -236,6 +310,7 @@ def update_expense(expense_id: str, body: CreateExpenseRequest, current_user: st
             "description":     body.description,
             "date":            body.date,
             "linked_event_id": body.linked_event_id or None,
+            **({"payment_url": payment_url} if payment_url or old.get("payment_url") else {}),
         }).eq("id", expense_id).execute()
         if money_changed:
             # Row by row per person, so someone who stays in the split keeps their row.

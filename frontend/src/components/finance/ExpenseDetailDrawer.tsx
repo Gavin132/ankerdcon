@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { CheckCircle2, Clock, Circle, Pencil, Trash2, Check } from "lucide-react";
+import { CheckCircle2, Clock, Circle, Pencil, Trash2, Check, ExternalLink } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { Button } from "../common/Button";
 import { UserAvatar } from "../common/UserAvatar";
 import { useClaimShare, useConfirmShare, useDeleteExpense } from "../../hooks/useExpenses";
 import { CreateExpenseDrawer } from "./CreateExpenseDrawer";
+import { OwnShareForm } from "./OwnShareForm";
+import { linkInfo } from "../../utils/paymentLink";
 import { useCurrentUser } from "../../hooks/useUsers";
 import { formatAmount, formatDate } from "../../utils/format";
 import { toast } from "../../store/toast.store";
@@ -89,6 +91,9 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
 
   const confirmedCount = expense.shares.filter((s) => s.status === "confirmed").length;
   const totalShares    = expense.shares.length;
+  const link           = expense.payment_url ? linkInfo(expense.payment_url) : null;
+  // Only someone who still has to pay needs the link.
+  const owes           = !isPayer && expense.shares.some((s) => isOwnName(myNames, s.participant) && s.status === "pending");
 
   return (
     <TripSheet
@@ -121,6 +126,21 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
             )}
           </div>
         </div>
+
+        {/* ── Open bill: fill in your own part ─────────────── */}
+        {expense.open_split && <OwnShareForm key={expense.id} expense={expense} myNames={myNames} />}
+
+        {link && owes && (
+          <a
+            href={expense.payment_url!}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-primary flex w-full items-center justify-center gap-2 px-4"
+          >
+            <ExternalLink size={16} />
+            Betalen via {link.provider ?? "betaallink"}
+          </a>
+        )}
 
         {/* ── Shares list ─────────────────────────────────────── */}
         {expense.shares.length > 0 && (

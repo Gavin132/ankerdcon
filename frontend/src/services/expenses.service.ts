@@ -15,6 +15,10 @@ export async function updateExpense(id: string, payload: CreateExpenseRequest): 
   await apiClient.put(apiRoutes.expenses.byId(id), payload);
 }
 
+export async function setOwnShare(id: string, amount: number): Promise<void> {
+  await apiClient.put(apiRoutes.expenses.myShare(id), { amount });
+}
+
 export async function deleteExpense(id: string): Promise<void> {
   await apiClient.delete(apiRoutes.expenses.byId(id));
 }

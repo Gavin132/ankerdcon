@@ -70,6 +70,7 @@ class ExpenseRoutes:
     PREFIX = "/expenses"
     LIST = "/"
     DETAIL = "/{expense_id}"
+    MY_SHARE = "/{expense_id}/my-share"  # PUT, open bills only
     SHARE_CLAIM = "/shares/{share_id}/claim"
     SHARE_CONFIRM = "/shares/{share_id}/confirm"
 

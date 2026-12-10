@@ -24,6 +24,10 @@ class Expense(BaseModel):
     created_at: Optional[str] = None
     linked_event_id: Optional[str] = None
     shares: list[ExpenseShare] = []
+    # Everyone fills in their own amount; what nobody claims stays with the payer.
+    open_split: bool = False
+    # Where to pay this bill, shown to everyone who owes on it.
+    payment_url: Optional[str] = None
 
 
 class CreateExpenseShareInput(BaseModel):
@@ -40,6 +44,8 @@ class CreateExpenseRequest(BaseModel):
     # Any day of the trip the expense belongs to; the app groups by trip.
     linked_event_id: Optional[str] = None
     shares: list[CreateExpenseShareInput] = []
+    open_split: bool = False
+    payment_url: Optional[str] = Field(None, max_length=500)
 
     @model_validator(mode="after")
     def shares_add_up(self) -> "CreateExpenseRequest":
@@ -47,6 +53,10 @@ class CreateExpenseRequest(BaseModel):
         # whole bill: nothing left over, nothing counted twice.
         if self.amount <= 0:
             raise ValueError("Het bedrag moet groter dan 0 zijn.")
+        if self.open_split:
+            if self.shares:
+                raise ValueError("Bij zelf invullen verdeel je het bedrag niet vooraf.")
+            return self
         if not self.shares:
             raise ValueError("Kies wie er meebetalen.")
         if any(s.amount <= 0 for s in self.shares):
@@ -56,3 +66,8 @@ class CreateExpenseRequest(BaseModel):
         if round(sum(s.amount for s in self.shares) * 100) != round(self.amount * 100):
             raise ValueError("De verdeling telt niet op tot het bedrag.")
         return self
+
+
+class SetOwnShareRequest(BaseModel):
+    """What you owe on an open bill. 0 takes you off it again."""
+    amount: float = Field(ge=0)

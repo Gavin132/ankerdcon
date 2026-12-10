@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Equal, Tag, SlidersHorizontal, X, Plus } from "lucide-react";
+import { Equal, Tag, SlidersHorizontal, PenLine, X, Plus } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { Button } from "../common/Button";
 import { Segmented } from "../common/Segmented";
@@ -16,6 +16,7 @@ import { todayKey } from "../../utils/date";
 import { formatAmount } from "../../utils/format";
 import { closestEventId } from "../../utils/closestEvent";
 import { toast } from "../../store/toast.store";
+import { paymentLinkProblem } from "../../utils/paymentLink";
 import type { CreateExpenseShareInput, Expense, User } from "../../types";
 
 // ── Form schema ───────────────────────────────────────────────────────────────
@@ -33,12 +34,13 @@ const ERR = "field-error";
 
 const CURRENCIES = ["EUR", "USD", "GBP", "JPY"] as const;
 
-type SplitMode = "gelijk" | "vast" | "handmatig";
+type SplitMode = "gelijk" | "vast" | "handmatig" | "zelf";
 
 const SPLIT_MODES: { id: SplitMode; label: string; icon: React.ReactNode }[] = [
   { id: "gelijk",    label: "Gelijk",    icon: <Equal           size={14} /> },
   { id: "vast",      label: "Vast",      icon: <Tag             size={14} /> },
   { id: "handmatig", label: "Handmatig", icon: <SlidersHorizontal size={14} /> },
+  { id: "zelf",      label: "Zelf",      icon: <PenLine         size={14} /> },
 ];
 
 const SL = "field-label";
@@ -78,6 +80,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const [manualRows, setManualRows]           = useState<{ participant: string; amount: number }[]>([]);
   const [manualName, setManualName]           = useState("");
   const [manualAmountStr, setManualAmountStr] = useState("");
+  const [paymentUrl, setPaymentUrl]           = useState("");
 
   const {
     register,
@@ -112,7 +115,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
       paid_by: expense.paid_by,
       linked_event_id: expense.linked_event_id ?? "",
     });
-    setSplitMode("handmatig");
+    setSplitMode(expense.open_split ? "zelf" : "handmatig");
+    setPaymentUrl(expense.payment_url ?? "");
     setManualRows(expense.shares.map((s) => ({ participant: s.participant, amount: s.amount })));
     // Only when it opens: a refetch of the list must not throw away what is being typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -140,7 +144,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
       if (splitParticipants.length === 0 || isNaN(fixed) || fixed <= 0) return [];
       return splitParticipants.map((p) => ({ participant: p, amount: fixed }));
     }
-    return manualRows;
+    return splitMode === "zelf" ? [] : manualRows;
   }
 
   const shares     = buildShares();
@@ -148,8 +152,11 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const remaining  = Math.round((totalAmount - sharesSum) * 100) / 100;
   // The shares have to be the whole bill, to the cent — settling up works from them.
   const splitMatches = Math.round(sharesSum * 100) === Math.round(totalAmount * 100);
-  const splitValid   = totalAmount > 0 && shares.length > 0 && splitMatches;
+  const open_split   = splitMode === "zelf";
+  const linkProblem  = paymentLinkProblem(paymentUrl);
+  const splitValid   = totalAmount > 0 && (open_split || (shares.length > 0 && splitMatches)) && !linkProblem;
   const splitHint =
+    open_split ? (totalAmount <= 0 ? "Vul eerst het bedrag in." : null) :
     totalAmount <= 0     ? "Vul eerst het bedrag in." :
     shares.length === 0  ? "Kies wie er meebetalen." :
     !splitMatches        ? `De verdeling (${formatAmount(sharesSum, currency)}) moet precies ${formatAmount(totalAmount, currency)} zijn.` :
@@ -177,6 +184,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setManualRows([]);
     setManualName("");
     setManualAmountStr("");
+    setPaymentUrl("");
   }
 
   async function onSubmit(values: FormValues) {
@@ -185,6 +193,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
         ...values,
         linked_event_id: values.linked_event_id || undefined,
         shares: buildShares(),
+        open_split,
+        payment_url: paymentUrl.trim() || undefined,
       };
       if (expense) await updateMutation.mutateAsync({ id: expense.id, payload });
       else await createMutation.mutateAsync(payload);
@@ -294,6 +304,25 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
           </div>
         </div>
 
+        <div>
+          <label className={SL} htmlFor="expense-link">Betaallink (optioneel)</label>
+          <input
+            id="expense-link"
+            type="url"
+            inputMode="url"
+            className="input-field"
+            placeholder="https://…"
+            maxLength={500}
+            value={paymentUrl}
+            onChange={(e) => setPaymentUrl(e.target.value)}
+          />
+          {linkProblem ? (
+            <p className={ERR}>{linkProblem}</p>
+          ) : (
+            <p className="mt-1.5 text-xs text-ink-3">Bijv. een Tikkie. Wie meebetaalt ziet de link bij de uitgave.</p>
+          )}
+        </div>
+
         {/* ── Verdeling ─────────────────────────────────────── */}
         <div className={SF}>
           <p className={ST}>Verdeling</p>
@@ -302,10 +331,19 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
           <Segmented
             label="Verdeling"
             fill
-            options={SPLIT_MODES.map((m) => ({ value: m.id, label: m.label, icon: m.icon }))}
+            // An existing expense cannot move between "everyone fills in their own" and a split made up front.
+            options={SPLIT_MODES.filter((m) => !expense || (m.id === "zelf") === !!expense.open_split)
+              .map((m) => ({ value: m.id, label: m.label, icon: m.icon }))}
             value={splitMode}
             onChange={setSplitMode}
           />
+
+          {splitMode === "zelf" && (
+            <p className="text-[13px] text-ink-2">
+              Iedereen vult bij de uitgave zelf in hoeveel van het totaal voor hen is. Wat niemand invult, blijft voor
+              de betaler.
+            </p>
+          )}
 
           {/* ── Gelijk verdeeld ── */}
           {splitMode === "gelijk" && (

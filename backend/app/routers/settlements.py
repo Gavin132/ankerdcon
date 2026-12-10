@@ -143,7 +143,7 @@ def _update_shares(settlement_id: str, updates: dict) -> None:
 
 # ── Validation ────────────────────────────────────────────────────────────────
 
-def _valid_request_url(raw: Optional[str]) -> Optional[str]:
+def valid_payment_url(raw: Optional[str]) -> Optional[str]:
     url = (raw or "").strip()
     if not url:
         return None
@@ -310,7 +310,7 @@ def create_settlement(
             new_status = "confirmed"
         else:
             new_status = "requested"
-            request_url = _valid_request_url(body.request_url)
+            request_url = valid_payment_url(body.request_url)
             iban = _valid_iban(body.iban)
             account_name = (body.account_name or "").strip() or None
             if not request_url and not iban:

@@ -149,7 +149,8 @@ Best-effort throughout; neither resolving means no pin.
 | Method and path | Who | What |
 | --- | --- | --- |
 | `GET /expenses/` | member | all expenses with their shares |
-| `POST /expenses/` | member | add one. The shares must be positive, unique per person and add up to the bill exactly. |
+| `POST /expenses/` | member | add one. The shares must be positive, unique per person and add up to the bill exactly, except with `open_split` (no shares; everyone fills in their own). Optional `payment_url`, same providers as a settlement. |
+| `PUT /expenses/{id}/my-share` | member | open bills only: set what you owe (`amount`, 0 removes it); never more than what is still unclaimed, and fixed once paid or in a settlement |
 | `PUT /expenses/{id}` | payer (or admin) | change it. Text, date and event always; amount, currency, payer and split only while nobody else has paid or reported paying (409), and not at all while in an open settlement |
 | `DELETE /expenses/{id}` | owner | remove (refused with 409 while a share is in an open settlement) |
 | `POST /expenses/shares/{id}/claim` | the one who owes | "I paid" |
