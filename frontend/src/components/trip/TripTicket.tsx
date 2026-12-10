@@ -1,4 +1,3 @@
-import { buzz } from "../../utils/haptics";
 import { useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { BedDouble, Globe, MapPin, Ticket } from "lucide-react";
@@ -194,13 +193,13 @@ export function TripTicket({
             {going ? (
               <button
                 type="button"
-                onClick={() => { buzz(); onLeave(); }}
+                onClick={onLeave}
                 className="hit-area text-[12.5px] font-semibold text-ink-3 transition-colors hover:text-ink hover:underline md:text-left"
               >
                 Toch niet? Afmelden
               </button>
             ) : (
-              <button type="button" onClick={() => { buzz(); onJoin(); }} className="btn-primary px-4">
+              <button type="button" onClick={onJoin} className="btn-primary px-4">
                 <Ticket size={16} />
                 Ik ga mee
               </button>

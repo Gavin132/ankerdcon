@@ -1,4 +1,3 @@
-import { buzz } from "../../utils/haptics";
 import { Check } from "lucide-react";
 import { toDateKey, todayKey } from "../../utils/date";
 import { dayShort, monthShort } from "../../utils/multiDay";
@@ -65,7 +64,7 @@ export function TripDayPicker({ trip, myNames, readOnly = false, onToggleDay }: 
             <button
               key={ev.id}
               type="button"
-              onClick={() => { buzz(); onToggleDay(day); }}
+              onClick={() => onToggleDay(day)}
               aria-pressed={imGoing}
               aria-label={`${label}: ${imGoing ? "je gaat mee, tik om je af te melden" : "tik om je aan te melden"}`}
               className={className}

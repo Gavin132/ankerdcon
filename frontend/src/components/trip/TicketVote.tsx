@@ -1,4 +1,3 @@
-import { buzz } from "../../utils/haptics";
 import { useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
 import { AvatarStack } from "../common/AvatarStack";
@@ -59,7 +58,7 @@ function ChoiceButton({
   return (
     <button
       type="button"
-      onClick={() => { buzz(); onClick(); }}
+      onClick={onClick}
       disabled={disabled}
       aria-pressed={chosen}
       className={`flex w-full items-center gap-3 rounded-xl border-1.5 px-3.5 py-3 text-left transition-colors disabled:cursor-not-allowed ${
