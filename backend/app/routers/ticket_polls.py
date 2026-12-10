@@ -30,7 +30,7 @@ from app.models.ticket_poll import (
 from app.routes import TicketPollRoutes
 from app.services import notification_service
 from app.services.discord_bot import escape_markdown
-from app.services.discord_polls import post_poll
+from app.services.discord_polls import event_title, post_poll, refresh_poll
 from app.services.notification_service import NotificationCategory
 
 logger = get_logger(__name__)
@@ -111,16 +111,8 @@ def _tell_the_trip(background_tasks: BackgroundTasks, settings: Settings, event_
     )
 
 
-def _event_title(event_id: str) -> str:
-    try:
-        rows = supabase.table(Tables.EVENTS).select("event_name").eq("id", event_id).execute().data
-        return (rows[0].get("event_name") if rows else "") or "het evenement"
-    except Exception:
-        return "het evenement"
-
-
 def _event_name(event_id: str) -> str:
-    return escape_markdown(_event_title(event_id))
+    return escape_markdown(event_title(event_id))
 
 
 @router.get(TicketPollRoutes.TRIP, response_model=Optional[TicketPoll])
@@ -158,14 +150,18 @@ def open_ticket_poll(
         ),
     )
     if settings.discord_bot_token and settings.discord_public_key and settings.discord_poll_channel_id:
-        background_tasks.add_task(
-            post_poll, settings.discord_bot_token, settings.discord_poll_channel_id, row, _event_title(event_id),
-        )
+        background_tasks.add_task(post_poll, settings.discord_bot_token, settings.discord_poll_channel_id, row)
     return _view(row)
 
 
 @router.put(TicketPollRoutes.VOTE, status_code=status.HTTP_204_NO_CONTENT)
-def cast_ticket_vote(trip_id: str, body: CastVoteRequest, current_user: str = Depends(get_current_user)) -> None:
+def cast_ticket_vote(
+    trip_id: str,
+    body: CastVoteRequest,
+    background_tasks: BackgroundTasks,
+    current_user: str = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> None:
     poll = _open_poll(trip_id)
     if poll["status"] != "open":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CLOSED)
@@ -180,13 +176,16 @@ def cast_ticket_vote(trip_id: str, body: CastVoteRequest, current_user: str = De
         ).execute()
     except Exception as e:
         raise _db_error(f"save the vote of {voter}", e)
+    background_tasks.add_task(refresh_poll, settings.discord_bot_token, poll["id"])
 
 
 @router.delete(TicketPollRoutes.VOTE, status_code=status.HTTP_204_NO_CONTENT)
 def withdraw_ticket_vote(
     trip_id: str,
+    background_tasks: BackgroundTasks,
     user_name: Optional[str] = None,
     current_user: str = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
 ) -> None:
     """Take a vote back, your own or (like casting one) somebody else's. Withdrawing none is not an error."""
     poll = _open_poll(trip_id)
@@ -197,6 +196,7 @@ def withdraw_ticket_vote(
         supabase.table(Tables.TICKET_VOTES).delete().eq("poll_id", poll["id"]).eq("voter", voter).execute()
     except Exception as e:
         raise _db_error(f"withdraw the vote of {voter}", e)
+    background_tasks.add_task(refresh_poll, settings.discord_bot_token, poll["id"])
 
 
 @router.post(TicketPollRoutes.BOUGHT, response_model=TicketPoll)
@@ -225,6 +225,7 @@ def tickets_bought(
         )
     except Exception as e:
         raise _db_error(f"mark the tickets of {poll['id']} as bought", e)
+    background_tasks.add_task(refresh_poll, settings.discord_bot_token, poll["id"])
     _tell_the_trip(
         background_tasks, settings, poll["event_id"],
         M.DM_TICKET_VOTE_BOUGHT.format(

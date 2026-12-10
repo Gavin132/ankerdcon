@@ -179,7 +179,7 @@ Best-effort throughout; neither resolving means no pin.
 
 | Method and path | Who | What |
 | --- | --- | --- |
-| `POST /discord/interactions` | Discord (signature checked) | a vote button on a ticket poll was clicked; the clicker is the member with that `discord_id` |
+| `POST /discord/interactions` | Discord (signature checked) | a vote button on a ticket poll was clicked; the clicker is the member with that `discord_id`, gets a private confirmation, and the poll message is edited with the new counts |
 
 ### Push — `/push`
 

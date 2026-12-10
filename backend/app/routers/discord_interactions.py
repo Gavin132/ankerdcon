@@ -8,7 +8,7 @@ import json
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 
 from app.config import Settings, get_settings
@@ -16,13 +16,14 @@ from app.constants import Tables
 from app.core.database import supabase
 from app.core.logging import get_logger
 from app.routes import DiscordRoutes
-from app.services.discord_polls import poll_message
+from app.services.discord_bot import escape_markdown
+from app.services.discord_polls import refresh_poll
 
 logger = get_logger(__name__)
 router = APIRouter(prefix=DiscordRoutes.PREFIX, tags=["discord"])
 
 _PING, _COMPONENT = 1, 3
-_PONG, _REPLY, _UPDATE = 1, 4, 7
+_PONG, _REPLY = 1, 4
 _ONLY_YOU = 64  # message flag: shown to the clicker alone
 
 
@@ -39,7 +40,8 @@ def _tell(text: str) -> dict:
     return {"type": _REPLY, "data": {"content": text, "flags": _ONLY_YOU}}
 
 
-def _vote(discord_id: str, custom_id: str) -> dict:
+def _vote(discord_id: str, custom_id: str, saved: list[str]) -> dict:
+    """The answer to the clicker. `saved` gets the poll's id when a vote changed."""
     parts = custom_id.split(":")
     if len(parts) != 3 or parts[0] != "tv":
         return _tell("Deze knop werkt niet meer.")
@@ -72,14 +74,17 @@ def _vote(discord_id: str, custom_id: str) -> dict:
             on_conflict="poll_id,voter",
         ).execute()
 
-    votes = supabase.table(votes_table).select("voter, choice").eq("poll_id", poll_id).execute().data or []
-    events = supabase.table(Tables.EVENTS).select("event_name").eq("id", poll["event_id"]).execute().data
-    event_name = (events[0].get("event_name") if events else "") or "het evenement"
-    return {"type": _UPDATE, "data": poll_message(poll, event_name, votes)}
+    saved.append(poll_id)
+    if choice == "none":
+        return _tell("Je stem is ingetrokken.")
+    label = next((o["label"] for o in poll["options"] if o["id"] == choice), "Weet ik nog niet")
+    return _tell(f"✅ Je stem is opgeslagen: **{escape_markdown(label)}**")
 
 
 @router.post(DiscordRoutes.INTERACTIONS)
-async def interactions(request: Request, settings: Settings = Depends(get_settings)) -> dict:
+async def interactions(
+    request: Request, background_tasks: BackgroundTasks, settings: Settings = Depends(get_settings),
+) -> dict:
     body = await request.body()
     signature = request.headers.get("X-Signature-Ed25519", "")
     timestamp = request.headers.get("X-Signature-Timestamp", "")
@@ -93,8 +98,16 @@ async def interactions(request: Request, settings: Settings = Depends(get_settin
         return _tell("Dit wordt niet ondersteund.")
     discord_id = ((payload.get("member") or {}).get("user") or payload.get("user") or {}).get("id", "")
     custom_id = (payload.get("data") or {}).get("custom_id", "")
+    saved: list[str] = []
     try:
-        return await run_in_threadpool(_vote, discord_id, custom_id)
+        reply = await run_in_threadpool(_vote, discord_id, custom_id, saved)
     except Exception as e:
         logger.error("Discord vote failed (%s): %s", custom_id, e)
         return _tell("Je stem is niet opgeslagen. Probeer het zo nog eens.")
+    # The counts follow right after: Discord wants an answer within three seconds.
+    if saved:
+        background_tasks.add_task(
+            refresh_poll, settings.discord_bot_token, saved[0],
+            payload.get("channel_id"), (payload.get("message") or {}).get("id"),
+        )
+    return reply

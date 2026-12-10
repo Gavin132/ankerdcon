@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 import main
 from app.config import get_settings
 from app.routers import discord_interactions
+from app.services import discord_polls
 from tests.test_settlements_flow import FakeSupabase
 
 _KEY = Ed25519PrivateKey.generate()
@@ -27,7 +28,16 @@ def post(monkeypatch):
     # The stand-in has no upsert; one vote per test, so an insert is the same.
     monkeypatch.setattr(type(fake.table("x")), "upsert", lambda self, payload, on_conflict: self.insert(payload), raising=False)
     monkeypatch.setattr(discord_interactions, "supabase", fake)
-    settings = get_settings().model_copy(update={"discord_public_key": _PUBLIC})
+    monkeypatch.setattr(discord_polls, "supabase", fake)
+    edits = []
+    fake.edits = edits
+
+    class _Ok:
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(discord_polls.requests, "patch", lambda url, **kw: (edits.append((url, kw["json"])), _Ok())[1])
+    settings = get_settings().model_copy(update={"discord_public_key": _PUBLIC, "discord_bot_token": "x"})
     main.app.dependency_overrides[get_settings] = lambda: settings
     client = TestClient(main.app)
 
@@ -42,7 +52,7 @@ def post(monkeypatch):
 
 
 def _click(user="1", choice="o1"):
-    return {"type": 3, "member": {"user": {"id": user}}, "data": {"custom_id": f"tv:p1:{choice}"}}
+    return {"type": 3, "channel_id": "c", "message": {"id": "m"}, "member": {"user": {"id": user}}, "data": {"custom_id": f"tv:p1:{choice}"}}
 
 
 def test_ping_and_bad_signature(post):
@@ -54,8 +64,12 @@ def test_ping_and_bad_signature(post):
 def test_a_member_votes(post):
     fake, send = post
     reply = send(_click()).json()
-    assert reply["type"] == 7 and "Sam" in reply["data"]["content"] and "HMIA" in reply["data"]["content"]
+    assert reply["type"] == 4 and reply["data"]["flags"] == 64 and "Za" in reply["data"]["content"]
     assert fake.db["ticket_votes"][0]["voter"] == "Sam"
+    url, message = fake.edits[0]
+    assert url.endswith("/channels/c/messages/m")
+    # Counts, never names.
+    assert "HMIA" in message["content"] and "**1**" in message["content"] and "Sam" not in message["content"]
 
 
 def test_a_stranger_cannot_vote(post):
@@ -63,3 +77,9 @@ def test_a_stranger_cannot_vote(post):
     reply = send(_click(user="999")).json()
     assert reply["type"] == 4 and reply["data"]["flags"] == 64
     assert fake.db["ticket_votes"] == []
+
+
+def test_a_bought_poll_loses_its_buttons():
+    poll = {"id": "p1", "status": "bought", "buyer": "Kim", "chosen_option": "o1", "options": [{"id": "o1", "label": "Za"}]}
+    message = discord_polls.poll_message(poll, "HMIA", [])
+    assert message["components"] == [] and "Kim heeft **Za** gekocht." in message["content"]

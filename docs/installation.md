@@ -151,7 +151,8 @@ Discord → **User Settings → Advanced → Developer Mode** on. Then right-cli
 ### 2e. Voting on ticket polls in Discord (optional) → `DISCORD_PUBLIC_KEY`, `DISCORD_POLL_CHANNEL_ID`
 
 With these set, opening a ticket poll also posts it in one channel with a button per ticket. Members who vote there
-are found by the Discord account on their profile.
+are found by the Discord account on their profile. The message shows counts, not names, and is edited after every vote, from
+Discord or the app.
 
 1. Developer Portal > your application > **General Information**: copy the **Public Key** into `DISCORD_PUBLIC_KEY`.
 2. Copy the channel's id (Discord with Developer Mode on: right-click the channel > Copy Channel ID) into

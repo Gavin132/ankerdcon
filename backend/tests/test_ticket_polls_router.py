@@ -139,8 +139,8 @@ def test_an_unknown_trip_is_a_404(db):
 
 def test_a_vote_can_be_changed(db):
     open_poll()
-    router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), "Sam")
-    router.cast_ticket_vote("E", CastVoteRequest(choice="unsure"), "Sam")
+    router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), BackgroundTasks(), "Sam", SETTINGS)
+    router.cast_ticket_vote("E", CastVoteRequest(choice="unsure"), BackgroundTasks(), "Sam", SETTINGS)
     poll = router.get_ticket_poll("E", "Sam")
     assert [(v.voter, v.choice) for v in poll.votes] == [("Sam", "unsure")]
 
@@ -148,58 +148,58 @@ def test_a_vote_can_be_changed(db):
 def test_a_choice_outside_the_options_is_refused(db):
     open_poll()
     with pytest.raises(HTTPException) as e:
-        router.cast_ticket_vote("E", CastVoteRequest(choice="o9"), "Sam")
+        router.cast_ticket_vote("E", CastVoteRequest(choice="o9"), BackgroundTasks(), "Sam", SETTINGS)
     assert e.value.status_code == 400
 
 
 def test_a_member_can_fill_the_vote_in_for_another_member(db):
     open_poll()
-    router.cast_ticket_vote("E", CastVoteRequest(user_name="Pip", choice="o1"), "Sam")
+    router.cast_ticket_vote("E", CastVoteRequest(user_name="Pip", choice="o1"), BackgroundTasks(), "Sam", SETTINGS)
     assert [(v.voter, v.choice) for v in router.get_ticket_poll("E", "Sam").votes] == [("Pip", "o1")]
 
 
 def test_a_vote_cannot_be_cast_for_someone_who_is_not_a_member(db):
     open_poll()
     with pytest.raises(HTTPException) as e:
-        router.cast_ticket_vote("E", CastVoteRequest(user_name="Nobody", choice="o1"), "Sam")
+        router.cast_ticket_vote("E", CastVoteRequest(user_name="Nobody", choice="o1"), BackgroundTasks(), "Sam", SETTINGS)
     assert e.value.status_code == 400
 
 
 def test_a_vote_can_be_withdrawn_for_yourself_or_someone_else(db):
     open_poll()
-    router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), "Sam")
-    router.cast_ticket_vote("E", CastVoteRequest(user_name="Pip", choice="o2"), "Sam")
-    router.withdraw_ticket_vote("E", None, "Sam")
+    router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), BackgroundTasks(), "Sam", SETTINGS)
+    router.cast_ticket_vote("E", CastVoteRequest(user_name="Pip", choice="o2"), BackgroundTasks(), "Sam", SETTINGS)
+    router.withdraw_ticket_vote("E", BackgroundTasks(), None, "Sam", SETTINGS)
     assert [v.voter for v in router.get_ticket_poll("E", "Sam").votes] == ["Pip"]
-    router.withdraw_ticket_vote("E", "Pip", "Sam")
+    router.withdraw_ticket_vote("E", BackgroundTasks(), "Pip", "Sam", SETTINGS)
     assert router.get_ticket_poll("E", "Sam").votes == []
-    router.withdraw_ticket_vote("E", None, "Sam")  # nothing left to withdraw: not an error
+    router.withdraw_ticket_vote("E", BackgroundTasks(), None, "Sam", SETTINGS)  # nothing left to withdraw: not an error
 
 
 def test_a_vote_cannot_be_withdrawn_once_the_tickets_are_bought(db):
     open_poll()
-    router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), "Sam")
+    router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), BackgroundTasks(), "Sam", SETTINGS)
     router.tickets_bought("E", TicketsBoughtRequest(buyer="Sam", option_id="o1"), BackgroundTasks(), SETTINGS, "Admin")
     with pytest.raises(HTTPException) as e:
-        router.withdraw_ticket_vote("E", None, "Sam")
+        router.withdraw_ticket_vote("E", BackgroundTasks(), None, "Sam", SETTINGS)
     assert e.value.status_code == 409
 
 
 def test_voting_without_a_poll_is_a_404(db):
     with pytest.raises(HTTPException) as e:
-        router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), "Sam")
+        router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), BackgroundTasks(), "Sam", SETTINGS)
     assert e.value.status_code == 404
 
 
 def test_buying_closes_the_vote(db):
     open_poll()
-    router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), "Sam")
+    router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), BackgroundTasks(), "Sam", SETTINGS)
     tasks = BackgroundTasks()
     poll = router.tickets_bought("E", TicketsBoughtRequest(buyer="Sam", option_id="o1"), tasks, SETTINGS, "Admin")
     assert (poll.status, poll.buyer, poll.chosen_option) == ("bought", "Sam", "o1")
-    assert len(tasks.tasks) == 1
+    assert len(tasks.tasks) == 2  # the message to the trip, and the Discord poll message
     with pytest.raises(HTTPException) as e:
-        router.cast_ticket_vote("E", CastVoteRequest(choice="o2"), "Sam")
+        router.cast_ticket_vote("E", CastVoteRequest(choice="o2"), BackgroundTasks(), "Sam", SETTINGS)
     assert e.value.status_code == 409
     with pytest.raises(HTTPException) as e:
         router.tickets_bought("E", TicketsBoughtRequest(buyer="Sam", option_id="o1"), BackgroundTasks(), SETTINGS, "Admin")
