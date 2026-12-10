@@ -17,6 +17,7 @@ All notable changes to Ankerd Con are documented here.
 - **Motion photos**: an Android motion photo gets a play button in the story. Photos added before this, and iPhone Live Photos, stay still pictures.
 - **Saving is quicker**: a new activity, ride or expense no longer waits for the map, the notifications or a second round of loading. Pressing save again does not add it twice.
 - **Notifications about a new activity** start with an emoji that fits it.
+- **On a phone, Afrekenen is at the bottom of Financiën**, under your expenses.
 - **No more loading screen** when you come back to the app after a while.
 - **Pulling to refresh without internet** keeps showing the saved app.
 - Messages appear on top of the story photos, deleting a story photo is quicker, filter rows no longer scroll up and down, the activity icon on the Hub is yellow, and your profile no longer jumps when you switch to Admin.

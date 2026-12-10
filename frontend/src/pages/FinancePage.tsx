@@ -188,8 +188,9 @@ export function FinancePage() {
         )}
       </div>
 
-      {/* On a phone everything is one column, ordered so the list of expenses (and its "add" button) comes right after
-          what you owe, and the group's totals last; from xl the totals sit under the balance, the list beside them. */}
+      {/* Below xl everything is one column, ordered so the list of expenses (and its "add" button) comes right after
+          what you owe, and the group's totals after it; on a phone Afrekenen closes the page. From xl the cards sit
+          under the balance, the list beside them. */}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] xl:items-start xl:gap-[22px]">
         <div className="contents xl:block xl:space-y-5">
           {/* ── Personal balance ─────────────────────────────── */}
@@ -244,7 +245,7 @@ export function FinancePage() {
           </motion.section>
 
           {/* ── Settle up (across all trips) ─────────────────── */}
-          <SettleUpCard overview={settleUp} users={users} meId={me?.id} onOpen={setSettleTarget} className="order-2 xl:order-none" />
+          <SettleUpCard overview={settleUp} users={users} meId={me?.id} onOpen={setSettleTarget} className="order-6 md:order-2 xl:order-none" />
 
           {/* ── Ritkosten: what passengers owe the driver ────── */}
           <RideCostsCard tripFilter={tripFilter} className="order-3 xl:order-none" />
