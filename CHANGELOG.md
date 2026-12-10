@@ -7,6 +7,7 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ### Added
+- **"Geen meldingen"** under Instellingen > Meldingen switches everything off, on all your devices.
 - **You can change an expense** (Uitgave aanpassen), as the payer or an admin. Once someone has paid, only the description, date and event can still change.
 - **You can take your vote back in the ticket poll** ("Mijn stem intrekken"), until the tickets are bought.
 - **You can fill in the ticket poll for someone else.** Ask around, then choose the member under "Stem voor iemand anders" and pick their ticket (or take their vote back).

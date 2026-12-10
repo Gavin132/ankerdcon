@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { Bell, Check, Download, ShieldOff } from "lucide-react";
+import { Bell, BellOff, Check, Download, ShieldOff } from "lucide-react";
 import { usePush } from "../../hooks/usePush";
 import { useSendTestNotification } from "../../hooks/useUsers";
 import { Button } from "../common/Button";
 import { toast } from "../../store/toast.store";
+import { unsubscribeAllPush } from "../../services/push.service";
 import { DiscordIcon } from "../common/DiscordIcon";
 
 interface NotificationChannelPickerProps {
@@ -16,9 +17,9 @@ interface NotificationChannelPickerProps {
 }
 
 /**
- * The single "how do you want to hear from us" choice: Discord DM's or
- * pushmeldingen op dit apparaat, never both — picking one turns the other
- * off here. Push's on/off state is the live browser subscription (see
+ * The single "how do you want to hear from us" choice: Discord DM's,
+ * pushmeldingen op dit apparaat or nothing at all — picking one turns the
+ * others off here. Push's on/off state is the live browser subscription (see
  * usePush), scoped to this device; allowDm is the stored, account-wide
  * Discord preference. An option that isn't usable right now (no Discord
  * linked, push unsupported) is left out rather than shown disabled.
@@ -33,7 +34,8 @@ export function NotificationChannelPicker({ allowDm, onAllowDmChange, hasDiscord
   const pushClickable = pushState === "on" || pushState === "off";
   // The card is drawn at once; only the push row waits for the lookup of this device's subscription.
   const pushLoading = pushState === "loading";
-  const selected: "discord" | "push" | null = pushOn ? "push" : hasDiscord && allowDm ? "discord" : null;
+  const selected: "discord" | "push" | "none" | null =
+    pushOn ? "push" : hasDiscord && allowDm ? "discord" : pushLoading ? null : "none";
 
   async function selectDiscord() {
     onAllowDmChange(true);
@@ -53,6 +55,17 @@ export function NotificationChannelPicker({ allowDm, onAllowDmChange, hasDiscord
       onAllowDmChange(false);
     } catch (e) {
       toast("error", e instanceof Error ? e.message : "Pushmeldingen instellen is niet gelukt.");
+    }
+  }
+
+  async function selectNone() {
+    onAllowDmChange(false);
+    try {
+      if (pushOn) await disable();
+      // Other phones and computers too, or "geen" would still buzz.
+      await unsubscribeAllPush();
+    } catch (e) {
+      toast("error", e instanceof Error ? e.message : "Meldingen uitzetten is niet gelukt.");
     }
   }
 
@@ -111,7 +124,15 @@ export function NotificationChannelPicker({ allowDm, onAllowDmChange, hasDiscord
             trailing={pushState === "needs-install" ? <Download size={14} className="shrink-0 text-ink-3" /> : undefined}
           />
         )}
-        {selected && (
+        <ChannelRow
+          selected={selected === "none"}
+          onClick={selectNone}
+          disabled={pushBusy}
+          icon={<BellOff size={16} />}
+          label="Geen meldingen"
+          description="Niets, op geen enkel apparaat. Ook geen betaalverzoeken."
+        />
+        {selected && selected !== "none" && (
           <div className="flex items-center justify-between gap-4 px-4 py-3">
             <div className="min-w-0">
               <p className="text-[14px] font-semibold text-ink">Testmelding</p>

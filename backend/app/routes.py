@@ -90,6 +90,7 @@ class FeedbackRoutes:
 class PushRoutes:
     PREFIX = "/push"
     SUBSCRIBE = "/subscribe"  # POST, DELETE
+    ALL = "/subscriptions"    # DELETE (every device of the member)
 
 
 class ParkingRoutes:

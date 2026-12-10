@@ -118,6 +118,7 @@ export const apiRoutes = {
 
   push: {
     subscribe: "/api/push/subscribe",
+    all: "/api/push/subscriptions",
   },
 
   // ── Weather — a caching proxy in front of Open-Meteo, see WeatherRoutes ──

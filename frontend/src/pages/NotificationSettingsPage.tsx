@@ -73,6 +73,19 @@ export function NotificationSettingsPage() {
 
   const blocker = useUnsavedChangesGuard(isDirty);
 
+  /** The channel is saved at once, not with Opslaan: push is switched on and off the moment it is picked. */
+  async function chooseChannel(allowDm: boolean) {
+    const before = draftAllowDm;
+    setDraftAllowDm(allowDm);
+    try {
+      await updateMutation.mutateAsync({ allow_dm: allowDm });
+      setSavedSnapshot((s) => (s ? { ...s, allowDm } : s));
+    } catch {
+      setDraftAllowDm(before);
+      toast("error", "Je kanaal kon niet worden opgeslagen. Probeer het opnieuw.");
+    }
+  }
+
   function toggleCategory(id: string) {
     setDraftCategories((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]));
   }
@@ -132,7 +145,7 @@ export function NotificationSettingsPage() {
         )}
 
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
-          <NotificationChannelPicker allowDm={draftAllowDm} onAllowDmChange={setDraftAllowDm} hasDiscord={!!user.discord_id} />
+          <NotificationChannelPicker allowDm={draftAllowDm} onAllowDmChange={chooseChannel} hasDiscord={!!user.discord_id} />
           <p className="mt-2 px-1 text-xs text-ink-3">
             Het kanaal wordt meteen toegepast; de rest hieronder sla je op met Opslaan, bovenin.
           </p>
@@ -240,7 +253,8 @@ export function NotificationSettingsPage() {
           <div className="card-surface px-4 py-3.5">
             <p className="section-label">Altijd aan</p>
             <p className="mt-1 text-[12.5px] leading-relaxed text-ink-3">
-              Een betaalverzoek aan jou, of de melding dat iemand betaald heeft en jij moet bevestigen, krijg je altijd.
+              Een betaalverzoek aan jou, of de melding dat iemand betaald heeft en jij moet bevestigen, krijg je altijd,
+              tenzij je hierboven "Geen meldingen" kiest.
               Los hiervan blijft het openbare Discord-kanaal alles posten, ook voor mensen die de app niet gebruiken.
               {isAdmin && " Als beheerder krijg je ook altijd een melding als iemand zijn account wil laten verwijderen."}
             </p>

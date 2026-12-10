@@ -178,6 +178,7 @@ Best-effort throughout; neither resolving means no pin.
 | --- | --- | --- |
 | `POST /push/subscribe` | member | save (or refresh) this device's push subscription — the exact `PushSubscription.toJSON()` shape. Upserted on `endpoint`, so resubscribing the same device never duplicates. |
 | `DELETE /push/subscribe` | member | remove a subscription by `endpoint` — turns push off for that one device |
+| `DELETE /push/subscriptions` | member | remove every subscription of the signed-in member ("Geen meldingen") |
 
 Sending goes through `app/services/push_service.py`, called from `notification_service.py`
 alongside every Discord DM: `notification_categories` governs both channels (a member who wants
