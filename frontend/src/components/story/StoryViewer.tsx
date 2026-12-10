@@ -248,13 +248,15 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
   }
 
   async function handleDelete(photoId: string) {
+    // The photo leaves the list straight away (see useDeleteStoryPhoto), so move on now too.
+    const deleting = deletePhoto.mutateAsync(photoId);
+    if (photos.length <= 1) handleClose();
+    else if (index >= photos.length - 1) setIndex(Math.max(0, index - 1));
     try {
-      await deletePhoto.mutateAsync(photoId);
+      await deleting;
       toast("success", "Foto verwijderd.");
-      if (photos.length <= 1) handleClose();
-      else if (index >= photos.length - 1) setIndex(Math.max(0, index - 1));
     } catch {
-      toast("error", "Kon foto niet verwijderen.");
+      toast("error", "Kon de foto niet verwijderen. Hij staat er weer; probeer het opnieuw.");
     }
   }
 

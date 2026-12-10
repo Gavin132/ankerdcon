@@ -15,6 +15,7 @@ All notable changes to Ankerd Con are documented here.
 - **The splash screen of the installed app is now the dark page colour** (`#0D1216`) instead of white. The status bar keeps the header's colour.
 
 ### Fixed
+- **A deleted story photo disappears at once**, and comes back with a message if deleting failed.
 - **Adding or removing several people at once** (rides, restaurant cars, activities) goes in one go instead of a second or two per person.
 - **Your balance in Financiën starts with + or −** instead of a line saying whether you pay or receive.
 - **"Nieuwe versie beschikbaar" only shows when there is one**, no longer after a server restart or on your first visit.
