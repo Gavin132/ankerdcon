@@ -104,6 +104,8 @@ same need — the same `direction` that day, or for a `Restaurant` ride, a ride 
 `linked_meal_id` specifically. A ride with no `linked_event_id` (there is nothing to check "signed up"
 against) falls back to notifying every opted-in member, as before.
 
+The `claim`, `leave`, `assign`, `unassign`, `rsvp` and `cancel-rsvp` routes take `user_name` for one person or `user_names` for several in one request (all or nothing).
+
 ### Activities — `/meals`, `/meal-categories`
 
 | Method and path | Who | What |
