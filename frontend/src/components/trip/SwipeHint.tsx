@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const SEEN_KEY = "ankerd-seen-swipe-hint";
-const AUTO_DISMISS_MS = 3500;
+const AUTO_DISMISS_MS = 6000;
 
 function hasSeen(): boolean {
   try {
@@ -32,7 +32,8 @@ export function SwipeHint({ enabled, dismissedBy }: { enabled: boolean; dismisse
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    if (!enabled || hasSeen()) return;
+    // Only where there is something to swipe with: a mouse has the switcher.
+    if (!enabled || hasSeen() || !window.matchMedia("(pointer: coarse)").matches) return;
     setShow(true);
     markSeen();
     const t = window.setTimeout(() => setShow(false), AUTO_DISMISS_MS);
