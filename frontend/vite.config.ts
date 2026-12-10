@@ -1,12 +1,29 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
-import { readFileSync } from "fs";
+import { createHash } from "crypto";
+import { readdirSync, readFileSync, statSync } from "fs";
+import { join } from "path";
 
 // Single source of truth for the app version — backend/VERSION. Bump it
 // there only; the backend reads the same file at runtime (see backend/main.py).
 const appVersion = readFileSync("../backend/VERSION", "utf-8").trim();
-// Differs per build, unlike the version: see `buster` in App.tsx.
-const buildId = Date.now().toString(36);
+/** A fingerprint of everything that goes into the build. The server rebuilds on every restart, so an id taken
+ * from the clock told every member there was a new version when nothing had changed. */
+function fingerprint(env: Record<string, string>): string {
+  const hash = createHash("sha256");
+  const add = (path: string) => {
+    if (statSync(path).isDirectory()) {
+      for (const name of readdirSync(path).sort()) add(join(path, name));
+    } else {
+      hash.update(path.replace(/\\/g, "/")).update(readFileSync(path));
+    }
+  };
+  ["src", "public", "sw", "index.html", "package-lock.json", "vite.config.ts", "tailwind.config.ts", "../backend/VERSION"].forEach(add);
+  for (const key of Object.keys(env).sort()) {
+    if (key.startsWith("VITE_") || key === "APP_ENV") hash.update(`${key}=${env[key]};`);
+  }
+  return hash.digest("hex").slice(0, 12);
+}
 
 // Swaps the PWA's icon/manifest/theme-color/title in index.html when this is
 // a dev build — set via APP_ENV, a plain build-time var (not exposed to the
@@ -46,10 +63,9 @@ function serviceWorkerPlugin(version: string) {
     name: "emit-service-worker",
     apply: "build" as const,
     generateBundle(this: { emitFile: (f: { type: "asset"; fileName: string; source: string }) => void }) {
-      // Version *plus* build time: the worker must differ byte-for-byte between
-      // builds, otherwise the browser sees no change and never replaces it.
-      const buildId = `${version}-${Date.now().toString(36)}`;
-      const source = readFileSync("sw/service-worker.js", "utf-8").replace("__SW_VERSION__", buildId);
+      // Version *plus* fingerprint: the worker must differ byte-for-byte when anything in the app did,
+      // otherwise the browser sees no change and never replaces it, and must not differ when nothing did.
+      const source = readFileSync("sw/service-worker.js", "utf-8").replace("__SW_VERSION__", version);
       this.emitFile({ type: "asset", fileName: "sw.js", source });
     },
   };
@@ -63,9 +79,10 @@ export default defineConfig(({ mode }) => {
   const allowedHost = env.ALLOWED_HOST || 'localhost';
   const backendUrl = env.BACKEND_URL || 'http://localhost:8000';
   const isDevBuild = env.APP_ENV === "dev";
+  const buildId = fingerprint(env);
 
   return {
-    plugins: [react(), devIconPlugin(isDevBuild), serviceWorkerPlugin(appVersion)],
+    plugins: [react(), devIconPlugin(isDevBuild), serviceWorkerPlugin(`${appVersion}-${buildId}`)],
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),
       __DEV_BUILD__: JSON.stringify(isDevBuild),

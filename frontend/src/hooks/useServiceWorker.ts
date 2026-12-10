@@ -24,14 +24,17 @@ export function useServiceWorker(): { updateReady: boolean; applyUpdate: () => v
         reg.addEventListener("updatefound", () => {
           const incoming = reg.installing;
           if (!incoming) return;
+          // Asked now, not when it has installed: on a first visit the worker claims the page as it
+          // activates, so by then there is a controller although nothing was replaced.
+          const replacing = !!navigator.serviceWorker.controller;
           incoming.addEventListener("statechange", () => {
             // The worker skips waiting and activates on its own, so "installed"
             // and "activated" both mean the new build is in place; this page is
-            // still running the old one until it reloads. `controller` is null
-            // on a first install — that's this same build, not an update.
+            // still running the old one until it reloads. A first install is
+            // this same build, not an update.
             if (
               (incoming.state === "installed" || incoming.state === "activated") &&
-              navigator.serviceWorker.controller
+              replacing
             ) {
               setUpdateReady(true);
             }
