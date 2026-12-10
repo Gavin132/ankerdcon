@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 import time
 from collections import deque
 from urllib.parse import urlparse
@@ -162,9 +163,19 @@ def rate_limit(settings: Settings):
 
 MAX_BODY_BYTES = 20 * 1024 * 1024
 
-# The one exception: the admin quick upload takes videos. Kept under the
-# 100 MB Cloudflare allows through in any case.
-LARGE_UPLOAD_PATHS = {"/api/admin/quick-upload": 90 * 1024 * 1024}
+# The exceptions take videos: the admin quick upload, and a story upload (the
+# path ends in the event day's id). Kept under the 100 MB Cloudflare allows
+# through in any case; the routes still cap each file at what it may be.
+VIDEO_BODY_BYTES = 90 * 1024 * 1024
+LARGE_UPLOAD_PATHS = {"/api/admin/quick-upload": VIDEO_BODY_BYTES}
+_STORY_UPLOAD_PATH = re.compile(r"^/api/stories/[^/]+$")
+
+
+def _body_limit(method: str, path: str) -> int:
+    path = path.rstrip("/")
+    if method == "POST" and _STORY_UPLOAD_PATH.match(path):
+        return VIDEO_BODY_BYTES
+    return LARGE_UPLOAD_PATHS.get(path, MAX_BODY_BYTES)
 
 
 def limit_body_size():
@@ -176,7 +187,7 @@ def limit_body_size():
             # (chunked) could otherwise stream past this check.
             return JSONResponse(status_code=411, content={"detail": "Upload zonder bestandsgrootte geweigerd."})
         if length is not None:
-            limit = LARGE_UPLOAD_PATHS.get(request.url.path.rstrip("/"), MAX_BODY_BYTES)
+            limit = _body_limit(request.method, request.url.path)
             try:
                 too_big = int(length) > limit
             except ValueError:

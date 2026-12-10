@@ -14,6 +14,7 @@ All notable changes to Ankerd Con are documented here.
 - **The splash screen of the installed app is now the dark page colour** (`#0D1216`) instead of white. The status bar keeps the header's colour.
 
 ### Fixed
+- **Videos over 20 MB can be added to a story again** (the maximum is 80 MB), and when a file is refused the message says why.
 - **In Settings, "Ankerd" in the "Powered by" line no longer drops to a new line on narrow phones.**
 
 ---

@@ -10,12 +10,20 @@ import { STORY_VIDEO_MAX_BYTES, STORY_VIDEO_WARN_BYTES, isVideoFile, makeVideoPo
 import { askConfirm } from "../store/confirm.store";
 import { isNetworkFailure, queueIfNetworkFailure } from "../utils/pendingStoryUploadUi";
 import { QUERY_KEYS } from "../constants";
+import { ApiError } from "../lib/api/client";
 import { toast } from "../store/toast.store";
 
 export const STORY_PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm";
 
 /** More than this in one go would hold the phone busy for minutes on convention wifi. */
 const MAX_PER_BATCH = 30;
+
+/** What the server said about a file it refused; empty for anything else (no connection, a server fault). */
+function refusal(err: unknown): string {
+  if (!(err instanceof ApiError) || err.status < 400 || err.status >= 500) return "";
+  // A 413 can come from the proxy in front of the app, which sends a page instead of a sentence.
+  return err.status === 413 && !err.message.startsWith("Bestand") ? "Het bestand is te groot." : err.message;
+}
 
 /**
  * Shared by both story-upload entry points: pick one or more photos or videos, add them to
@@ -100,6 +108,8 @@ export function useStoryPhotoPicker(eventDayId: string | null) {
     let queued = 0;
     let failed = 0;
     let offline = !navigator.onLine;
+    // Why the server refused, so the message can say more than that it failed.
+    let reason = "";
     const kinds = new Set(files.map((f) => (isVideoFile(f) ? "video" : "foto")));
 
     try {
@@ -117,6 +127,7 @@ export function useStoryPhotoPicker(eventDayId: string | null) {
               touched.add(target.eventDayId);
             } catch (err) {
               if (isNetworkFailure(err)) offline = true;
+              reason = refusal(err) || reason;
               failed++;
             }
           }
@@ -143,6 +154,7 @@ export function useStoryPhotoPicker(eventDayId: string | null) {
           } catch (err) {
             // Once the connection is gone the rest would only wait out the timeout too.
             if (isNetworkFailure(err)) offline = true;
+            reason = refusal(err) || reason;
             outcome = await queueIfNetworkFailure(target.eventDayId, blob, err, target.takenOn);
           }
         }
@@ -177,7 +189,8 @@ export function useStoryPhotoPicker(eventDayId: string | null) {
       toast(
         "error",
         `${failed} ${photos(failed)} ${failed === 1 ? "kon" : "konden"} niet worden toegevoegd` +
-          (uploaded + queued > 0 ? `, ${uploaded + queued} wel.` : ". Probeer opnieuw."),
+          (uploaded + queued > 0 ? `, ${uploaded + queued} wel.` : ".") +
+          (reason ? ` ${reason}` : uploaded + queued > 0 ? "" : " Probeer opnieuw."),
       );
     }
   }
