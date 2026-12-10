@@ -47,6 +47,7 @@
   // ten minutes, so a phone that really cannot start gets the message instead of a loop of reloads.
   var RECOVER_KEY = "ankerd-boot-recovered";
   var recovering = false;
+  var asked = false;
   function recoveredRecently() {
     try {
       var at = Number(sessionStorage.getItem(RECOVER_KEY));
@@ -91,6 +92,22 @@
     if (window.Promise) window.Promise.all(work).then(reload, reload);
     else reload();
     return true;
+  }
+
+  // Starting over throws the saved copy away, so only when there is a server to fetch a new one from: without that the
+  // reload ends on the browser's own error page, or a blank one, with nothing left to open the app with.
+  function askServer(answer) {
+    try {
+      var request = new XMLHttpRequest();
+      request.open("GET", "/api/health");
+      request.timeout = 5000;
+      request.onreadystatechange = function () {
+        if (request.readyState === 4) answer(request.status === 200);
+      };
+      request.send();
+    } catch (e) {
+      answer(false);
+    }
   }
 
   function show() {
@@ -144,7 +161,16 @@
     if (box || recovering || !document.body) return;
     var failed = errors.length && seconds >= 4;
     // Nothing started and nothing said for 20 seconds is a request that hangs: try starting over once before giving up.
-    if ((failed || seconds >= 20) && !recoveredRecently() && recover()) return;
+    if ((failed || seconds >= 20) && !asked && !recoveredRecently()) {
+      asked = true;
+      recovering = true;
+      askServer(function (reachable) {
+        if (reachable && !appStarted() && recover()) return;
+        recovering = false;
+        if (!appStarted()) show();
+      });
+      return;
+    }
     if (failed || seconds >= 25) show();
   }, 1000);
 })();

@@ -28,9 +28,13 @@ const ASSET_CACHE = "ankerd-assets";
 // Roughly two or three builds of hashed files; the oldest go first.
 const ASSET_CACHE_MAX_ENTRIES = 300;
 
+// index.html waits for this script before it shows anything, so it is part of the shell: fetched from the network, a
+// phone with a dead connection had every other file at hand and still showed a white page.
+const BOOT_GUARD_URL = "/boot-guard.js";
+
 // Enough to render the first screen offline; everything else arrives via the
 // fetch handler as it gets used.
-const SHELL_URLS = ["/", "/manifest.json", "/assets/images/ankerd-logo.webp", "/icons/icon-192.png"];
+const SHELL_URLS = ["/", BOOT_GUARD_URL, "/manifest.json", "/assets/images/ankerd-logo.webp", "/icons/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   // Take over as soon as this worker is ready rather than waiting for every tab
@@ -162,6 +166,16 @@ async function staleWhileRevalidate(request) {
   return hit ?? network;
 }
 
+/** A hand-shipped file the shell cannot do without: from this build's own copy, the network only if it has none. */
+async function shellCopy(request) {
+  const cache = await caches.open(SHELL_CACHE);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const response = await fetchWithTimeout(request, ASSET_NETWORK_TIMEOUT_MS);
+  if (response.ok) cache.put(request, response.clone());
+  return response;
+}
+
 // How long the network gets before falling back to the cached shell. Generous
 // for a genuinely slow connection; still short next to how long a backend
 // container takes to come up after a redeploy (its own docs put that at "a
@@ -217,6 +231,10 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(shellFirst(request));
+    return;
+  }
+  if (url.pathname === BOOT_GUARD_URL) {
+    event.respondWith(shellCopy(request));
     return;
   }
   // Same rule the backend uses to decide what may be cached forever: a content
