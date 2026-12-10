@@ -9,7 +9,7 @@ import { useBadges } from "../../hooks/useBadges";
 import { BadgeIcon } from "../common/BadgeIcon";
 import { avatarColor, avatarSrc } from "../../utils/avatar";
 import { HERO_COLOR } from "../../utils/profile";
-import { logout } from "../../services/auth.service";
+import { confirmLogout, logout } from "../../services/auth.service";
 
 interface AccountMenuProps {
   /**
@@ -58,6 +58,7 @@ export function AccountMenu({ variant = "avatar" }: AccountMenuProps) {
 
   async function handleLogout() {
     setOpen(false);
+    if (!(await confirmLogout())) return;
     try {
       await logout();
     } finally {

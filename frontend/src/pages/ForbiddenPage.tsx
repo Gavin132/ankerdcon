@@ -25,7 +25,7 @@ export function ForbiddenPage({ onSignOut, previewProvider }: { onSignOut?: () =
 
   async function handleSignOut() {
     if (onSignOut) return onSignOut();
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     clearAuth();
   }
 

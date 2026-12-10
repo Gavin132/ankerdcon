@@ -19,6 +19,7 @@ All notable changes to Ankerd Con are documented here.
 - **The splash screen of the installed app is now the dark page colour** (`#0D1216`) instead of white. The status bar keeps the header's colour.
 
 ### Fixed
+- **Logging out asks first, and only logs out the device you are on** (it used to log you out everywhere).
 - **Vervoer opens on a day you are going**, not on a day of the trip you skip.
 - **The "Type vervoer" choice is gone from "Rit aanbieden"**: a ride is a car.
 - **Admin → CDN: the back gesture closes the open file** instead of leaving the page.

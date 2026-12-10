@@ -9,7 +9,7 @@ import {
 import { routes } from "../../../config/routes";
 import { useAuthStore } from "../../../store/auth.store";
 import { useUser } from "../../../hooks/useUsers";
-import { logout } from "../../../services/auth.service";
+import { confirmLogout, logout } from "../../../services/auth.service";
 import { UserAvatar } from "../../../components/common/UserAvatar";
 import { NAV_GROUPS } from "../constants";
 
@@ -40,6 +40,7 @@ export function AdminSidebar({ collapsed, onClose }: Props) {
   }
 
   async function handleLogout() {
+    if (!(await confirmLogout())) return;
     try {
       await logout();
     } finally {
