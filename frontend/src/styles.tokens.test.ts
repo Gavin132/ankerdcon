@@ -78,8 +78,8 @@ describe("colour tokens", () => {
       return out;
     };
     const ids = [...css.matchAll(/^\[data-accent="(\w+)"\]/gm)].map((m) => m[1]);
-    expect(ids).toEqual(["teal", "green", "gold", "orange", "pink", "purple"]);
-    for (const id of ids) {
+    expect(ids).toEqual(["teal", "green", "gold", "orange", "pink", "purple", "sky"]);
+    for (const id of ids.filter((i) => i !== "sky")) {
       const l = accentTokens("", id);
       expect(contrastRatio(white, l.cyan), `${id} fill vs white`).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(l["cyan-text"], white), `${id} text on white`).toBeGreaterThanOrEqual(4.5);
@@ -93,6 +93,15 @@ describe("colour tokens", () => {
       expect(contrastRatio(d["cyan-text"], d["cyan-soft"]), `${id} dark text on tint`).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(d.selected, dark.surface), `${id} dark fill vs a card`).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it("the classic sky blue carries an ink label instead of a white one", () => {
+    const sky = (prefix: string) => css.split("\n").find((l) => l.startsWith(`${prefix}[data-accent="sky"] {`))!;
+    expect(sky("")).toContain("--on-cyan: 15 21 25");
+    expect(contrastRatio([15, 21, 25], [14, 165, 233])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([3, 105, 161], [224, 242, 254])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio([125, 211, 252], [12, 42, 62])).toBeGreaterThanOrEqual(4.5);
+    expect(sky(".dark")).toContain("--selected-on: 15 21 25");
   });
 
   it("keeps the backdrops the name colour helper assumes in sync with the page", () => {

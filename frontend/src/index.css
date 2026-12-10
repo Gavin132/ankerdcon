@@ -118,6 +118,9 @@
 .dark[data-accent="pink"] { --cyan-soft: 69 22 47; --cyan-text: 249 168 212; --selected: 219 39 119; --selected-icon: 255 255 255; }
 [data-accent="purple"] { --cyan: 130 66 240; --cyan-soft: 237 231 254; --cyan-text: 109 63 216; --selected-icon: 196 181 253; }   /* #8242F0 */
 .dark[data-accent="purple"] { --cyan-soft: 36 26 69; --cyan-text: 196 181 253; --selected: 130 66 240; --selected-icon: 255 255 255; }
+/* The sky blue from before the redesign. Too light for a white label, so its fill carries ink. */
+[data-accent="sky"] { --cyan: 14 165 233; --cyan-soft: 224 242 254; --cyan-text: 3 105 161; --on-cyan: 15 21 25; --selected-icon: 125 211 252; }   /* #0EA5E9 */
+.dark[data-accent="sky"] { --cyan-soft: 12 42 62; --cyan-text: 125 211 252; --selected: 14 165 233; --selected-on: 15 21 25; --selected-icon: 15 21 25; }
 
 /* ─── Compact density ────────────────────────────────────────────────────────
    Instellingen › Weergave › Compact. Tightens the app's own gap/space-y/padding

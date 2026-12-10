@@ -17,6 +17,7 @@ export const ACCENTS = [
   { id: "orange", label: "Oranje", swatch: "#CA480E" },
   { id: "pink", label: "Roze", swatch: "#DB2777" },
   { id: "purple", label: "Paars", swatch: "#8242F0" },
+  { id: "sky", label: "Hemelsblauw (klassiek)", swatch: "#0EA5E9" },
 ] as const;
 
 export type AccentId = (typeof ACCENTS)[number]["id"];

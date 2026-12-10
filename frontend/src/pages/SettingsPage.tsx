@@ -261,7 +261,7 @@ export function SettingsPage() {
                   <p className="text-[14px] font-semibold text-ink">Accentkleur</p>
                   </div>
               </div>
-              <div className="mt-3 grid w-fit grid-cols-4 gap-2.5 pl-11 min-[430px]:grid-cols-7" role="radiogroup" aria-label="Accentkleur">
+              <div className="mt-3 grid w-fit grid-cols-4 gap-2.5 pl-11 min-[480px]:grid-cols-8" role="radiogroup" aria-label="Accentkleur">
                 {ACCENTS.map((a) => {
                   const selected = accent === a.id;
                   return (

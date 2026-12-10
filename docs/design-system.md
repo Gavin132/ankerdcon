@@ -124,6 +124,9 @@ text colour and tint are for brand-coloured text on the page and keep their own 
 | Oranje | `#CA480E` | 4.72:1 | 3.68:1 | `#FDBA74` |
 | Roze | `#DB2777` | 4.60:1 | 3.78:1 | `#F9A8D4` |
 | Paars | `#8242F0` | 5.27:1 | 3.30:1 | `#C4B5FD` |
+| Hemelsblauw | `#0EA5E9` | ink label, 6.6:1 | 6.3:1 | `#7DD3FC` |
+
+Hemelsblauw is the blue from before the redesign and the one exception to the white label: it sets `--on-cyan` to ink.
 
 Gold is a dark amber and not the bright `#FACC15` of before: a yellow cannot hold a white label.
 
