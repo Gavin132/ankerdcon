@@ -25,6 +25,22 @@ def _utcnow() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _share_rows(expense_id: str, paid_by: str, shares: list) -> list[dict]:
+    """The rows of a split. Every row gets the same fields: with a bulk insert, Supabase fills a field some
+    rows leave out with NULL rather than the column default, which the not-null status column rejects."""
+    now = _utcnow()
+    return [
+        {
+            "expense_id": expense_id,
+            "participant": s.participant,
+            "amount": s.amount,
+            "status": "confirmed" if s.participant == paid_by else "pending",
+            "confirmed_at": now if s.participant == paid_by else None,
+        }
+        for s in shares
+    ]
+
+
 def expense_in_open_settlement(expense_id: str) -> bool:
     """True while any share of this expense is part of a settlement that
     isn't confirmed yet. Shared with the admin endpoints, so an admin can't
@@ -135,23 +151,10 @@ def create_expense(
     if body.shares:
         # The amount is the whole bill, so the payer's own part of it is
         # already paid — it's recorded as settled instead of owed to themselves.
-        now = _utcnow()
         try:
             inserted_shares = (
                 supabase.table(Tables.EXPENSE_SHARES)
-                .insert([
-                    # Every row gets the same fields: with a bulk insert, Supabase
-                    # fills a field some rows leave out with NULL rather than the
-                    # column default, which the not-null status column rejects.
-                    {
-                        "expense_id": expense_id,
-                        "participant": s.participant,
-                        "amount": s.amount,
-                        "status": "confirmed" if s.participant == paid_by else "pending",
-                        "confirmed_at": now if s.participant == paid_by else None,
-                    }
-                    for s in body.shares
-                ])
+                .insert(_share_rows(expense_id, paid_by, body.shares))
                 .execute()
                 .data
             )
@@ -182,6 +185,75 @@ def create_expense(
         ),
         trip_names=trip_names,
     )
+
+
+def _split_of(paid_by: str, amount: float, currency: str, shares: list[tuple[str, float]]) -> tuple:
+    """The money side of a bill in a comparable form: who paid how much, split over whom."""
+    return (paid_by, round(float(amount) * 100), currency,
+            sorted((name, round(float(value) * 100)) for name, value in shares))
+
+
+@router.put(ExpenseRoutes.DETAIL, status_code=status.HTTP_204_NO_CONTENT)
+def update_expense(expense_id: str, body: CreateExpenseRequest, current_user: str = Depends(get_current_user)):
+    """Change a bill. The description, date and event can always change; the money (amount, currency, payer, split)
+    only while nobody else has paid or reported paying, so a payment never stops matching what it was for."""
+    try:
+        rows = supabase.table(Tables.EXPENSES).select("*").eq("id", expense_id).execute().data
+        old_shares = supabase.table(Tables.EXPENSE_SHARES).select("*").eq("expense_id", expense_id).execute().data
+    except Exception as e:
+        logger.error("Failed to fetch expense %s: %s", expense_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not rows:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Uitgave niet gevonden.")
+    old = rows[0]
+    require_owner_or_admin(current_user, old["paid_by"], "Alleen de betaler kan deze uitgave aanpassen.")
+    paid_by = old["paid_by"] if body.paid_by == old["paid_by"] else act_as(current_user, body.paid_by)
+
+    if expense_in_open_settlement(expense_id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Deze uitgave zit in een lopende afrekening. Rond die eerst af of trek hem in.",
+        )
+
+    money_changed = _split_of(old["paid_by"], old["amount"], old["currency"],
+                              [(s["participant"], s["amount"]) for s in old_shares]) != \
+        _split_of(paid_by, body.amount, body.currency, [(s.participant, s.amount) for s in body.shares])
+    if money_changed and any(
+        s["participant"] != old["paid_by"] and (s["status"] != "pending" or s.get("settlement_id"))
+        for s in old_shares
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Er is al (deels) betaald, dus het bedrag en de verdeling staan vast. "
+                   "Pas alleen de omschrijving, datum of het evenement aan.",
+        )
+
+    try:
+        supabase.table(Tables.EXPENSES).update({
+            "paid_by":         paid_by,
+            "amount":          body.amount,
+            "currency":        body.currency,
+            "description":     body.description,
+            "date":            body.date,
+            "linked_event_id": body.linked_event_id or None,
+        }).eq("id", expense_id).execute()
+        if money_changed:
+            # Row by row per person, so someone who stays in the split keeps their row.
+            kept = {s["participant"]: s["id"] for s in old_shares}
+            added = []
+            for row in _share_rows(expense_id, paid_by, body.shares):
+                share_id = kept.pop(row["participant"], None)
+                if share_id:
+                    supabase.table(Tables.EXPENSE_SHARES).update(row).eq("id", share_id).execute()
+                else:
+                    added.append(row)
+            if added:
+                supabase.table(Tables.EXPENSE_SHARES).insert(added).execute()
+            if kept:
+                supabase.table(Tables.EXPENSE_SHARES).delete().in_("id", list(kept.values())).execute()
+    except Exception as e:
+        logger.error("Failed to update expense %s: %s", expense_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
 
 @router.delete(ExpenseRoutes.DETAIL, status_code=status.HTTP_204_NO_CONTENT)

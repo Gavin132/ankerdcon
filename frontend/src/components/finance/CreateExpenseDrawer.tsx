@@ -10,13 +10,13 @@ import { NamePicker } from "../common/NamePicker";
 import { EventPicker } from "../common/EventPicker";
 import { useCalendar } from "../../hooks/useCalendar";
 import { UserAvatar } from "../common/UserAvatar";
-import { useCreateExpense } from "../../hooks/useExpenses";
+import { useCreateExpense, useUpdateExpense } from "../../hooks/useExpenses";
 import { useUsers, useActingPermissions } from "../../hooks/useUsers";
 import { todayKey } from "../../utils/date";
 import { formatAmount } from "../../utils/format";
 import { closestEventId } from "../../utils/closestEvent";
 import { toast } from "../../store/toast.store";
-import type { CreateExpenseShareInput, User } from "../../types";
+import type { CreateExpenseShareInput, Expense, User } from "../../types";
 
 // ── Form schema ───────────────────────────────────────────────────────────────
 const schema = z.object({
@@ -52,9 +52,11 @@ interface Props {
   me: string | undefined;
   /** Preselected event day — e.g. the first day of the trip Financiën is filtered to. */
   defaultEventId?: string;
+  /** The expense to change; without it the form adds a new one. */
+  expense?: Expense;
 }
 
-export function CreateExpenseDrawer({ open, onClose, me, defaultEventId }: Props) {
+export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense }: Props) {
   const { data: users = [] } = useUsers();
   const { actable } = useActingPermissions();
   const { data: events = [] } = useCalendar();
@@ -63,6 +65,9 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId }: Props
   const closestEvent = useMemo(() => closestEventId(events), [events]);
 
   const createMutation = useCreateExpense();
+  const updateMutation = useUpdateExpense();
+  // Once someone else has paid (or said so), the backend only takes a change of the text, date and event.
+  const moneyFixed = !!expense?.shares.some((s) => s.participant !== expense.paid_by && s.status !== "pending");
 
   // ── Split state ───────────────────────────────────────────────
   const [splitMode, setSplitMode]             = useState<SplitMode>("gelijk");
@@ -95,6 +100,23 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId }: Props
   useEffect(() => {
     if (open) setValue("linked_event_id", defaultEventId ?? closestEvent ?? "");
   }, [open, defaultEventId, closestEvent, setValue]);
+
+  // Editing starts from the expense as it is; the split as typed amounts, which is what it is stored as.
+  useEffect(() => {
+    if (!open || !expense) return;
+    reset({
+      description: expense.description,
+      amount: expense.amount,
+      currency: expense.currency,
+      date: expense.date.slice(0, 10),
+      paid_by: expense.paid_by,
+      linked_event_id: expense.linked_event_id ?? "",
+    });
+    setSplitMode("handmatig");
+    setManualRows(expense.shares.map((s) => ({ participant: s.participant, amount: s.amount })));
+    // Only when it opens: a refetch of the list must not throw away what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, expense?.id, reset]);
 
   const totalAmount = Number(watch("amount")) || 0;
   const currency    = watch("currency") || "EUR";
@@ -159,15 +181,17 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId }: Props
 
   async function onSubmit(values: FormValues) {
     try {
-      await createMutation.mutateAsync({
+      const payload = {
         ...values,
         linked_event_id: values.linked_event_id || undefined,
         shares: buildShares(),
-      });
-      toast("success", `"${values.description}" toegevoegd!`);
+      };
+      if (expense) await updateMutation.mutateAsync({ id: expense.id, payload });
+      else await createMutation.mutateAsync(payload);
+      toast("success", expense ? `"${values.description}" aangepast.` : `"${values.description}" toegevoegd!`);
       handleClose();
-    } catch {
-      toast("error", "Kon de uitgave niet opslaan. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", e instanceof Error && e.message ? e.message : "Kon de uitgave niet opslaan. Probeer opnieuw.");
     }
   }
 
@@ -189,7 +213,14 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId }: Props
   );
 
   return (
-    <TripSheet open={open} onClose={handleClose} title="Uitgave toevoegen" subtitle="Registreer een groepsuitgave" footer={footer}>
+    <TripSheet
+      open={open}
+      onClose={handleClose}
+      stacked={!!expense}
+      title={expense ? "Uitgave aanpassen" : "Uitgave toevoegen"}
+      subtitle={moneyFixed ? "Er is al betaald: alleen omschrijving, datum en evenement" : expense ? undefined : "Registreer een groepsuitgave"}
+      footer={footer}
+    >
       <form id="create-expense-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5">
 
         {/* ── What it was, how much, when, who paid, for which event: plain fields, no card each ── */}

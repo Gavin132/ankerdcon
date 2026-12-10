@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { CheckCircle2, Clock, Circle, Trash2, Check } from "lucide-react";
+import { CheckCircle2, Clock, Circle, Pencil, Trash2, Check } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { Button } from "../common/Button";
 import { UserAvatar } from "../common/UserAvatar";
 import { useClaimShare, useConfirmShare, useDeleteExpense } from "../../hooks/useExpenses";
+import { CreateExpenseDrawer } from "./CreateExpenseDrawer";
+import { useCurrentUser } from "../../hooks/useUsers";
 import { formatAmount, formatDate } from "../../utils/format";
 import { toast } from "../../store/toast.store";
 import { findUser, isOwnName } from "../../utils/people";
@@ -38,6 +40,8 @@ function StatusIcon({ status }: { status: ExpenseShare["status"] }) {
 
 export function ExpenseDetailDrawer({ expense, onClose, users, myNames }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const { data: me } = useCurrentUser();
 
   const claimMutation   = useClaimShare();
   const confirmMutation = useConfirmShare();
@@ -45,6 +49,8 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames }: Props)
 
   const isPayer = isOwnName(myNames, expense?.paid_by);
   const payer   = expense ? findUser(users, expense.paid_by) : undefined;
+  // The payer, or an admin helping out.
+  const canManage = isPayer || !!me?.is_admin;
 
   async function handleClaim(shareId: string) {
     try {
@@ -193,9 +199,17 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames }: Props)
           </div>
         )}
 
-        {/* ── Delete (payer only) ──────────────────────────── */}
-        {isPayer && (
+        {/* ── Edit and delete (payer or admin) ─────────────── */}
+        {canManage && (
           <div className="border-t-1.5 border-line pt-3">
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="flex min-h-11 items-center gap-2 text-sm font-semibold text-ink-3 transition-colors hover:text-ink"
+            >
+              <Pencil size={14} />
+              Uitgave aanpassen
+            </button>
             {!confirmDelete ? (
               <button
                 type="button"
@@ -229,6 +243,7 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames }: Props)
           </div>
         )}
       </div>
+      <CreateExpenseDrawer open={editing} onClose={() => setEditing(false)} me={me?.name} expense={expense} />
     </TripSheet>
   );
 }

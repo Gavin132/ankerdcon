@@ -11,6 +11,10 @@ export async function createExpense(payload: CreateExpenseRequest): Promise<void
   await apiClient.post(apiRoutes.expenses.base, payload);
 }
 
+export async function updateExpense(id: string, payload: CreateExpenseRequest): Promise<void> {
+  await apiClient.put(apiRoutes.expenses.byId(id), payload);
+}
+
 export async function deleteExpense(id: string): Promise<void> {
   await apiClient.delete(apiRoutes.expenses.byId(id));
 }

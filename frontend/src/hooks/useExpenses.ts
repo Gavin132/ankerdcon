@@ -3,6 +3,7 @@ import {
   getExpenses,
   createExpense,
   deleteExpense,
+  updateExpense,
   claimShare,
   confirmShare,
 } from "../services/expenses.service";
@@ -21,6 +22,14 @@ export function useCreateExpense() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateExpenseRequest) => createExpense(payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+  });
+}
+
+export function useUpdateExpense() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: CreateExpenseRequest }) => updateExpense(id, payload),
     onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }
