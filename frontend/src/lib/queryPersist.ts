@@ -9,8 +9,9 @@ import { isMockMode } from "./mockMode";
  */
 export const QUERY_CACHE_KEY = "ankerd_query_cache";
 
-/** Older than this and we'd rather show a loading state than a stale one. */
-export const QUERY_CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
+/** Older than this and we'd rather show a loading state than a stale one. A week: people open the app a few
+ * days apart, and what is shown is refreshed right behind it. */
+export const QUERY_CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
 export const queryPersister = createSyncStoragePersister({
   storage: typeof window === "undefined" ? undefined : window.localStorage,
