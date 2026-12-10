@@ -209,11 +209,12 @@ export function UpcomingEventCard({
                   >
                     <span className="block text-[12px] capitalize leading-none text-ink-3" aria-label={formatDate(dayEv.date)}>
                       {dayShort(date)}
+                      {/* By the day, not by the head count: there it read as "20 people are coming to eat". */}
+                      {hasMeal(dayEv.id) && <Utensils size={12} className="ml-1 inline align-[-2px]" aria-label="Activiteit gepland" />}
                     </span>
                     <span className="block font-display text-[26px] font-extrabold leading-none text-ink">{date.getDate()}</span>
                     <span className="mt-1 flex items-center justify-center gap-1 text-[12px] leading-none text-ink-2">
                       {isTravelDay ? <BedDouble size={12} className="shrink-0" /> : null}
-                      {hasMeal(dayEv.id) && <Utensils size={12} className="shrink-0" />}
                       <span className="truncate">{isTravelDay ? "Reisdag" : `${groupPeople(dayEv.participants ?? [], users).length} mee`}</span>
                     </span>
                   </button>
