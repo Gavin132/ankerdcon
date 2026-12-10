@@ -4,6 +4,20 @@ Written 2026-12-10 from the 37 open GitHub issues. The causes below come from re
 none has been reproduced yet. Sizes: **S** an hour or two, **M** about a day, **L** several days.
 Delete this file when the plan is done.
 
+## Status (2026-12-10)
+
+**Built on `development`, not yet tried on a phone:** #76, #77, #82, #83, #88, #89, #91, #94, #95, #97, #98,
+#99, #102, #103, #104, #105, #106, #107, #108, #112.
+
+**Partly:** #79 (confirmation, and logout is now this device only), #84 (vibration with messages), #85 (cache kept
+a week), #96 (the app now says why it is refused).
+
+**Waiting for an answer or information:** #74, #75, #86, #87, #90, #92, #93, #96, #100, #101, #109, #110.
+
+**Nothing to build:** #78 (Android's own version number), #111 (already so on the server).
+
+The tables below are the plan as first written.
+
 ## Start here: [#98](https://github.com/Gavin132/ankerdcon/issues/98), then 96, then 112
 
 All three are small, members run into them, and the code points at a clear cause.
