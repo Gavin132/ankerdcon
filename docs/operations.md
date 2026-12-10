@@ -53,8 +53,9 @@ Levels to know:
 - `WARNING … Impersonation: admin X signed in as Y`: every "log in as".
 - `WARNING … Auth: local token check failed`: real logins are falling back to asking Supabase
   (a missing `cryptography` package or a changed issuer). Everything still works but is slower.
-- `WARNING … Slow request: GET /api/x took 7.3s (status 200, 4 other requests in progress)`: a
-  request took 1.5 seconds or more. This is the first thing to look at when the site "feels slow":
+- `WARNING … Slow request: GET /api/x took 7.3s (status 200, 3 database calls in 6.8s, 4 other requests in progress)`: a
+  request took 1.5 seconds or more. When the database time is close to the total, the wait is on the way to
+  Supabase; when it is much smaller, the backend itself is busy (or waiting for MinIO or another service). This is the first thing to look at when the site "feels slow":
   *which* requests, how long, and how many others were running. Every API response also carries a
   `Server-Timing: app;dur=…` header (browser dev tools → Network → Timing), which is the time spent
   inside the backend; if the browser sees much longer than that, the delay is in front of the

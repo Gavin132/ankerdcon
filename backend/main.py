@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import get_settings
 from app.constants import API_PREFIX, Tables
+from app.core.db_timing import start_request
 from app.core.dedupe import prevent_double_saves
 from app.core.database import supabase
 from app.core.logging import configure_logging, get_logger
@@ -95,6 +96,7 @@ async def time_requests(request: Request, call_next):
     everything else, middleware included."""
     global _in_flight
     started = time.perf_counter()
+    db = start_request()
     _in_flight += 1
     try:
         response = await call_next(request)
@@ -105,8 +107,8 @@ async def time_requests(request: Request, call_next):
         response.headers["Server-Timing"] = f"app;dur={elapsed * 1000:.0f}"
     if elapsed >= _SLOW_REQUEST_SECONDS:
         logger.warning(
-            "Slow request: %s %s took %.1fs (status %s, %d other requests in progress)",
-            request.method, request.url.path, elapsed, response.status_code, _in_flight,
+            "Slow request: %s %s took %.1fs (status %s, %d database calls in %.1fs, %d other requests in progress)",
+            request.method, request.url.path, elapsed, response.status_code, db.calls, db.seconds, _in_flight,
         )
     return response
 
