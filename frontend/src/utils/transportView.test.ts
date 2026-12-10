@@ -46,6 +46,13 @@ describe("defaultTransportView", () => {
     expect(defaultTransportView(trip(false), m, at(21, 15))).toEqual({ direction: "Restaurant", dayId: "sat" });
   });
 
+  it("opens on the day the member goes", () => {
+    expect(defaultTransportView(trip(true), [], at(10, 15), ["sun"]).dayId).toBe("sun");
+    expect(defaultTransportView(trip(true), [], at(21, 10), ["sun"]).dayId).toBe("sun");
+    // Their day is behind them: still theirs, not one they skipped.
+    expect(defaultTransportView(trip(true), [], at(22, 10), ["sat"]).dayId).toBe("sat");
+  });
+
   it("ignores a meal that has already started, needs no transport, or belongs to a hotel trip", () => {
     expect(defaultTransportView(trip(false), [meal("2026-11-21T12:00")], at(21, 15)).direction).toBe("Outbound");
     expect(defaultTransportView(trip(false), [meal("2026-11-21T19:00", false)], at(21, 15)).direction).toBe("Outbound");

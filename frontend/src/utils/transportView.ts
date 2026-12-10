@@ -23,14 +23,21 @@ export function dayForDateKey(days: TripDay[], key: string): string {
  * "Rit aanbieden" / "Meerijden" tiles use (see `planQuickRide`), and like those
  * tiles the restaurant leg instead of the way back when the trip has no hotel
  * and a meal still to come needs transport. Only a default; the sheet lets
- * the member pick another direction or day.
+ * the member pick another direction or day. `myDayIds` are the days they go: someone who only comes on
+ * Sunday opens on Sunday.
  */
-export function defaultTransportView(trip: Trip, meals: Meal[], now: Date = getNow()): TransportView {
+export function defaultTransportView(trip: Trip, meals: Meal[], now: Date = getNow(), myDayIds: string[] = []): TransportView {
   const lastDay = trip.days[trip.days.length - 1];
   if (toDateKey(now) > toDateKey(lastDay.date)) return { direction: "Outbound", dayId: lastDay.ev.id };
 
   const plan = planQuickRide(trip.days.map((d) => d.date), now);
-  const dayId = dayForDateKey(trip.days, plan.departure.slice(0, 10));
+  let dayId = dayForDateKey(trip.days, plan.departure.slice(0, 10));
+  const mine = trip.days.filter((d) => myDayIds.includes(d.ev.id));
+  if (mine.length > 0) {
+    // The first of their days from there on, else their last one.
+    const from = toDateKey(trip.days.find((d) => d.ev.id === dayId)!.date);
+    dayId = (mine.find((d) => toDateKey(d.date) >= from) ?? mine[mine.length - 1]).ev.id;
+  }
 
   if (plan.direction === "Outbound" && !trip.isHotel) {
     const mealStillToCome = tripMeals(meals, trip, dayId).some((m) => {

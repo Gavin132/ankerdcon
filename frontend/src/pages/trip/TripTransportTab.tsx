@@ -129,7 +129,8 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   // Each time the sheet opens, it picks the direction and day that are next up.
   useEffect(() => {
     if (!open) return;
-    const start = defaultTransportView(trip, meals);
+    const myDayIds = trip.days.filter((d) => (d.ev.participants ?? []).some(isMyName)).map((d) => d.ev.id);
+    const start = defaultTransportView(trip, meals, undefined, myDayIds);
     setActiveDayId(start.dayId);
     setExpandedRideId(null);
     setHistoryOpen([]);
