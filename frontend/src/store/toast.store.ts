@@ -43,5 +43,9 @@ export function toastReadOnly(message: string): void {
 /** Convenience function — call outside React components. */
 export function toast(type: ToastType, message: string): void {
   if (type === "error" && Date.now() < quietErrorsUntil) return;
+  // Whatever the screen thinks went wrong: without a connection that is the reason, and the thing to know.
+  if (type === "error" && typeof navigator !== "undefined" && navigator.onLine === false) {
+    message = "Geen internetverbinding. Dit kan weer als je online bent.";
+  }
   useToastStore.getState().addToast(type, message);
 }

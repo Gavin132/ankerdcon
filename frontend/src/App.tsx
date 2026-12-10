@@ -20,6 +20,7 @@ import { usePendingStoryUploadsFlusher } from "./hooks/usePendingStoryUploads";
 
 // Add these two imports!
 import { supabase } from "./services/supabase";
+import { useOfflineCache } from "./hooks/useOfflineCache";
 import { useAuthStore, PENDING_LOGIN_REDIRECT_KEY, PENDING_DISCORD_LINK_KEY } from "./store/auth.store";
 import { isMockMode } from "./lib/mockMode";
 import { ApiError } from "./lib/api/client";
@@ -48,6 +49,11 @@ const queryClient = new QueryClient({
       // dropped from localStorage too, and then there's nothing to show on the
       // next cold start.
       gcTime: QUERY_CACHE_MAX_AGE,
+    },
+    // A change made without reception fails at once and says so. The default holds it back and sends it whenever
+    // the connection returns: the button keeps spinning and a sign-up happens behind the member's back.
+    mutations: {
+      networkMode: "always",
     },
   },
 });
@@ -186,6 +192,12 @@ function StaleResumeGuard() {
   return null;
 }
 
+/** Keeps the data and pages on the device up to date, for when there is no reception. */
+function OfflineCacheSync() {
+  useOfflineCache();
+  return null;
+}
+
 function SplashController() {
   const { visible, dismiss } = useSplash();
   return (
@@ -296,6 +308,7 @@ export function App() {
         <AuthSync /> {/* <- Dropped it right here! */}
         <StaleResumeGuard />
         <PendingUploadsSync />
+        <OfflineCacheSync />
         <AppBackdrop />
         <UpdateBanner />
         <ImpersonationBanner />

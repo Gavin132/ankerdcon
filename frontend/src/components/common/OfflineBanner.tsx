@@ -33,7 +33,7 @@ export function OfflineBanner() {
       <div style={{ height: "env(safe-area-inset-top, 0px)" }} />
       <div className="flex items-center justify-center gap-2 px-4 py-2">
         <WifiOff size={14} className="shrink-0" />
-        <span className="text-xs font-bold">Geen internetverbinding — dit werkt weer zodra je terug online bent</span>
+        <span className="text-xs font-bold">Geen internet: je ziet de laatst opgehaalde gegevens. Aanpassen kan weer als je online bent.</span>
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ### Added
+- **Much more works without internet**: rides, activities, rooms, expenses and the crew are fetched ahead, also pages you have not opened. Changing something needs a connection, and the app says so.
 - **Share a Tikkie straight to Ankerd Con** (Android, installed app): the app asks what the link belongs to.
 - **Expenses where everyone fills in their own amount** (verdeling "Zelf"): the payer enters the total.
 - **A payment link on an expense**, shown to everyone who still has to pay.
