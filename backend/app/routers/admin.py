@@ -572,6 +572,15 @@ def admin_update_ride(
     updates = _build_updates(body, nullable_fields={"linked_event_id"})
     if not updates:
         return
+    # A time an admin picks for a car without one makes it known (23:59 is the stand-in it had).
+    if "departure_time" in updates and not str(updates["departure_time"]).endswith("23:59"):
+        try:
+            current = supabase.table(Tables.RIDES).select("*").eq("id", ride_id).execute().data
+        except Exception as e:
+            logger.error("Failed to read ride %s: %s", ride_id, e)
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+        if current and current[0].get("time_known") is False:
+            updates["time_known"] = True
     try:
         resp = supabase.table(Tables.RIDES).update(updates).eq("id", ride_id).execute()
     except Exception as e:

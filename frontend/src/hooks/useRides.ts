@@ -1,8 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getRides, createRide, deleteRide, claimSeat, leaveSeat, addRestaurantDriver, leaveRestaurantDriver, assignToDriver, unassignFromDriver } from "../services/rides.service";
+import { getRides, createRide, updateRide, deleteRide, claimSeat, leaveSeat, addRestaurantDriver, leaveRestaurantDriver, assignToDriver, unassignFromDriver } from "../services/rides.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
 import { namesOf } from "../utils/names";
-import type { Ride, CreateRideRequest, ClaimSeatRequest, Direction, RestaurantDriverRequest, LeaveRestaurantDriverRequest, RestaurantAssignRequest, RestaurantUnassignRequest } from "../types";
+import type { Ride, CreateRideRequest, ClaimSeatRequest, Direction, RestaurantDriverRequest, LeaveRestaurantDriverRequest, RestaurantAssignRequest, RestaurantUnassignRequest, UpdateRideRequest } from "../types";
 
 export function useRides(direction?: Direction) {
   return useQuery({
@@ -16,6 +16,14 @@ export function useCreateRide() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateRideRequest) => createRide(payload),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+  });
+}
+
+export function useUpdateRide() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateRideRequest }) => updateRide(id, payload),
     onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
   });
 }

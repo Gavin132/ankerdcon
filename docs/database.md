@@ -155,6 +155,7 @@ order, not the number in the title.
 | `migration_v2.33_venue_geocoding` | `events.location_lat/lng`, `events.hotel_location_lat/lng`, `meals.location_lat/lng`, `meals.maps_url` — venue pins for the crew map. **Run before the deploy** — the backend writes these columns on every event/meal save. |
 | `migration_v2.34_venue_maps_url` | `events.location_maps_url`, `events.hotel_location_maps_url` — admin-set exact Maps links, for a venue (e.g. a hotel chain) whose address doesn't geocode reliably. **Run before the deploy**, same reason as v2.33. |
 | `migration_v2.35_parking_spots` | `parking_spots` table — one pin per (trip, driver) for the crew map. **Run before the deploy**: setting a spot writes to this table, and it doesn't exist until this runs. |
+| `migration_v2.47_ride_time_unknown` | `rides.time_known`. Run before the deploy: without it registering a car without a time fails. |
 | `migration_v2.46_ticket_poll_message` | `ticket_polls.discord_channel_id` and `discord_message_id`. Run before the deploy: without them votes cast in the app do not update the Discord message. |
 | `migration_v2.45_open_expenses` | `expenses.open_split` and `expenses.payment_url`. Run before the deploy: without them those two options fail, ordinary expenses keep working. |
 | `migration_v2.44_quiet_hours` | `profiles.quiet_hours_start` and `quiet_hours_end`. Safe to run any time: without them quiet hours cannot be saved (the app says so) and notifications go out as before. |
@@ -204,6 +205,7 @@ Run in the SQL editor:
 | v2.43 | `select 1 from information_schema.columns where table_name = 'story_photos' and column_name = 'taken_on'` returns a row |
 | v2.44 | `select 1 from information_schema.columns where table_name = 'profiles' and column_name = 'quiet_hours_start'` returns a row |
 | v2.45 | `select 1 from information_schema.columns where table_name = 'expenses' and column_name = 'open_split'` returns a row |
+| v2.47 | `select 1 from information_schema.columns where table_name = 'rides' and column_name = 'time_known'` returns a row |
 | v2.46 | `select 1 from information_schema.columns where table_name = 'ticket_polls' and column_name = 'discord_message_id'` returns a row |
 
 `db/check_schema.py` compares `db/schema.sql` with the live database, but

@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS rides (
   vehicle_type       TEXT     NOT NULL,
   driver             TEXT     NOT NULL,
   departure_time     TEXT     NOT NULL,
+  time_known         BOOLEAN  NOT NULL DEFAULT TRUE,
   start_location     TEXT     NOT NULL,
   total_seats        INTEGER  NOT NULL DEFAULT 0,
   passengers         TEXT[]   NOT NULL DEFAULT '{}',

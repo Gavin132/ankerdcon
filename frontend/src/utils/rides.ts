@@ -45,6 +45,9 @@ export function getRideStatus(departureTime: string): {
   return { status: "past", minutesUntil };
 }
 
+/** A car registered before its time is known: `departure_time` then only says which day. */
+export const isTimeOpen = (ride: Pick<Ride, "time_known">): boolean => ride.time_known === false;
+
 export function formatCountdown(minutes: number): string {
   const m = Math.ceil(minutes);
   if (m >= 60) return `${Math.floor(m / 60)}u ${m % 60}m`;

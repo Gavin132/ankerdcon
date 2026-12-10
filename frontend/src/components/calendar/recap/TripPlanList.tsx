@@ -1,3 +1,4 @@
+import { isTimeOpen } from "../../../utils/rides";
 import { Link } from "react-router-dom";
 import { Car, TrainFront, Utensils } from "lucide-react";
 import { tripMeals, tripRides, type Trip } from "../../../utils/trips";
@@ -30,7 +31,7 @@ function planItems(trip: Trip, rides: Ride[], meals: Meal[], users: User[], past
     return {
       id: `ride-${r.id}`,
       dayKey,
-      time,
+      time: isTimeOpen(r) ? "" : time,
       kind: "ride",
       title: `${label}${from}`,
       sub: `${r.driver}${past ? " reed" : ""} · ${people} ${people === 1 ? "passagier" : "passagiers"}${!past && r.seats_left > 0 ? ` · ${r.seats_left} vrij` : ""}`,

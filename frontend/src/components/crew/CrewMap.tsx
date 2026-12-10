@@ -1,3 +1,4 @@
+import { isTimeOpen } from "../../utils/rides";
 import { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -375,7 +376,7 @@ export default function CrewMap({ users, onOpenProfile, trip, meals, rides, allU
                 </p>
                 {p.outboundRide ? (
                   <>
-                    <p className="text-hero/70">Vertrekt om {formatTime(p.outboundRide.departure_time)}</p>
+                    <p className="text-hero/70">{isTimeOpen(p.outboundRide) ? "Vertrektijd volgt" : `Vertrekt om ${formatTime(p.outboundRide.departure_time)}`}</p>
                     <Link
                       to={routes.ride.view(p.outboundRide.id)}
                       className="mt-1 inline-flex items-center gap-0.5 text-[12px] font-semibold text-brand-text hover:underline"

@@ -150,6 +150,8 @@ export interface Ride {
   vehicle_type: VehicleType;
   driver: string;
   departure_time: string;
+  /** False for a car registered before its time is known; departure_time then only says which day. */
+  time_known?: boolean;
   start_location: string;
   total_seats: number;
   passengers: string[];
@@ -165,7 +167,13 @@ export interface Ride {
   restaurant_drivers?: RestaurantDriver[];
 }
 
+export interface UpdateRideRequest {
+  departure_time: string;
+  start_location: string;
+}
+
 export interface CreateRideRequest {
+  time_known?: boolean;
   direction: Direction;
   vehicle_type: VehicleType;
   driver: string;

@@ -19,6 +19,8 @@ class Ride(BaseModel):
     vehicle_type: str
     driver: str
     departure_time: str
+    # False for a car registered before its time is known; departure_time then only says which day.
+    time_known: bool = True
     start_location: str
     total_seats: int = 0
     passengers: list[str] = Field(default_factory=list)
@@ -59,7 +61,8 @@ class CreateRideRequest(BaseModel):
     vehicle_type: Literal["Car", "Public Transport"]
     driver: str = Field(min_length=1, max_length=100)
     departure_time: str = Field(min_length=1, max_length=20)
-    start_location: str = Field(min_length=1, max_length=200)
+    time_known: bool = True
+    start_location: str = Field(max_length=200)
     total_seats: int = Field(ge=0, le=100)
     parking_info: str | None = Field(default=None, max_length=500)
     end_location: str | None = Field(default=None, max_length=200)
@@ -67,6 +70,19 @@ class CreateRideRequest(BaseModel):
     action_required: bool = False
     linked_event_id: str | None = None
     linked_meal_id: str | None = None
+
+    @model_validator(mode="after")
+    def start_known_with_time(self) -> "CreateRideRequest":
+        # Only a car whose time is still open may also leave open where it starts.
+        if self.time_known and not self.start_location.strip():
+            raise ValueError("Vul een vertrekpunt in.")
+        return self
+
+
+class UpdateRideRequest(BaseModel):
+    """What a driver fills in later, or changes."""
+    departure_time: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+    start_location: str = Field(min_length=1, max_length=200)
 
 
 class ClaimSeatRequest(OneOrMoreNames):

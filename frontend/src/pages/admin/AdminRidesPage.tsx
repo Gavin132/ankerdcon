@@ -1,3 +1,4 @@
+import { isTimeOpen } from "../../utils/rides";
 import { useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
@@ -453,13 +454,13 @@ export function AdminRidesPage() {
                             <span className={`${TAG} mt-0.5`}>{DIRECTION_LABEL[ride.direction] ?? ride.direction}</span>
                             {/* On a phone the other columns are hidden; the row is these two lines. */}
                             <p className="mt-0.5 truncate text-xs text-ink-3 sm:hidden">
-                              {formatDateTime(ride.departure_time)} · {ride.start_location}
+                              {isTimeOpen(ride) ? "Tijd volgt" : formatDateTime(ride.departure_time)} · {ride.start_location}
                             </p>
                           </div>
                         </div>
                       </td>
                       <td className={`hidden sm:table-cell ${TD}`}>
-                        <p className="whitespace-nowrap font-mono text-sm text-ink-2">{formatDateTime(ride.departure_time)}</p>
+                        <p className="whitespace-nowrap font-mono text-sm text-ink-2">{isTimeOpen(ride) ? "Tijd volgt" : formatDateTime(ride.departure_time)}</p>
                         <p className="truncate text-xs text-ink-3">{ride.start_location}</p>
                       </td>
                       <td className={`hidden sm:table-cell ${TD}`}>

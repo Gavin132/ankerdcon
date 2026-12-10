@@ -8,7 +8,7 @@ import { useIsViewer } from "../../hooks/useIsViewer";
 import { useIsOnList } from "../../hooks/useIsOnList";
 import { findUser } from "../../utils/people";
 import { formatDateTime } from "../../utils/format";
-import { getRideStatus, formatCountdown, rideLocationLabel, rideVehicleIcon } from "../../utils/rides";
+import { isTimeOpen, getRideStatus, formatCountdown, rideLocationLabel, rideVehicleIcon } from "../../utils/rides";
 import { routes } from "../../config/routes";
 import type { CalendarEvent, Meal, Ride, User } from "../../types";
 
@@ -95,7 +95,7 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, o
           )}
           <HeroChip className="normal-case tracking-normal">
             <Clock size={12} />
-            {formatDateTime(ride.departure_time)}
+            {isTimeOpen(ride) ? "Tijd volgt" : formatDateTime(ride.departure_time)}
           </HeroChip>
           {!isPT && !isRestaurant && !isRecent && !isPast && !ride.is_full && (
             <HeroChip>

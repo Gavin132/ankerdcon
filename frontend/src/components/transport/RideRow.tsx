@@ -8,13 +8,14 @@ import { useClaimSeat, useDeleteRide, useLeaveSeat } from "../../hooks/useRides"
 import { useCalendar } from "../../hooks/useCalendar";
 import { useCurrentUser, useMyNames, useUsers } from "../../hooks/useUsers";
 import { formatTime } from "../../utils/format";
-import { formatCountdown, getRideStatus, rideLocationLabel } from "../../utils/rides";
+import { formatCountdown, getRideStatus, isTimeOpen, rideLocationLabel } from "../../utils/rides";
 import { toast } from "../../store/toast.store";
 import { routes } from "../../config/routes";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import type { CarGuidance } from "../../utils/carBalance";
 import type { Ride } from "../../types";
 import { MINE_CLASS } from "./mine";
+import { FillInRide } from "./FillInRide";
 
 /** The member's own ride. A deeper blue than the brand fill, so white text stays readable on it. */
 
@@ -101,7 +102,11 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
     return users.find((u) => u.name === stored || u.discord_username === stored || u.aliases?.includes(stored))?.name ?? stored;
   }
 
-  const { status, minutesUntil } = getRideStatus(ride.departure_time);
+  const timeOpen = isTimeOpen(ride);
+  const timed = getRideStatus(ride.departure_time);
+  const { minutesUntil } = timed;
+  // Without a time there is nothing to count down to; the car only goes to history after its day.
+  const status = timeOpen && timed.status !== "past" ? "upcoming" : timed.status;
   const isPT = ride.is_public_transport;
   const isInbound = ride.direction === "Inbound";
   const isRecent = status === "recent";
@@ -112,7 +117,8 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
 
   const fromLabel = rideLocationLabel(ride.start_location, linkedEvent, "Onbekende locatie");
   const toLabel = rideLocationLabel(ride.end_location, linkedEvent, "Bestemming");
-  const sub = isInbound ? fromLabel : ride.end_location ? `Naar ${toLabel}` : `Vanaf ${fromLabel}`;
+  const route = isInbound ? fromLabel : ride.end_location ? `Naar ${toLabel}` : `Vanaf ${fromLabel}`;
+  const sub = !timeOpen ? route : ride.start_location || ride.end_location ? `Tijd volgt · ${route}` : "Tijd en vertrekpunt volgen";
 
   const resolvedPassengers = new Set(ride.passengers.map(resolveName));
   const availableToJoin = userNames.filter((n) => !resolvedPassengers.has(n));
@@ -188,7 +194,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
             mine ? "" : dim ? "text-ink-3" : "text-ink-2"
           }`}
         >
-          {formatTime(ride.departure_time)}
+          {timeOpen ? "--:--" : formatTime(ride.departure_time)}
         </span>
         <span className="min-w-0 flex-1 leading-[1.3]">
           <span className={`block truncate text-[14px] font-semibold ${mine ? "" : "text-ink-2"}`}>{resolveName(ride.driver)}</span>
@@ -232,6 +238,8 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                 : "Nog geen meerijders"}
             </span>
           </div>
+
+          {timeOpen && isMyRide && !viewer && !isPast && <FillInRide ride={ride} />}
 
           {ride.parking_info && (
             <div className="flex items-start gap-2">

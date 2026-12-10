@@ -3,6 +3,7 @@ import { apiRoutes } from "../config/api-routes";
 import type {
   Ride,
   CreateRideRequest,
+  UpdateRideRequest,
   Direction,
   RestaurantDriverRequest,
   LeaveRestaurantDriverRequest,
@@ -19,6 +20,11 @@ export async function getRides(direction?: Direction): Promise<Ride[]> {
 
 export async function createRide(payload: CreateRideRequest): Promise<Ride> {
   const { data } = await apiClient.post<Ride>(apiRoutes.rides.base, payload);
+  return data;
+}
+
+export async function updateRide(id: string, payload: UpdateRideRequest): Promise<Ride> {
+  const { data } = await apiClient.patch<Ride>(apiRoutes.rides.byId(id), payload);
   return data;
 }
 

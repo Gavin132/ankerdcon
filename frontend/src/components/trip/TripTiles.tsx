@@ -1,3 +1,4 @@
+import { isTimeOpen } from "../../utils/rides";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BedDouble, Camera, Car, ChevronRight, CloudSun, FileText, Image as ImageIcon, Info, Plus, Sparkles, Ticket as TicketIcon, Trash2, Upload, Utensils, Wallet } from "lucide-react";
@@ -146,7 +147,7 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
             <li key={label} className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-2 px-1.5 py-1.5 text-[12.5px]">
               <span className="font-mono text-xs text-ink-3">{label}</span>
               <span className={`min-w-0 truncate font-semibold ${ride ? "text-ink" : "text-warn"}`}>{ride ? how(ride) : "Nog geen rit"}</span>
-              {ride && <span className="shrink-0 text-ink-3">{dayTime(ride.departure_time)}</span>}
+              {ride && <span className="shrink-0 text-ink-3">{isTimeOpen(ride) ? "tijd volgt" : dayTime(ride.departure_time)}</span>}
             </li>
           ))}
         </ul>

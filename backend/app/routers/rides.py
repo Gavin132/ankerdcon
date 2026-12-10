@@ -15,6 +15,7 @@ from app.models.rides import (
     RestaurantDriverRequest,
     RestaurantUnassignRequest,
     Ride,
+    UpdateRideRequest,
 )
 from app.routes import RideRoutes
 from app.services import notification_service
@@ -126,6 +127,9 @@ def create_ride(
 ) -> Ride:
     driver = act_as(current_user, body.driver)
     new_ride = {**body.model_dump(), "driver": driver}
+    # Left to the column's default when known, so ordinary rides do not depend on migration v2.47.
+    if body.time_known:
+        del new_ride["time_known"]
     new_ride["passengers"] = [driver] if body.vehicle_type == "Car" else []
     new_ride["restaurant_drivers"] = []
 
@@ -137,8 +141,26 @@ def create_ride(
 
     ride = response.data[0]
 
-    background_tasks.add_task(_notify_ride_created, settings, body, driver, ride["id"])
+    # A registration without a time is not an offer to react to yet.
+    if body.time_known:
+        background_tasks.add_task(_notify_ride_created, settings, body, driver, ride["id"])
     return ride
+
+
+@router.patch(RideRoutes.DETAIL, response_model=Ride)
+def update_ride(ride_id: str, body: UpdateRideRequest, current_user: str = Depends(get_current_user)) -> Ride:
+    """Lets a driver fill in or change when and where their car leaves. Admins may change anyone's."""
+    row = _get_ride_or_404(ride_id)
+    require_owner_or_admin(current_user, row.get("driver"), "Je kunt alleen je eigen rit aanpassen.")
+    changes = body.model_dump()
+    if row.get("time_known") is False:
+        changes["time_known"] = True
+    try:
+        supabase.table(Tables.RIDES).update(changes).eq("id", ride_id).execute()
+    except Exception as e:
+        logger.error("Failed to update ride %s: %s", ride_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    return _get_ride_or_404(ride_id)
 
 
 @router.delete(RideRoutes.DETAIL, status_code=status.HTTP_204_NO_CONTENT)

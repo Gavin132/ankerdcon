@@ -18,6 +18,7 @@ the order they must be run, with the Supabase SQL editor; see
 [docs/deployment.md](docs/deployment.md#database-migrations) for how to check what has already
 been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up to v2.44 are done.)
 
+- [ ] Run `db/migrations/migration_v2.47_ride_time_unknown.sql` **before** deploying (registering a car without a departure time).
 - [ ] Run `db/migrations/migration_v2.46_ticket_poll_message.sql` **before** deploying (the Discord poll message follows app votes).
 - [ ] For voting in Discord: set `DISCORD_PUBLIC_KEY` and `DISCORD_POLL_CHANNEL_ID`, deploy, then set the Interactions
       Endpoint URL in the Discord Developer Portal ([docs/installation.md](docs/installation.md)). On Portainer add

@@ -11,6 +11,7 @@ import { TripSheet } from "../../components/trip/TripSheet";
 import { DayChips } from "../../components/trip/DayChips";
 import { NamePicker } from "../../components/common/NamePicker";
 import { SeatPicker } from "../../components/common/SeatPicker";
+import { BringCar } from "../../components/transport/BringCar";
 import { RideRow } from "../../components/transport/RideRow";
 import { RestaurantMealPrompt, RestaurantRideGroup } from "../../components/transport/RestaurantRideGroup";
 import { useRides, useCreateRide } from "../../hooks/useRides";
@@ -624,6 +625,12 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
           {trip.days.length > 1 && (
             <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
           )}
+
+          {/* Only while you drive nothing on this trip yet. */}
+          {!viewer && !isLoading && !isTripOver(trip) && currentUser &&
+            !tripAllRides.some((r) => r.direction !== "Restaurant" && isMyName(r.driver)) && (
+              <BringCar trip={trip} driver={currentUser.name} />
+            )}
 
           <AnimatePresence mode="wait" initial={false}>
             <motion.div

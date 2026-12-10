@@ -1,0 +1,48 @@
+import { useState } from "react";
+import { Car } from "lucide-react";
+import { Button } from "../common/Button";
+import { SeatPicker } from "../common/SeatPicker";
+import { useCreateRide } from "../../hooks/useRides";
+import { useUsualSeats } from "../../hooks/useUsualSeats";
+import { rememberSeats } from "../../utils/carSeats";
+import { carRegistrations } from "../../utils/bringCar";
+import { toast } from "../../store/toast.store";
+import type { Trip } from "../../utils/trips";
+
+/** "I'm bringing my car": only the seats are asked; the ride there and back get their time later. */
+export function BringCar({ trip, driver }: { trip: Trip; driver: string }) {
+  const [open, setOpen] = useState(false);
+  const usualSeats = useUsualSeats();
+  const [seats, setSeats] = useState(usualSeats);
+  const create = useCreateRide();
+
+  async function register() {
+    try {
+      for (const ride of carRegistrations(trip, driver, seats)) await create.mutateAsync(ride);
+      rememberSeats(seats);
+      toast("success", "Je auto staat erbij. Vul later de vertrektijd in.");
+      setOpen(false);
+    } catch {
+      toast("error", "Kon je auto niet aanmelden. Kijk welke rit er al staat en probeer opnieuw.");
+    }
+  }
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => { setSeats(usualSeats()); setOpen(true); }} className="btn-secondary w-full">
+        <Car size={16} /> Ik neem mijn auto mee
+      </button>
+    );
+  }
+
+  return (
+    <div className="card-surface space-y-3 p-4">
+      <p className="text-[13px] text-ink-2">Heen en terug worden aangemaakt. Tijd en vertrekpunt vul je later in.</p>
+      <SeatPicker value={seats} onChange={setSeats} />
+      <div className="flex gap-2">
+        <Button size="sm" variant="secondary" onClick={() => setOpen(false)}>Annuleren</Button>
+        <Button size="sm" className="flex-1" onClick={register} loading={create.isPending}>Aanmelden</Button>
+      </div>
+    </div>
+  );
+}
