@@ -56,9 +56,11 @@ interface Props {
   defaultEventId?: string;
   /** The expense to change; without it the form adds a new one. */
   expense?: Expense;
+  /** A payment link shared into the app, to start the new expense with. */
+  initialPaymentUrl?: string;
 }
 
-export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense }: Props) {
+export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense, initialPaymentUrl }: Props) {
   const { data: users = [] } = useUsers();
   const { actable } = useActingPermissions();
   const { data: events = [] } = useCalendar();
@@ -103,6 +105,10 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   useEffect(() => {
     if (open) setValue("linked_event_id", defaultEventId ?? closestEvent ?? "");
   }, [open, defaultEventId, closestEvent, setValue]);
+
+  useEffect(() => {
+    if (open && initialPaymentUrl) setPaymentUrl(initialPaymentUrl);
+  }, [open, initialPaymentUrl]);
 
   // Editing starts from the expense as it is; the split as typed amounts, which is what it is stored as.
   useEffect(() => {

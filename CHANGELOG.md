@@ -7,6 +7,7 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ### Added
+- **Share a Tikkie straight to Ankerd Con** (Android, installed app): the app asks what the link belongs to.
 - **Expenses where everyone fills in their own amount** (verdeling "Zelf"): the payer enters the total.
 - **A payment link on an expense**, shown to everyone who still has to pay.
 - **The old sky blue** is back as an accent colour under Instellingen.

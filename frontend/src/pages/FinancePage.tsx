@@ -7,6 +7,7 @@ import { EmptyState } from "../components/common/EmptyState";
 import { UserAvatar } from "../components/common/UserAvatar";
 import { ExpenseCard } from "../components/finance/ExpenseCard";
 import { CreateExpenseDrawer } from "../components/finance/CreateExpenseDrawer";
+import { SharedLinkSheet, sharedPaymentLink } from "../components/finance/SharedLinkSheet";
 import { ExpenseDetailDrawer } from "../components/finance/ExpenseDetailDrawer";
 import { SettleUpCard, type SettleTarget } from "../components/finance/SettleUpCard";
 import { SettlementDrawer } from "../components/finance/SettlementDrawer";
@@ -38,6 +39,17 @@ export function FinancePage() {
   // `?settle=<id>` (from a Discord DM or the Hub) opens that settlement.
   const linkedSettlementId = searchParams.get("settle");
   const [settleTarget, setSettleTarget] = useState<SettleTarget | null>(null);
+
+  // A link shared into the app from the phone's share menu (see `share_target` in the manifest).
+  const incomingLink = sharedPaymentLink(searchParams);
+  /** The shared link on its way into one of the two forms. */
+  const [linkToUse, setLinkToUse] = useState<string | undefined>();
+
+  function dismissShared() {
+    const params = new URLSearchParams(searchParams);
+    for (const key of ["share_url", "share_text", "share_title"]) params.delete(key);
+    setSearchParams(params, { replace: true });
+  }
 
   const { data: allExpenses = [], isLoading } = useExpenses();
   const { data: events = [] } = useCalendar();
@@ -330,9 +342,17 @@ export function FinancePage() {
       </div>
 
       {/* ── Drawers ───────────────────────────────────────────── */}
+      <SharedLinkSheet
+        link={viewer ? null : incomingLink}
+        onClose={dismissShared}
+        owesMe={settleUp?.items.filter((i) => i.direction === "owes_me" && !i.blocked_by_settlement) ?? []}
+        onNewExpense={() => { setLinkToUse(incomingLink!); dismissShared(); setCreateOpen(true); }}
+        onRequest={(item) => { setLinkToUse(incomingLink!); dismissShared(); setSettleTarget({ kind: "item", item }); }}
+      />
       <CreateExpenseDrawer
+        initialPaymentUrl={linkToUse}
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => { setCreateOpen(false); setLinkToUse(undefined); }}
         me={myName}
         defaultEventId={selectedTrip?.days[0].ev.id}
       />
@@ -348,8 +368,9 @@ export function FinancePage() {
         }}
       />
       <SettlementDrawer
+        initialRequestUrl={linkToUse}
         target={openSettleTarget}
-        onClose={closeSettlement}
+        onClose={() => { closeSettlement(); setLinkToUse(undefined); }}
         users={users}
         meId={me?.id}
       />

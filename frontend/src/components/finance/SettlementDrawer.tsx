@@ -20,6 +20,8 @@ interface Props {
   onClose: () => void;
   users: User[];
   meId: string | undefined;
+  /** A payment link shared into the app, filled in when asking for money. */
+  initialRequestUrl?: string;
 }
 
 function formatIban(iban: string) {
@@ -67,7 +69,7 @@ function Note({ children }: { children: React.ReactNode }) {
 }
 
 /** Pay, request, confirm or withdraw one settle-up payment, depending on its state and your side of it. */
-export function SettlementDrawer({ target, onClose, users, meId }: Props) {
+export function SettlementDrawer({ target, onClose, users, meId, initialRequestUrl }: Props) {
   const create   = useCreateSettlement();
   const paid     = useMarkSettlementPaid();
   const confirm  = useConfirmSettlement();
@@ -80,10 +82,11 @@ export function SettlementDrawer({ target, onClose, users, meId }: Props) {
 
   const targetKey = target?.kind === "item" ? `${target.item.counterparty_id}-${target.item.currency}` : target?.settlement.id;
   useEffect(() => {
-    setRequestUrl("");
+    setRequestUrl(initialRequestUrl ?? "");
     setIban("");
     setAccountName("");
-  }, [targetKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetKey, initialRequestUrl]);
 
   if (!target) return null;
 
