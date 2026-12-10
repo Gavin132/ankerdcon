@@ -399,8 +399,9 @@ export function AdminBetalingenPage() {
     try {
       await setShareStatus.mutateAsync({ shareId, status });
       toast("success", "Status bijgewerkt.");
-    } catch {
-      toast("error", "Bijwerken mislukt.");
+    } catch (e) {
+      // The server says why, for instance that the share is part of an open settlement.
+      toast("error", e instanceof Error && e.message ? e.message : "Bijwerken mislukt. Probeer het opnieuw.");
     }
   }
 
