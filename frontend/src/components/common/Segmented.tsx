@@ -1,3 +1,4 @@
+import { buzz } from "../../utils/haptics";
 import type { ReactNode } from "react";
 
 export interface SegmentedOption<T extends string> {
@@ -33,7 +34,7 @@ export function Segmented<T extends string>({ options, value, onChange, label, f
         <button
           key={o.value}
           type="button"
-          onClick={() => onChange(o.value)}
+          onClick={() => { buzz(); onChange(o.value); }}
           aria-pressed={value === o.value}
           aria-label={o.ariaLabel}
           className={`segmented-item ${fill ? "flex-1" : ""}`}

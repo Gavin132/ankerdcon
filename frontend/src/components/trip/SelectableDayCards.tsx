@@ -1,3 +1,4 @@
+import { buzz } from "../../utils/haptics";
 import { Check } from "lucide-react";
 import { dayShort, monthShort } from "../../utils/multiDay";
 import type { TripDay } from "../../utils/trips";
@@ -29,7 +30,7 @@ export function SelectableDayCards({ days, selected, onToggle, caption, label = 
           <button
             key={ev.id}
             type="button"
-            onClick={() => onToggle(ev.id)}
+            onClick={() => { buzz(); onToggle(ev.id); }}
             aria-pressed={on}
             aria-label={`${dayShort(date)} ${date.getDate()} ${monthShort(date)}: ${on ? "gekozen" : "niet gekozen"}`}
             className={`relative min-w-0 rounded-xl border-1.5 px-1.5 pb-2 pt-5 text-center transition-colors hover:border-ink-3 ${

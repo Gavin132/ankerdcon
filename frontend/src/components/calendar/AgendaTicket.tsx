@@ -1,3 +1,4 @@
+import { buzz } from "../../utils/haptics";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -155,7 +156,7 @@ export function AgendaTicket({ trip, meals, users, myNames, justJoined, onJoin, 
           // The sticker is also the way off: one tap signs you off every day of the trip.
           <motion.button
             type="button"
-            onClick={onLeave}
+            onClick={() => { buzz(); onLeave(); }}
             aria-label={`Je gaat mee naar ${trip.title}. Tik om je af te melden.`}
             title="Tik om je af te melden"
             initial={justJoined ? { scale: 1.8, rotate: -24, opacity: 0 } : false}
@@ -173,7 +174,7 @@ export function AgendaTicket({ trip, meals, users, myNames, justJoined, onJoin, 
         {/* One day signs up at once; several days ask which ones first (the sheet below), so nobody is signed up for days they never chose. Signing off is the sticker above. */}
         {!going && (
           <div className="flex flex-col items-end gap-2 md:items-stretch">
-            <button type="button" onClick={multiDay ? () => setPickingDays(true) : onJoin} className="btn-primary px-4">
+            <button type="button" onClick={() => { buzz(); if (multiDay) setPickingDays(true); else onJoin(); }} className="btn-primary px-4">
               <Ticket size={16} />
               Ik ga mee
             </button>
