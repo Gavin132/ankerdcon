@@ -88,7 +88,7 @@ component ──► hook (hooks/useRides.ts) ──► service (services/rides.s
 - **Components** never call axios.
 
 `STALE_TIME` is 30 seconds; queries refetch on window focus and reconnect. Query results
-are **persisted** to `localStorage` for 24 hours, dropped when the app version changes, on
+are **persisted** to `localStorage` for a week, dropped when the app version changes, on
 logout and when an admin impersonates someone (`lib/queryPersist.ts`), so the app opens on
 the last known data.
 

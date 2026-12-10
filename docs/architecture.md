@@ -171,7 +171,7 @@ normal case, not an error:
   `index.html` is always fetched fresh (it names the current bundle), and `/api`
   is never cached by the worker. A new build installs in the background and the
   page offers "Nieuwe versie".
-- **Persisted query cache**: server data is kept in `localStorage` for 24 hours
+- **Persisted query cache**: server data is kept in `localStorage` for a week
   (dropped when the app version changes, on logout and on impersonation), so the
   app opens on the last known data and refreshes behind it.
 - **Cache headers** (`main.py`): hashed build files are `immutable` for a year;
