@@ -7,7 +7,8 @@ import {
   getUserPhotos,
 } from "../services/stories.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
-import type { StoryDaySummary, StoryPhoto, StorySeenState } from "../types";
+import { removeStoryPhoto } from "../utils/storyCache";
+import type { StoryDaySummary, StorySeenState } from "../types";
 
 /** `alwaysFresh` is for the viewer: members upload to the same day while
  * others are watching, and the ring (from the summary) already says there's a
@@ -38,11 +39,8 @@ export function useDeleteStoryPhoto(eventDayId: string) {
     mutationFn: (photoId: string) => deleteStoryPhoto(photoId),
     // Gone from the screen at once: the server takes seconds to remove the files.
     onMutate: async (photoId: string) => {
-      const key = QUERY_KEYS.storyDay(eventDayId);
-      await qc.cancelQueries({ queryKey: key });
-      const previous = qc.getQueriesData<StoryPhoto[]>({ queryKey: key });
-      qc.setQueriesData<StoryPhoto[]>({ queryKey: key }, (old) => old?.filter((p) => p.id !== photoId));
-      return { previous };
+      await qc.cancelQueries({ queryKey: QUERY_KEYS.storyDay(eventDayId) });
+      return { previous: removeStoryPhoto(qc, eventDayId, photoId) };
     },
     onError: (_err, _id, ctx) => {
       ctx?.previous.forEach(([key, data]) => qc.setQueryData(key, data));
