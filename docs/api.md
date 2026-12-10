@@ -40,7 +40,7 @@ one place, `backend/app/routes.py`, and mirrored for the frontend in
 - **Upload limits:** the whole request may be at most 20 MB. Per file: story photos
   and cosplay images 15 MB, admin images 10 MB, banners 8 MB, avatars 5 MB. Images are decoded,
   stripped of metadata (EXIF, including GPS) and re-encoded; only JPG, PNG and WebP are
-  accepted (banners also GIF).
+  accepted (banners also GIF; story photos also HEIC, which is stored as JPG).
   The admin quick upload is the exception: it also takes videos (MP4, MOV, WebM) up to
   80 MB, in a request of up to 90 MB.
 - **Who is "you":** the profile the token resolves to. Endpoints that take a name

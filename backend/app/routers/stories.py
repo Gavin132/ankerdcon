@@ -10,10 +10,11 @@ from fastapi.responses import StreamingResponse
 
 from app.config import get_settings
 from app.constants import Tables
-from app.core import minio_client
+from app.core import minio_client, transcode
 from app.core.database import supabase
+from app.core.heic import heic_to_jpeg, is_heic
 from app.core.logging import get_logger
-from app.core.thumbnails import POSTER_SUFFIX, PREVIEW_SUFFIX, THUMB_SUFFIX, derivative_urls, make_derivatives
+from app.core.thumbnails import CONVERTED_SUFFIX, POSTER_SUFFIX, PREVIEW_SUFFIX, THUMB_SUFFIX, derivative_urls, make_derivatives
 from app.core.uploads import clean_image, read_capped, sniff_video
 from app.core.zip_stream import stream_zip
 from app.dependencies import get_current_user, is_own_name
@@ -29,7 +30,7 @@ _DB_ERROR = "Databasefout. Probeer het opnieuw."
 # safety net (a broken/bypassed client, not the expected path), not the
 # normal ceiling.
 _MAX_BYTES = 15 * 1024 * 1024  # 15 MB
-_ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
+_ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
 _EXT = {
     "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
     "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm",
@@ -257,6 +258,22 @@ def _discard(keys: list[str]) -> None:
             pass
 
 
+def _convert_to_h264(photo_id: str, key: str) -> None:
+    """Swaps a stored HEVC video for an H.264 copy, which every browser plays. Runs after the upload has been
+    answered; whatever goes wrong, the video stays as it was uploaded."""
+    new_key = f"{key.rsplit('.', 1)[0]}{CONVERTED_SUFFIX}"
+    try:
+        content, _ = minio_client.get_object_bytes(key)
+        url = minio_client.upload_bytes(new_key, transcode.to_h264(content), "video/mp4")
+        updated = supabase.table(Tables.STORY_PHOTOS).update({"image_url": url}).eq("id", photo_id).execute()
+    except Exception as e:
+        logger.error("Could not convert story video %s to H.264: %s", photo_id, e)
+        _discard([new_key])
+        return
+    # No row: the video was deleted while it was being converted, so the copy goes too.
+    _discard([key] if updated.data else [new_key])
+
+
 def _store_story_photo(
     event_day_id: str, current_user: str, content: bytes, poster: bytes | None = None, taken_on: str | None = None,
 ) -> dict:
@@ -273,6 +290,8 @@ def _store_story_photo(
         poster, poster_type, _ = clean_image(poster, {"JPEG", "WEBP", "PNG"})
         thumb, preview = make_derivatives(poster, preview=False)
     else:
+        if is_heic(content):
+            content = heic_to_jpeg(content)
         content, content_type, ext = clean_image(content, {"JPEG", "PNG", "WEBP"})
         thumb, preview = make_derivatives(content)
 
@@ -363,6 +382,9 @@ def _store_story_photo(
                         minio_client.delete_object(extra_key)
                     except Exception:
                         pass
+        if poster is not None and transcode.is_hevc(content):
+            photo_id = resp.data[0]["id"]
+            transcode.schedule(lambda: _convert_to_h264(photo_id, key))
         return resp.data[0]
     except Exception as e:
         logger.error("Failed to save story photo row for day %s: %s", event_day_id, e)
@@ -387,7 +409,7 @@ async def upload_story_photo(
     if not is_video and file.content_type not in _ALLOWED_TYPES:
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            detail="Bestandstype niet toegestaan. Gebruik JPG, PNG, WebP, MP4, MOV of WebM.",
+            detail="Bestandstype niet toegestaan. Gebruik JPG, PNG, WebP, HEIC, MP4, MOV of WebM.",
         )
     if is_video and poster is None:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Bij een video hoort een stilstaand beeld.")

@@ -68,7 +68,8 @@ browser talk to Postgres would bypass the whitelist. Instead:
   rule itself (who may see, change or delete what);
 - row-level security is on for every table with no policies, so a leaked
   publishable key reaches nothing;
-- uploads go browser → backend → MinIO. The backend re-encodes each image
+- uploads go browser → backend → MinIO. An HEVC story video is converted to H.264 in the background
+  (`app/core/transcode.py`). The backend re-encodes each image
   (Pillow) so a file is never stored as sent, and holds the storage keys.
 
 The consequence for development: a permission is a line of Python in a router or
@@ -170,7 +171,8 @@ normal case, not an error:
   content-hashed asset are cached, so a cold start does not wait for the network.
   `index.html` is always fetched fresh (it names the current bundle), and `/api`
   is never cached by the worker. A new build installs in the background and the
-  page offers "Nieuwe versie".
+  page offers "Nieuwe versie". `boot-guard.js` is cached with the shell: `index.html` waits for it, so fetched from
+  the network it left a phone with a dead connection on a white page.
 - **Persisted query cache**: server data is kept in `localStorage` for a week
   (dropped when the app version changes, on logout and on impersonation), so the
   app opens on the last known data and refreshes behind it.

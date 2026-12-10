@@ -256,6 +256,9 @@ the form is open; saving waits until nothing is queued.
 - Anyone can add photos to a day, from the Hub, the trip ticket or the Foto's
   tile. Each is compressed in the browser (max 2560 px, JPEG 88 %), checked by the
   backend and stored in MinIO.
+- **HEIC photos** are taken too. Safari reads them and sends a JPG like any other photo; other browsers cannot, so
+  they send the HEIC as it is (15 MB at most) and the backend stores it as an upright JPG of at most 2560 px without
+  metadata (`app/core/heic.py`). Stories only: cosplay pictures, banners and avatars do not take HEIC.
 - **Lighter copies, so it does not eat mobile data.** The original is up to 2560 px and easily a
   megabyte; a grid of nine would be ten megabytes for pictures shown 100 px wide. When a photo is
   uploaded the backend (`app/core/thumbnails.py`) also stores two WebP copies next to it: a **thumbnail**
@@ -290,8 +293,7 @@ the form is open; saving waits until nothing is queued.
   says when photos went to another day than the one you were on.
 - **Videos** (MP4, MOV, WebM, up to 80 MB) go in the same story. The phone makes a still frame of
   the video (`utils/videoPoster.ts`; a dark frame if the browser cannot decode it) and sends both;
-  the server checks the bytes really are a video, stores the file untouched (no re-encoding, no
-  ffmpeg) and the frame next to it (`story_photos.poster_url`, migration v2.40). The frame is what
+  the server checks the bytes really are a video, stores the file as it came (except HEVC, below) and the frame next to it (`story_photos.poster_url`, migration v2.40). The frame is what
   grids, the story ring and profiles show, with a small play badge. In the viewer a video plays
   with sound when the browser allows it (otherwise muted, with a speaker button), its progress bar
   follows the video and the story moves on when it ends. A video is **not compressed**: over 80 MB it is
@@ -299,8 +301,13 @@ the form is open; saving waits until nothing is queued.
   it can take long and fail) through `askConfirm` / `ConfirmHost` (`store/confirm.store.ts`), and
   declining skips just that video. A video is not queued when the
   connection drops (too big to keep): it fails and can be added again. One that a device cannot
-  decode (an iPhone's HEVC on a desktop without the codec) says so and the story carries on; the
-  file can still be downloaded.
+  decode (a phone's HEVC on a computer without the hardware or codec for it: an error, or sound with a picture of
+  no width) shows its still frame and says so, and the story carries on; the file can still be downloaded.
+- **HEVC videos are converted to H.264** (`core/transcode.py`, ffmpeg from the `imageio-ffmpeg` package), so they
+  play on computers without HEVC. The upload is answered first; the conversion runs after it, one video at a time on
+  two CPU threads. The copy (`<name>.h264.mp4`: upright, at most 1920 px, HDR toned down, metadata including GPS
+  removed) replaces the original, which is deleted. Until then, and if it fails or the server restarts in between,
+  the video stays as uploaded. Other formats are never re-encoded, and videos added before this existed stay HEVC.
 - A **story** is the day's photos in upload order (`seq`). Each member's progress
   is stored per day (`story_seen`), so a ring shows "unseen" until you have
   watched to the newest photo.

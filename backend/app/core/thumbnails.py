@@ -31,6 +31,11 @@ POSTER_SUFFIX = ".poster.jpg"
 DERIVATIVE_SUFFIXES = (THUMB_SUFFIX, PREVIEW_SUFFIX, POSTER_SUFFIX)
 
 
+# The name of an H.264 copy that replaced an HEVC story video (app/core/transcode.py): the same base as the
+# original, so the lighter copies still belong to it.
+CONVERTED_SUFFIX = ".h264.mp4"
+
+
 def is_derivative(key: str) -> bool:
     return key.endswith(DERIVATIVE_SUFFIXES)
 
@@ -41,7 +46,7 @@ def derivative_keys_by_name(key: str) -> list[str]:
     exist is harmless."""
     if is_derivative(key) or "." not in key.rsplit("/", 1)[-1]:
         return []
-    base = key.rsplit(".", 1)[0]
+    base = key[: -len(CONVERTED_SUFFIX)] if key.endswith(CONVERTED_SUFFIX) else key.rsplit(".", 1)[0]
     return [f"{base}{suffix}" for suffix in DERIVATIVE_SUFFIXES]
 
 

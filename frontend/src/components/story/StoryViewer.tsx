@@ -158,6 +158,12 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
   }
 
   function startVideo(v: HTMLVideoElement) {
+    // A browser that cannot decode the picture (HEVC, from many phones, without hardware for it) still plays the
+    // sound over a black screen and reports no error: no width is the only sign.
+    if (!v.videoWidth) {
+      if (currentId) setFailedVideoId(currentId);
+      return;
+    }
     v.muted = muted;
     v.play().catch(() => {
       // Sound is not allowed without a tap on this page: play on mute, the speaker button undoes it.
@@ -334,7 +340,7 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
               <p className="truncate text-xs font-semibold text-hero-ink">{current.uploaded_by}</p>
             </div>
             <div className="flex items-center gap-2">
-              {current.media_type === "video" && (
+              {current.media_type === "video" && failedVideoId !== current.id && (
                 <button
                   type="button"
                   onClick={() => {
@@ -420,6 +426,15 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
                   Video afspelen
                 </button>
               </>
+            ) : current.media_type === "video" && failedVideoId === current.id ? (
+              <>
+                {current.poster_url && (
+                  <img src={current.poster_url} alt="" draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" />
+                )}
+                <p className="pointer-events-none absolute inset-x-6 top-1/2 -translate-y-1/2 rounded-lg bg-scrim/70 p-3 text-center text-sm text-hero-ink">
+                  Deze video kan op dit apparaat niet worden afgespeeld. Download hem, of bekijk hem op je telefoon.
+                </p>
+              </>
             ) : current.media_type === "video" ? (
               <>
                 <video
@@ -438,13 +453,8 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
                   onEnded={next}
                   onError={() => setFailedVideoId(current.id)}
                 />
-                {buffering && failedVideoId !== current.id && (
+                {buffering && (
                   <Loader2 size={28} className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 animate-spin text-hero-ink/80" />
-                )}
-                {failedVideoId === current.id && (
-                  <p className="pointer-events-none absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-sm text-hero-ink/80">
-                    Deze video kan op dit apparaat niet worden afgespeeld. Je kunt hem wel downloaden.
-                  </p>
                 )}
               </>
             ) : (

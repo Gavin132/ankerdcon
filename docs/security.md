@@ -186,7 +186,7 @@ Nothing is stored as it was sent. The browser compresses photos first, and the b
 
 - reads the body in chunks and aborts as soon as it is over the limit;
 - decodes it to see what it really is (the `Content-Type` is only a claim) and rejects
-  anything that is not JPG, PNG or WebP (banners also GIF), with a pixel cap against
+  anything that is not JPG, PNG or WebP (banners also GIF; a story's HEIC photo is first turned into a JPG), with a pixel cap against
   decompression bombs;
 - re-encodes stills **without metadata**, so the EXIF GPS position a phone puts in a photo
   never reaches other members (GIFs are only checked, since re-encoding would drop frames;

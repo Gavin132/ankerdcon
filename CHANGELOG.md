@@ -41,6 +41,8 @@ All notable changes to Ankerd Con are documented here.
 - **Pages open on what you saw last time** more often (up to a week back, and no longer cleared by a server restart), instead of loading from nothing.
 - **The installed app could stay white after being in the background** when the connection had gone dead. It now opens
   from its saved copy, and no longer throws that copy away while the server can't be reached.
+- **HEIC photos can be added to a story** from any phone or computer; they are stored as JPG.
+- **Story videos in HEVC now play on computers too**: a new upload is converted shortly after you add it.
 - **A story video your browser can't show says so**, instead of a black screen with sound. This happens with HEVC
   videos from some phones; download the video, or watch it on a phone.
 - **A deleted story photo disappears at once**, and comes back with a message if deleting failed.

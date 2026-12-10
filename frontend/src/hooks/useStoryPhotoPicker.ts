@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { uploadStoryPhoto, uploadStoryVideo } from "../services/stories.service";
-import { compressImage } from "../utils/imageCompression";
+import { preparePhoto } from "../utils/imageCompression";
 import { readExifDay, sortByCaptureTime } from "../utils/photoDate";
 import { routePhotoDay, type PhotoDay } from "../utils/storyDay";
 import { parseEventDate, toDateKey } from "../utils/date";
@@ -13,7 +13,7 @@ import { QUERY_KEYS } from "../constants";
 import { ApiError } from "../lib/api/client";
 import { toast } from "../store/toast.store";
 
-export const STORY_PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm";
+export const STORY_PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,video/mp4,video/quicktime,video/webm";
 
 /** More than this in one go would hold the phone busy for minutes on convention wifi. */
 const MAX_PER_BATCH = 30;
@@ -95,7 +95,7 @@ export function useStoryPhotoPicker(eventDayId: string | null) {
     }
 
     setProgress({ done: 0, total: files.length });
-    // EXIF is stripped by compressImage, so the day each photo was taken is read from the original.
+    // EXIF is stripped before sending, so the day each photo was taken is read from the original.
     const ordered = await sortByCaptureTime(files);
     const targets = new Map<File, { eventDayId: string; takenOn: string | null }>();
     for (const file of ordered) {
@@ -137,7 +137,7 @@ export function useStoryPhotoPicker(eventDayId: string | null) {
 
         let blob: Blob;
         try {
-          blob = await compressImage(file);
+          blob = await preparePhoto(file);
         } catch {
           failed++;
           setProgress((p) => p && { done: p.done + 1, total: p.total });

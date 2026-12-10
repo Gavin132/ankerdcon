@@ -10,5 +10,9 @@ supabase==2.16.0
 apscheduler>=3.10,<4
 minio>=7.2,<8
 Pillow>=11,<12
+# Reads HEIC photos, to store them as JPEG (app/core/heic.py). 1.9 asks for a newer Pillow.
+pillow-heif>=1,<1.9
+# Ships the ffmpeg that converts HEVC story videos (app/core/transcode.py).
+imageio-ffmpeg>=0.6,<1
 tzdata
 pywebpush>=2,<3
