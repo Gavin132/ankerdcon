@@ -403,20 +403,21 @@
   .icon-tile-warn { @apply bg-warn-soft text-warn; }
   .icon-tile-bad { @apply bg-bad-soft text-bad; }
 
-  /* Filter chip: pick one of a few. 36 px to look at, 44 px to hit (see .hit-area). */
+  /* Filter chip: pick one of a few. 36 px to look at, 44 px to hit (see .hit-area). A fixed height, not a minimum:
+     next to a taller field a row stretched its chips with it. */
   .chip {
-    @apply inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-1.5 px-3.5 py-1.5 text-xs font-semibold transition-colors;
+    @apply inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-1.5 px-3.5 py-1.5 text-xs font-semibold transition-colors;
   }
   .chip-on { @apply border-transparent bg-selected text-selected-on; }
   .chip-off { @apply border-line bg-surface text-ink-2 hover:border-ink-3; }
 
   /* Segmented control: pick one of a few views of the same thing (Tickets / Recap). The track is a sunken
-     well, the chosen item a surface with the ink outline. 36 px to look at, 44 px to hit. Use <Segmented>. */
+     well, the chosen item a surface with the ink outline. As high as a chip (36 px), 44 px to hit. Use <Segmented>. */
   .segmented {
-    @apply inline-flex max-w-full gap-1 rounded-xl border-1.5 border-line bg-sunken p-[3px];
+    @apply inline-flex h-9 max-w-full shrink-0 gap-1 rounded-xl border-1.5 border-line bg-sunken p-[3px];
   }
   .segmented-item {
-    @apply inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 text-[13px] font-semibold text-ink-2 transition-colors hover:text-ink;
+    @apply inline-flex h-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold text-ink-2 transition-colors hover:text-ink;
   }
   .segmented-item[aria-pressed="true"] {
     @apply bg-surface text-ink shadow-[0_0_0_1.5px_rgb(var(--outline))];
