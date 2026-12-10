@@ -451,7 +451,7 @@ export function useAdminCreateEventGroup() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (name: string) => createAdminEventGroup(name),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
   });
 }
 
@@ -459,7 +459,7 @@ export function useAdminUpdateEventGroup() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, name }: { id: string; name: string }) => updateAdminEventGroup(id, name),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
   });
 }
 
@@ -467,7 +467,7 @@ export function useAdminDeleteEventGroup() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteAdminEventGroup(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
   });
 }
 
@@ -475,7 +475,7 @@ export function useAdminBulkDeleteEventGroups() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (groupIds: string[]) => bulkDeleteAdminEventGroups(groupIds),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
   });
 }
 
@@ -486,7 +486,7 @@ export function useAdminUpdateExpense() {
   return useMutation({
     mutationFn: ({ id, linkedEventId }: { id: string; linkedEventId: string | null }) =>
       updateAdminExpense(id, linkedEventId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }
 
@@ -494,7 +494,7 @@ export function useAdminDeleteExpense() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteAdminExpense(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }
 
@@ -503,6 +503,6 @@ export function useAdminSetShareStatus() {
   return useMutation({
     mutationFn: ({ shareId, status }: { shareId: string; status: ExpenseShare["status"] }) =>
       setAdminShareStatus(shareId, status),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }

@@ -16,7 +16,7 @@ export function useSetParkingSpot(tripId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: SetParkingSpotRequest) => setParkingSpot(tripId, payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.parking(tripId) }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.parking(tripId) }),
   });
 }
 
@@ -24,6 +24,6 @@ export function useDeleteParkingSpot(tripId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (driver: string) => deleteParkingSpot(tripId, driver),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.parking(tripId) }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.parking(tripId) }),
   });
 }

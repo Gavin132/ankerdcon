@@ -8,7 +8,7 @@ export function ToastContainer() {
 
   return createPortal(
     // A live region: a screen reader reads out a message as it appears.
-    <div role="status" aria-live="polite" className="fixed left-1/2 z-[300] flex -translate-x-1/2 flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4 bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] md:bottom-6">
+    <div role="status" aria-live="polite" className="fixed left-1/2 z-[800] flex -translate-x-1/2 flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4 bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] md:bottom-6">
       <AnimatePresence>
         {toasts.map((t) => (
           <motion.div

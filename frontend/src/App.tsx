@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { RouterProvider } from "react-router-dom";
 import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
@@ -12,6 +12,7 @@ import { ImpersonationBanner } from "./components/common/ImpersonationBanner";
 import { OfflineBanner } from "./components/common/OfflineBanner";
 import { ViewerBanner } from "./components/common/ViewerBanner";
 import { ConfirmHost } from "./components/common/ConfirmHost";
+import { storedAccessToken } from "./utils/storedSession";
 import { captureInstallPrompt } from "./utils/install";
 import { UpdateBanner } from "./components/layout/UpdateBanner";
 import { useThemeStore } from "./store/theme.store";
@@ -136,6 +137,9 @@ function AuthSync() {
         } catch {
           // sessionStorage unavailable — nothing to sync
         }
+      } else if (event === "INITIAL_SESSION" && navigator.onLine === false && storedAccessToken()) {
+        // Without reception an expired session cannot be refreshed; it is still this person's app and saved data.
+        setAccessToken(storedAccessToken());
       } else {
         setAccessToken(null);
         // Signed out elsewhere (another tab, a revoked session): the saved
@@ -156,33 +160,15 @@ function AuthSync() {
   return null;
 }
 
-// On Android, an installed app backgrounded for a while can have its renderer
-// frozen or discarded by the OS; resuming sometimes leaves the page in a dead
-// state (blank/gray, no re-render) that nothing short of force-closing recovers
-// from. Forcing a real reload after a long hidden period reproduces exactly
-// what that force-close does, automatically.
-const STALE_HIDDEN_MS = 5 * 60_000;
-
+// On Android, an installed app that was in the background for a long time can come back with an empty page that only
+// closing it recovers from. Only then is it reloaded: a page with the app still on it is left alone, so that coming
+// back to the app does not flash the loading screen.
 function StaleResumeGuard() {
-  const hiddenAt = useRef<number | null>(null);
-
   useEffect(() => {
     function handleVisibilityChange() {
-      if (document.hidden) {
-        hiddenAt.current = Date.now();
-        return;
-      }
-      // Never reload while offline: without a network the reload can only end
-      // on a browser error page, and the app the user was just looking at is
-      // gone. Coming back online is handled by the queries refetching.
-      if (
-        hiddenAt.current !== null &&
-        Date.now() - hiddenAt.current > STALE_HIDDEN_MS &&
-        navigator.onLine !== false
-      ) {
-        window.location.reload();
-      }
-      hiddenAt.current = null;
+      // Never while offline: without a network a reload can only end on a browser error page.
+      if (document.hidden || navigator.onLine === false) return;
+      if (!document.getElementById("root")?.childElementCount) window.location.reload();
     }
 
     document.addEventListener("visibilitychange", handleVisibilityChange);

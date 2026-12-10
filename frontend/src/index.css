@@ -613,3 +613,9 @@
 .leaflet-container .leaflet-popup-content p {
   margin: 0;
 }
+
+/* A row that scrolls sideways never scrolls up and down. The 44 px touch area of a chip or tab sticks out of a lower
+   row, which gave filter rows a scrollbar on desktop and let them wobble on a phone. */
+.overflow-x-auto {
+  overflow-y: hidden;
+}

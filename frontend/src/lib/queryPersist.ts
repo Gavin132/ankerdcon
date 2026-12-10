@@ -1,5 +1,6 @@
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
 import type { Query } from "@tanstack/react-query";
+import type { PersistedClient } from "@tanstack/react-query-persist-client";
 import { isMockMode } from "./mockMode";
 
 /**
@@ -13,7 +14,21 @@ export const QUERY_CACHE_KEY = "ankerd_query_cache";
  * days apart, and what is shown is refreshed right behind it. */
 export const QUERY_CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * Data stays data when refreshing it failed. Without this, one failed refresh without reception marked the profile as
+ * "error", errored queries were not saved, and the next reload had nothing but "Kan de server niet bereiken".
+ */
+export function serializeCache(client: PersistedClient): string {
+  const queries = client.clientState.queries.map((query) =>
+    query.state.status === "error"
+      ? { ...query, state: { ...query.state, status: "success" as const, error: null, fetchFailureCount: 0, fetchFailureReason: null, isInvalidated: true } }
+      : query,
+  );
+  return JSON.stringify({ ...client, clientState: { ...client.clientState, queries } });
+}
+
 export const queryPersister = createSyncStoragePersister({
+  serialize: serializeCache,
   storage: typeof window === "undefined" ? undefined : window.localStorage,
   key: QUERY_CACHE_KEY,
   // Writing the whole cache is not free, and mutations can land in bursts.
@@ -35,7 +50,7 @@ export const queryPersister = createSyncStoragePersister({
 export function shouldPersistQuery(query: Query): boolean {
   // Made-up data (mock mode) must never end up in the cache a real session would read back.
   if (isMockMode()) return false;
-  if (query.state.status !== "success") return false;
+  if (query.state.data === undefined) return false;
   const key = query.queryKey;
   return !(Array.isArray(key) && (key[0] === "admin" || key[2] === "seen"));
 }

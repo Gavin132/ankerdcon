@@ -92,8 +92,6 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
   const confirmedCount = expense.shares.filter((s) => s.status === "confirmed").length;
   const totalShares    = expense.shares.length;
   const link           = expense.payment_url ? linkInfo(expense.payment_url) : null;
-  // Only someone who still has to pay needs the link.
-  const owes           = !isPayer && expense.shares.some((s) => isOwnName(myNames, s.participant) && s.status === "pending");
 
   return (
     <TripSheet
@@ -130,7 +128,7 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
         {/* ── Open bill: fill in your own part ─────────────── */}
         {expense.open_split && <OwnShareForm key={expense.id} expense={expense} myNames={myNames} />}
 
-        {link && owes && (
+        {link && (
           <a
             href={expense.payment_url!}
             target="_blank"

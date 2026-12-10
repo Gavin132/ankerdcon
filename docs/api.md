@@ -40,7 +40,10 @@ one place, `backend/app/routes.py`, and mirrored for the frontend in
 - **Upload limits:** the whole request may be at most 20 MB. Per file: story photos
   and cosplay images 15 MB, admin images 10 MB, banners 8 MB, avatars 5 MB. Images are decoded,
   stripped of metadata (EXIF, including GPS) and re-encoded; only JPG, PNG and WebP are
-  accepted (banners also GIF; story photos also HEIC, which is stored as JPG).
+  accepted (banners also GIF; story photos also HEIC, which is stored as JPG). A story photo may come with `motion`,
+  the clip of an Android motion photo (15 MB); it is stored as H.264 and given as `motion_url`.
+- **Repeated saves:** an identical `POST` of an activity, ride or expense from the same session within a minute gets the
+  first answer again instead of a second row (`app/core/dedupe.py`). Any `PUT` or `DELETE` ends that.
   The admin quick upload is the exception: it also takes videos (MP4, MOV, WebM) up to
   80 MB, in a request of up to 90 MB.
 - **Who is "you":** the profile the token resolves to. Endpoints that take a name

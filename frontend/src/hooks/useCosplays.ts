@@ -15,7 +15,7 @@ export function useCreateCosplay() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateCosplayRequest) => createCosplay(payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.cosplays }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.cosplays }),
   });
 }
 
@@ -23,6 +23,6 @@ export function useDeleteCosplay() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteCosplay(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.cosplays }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.cosplays }),
   });
 }

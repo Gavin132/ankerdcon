@@ -38,7 +38,7 @@ export function useCastTicketVote(tripId: string) {
       return { previous };
     },
     onError: (_e, _v, ctx) => qc.setQueryData(key, ctx?.previous ?? null),
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: key }),
   });
 }
 
@@ -55,7 +55,7 @@ export function useWithdrawTicketVote(tripId: string) {
       return { previous };
     },
     onError: (_e, _v, ctx) => qc.setQueryData(key, ctx?.previous ?? null),
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: key }),
   });
 }
 

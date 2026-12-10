@@ -13,7 +13,13 @@ All notable changes to Ankerd Con are documented here.
 - **Much more works without internet**: rides, activities, rooms, expenses and the crew are fetched ahead, also pages you have not opened. Changing something needs a connection, and the app says so.
 - **Share a Tikkie straight to Ankerd Con** (Android, installed app): the app asks what the link belongs to.
 - **Expenses where everyone fills in their own amount** (verdeling "Zelf"): the payer enters the total.
-- **A payment link on an expense**, shown to everyone who still has to pay.
+- **A payment link on an expense**, always shown with it.
+- **Motion photos**: an Android motion photo gets a play button in the story. Photos added before this, and iPhone Live Photos, stay still pictures.
+- **Saving is quicker**: a new activity, ride or expense no longer waits for the map, the notifications or a second round of loading. Pressing save again does not add it twice.
+- **Notifications about a new activity** start with an emoji that fits it.
+- **No more loading screen** when you come back to the app after a while.
+- **Pulling to refresh without internet** keeps showing the saved app.
+- Messages appear on top of the story photos, deleting a story photo is quicker, filter rows no longer scroll up and down, the activity icon on the Hub is yellow, and your profile no longer jumps when you switch to Admin.
 - **The old sky blue** is back as an accent colour under Instellingen.
 - **Confirm a payment from the expense itself**, also when it is part of a settle-up payment.
 - **A short vibration** when something succeeds or fails (Android).

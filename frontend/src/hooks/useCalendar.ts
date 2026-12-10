@@ -54,7 +54,7 @@ export function useRsvpCalendarEvent() {
     onError: (_err, _vars, ctx) => {
       if (ctx?.previous) qc.setQueryData(QUERY_KEYS.calendar, ctx.previous);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
   });
 }
 
@@ -81,7 +81,7 @@ export function useRsvpCalendarEventBulk() {
     onError: (_err, _vars, ctx) => {
       if (ctx?.previous) qc.setQueryData(QUERY_KEYS.calendar, ctx.previous);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
   });
 }
 
@@ -105,7 +105,7 @@ export function useLeaveCalendarEventBulk() {
     onError: (_err, _vars, ctx) => {
       if (ctx?.previous) qc.setQueryData(QUERY_KEYS.calendar, ctx.previous);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
   });
 }
 
@@ -224,6 +224,6 @@ export function useLeaveCalendarEvent() {
     onError: (_err, _vars, ctx) => {
       if (ctx?.previous) qc.setQueryData(QUERY_KEYS.calendar, ctx.previous);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
   });
 }

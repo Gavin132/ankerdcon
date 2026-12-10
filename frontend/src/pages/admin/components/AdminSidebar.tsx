@@ -10,6 +10,7 @@ import { routes } from "../../../config/routes";
 import { useAuthStore } from "../../../store/auth.store";
 import { useUser } from "../../../hooks/useUsers";
 import { confirmLogout, logout } from "../../../services/auth.service";
+import { AccountMenu } from "../../../components/layout/AccountMenu";
 import { UserAvatar } from "../../../components/common/UserAvatar";
 import { NAV_GROUPS } from "../constants";
 
@@ -205,7 +206,8 @@ export function AdminSidebar({ collapsed, onClose }: Props) {
       </nav>
 
       {/* Footer */}
-      <div className="shrink-0 space-y-0.5 border-t-1.5 border-line p-2.5">
+      {/* The profile sits exactly where it does in the app's own sidebar, so it does not jump when switching. */}
+      <div className={`shrink-0 space-y-0.5 ${collapsed ? "border-t-1.5 border-line p-2.5" : "px-3.5 pb-5"}`}>
         {collapsed ? (
           <button
             title="Terug naar app"
@@ -238,24 +240,8 @@ export function AdminSidebar({ collapsed, onClose }: Props) {
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
-            <UserAvatar name={me?.name ?? ""} className="h-8 w-8 shrink-0 text-[10px]" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold leading-tight text-ink">
-                {me?.name ?? "Admin"}
-              </p>
-              <p className="mt-0.5 text-[12px] leading-tight text-ink-3">
-                Administrator
-              </p>
-            </div>
-            <button
-              title="Uitloggen"
-              aria-label="Uitloggen"
-              onClick={handleLogout}
-              className="icon-btn hover:text-bad"
-            >
-              <LogOut size={14} />
-            </button>
+          <div className="border-t-1.5 border-line pt-3">
+            <AccountMenu variant="row" />
           </div>
         )}
       </div>

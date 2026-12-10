@@ -26,7 +26,7 @@ export function useCreateMeal() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateMealRequest) => createMeal(payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
   });
 }
 
@@ -35,7 +35,7 @@ export function useUpdateMeal() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateMealRequest }) =>
       updateMeal(id, payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
   });
 }
 
@@ -71,7 +71,7 @@ export function useRsvpMeal() {
     onError: (_err, _vars, ctx) => {
       if (ctx?.previous) qc.setQueryData(QUERY_KEYS.meals, ctx.previous);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
   });
 }
 
@@ -95,7 +95,7 @@ export function useCancelRsvp() {
     onError: (_err, _vars, ctx) => {
       if (ctx?.previous) qc.setQueryData(QUERY_KEYS.meals, ctx.previous);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
   });
 }
 

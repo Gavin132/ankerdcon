@@ -22,7 +22,7 @@ export function useCreateExpense() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateExpenseRequest) => createExpense(payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }
 
@@ -30,7 +30,7 @@ export function useUpdateExpense() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: CreateExpenseRequest }) => updateExpense(id, payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }
 
@@ -39,7 +39,7 @@ export function useSetOwnShare() {
   return useMutation({
     mutationFn: ({ id, amount }: { id: string; amount: number }) => setOwnShare(id, amount),
     // Also on failure: someone else may have filled in the rest in the meantime.
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }
 
@@ -47,7 +47,7 @@ export function useDeleteExpense() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteExpense(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }
 
@@ -55,7 +55,7 @@ export function useClaimShare() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (shareId: string) => claimShare(shareId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }
 
@@ -63,6 +63,6 @@ export function useConfirmShare() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (shareId: string) => confirmShare(shareId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }

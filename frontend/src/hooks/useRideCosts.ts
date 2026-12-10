@@ -14,6 +14,6 @@ export function useSetRideCost() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ tripId, amount }: { tripId: string; amount: number | null }) => setRideCost(tripId, amount),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.rideCosts }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rideCosts }),
   });
 }

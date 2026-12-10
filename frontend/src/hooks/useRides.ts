@@ -16,7 +16,7 @@ export function useCreateRide() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateRideRequest) => createRide(payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
   });
 }
 
@@ -24,7 +24,7 @@ export function useDeleteRide() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteRide(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
   });
 }
 
@@ -51,7 +51,7 @@ export function useClaimSeat() {
         qc.setQueryData(queryKey, data),
       );
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
   });
 }
 
@@ -77,7 +77,7 @@ export function useLeaveSeat() {
         qc.setQueryData(queryKey, data),
       );
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
   });
 }
 
@@ -86,7 +86,7 @@ export function useAddRestaurantDriver() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: RestaurantDriverRequest }) =>
       addRestaurantDriver(id, payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
   });
 }
 
@@ -95,7 +95,7 @@ export function useLeaveRestaurantDriver() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: LeaveRestaurantDriverRequest }) =>
       leaveRestaurantDriver(id, payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
   });
 }
 
@@ -104,7 +104,7 @@ export function useAssignToDriver() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: RestaurantAssignRequest }) =>
       assignToDriver(id, payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
   });
 }
 
@@ -113,6 +113,6 @@ export function useUnassignFromDriver() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: RestaurantUnassignRequest }) =>
       unassignFromDriver(id, payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
   });
 }
