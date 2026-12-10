@@ -121,7 +121,7 @@ function RoomModal({
             <input
               className="input-field"
               placeholder="101 (later invullen mag ook)"
-              value={values.room_number}
+              maxLength={30} value={values.room_number}
               onChange={(e) => setValues((v) => ({ ...v, room_number: e.target.value }))}
               autoFocus
             />
@@ -149,7 +149,7 @@ function RoomModal({
           <input
             className="input-field"
             placeholder="2e verdieping"
-            value={values.floor}
+            maxLength={30} value={values.floor}
             onChange={(e) => setValues((v) => ({ ...v, floor: e.target.value }))}
           />
         </div>
@@ -162,7 +162,7 @@ function RoomModal({
             className="input-field resize-none"
             rows={3}
             placeholder="Bijv. Neem lift A naar verdieping 3, dan links de gang in..."
-            value={values.instructions}
+            maxLength={1000} value={values.instructions}
             onChange={(e) => setValues((v) => ({ ...v, instructions: e.target.value }))}
           />
         </div>

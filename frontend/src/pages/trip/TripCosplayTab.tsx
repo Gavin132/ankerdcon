@@ -405,12 +405,12 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
             <p className={ST}>Karakter</p>
             <div>
               <label className={SL}>Karakter naam *</label>
-              <input className="input-field" placeholder="Bijv. Luffy, Batman, Pikachu…" autoComplete="off" {...register("character_name")} />
+              <input className="input-field" placeholder="Bijv. Luffy, Batman, Pikachu…" autoComplete="off" maxLength={100} {...register("character_name")} />
               {errors.character_name && <p className="field-error">{errors.character_name.message}</p>}
             </div>
             <div>
               <label className={SL}>Serie / film / game (optioneel)</label>
-              <input className="input-field" placeholder="Bijv. One Piece, DC Comics…" autoComplete="off" {...register("series")} />
+              <input className="input-field" placeholder="Bijv. One Piece, DC Comics…" autoComplete="off" maxLength={100} {...register("series")} />
             </div>
           </div>
 
@@ -514,7 +514,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
 
           <div className={SF}>
             <p className={ST}>Notities (optioneel)</p>
-            <textarea className="input-field resize-none" rows={3} placeholder="Extra info over je cosplay, progress updates…" {...register("notes")} />
+            <textarea className="input-field resize-none" rows={3} placeholder="Extra info over je cosplay, progress updates…" maxLength={1000} {...register("notes")} />
           </div>
         </form>
       ) : (

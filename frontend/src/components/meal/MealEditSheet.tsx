@@ -163,7 +163,7 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
               className="input-field pl-8"
               inputMode="decimal"
               placeholder="0,00"
-              value={cost}
+              maxLength={100} value={cost}
               onChange={(e) => setCost(e.target.value.replace(",", "."))}
             />
           </div>

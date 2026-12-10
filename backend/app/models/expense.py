@@ -1,5 +1,5 @@
 from typing import Optional
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, model_validator, Field
 
 
 class ExpenseShare(BaseModel):
@@ -35,7 +35,7 @@ class CreateExpenseRequest(BaseModel):
     paid_by: str
     amount: float
     currency: str = "EUR"
-    description: str
+    description: str = Field(max_length=120)
     date: str
     # Any day of the trip the expense belongs to; the app groups by trip.
     linked_event_id: Optional[str] = None

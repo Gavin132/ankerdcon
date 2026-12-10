@@ -24,8 +24,8 @@ MAX_INSPO_IMAGES = 3
 
 class CreateCosplayRequest(BaseModel):
     user_name: str
-    character_name: str
-    series: Optional[str] = None
-    notes: Optional[str] = None
+    character_name: str = Field(max_length=100)
+    series: Optional[str] = Field(default=None, max_length=100)
+    notes: Optional[str] = Field(default=None, max_length=1000)
     inspo_images: list[RequiredImageUrl] = Field(default_factory=list, max_length=MAX_INSPO_IMAGES)
     linked_event_ids: list[str]

@@ -231,7 +231,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               id="expense-description"
               className="input-field"
               placeholder="Bijv. Parkeerkosten Jaarbeurs"
-              {...register("description")}
+              maxLength={120} {...register("description")}
             />
             {errors.description && <p className={ERR}>{errors.description.message}</p>}
           </div>

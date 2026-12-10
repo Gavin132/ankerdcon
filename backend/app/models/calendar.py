@@ -117,9 +117,9 @@ class HotelRoom(BaseModel):
 
 
 class CreateHotelRoomRequest(BaseModel):
-    room_number: str | None = None
-    floor: str | None = None
-    instructions: str | None = None
+    room_number: str | None = Field(default=None, max_length=30)
+    floor: str | None = Field(default=None, max_length=30)
+    instructions: str | None = Field(default=None, max_length=1000)
     capacity: int | None = None
     occupants: list[str] = []
 
@@ -143,9 +143,9 @@ class HotelRoomCreated(HotelRoom):
 class UpdateHotelRoomRequest(BaseModel):
     """Editing a room. A field sent as null is cleared, a field left out is kept; `occupants` replaces the whole
     list (null or left out keeps it)."""
-    room_number: str | None = None
-    floor: str | None = None
-    instructions: str | None = None
+    room_number: str | None = Field(default=None, max_length=30)
+    floor: str | None = Field(default=None, max_length=30)
+    instructions: str | None = Field(default=None, max_length=1000)
     capacity: int | None = None
     occupants: list[str] | None = None
 

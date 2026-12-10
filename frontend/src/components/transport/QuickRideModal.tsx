@@ -141,7 +141,7 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
         <div className="flex min-h-11 items-center gap-2.5 rounded-xl border-1.5 border-line bg-sunken px-4 py-1">
           <input
             type="text"
-            value={startLocation}
+            maxLength={200} value={startLocation}
             onChange={(e) => { setStartLocation(e.target.value); setEdited((v) => ({ ...v, start: true })); }}
             placeholder="Onbekende locatie"
             className="h-11 min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-3"
@@ -149,7 +149,7 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
           <ArrowRight size={14} className="shrink-0 text-ink-3" />
           <input
             type="text"
-            value={endLocation}
+            maxLength={200} value={endLocation}
             onChange={(e) => { setEndLocation(e.target.value); setEdited((v) => ({ ...v, end: true })); }}
             placeholder="Onbekende locatie"
             className="h-11 min-w-0 flex-1 bg-transparent text-right text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink-3"
@@ -229,7 +229,7 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
                     <input
                       className="input-field"
                       placeholder="Optioneel"
-                      value={parkingInfo}
+                      maxLength={500} value={parkingInfo}
                       onChange={(e) => setParkingInfo(e.target.value)}
                     />
                   </div>

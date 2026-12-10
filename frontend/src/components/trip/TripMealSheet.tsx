@@ -157,7 +157,7 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
               className="input-field pl-8"
               inputMode="decimal"
               placeholder="0,00"
-              value={cost}
+              maxLength={100} value={cost}
               onChange={(e) => setCost(e.target.value.replace(",", "."))}
             />
           </div>

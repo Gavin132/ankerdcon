@@ -614,7 +614,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                 rows={3}
                 className="input-field resize-none"
                 placeholder="Bijv. P2 niveau 1, vak A4. Druk op de groene knop bij de slagboom."
-                {...register("parking_info")}
+                maxLength={500} {...register("parking_info")}
               />
             </div>
           )}

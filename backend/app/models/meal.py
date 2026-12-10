@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models.names import OneOrMoreNames
 from typing import Optional
@@ -31,36 +31,36 @@ class Meal(BaseModel):
 
 
 class CreateMealRequest(BaseModel):
-    meal_name: str
+    meal_name: str = Field(max_length=100)
     time: str
-    location: str = ""
+    location: str = Field(default="", max_length=200)
     maps_url: WebUrl = None
-    cost: str = ""
+    cost: str = Field(default="", max_length=100)
     transport_needed: bool = False
     linked_event_id: Optional[str] = None
     website: WebUrl = None
     menu_url: WebUrl = None
-    description: Optional[str] = None
-    dietary_options: Optional[str] = None
-    parking_info: Optional[str] = None
-    extra_notes: Optional[str] = None
+    description: Optional[str] = Field(default=None, max_length=2000)
+    dietary_options: Optional[str] = Field(default=None, max_length=300)
+    parking_info: Optional[str] = Field(default=None, max_length=500)
+    extra_notes: Optional[str] = Field(default=None, max_length=1000)
     category_id: Optional[str] = None
 
 
 class UpdateMealRequest(BaseModel):
-    meal_name: Optional[str] = None
+    meal_name: Optional[str] = Field(default=None, max_length=100)
     time: Optional[str] = None
-    location: Optional[str] = None
+    location: Optional[str] = Field(default=None, max_length=200)
     maps_url: WebUrl = None
     cost: Optional[float] = None
     transport_needed: Optional[bool] = None
     linked_event_id: Optional[str] = None
     website: WebUrl = None
     menu_url: WebUrl = None
-    description: Optional[str] = None
-    dietary_options: Optional[str] = None
-    parking_info: Optional[str] = None
-    extra_notes: Optional[str] = None
+    description: Optional[str] = Field(default=None, max_length=2000)
+    dietary_options: Optional[str] = Field(default=None, max_length=300)
+    parking_info: Optional[str] = Field(default=None, max_length=500)
+    extra_notes: Optional[str] = Field(default=None, max_length=1000)
     category_id: Optional[str] = None
 
 
