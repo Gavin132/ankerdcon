@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import app.dependencies as deps
 from app.models.meal import UpdateMealRequest
 from app.routers import meals as meals_router
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 
 
 class _Result:
@@ -52,11 +52,18 @@ def _meal(id_="m1", created_by="Sam", **extra):
     return {"id": id_, "created_by": created_by, "meal_name": "Pizza", "location": "", "maps_url": None, **extra}
 
 
+def _run_update(body, user):
+    """The change, and then the pin that is moved after the answer."""
+    tasks = BackgroundTasks()
+    asyncio.run(meals_router.update_meal("m1", body, tasks, user))
+    asyncio.run(tasks())
+
+
 def _update(monkeypatch, db, body, current_user, is_admin=False):
     monkeypatch.setattr(meals_router, "supabase", db)
     monkeypatch.setattr(deps, "_is_admin", lambda _n: is_admin)
     monkeypatch.setattr(meals_router, "resolve_location", AsyncMock(return_value=None))
-    return asyncio.run(meals_router.update_meal("m1", body, current_user))
+    _run_update(body, current_user)
 
 
 def test_the_creator_can_edit_their_own_meal(monkeypatch):
@@ -96,7 +103,7 @@ def test_location_change_triggers_a_coords_reresolve(monkeypatch):
     monkeypatch.setattr(deps, "_is_admin", lambda _n: False)
     resolve_mock = AsyncMock(return_value=(1.23, 4.56))
     monkeypatch.setattr(meals_router, "resolve_location", resolve_mock)
-    asyncio.run(meals_router.update_meal("m1", UpdateMealRequest(location="Jaarbeurs"), "Sam"))
+    _run_update(UpdateMealRequest(location="Jaarbeurs"), "Sam")
     resolve_mock.assert_awaited_once_with("Jaarbeurs", None)  # maps_url untouched -> current value (None)
     assert db.meals[0]["location_lat"] == 1.23
     assert db.meals[0]["location_lng"] == 4.56

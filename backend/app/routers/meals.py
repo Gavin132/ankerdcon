@@ -3,6 +3,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.config import Settings, get_settings
 from app.constants import Tables
+from app.core.activity_emoji import activity_emoji
 from app.core.atomic import update_list
 from app.core.logging import get_logger
 from app.core.meal_categories import default_category_id, list_meals_with_category, require_category
@@ -41,14 +42,11 @@ async def create_meal(
     # through the thread pool: called directly, a slow query would freeze the whole server.
     if body.category_id:
         await run_in_threadpool(require_category, body.category_id)
-    coords = await resolve_location(body.location, body.maps_url)
     meal_data = {
         "created_by": current_user,
         "meal_name": body.meal_name,
         "time": body.time,
         "location": body.location,
-        "location_lat": coords[0] if coords else None,
-        "location_lng": coords[1] if coords else None,
         "maps_url": body.maps_url,
         "cost": float(body.cost) if body.cost else 0.0,
         "transport_needed": body.transport_needed,
@@ -65,24 +63,57 @@ async def create_meal(
     if category_id:
         meal_data["category_id"] = category_id
     try:
-        await run_in_threadpool(lambda: supabase.table(Tables.MEALS).insert(meal_data).execute())
+        saved = await run_in_threadpool(lambda: supabase.table(Tables.MEALS).insert(meal_data).execute())
     except Exception as e:
         logger.error("Failed to create meal: %s", e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
-    # Who it is for: the people on the trip it is planned for (everyone, if it is for no trip).
-    trip_names = await run_in_threadpool(notification_service.trip_names_for_day, body.linked_event_id)
+    # Both can take seconds, and the person saving has no use for either.
+    if saved.data:
+        background_tasks.add_task(_place_pin, saved.data[0]["id"], body.location, body.maps_url)
+    background_tasks.add_task(_announce_meal, settings.discord_bot_token, body, category_id)
 
-    background_tasks.add_task(
-        notification_service.broadcast_category_dm,
-        settings.discord_bot_token,
+
+async def _place_pin(meal_id: str, location: str | None, maps_url: str | None) -> None:
+    """Looks up where the place is (up to eight seconds) and puts it on the map."""
+    try:
+        coords = await resolve_location(location, maps_url)
+        if coords:
+            await run_in_threadpool(
+                lambda: supabase.table(Tables.MEALS)
+                .update({"location_lat": coords[0], "location_lng": coords[1]})
+                .eq("id", meal_id)
+                .execute()
+            )
+    except Exception as e:
+        logger.warning("Could not place activity %s on the map: %s", meal_id, e)
+
+
+def _category(category_id: str | None) -> dict:
+    if not category_id:
+        return {}
+    try:
+        rows = supabase.table(Tables.MEAL_CATEGORIES).select("*").eq("id", category_id).execute().data
+        return rows[0] if rows else {}
+    except Exception as e:
+        logger.warning("Could not read category %s: %s", category_id, e)
+        return {}
+
+
+def _announce_meal(bot_token: str, body: CreateMealRequest, category_id: str | None) -> None:
+    category = _category(category_id)
+    message = M.DM_MEAL_CREATED.format(
+        emoji=activity_emoji(body.meal_name, category.get("name"), bool(category.get("is_meal", not category))),
+        meal_name=escape_markdown(body.meal_name),
+        time=escape_markdown(body.time),
+        location_line=f"\n📍 {escape_markdown(body.location)}" if body.location else "",
+    )
+    # Who it is for: the people on the trip it is planned for (everyone, if it is for no trip).
+    notification_service.broadcast_category_dm(
+        bot_token,
         notification_service.NotificationCategory.MEAL_CREATED,
-        M.DM_MEAL_CREATED.format(
-            meal_name=escape_markdown(body.meal_name),
-            time=escape_markdown(body.time),
-            location_line=f"\n📍 {escape_markdown(body.location)}" if body.location else "",
-        ),
-        trip_names=trip_names,
+        message,
+        trip_names=notification_service.trip_names_for_day(body.linked_event_id),
     )
 
 
@@ -148,6 +179,7 @@ async def _resolve_meal_update_coords(meal_id: str, updates: dict) -> None:
 async def update_meal(
     meal_id: str,
     body: UpdateMealRequest,
+    background_tasks: BackgroundTasks,
     current_user: str = Depends(get_current_user),
 ) -> None:
     """Let whoever created a meal — or an admin — correct it afterwards."""
@@ -172,7 +204,6 @@ async def update_meal(
         return
     if updates.get("category_id"):
         await run_in_threadpool(require_category, updates["category_id"])
-    await _resolve_meal_update_coords(meal_id, updates)
 
     try:
         resp = await run_in_threadpool(lambda: supabase.table(Tables.MEALS).update(updates).eq("id", meal_id).execute())
@@ -181,6 +212,18 @@ async def update_meal(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maaltijd niet gevonden.")
+    if "location" in updates or "maps_url" in updates:
+        background_tasks.add_task(_move_pin, meal_id, dict(updates))
+
+
+async def _move_pin(meal_id: str, updates: dict) -> None:
+    try:
+        await _resolve_meal_update_coords(meal_id, updates)
+        pin = {k: updates[k] for k in ("location_lat", "location_lng") if k in updates}
+        if pin:
+            await run_in_threadpool(lambda: supabase.table(Tables.MEALS).update(pin).eq("id", meal_id).execute())
+    except Exception as e:
+        logger.warning("Could not move the pin of activity %s: %s", meal_id, e)
 
 
 @router.delete(MealRoutes.DETAIL, status_code=status.HTTP_204_NO_CONTENT)

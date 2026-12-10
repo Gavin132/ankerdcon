@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional
 
 from pydantic import BaseModel, computed_field
+from app.core.thumbnails import motion_url_of
 
 VIDEO_EXTENSIONS = (".mp4", ".mov", ".webm")
 
@@ -31,6 +32,11 @@ class StoryPhoto(BaseModel):
     @property
     def media_type(self) -> str:
         return media_type_of(self.image_url)
+
+    @computed_field
+    @property
+    def motion_url(self) -> Optional[str]:
+        return motion_url_of(self.image_url)
 
 
 class StorySeenState(BaseModel):

@@ -376,12 +376,12 @@ def test_deleting_an_orphaned_story_file_still_removes_the_copies_its_name_impli
     monkeypatch.setattr(admin.minio_client, "public_url", lambda key: f"https://cdn.test/{BUCKET}/{key}")
     monkeypatch.setattr(admin.minio_client, "delete_object", lambda key: removed.append(key))
     admin.admin_delete_cdn_file(key=f"{base}.jpg", admin="Sam")
-    assert removed == [f"{base}.jpg", f"{base}.thumb.webp", f"{base}.preview.webp", f"{base}.poster.jpg"]
+    assert removed == [f"{base}.jpg", f"{base}.thumb.webp", f"{base}.preview.webp", f"{base}.poster.jpg", f"{base}.motion.mp4"]
 
 
 def test_the_names_of_the_copies_follow_from_the_original():
     from app.core.thumbnails import derivative_keys_by_name
 
-    assert derivative_keys_by_name("e/d/abc.jpg") == ["e/d/abc.thumb.webp", "e/d/abc.preview.webp", "e/d/abc.poster.jpg"]
+    assert derivative_keys_by_name("e/d/abc.jpg") == ["e/d/abc.thumb.webp", "e/d/abc.preview.webp", "e/d/abc.poster.jpg", "e/d/abc.motion.mp4"]
     assert derivative_keys_by_name("e/d/abc.thumb.webp") == []  # a copy has none of its own
     assert derivative_keys_by_name("e/d/noextension") == []

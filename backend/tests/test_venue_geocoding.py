@@ -81,6 +81,15 @@ class _FakeSettings:
     discord_bot_token = ""
 
 
+def _create_meal(body):
+    """Saves the activity and then does what is left for after the answer, the pin among it."""
+    tasks = BackgroundTasks()
+    asyncio.run(meals_router.create_meal(body, tasks, current_user="Sam", settings=_FakeSettings()))
+    for task in tasks.tasks:
+        if task.func is meals_router._place_pin:  # not the notification, which needs a database
+            asyncio.run(task())
+
+
 # ── meals.create_meal (member-facing) ───────────────────────────────────────
 
 def test_create_meal_geocodes_its_location(monkeypatch):
@@ -88,7 +97,7 @@ def test_create_meal_geocodes_its_location(monkeypatch):
     monkeypatch.setattr(meals_router, "supabase", db)
     monkeypatch.setattr(meals_router, "resolve_location", _fake_resolve_location)
     body = CreateMealRequest(meal_name="Pizza", time="2026-10-01T19:00", location="Jaarbeurs Utrecht")
-    asyncio.run(meals_router.create_meal(body, BackgroundTasks(), current_user="Sam", settings=_FakeSettings()))
+    _create_meal(body)
     assert db.rows[0]["location_lat"] == 52.09
     assert db.rows[0]["location_lng"] == 5.12
 
@@ -101,7 +110,7 @@ def test_create_meal_prefers_its_maps_url_over_the_location_text(monkeypatch):
         meal_name="Pizza", time="2026-10-01T19:00",
         location="Jaarbeurs Utrecht", maps_url="https://maps.app.goo.gl/meal",
     )
-    asyncio.run(meals_router.create_meal(body, BackgroundTasks(), current_user="Sam", settings=_FakeSettings()))
+    _create_meal(body)
     assert db.rows[0]["location_lat"] == 52.15  # the maps_url's coords, not the text's
 
 
@@ -110,9 +119,9 @@ def test_create_meal_with_no_location_geocodes_nothing(monkeypatch):
     monkeypatch.setattr(meals_router, "supabase", db)
     monkeypatch.setattr(meals_router, "resolve_location", _fake_resolve_location)
     body = CreateMealRequest(meal_name="Pizza", time="2026-10-01T19:00")
-    asyncio.run(meals_router.create_meal(body, BackgroundTasks(), current_user="Sam", settings=_FakeSettings()))
-    assert db.rows[0]["location_lat"] is None
-    assert db.rows[0]["location_lng"] is None
+    _create_meal(body)
+    assert db.rows[0].get("location_lat") is None
+    assert db.rows[0].get("location_lng") is None
 
 
 def test_create_meal_stores_its_own_maps_url(monkeypatch):
@@ -120,7 +129,7 @@ def test_create_meal_stores_its_own_maps_url(monkeypatch):
     monkeypatch.setattr(meals_router, "supabase", db)
     monkeypatch.setattr(meals_router, "resolve_location", _fake_resolve_location)
     body = CreateMealRequest(meal_name="Pizza", time="2026-10-01T19:00", maps_url="https://maps.app.goo.gl/elsewhere")
-    asyncio.run(meals_router.create_meal(body, BackgroundTasks(), current_user="Sam", settings=_FakeSettings()))
+    _create_meal(body)
     assert db.rows[0]["maps_url"] == "https://maps.app.goo.gl/elsewhere"
 
 
@@ -212,8 +221,8 @@ def test_admin_update_event_clearing_location_clears_its_coordinates(monkeypatch
     body = AdminUpdateEventRequest(location=None)
     body.__pydantic_fields_set__.add("location")
     asyncio.run(admin_router.admin_update_event("e1", body, "admin"))
-    assert db.rows[0]["location_lat"] is None
-    assert db.rows[0]["location_lng"] is None
+    assert db.rows[0].get("location_lat") is None
+    assert db.rows[0].get("location_lng") is None
 
 
 def test_admin_update_event_touching_neither_field_leaves_existing_coords_alone(monkeypatch):

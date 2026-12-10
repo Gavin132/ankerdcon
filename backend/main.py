@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import get_settings
 from app.constants import API_PREFIX, Tables
+from app.core.dedupe import prevent_double_saves
 from app.core.database import supabase
 from app.core.logging import configure_logging, get_logger
 from app.core.security import add_security_headers, limit_body_size, rate_limit
@@ -73,6 +74,7 @@ app = FastAPI(
 
 # Order matters: the last one added runs first. The headers middleware wraps
 # the others, so even a 413 or 429 gets the security headers.
+app.middleware("http")(prevent_double_saves())
 app.middleware("http")(rate_limit(settings))
 app.middleware("http")(limit_body_size())
 app.middleware("http")(add_security_headers(settings))

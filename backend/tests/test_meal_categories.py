@@ -137,7 +137,7 @@ def test_changing_to_an_unknown_category_is_refused(monkeypatch):
     _use(monkeypatch, db)
     monkeypatch.setattr(deps, "_is_admin", lambda _n: False)
     with pytest.raises(HTTPException) as e:
-        asyncio.run(meals_router.update_meal("m1", UpdateMealRequest(category_id="nope"), "Sam"))
+        asyncio.run(meals_router.update_meal("m1", UpdateMealRequest(category_id="nope"), _Tasks(), "Sam"))
     assert e.value.status_code == 400
     assert db.tables["meals"][0]["category_id"] == "eten"
 
