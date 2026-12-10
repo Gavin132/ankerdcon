@@ -6,13 +6,18 @@ Delete this file when the plan is done.
 
 ## Status (2026-12-10)
 
-**Built on `development`, not yet tried on a phone:** #76, #77, #82, #83, #88, #89, #91, #94, #95, #97, #98,
-#99, #102, #103, #104, #105, #106, #107, #108, #112.
+**Built on `development`, not yet tried on a phone:** #74, #76, #77, #82, #83, #87, #88, #89, #90, #91, #92,
+#93, #94, #95, #96, #97, #98, #99, #102, #103, #104, #105, #106, #107, #108, #109, #112.
+
+**Needs setting up first:** migration v2.45 before deploying (#90, #109); the Discord public key, channel and
+endpoint URL (#74).
 
 **Partly:** #79 (confirmation, and logout is now this device only), #84 (vibration with messages), #85 (cache kept
-a week), #96 (the app now says why it is refused).
+a week).
 
-**Waiting for an answer or information:** #74, #75, #86, #87, #90, #92, #93, #96, #100, #101, #109, #110.
+**In progress elsewhere:** #75, #86 (own session). **After that:** #100.
+
+**Left for later or open:** #101 (more context needed), #110.
 
 **Nothing to build:** #78 (Android's own version number), #111 (already so on the server).
 

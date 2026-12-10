@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Equal, Tag, SlidersHorizontal, PenLine, X, Plus } from "lucide-react";
+import { X, Plus } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { Button } from "../common/Button";
 import { Segmented } from "../common/Segmented";
@@ -36,11 +36,11 @@ const CURRENCIES = ["EUR", "USD", "GBP", "JPY"] as const;
 
 type SplitMode = "gelijk" | "vast" | "handmatig" | "zelf";
 
-const SPLIT_MODES: { id: SplitMode; label: string; icon: React.ReactNode }[] = [
-  { id: "gelijk",    label: "Gelijk",    icon: <Equal           size={14} /> },
-  { id: "vast",      label: "Vast",      icon: <Tag             size={14} /> },
-  { id: "handmatig", label: "Handmatig", icon: <SlidersHorizontal size={14} /> },
-  { id: "zelf",      label: "Zelf",      icon: <PenLine         size={14} /> },
+const SPLIT_MODES: { id: SplitMode; label: string }[] = [
+  { id: "gelijk",    label: "Gelijk" },
+  { id: "vast",      label: "Vast" },
+  { id: "handmatig", label: "Handmatig" },
+  { id: "zelf",      label: "Zelf" },
 ];
 
 const SL = "field-label";
@@ -337,9 +337,11 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
           <Segmented
             label="Verdeling"
             fill
+            // Four items on a 320 px phone only fit with less padding.
+            className="[&>button]:px-1"
             // An existing expense cannot move between "everyone fills in their own" and a split made up front.
             options={SPLIT_MODES.filter((m) => !expense || (m.id === "zelf") === !!expense.open_split)
-              .map((m) => ({ value: m.id, label: m.label, icon: m.icon }))}
+              .map((m) => ({ value: m.id, label: m.label }))}
             value={splitMode}
             onChange={setSplitMode}
           />
