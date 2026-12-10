@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getRides, createRide, deleteRide, claimSeat, leaveSeat, addRestaurantDriver, leaveRestaurantDriver, assignToDriver, unassignFromDriver } from "../services/rides.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
+import { namesOf } from "../utils/names";
 import type { Ride, CreateRideRequest, ClaimSeatRequest, Direction, RestaurantDriverRequest, LeaveRestaurantDriverRequest, RestaurantAssignRequest, RestaurantUnassignRequest } from "../types";
 
 export function useRides(direction?: Direction) {
@@ -38,8 +39,8 @@ export function useClaimSeat() {
       const previous = qc.getQueriesData<Ride[]>({ queryKey: QUERY_KEYS.rides });
       qc.setQueriesData<Ride[]>({ queryKey: QUERY_KEYS.rides }, (old) =>
         old?.map((r) =>
-          r.id === id && !r.passengers.includes(payload.user_name)
-            ? { ...r, passengers: [...r.passengers, payload.user_name] }
+          r.id === id
+            ? { ...r, passengers: [...new Set([...r.passengers, ...namesOf(payload)])] }
             : r,
         ),
       );
@@ -65,7 +66,7 @@ export function useLeaveSeat() {
       qc.setQueriesData<Ride[]>({ queryKey: QUERY_KEYS.rides }, (old) =>
         old?.map((r) =>
           r.id === id
-            ? { ...r, passengers: r.passengers.filter((p) => p !== payload.user_name) }
+            ? { ...r, passengers: r.passengers.filter((p) => !namesOf(payload).includes(p)) }
             : r,
         ),
       );

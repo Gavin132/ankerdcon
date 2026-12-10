@@ -6,7 +6,7 @@ from app.config import Settings, get_settings
 from app.constants import Tables
 from app.core.atomic import update_list
 from app.core.logging import get_logger
-from app.dependencies import act_as, act_for_anyone, get_current_user, require_owner_or_admin
+from app.dependencies import act_as, act_for_anyone, act_for_anyone_bulk, get_current_user, require_owner_or_admin
 from app.models.rides import (
     ClaimSeatRequest,
     CreateRideRequest,
@@ -157,15 +157,17 @@ def delete_ride(ride_id: str, current_user: str = Depends(get_current_user)) -> 
 
 @router.post(RideRoutes.CLAIM, response_model=Ride)
 def claim_seat(ride_id: str, body: ClaimSeatRequest, current_user: str = Depends(get_current_user)) -> Ride:
-    user_name = act_for_anyone(current_user, body.user_name, adding=True)
+    names = act_for_anyone_bulk(current_user, body.names, adding=True)
 
     def take(passengers: list, row: dict) -> list | None:
-        if user_name in passengers:
+        new = [n for n in dict.fromkeys(names) if n not in passengers]
+        if not new:
             return None
         # Checked again on every retry, so two people cannot both take the last seat.
-        if len(passengers) >= (row.get("total_seats") or 0):
+        # All of them or nobody: half a group in the car helps no one.
+        if len(passengers) + len(new) > (row.get("total_seats") or 0):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Rit is vol.")
-        return passengers + [user_name]
+        return passengers + new
 
     update_list(Tables.RIDES, ride_id, "passengers", take, select="passengers, total_seats", not_found="Rit niet gevonden.")
     return _get_ride_or_404(ride_id)
@@ -173,10 +175,10 @@ def claim_seat(ride_id: str, body: ClaimSeatRequest, current_user: str = Depends
 
 @router.post(RideRoutes.LEAVE, response_model=Ride)
 def leave_seat(ride_id: str, body: ClaimSeatRequest, current_user: str = Depends(get_current_user)) -> Ride:
-    user_name = act_for_anyone(current_user, body.user_name)
+    names = set(act_for_anyone_bulk(current_user, body.names))
     update_list(
         Tables.RIDES, ride_id, "passengers",
-        lambda passengers, _row: [p for p in passengers if p != user_name] if user_name in passengers else None,
+        lambda passengers, _row: [p for p in passengers if p not in names] if names & set(passengers) else None,
         not_found="Rit niet gevonden.",
     )
     return _get_ride_or_404(ride_id)
@@ -210,21 +212,22 @@ def leave_restaurant_driver(ride_id: str, body: LeaveRestaurantDriverRequest, cu
 
 @router.post(RideRoutes.RESTAURANT_DRIVER_ASSIGN, status_code=status.HTTP_204_NO_CONTENT)
 def assign_to_driver(ride_id: str, body: RestaurantAssignRequest, current_user: str = Depends(get_current_user)) -> None:
-    user_name = act_for_anyone(current_user, body.user_name, adding=True)
+    names = act_for_anyone_bulk(current_user, body.names, adding=True)
 
     def assign(drivers: list, _row: dict) -> list | None:
         target_driver = next((d for d in drivers if d.get("name") == body.driver_name), None)
         if not target_driver:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chauffeur niet gevonden.")
-        if user_name in target_driver.get("passengers", []):
+        new = [n for n in dict.fromkeys(names) if n not in target_driver.get("passengers", [])]
+        if not new:
             return None
         # Checked again on every retry, so two people cannot both take the last seat of a car.
-        if len(target_driver.get("passengers", [])) >= (target_driver.get("seats") or 0):
+        if len(target_driver.get("passengers", [])) + len(new) > (target_driver.get("seats") or 0):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Deze auto is vol.")
+        # Out of whichever car they were in first.
         for d in drivers:
-            if user_name in d.get("passengers", []):
-                d["passengers"].remove(user_name)
-        target_driver.setdefault("passengers", []).append(user_name)
+            d["passengers"] = [p for p in d.get("passengers", []) if p not in new]
+        target_driver["passengers"] = target_driver.get("passengers", []) + new
         return drivers
 
     update_list(Tables.RIDES, ride_id, "restaurant_drivers", assign, jsonb=True, not_found="Rit niet gevonden.")
@@ -232,12 +235,11 @@ def assign_to_driver(ride_id: str, body: RestaurantAssignRequest, current_user: 
 
 @router.post(RideRoutes.RESTAURANT_DRIVER_UNASSIGN, status_code=status.HTTP_204_NO_CONTENT)
 def unassign_from_driver(ride_id: str, body: RestaurantUnassignRequest, current_user: str = Depends(get_current_user)) -> None:
-    user_name = act_for_anyone(current_user, body.user_name)
+    names = set(act_for_anyone_bulk(current_user, body.names))
 
     def unassign(drivers: list, _row: dict) -> list | None:
         for d in drivers:
-            if user_name in d.get("passengers", []):
-                d["passengers"].remove(user_name)
+            d["passengers"] = [p for p in d.get("passengers", []) if p not in names]
         return drivers
 
     update_list(Tables.RIDES, ride_id, "restaurant_drivers", unassign, jsonb=True, not_found="Rit niet gevonden.")

@@ -60,9 +60,7 @@ export function RideDetailPage() {
   async function handleClaim() {
     if (!ride || claimNames.length === 0) return;
     try {
-      for (const name of claimNames) {
-        await claimMutation.mutateAsync({ id: ride.id, payload: { user_name: name } });
-      }
+      await claimMutation.mutateAsync({ id: ride.id, payload: { user_names: claimNames } });
       setClaimNames([]);
       setClaimOpen(false);
       toast("success", claimNames.length === 1 ? `${claimNames[0]} staat in de rit!` : `${claimNames.length} personen staan in de rit!`);
@@ -74,9 +72,7 @@ export function RideDetailPage() {
   async function handleLeave() {
     if (!ride || leaveNames.length === 0) return;
     try {
-      for (const name of leaveNames) {
-        await leaveMutation.mutateAsync({ id: ride.id, payload: { user_name: name } });
-      }
+      await leaveMutation.mutateAsync({ id: ride.id, payload: { user_names: leaveNames } });
       setLeaveNames([]);
       setLeaveOpen(false);
       toast("success", leaveNames.length === 1 ? `${leaveNames[0]} is uitgestapt.` : `${leaveNames.length} personen uitgestapt.`);

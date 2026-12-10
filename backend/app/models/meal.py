@@ -1,4 +1,6 @@
 from pydantic import BaseModel
+
+from app.models.names import OneOrMoreNames
 from typing import Optional
 from app.core.validation import WebUrl
 from app.models.meal_category import MealCategory
@@ -62,5 +64,5 @@ class UpdateMealRequest(BaseModel):
     category_id: Optional[str] = None
 
 
-class RsvpRequest(BaseModel):
-    user_name: str
+class RsvpRequest(OneOrMoreNames):
+    pass

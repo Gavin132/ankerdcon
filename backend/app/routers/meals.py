@@ -6,7 +6,7 @@ from app.constants import Tables
 from app.core.atomic import update_list
 from app.core.logging import get_logger
 from app.core.meal_categories import default_category_id, list_meals_with_category, require_category
-from app.dependencies import act_for_anyone, get_current_user, require_owner_or_admin
+from app.dependencies import act_for_anyone_bulk, get_current_user, require_owner_or_admin
 from app.models.meal import CreateMealRequest, Meal, RsvpRequest, UpdateMealRequest
 from app.routes import MealRoutes
 from app.services import notification_service
@@ -88,20 +88,24 @@ async def create_meal(
 
 @router.post(MealRoutes.RSVP, status_code=status.HTTP_204_NO_CONTENT)
 def rsvp(meal_id: str, body: RsvpRequest, current_user: str = Depends(get_current_user)) -> None:
-    user_name = act_for_anyone(current_user, body.user_name, adding=True)
+    wanted = list(dict.fromkeys(act_for_anyone_bulk(current_user, body.names, adding=True)))
+
+    def add(names: list, _row: dict) -> list | None:
+        new = [n for n in wanted if n not in names]
+        return names + new if new else None
+
     update_list(
-        Tables.MEALS, meal_id, "participants",
-        lambda names, _row: None if user_name in names else names + [user_name],
+        Tables.MEALS, meal_id, "participants", add,
         not_found="Maaltijd niet gevonden.",
     )
 
 
 @router.post(MealRoutes.CANCEL_RSVP, status_code=status.HTTP_204_NO_CONTENT)
 def cancel_rsvp(meal_id: str, body: RsvpRequest, current_user: str = Depends(get_current_user)) -> None:
-    user_name = act_for_anyone(current_user, body.user_name)
+    gone = set(act_for_anyone_bulk(current_user, body.names))
     update_list(
         Tables.MEALS, meal_id, "participants",
-        lambda names, _row: [n for n in names if n != user_name] if user_name in names else None,
+        lambda names, _row: [n for n in names if n not in gone] if gone & set(names) else None,
         not_found="Maaltijd niet gevonden.",
     )
 

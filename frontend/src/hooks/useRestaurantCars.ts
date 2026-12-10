@@ -17,21 +17,19 @@ export function useRestaurantCars(ride: Ride, linkedMeal?: Meal) {
   const attendees = linkedMeal ? (linkedMeal.participants ?? []) : ride.passengers;
 
   /** Anyone getting into a car is going to the meal, so put them on its list too. */
-  async function ensureOnMeal(name: string) {
-    if (!linkedMeal || (linkedMeal.participants ?? []).includes(name)) return;
-    await rsvpMealMutation.mutateAsync({ id: linkedMeal.id, payload: { user_name: name } });
+  async function ensureOnMeal(...names: string[]) {
+    if (!linkedMeal) return;
+    const missing = names.filter((name) => !(linkedMeal.participants ?? []).includes(name));
+    if (missing.length > 0) await rsvpMealMutation.mutateAsync({ id: linkedMeal.id, payload: { user_names: missing } });
   }
 
   async function join(driverName: string, names: string[]): Promise<boolean> {
     if (names.length === 0) return false;
     try {
-      for (const name of names) {
-        await ensureOnMeal(name);
-        if (!attendees.includes(name)) {
-          await claimMutation.mutateAsync({ id: ride.id, payload: { user_name: name } });
-        }
-        await assignMutation.mutateAsync({ id: ride.id, payload: { user_name: name, driver_name: driverName } });
-      }
+      await ensureOnMeal(...names);
+      const unseated = names.filter((name) => !attendees.includes(name));
+      if (unseated.length > 0) await claimMutation.mutateAsync({ id: ride.id, payload: { user_names: unseated } });
+      await assignMutation.mutateAsync({ id: ride.id, payload: { user_names: names, driver_name: driverName } });
       toast(
         "success",
         names.length === 1 ? `${names[0]} rijdt mee met ${driverName}` : `${names.length} personen rijden mee met ${driverName}`,
@@ -46,9 +44,7 @@ export function useRestaurantCars(ride: Ride, linkedMeal?: Meal) {
   async function unassign(names: string[]): Promise<boolean> {
     if (names.length === 0) return false;
     try {
-      for (const name of names) {
-        await unassignMutation.mutateAsync({ id: ride.id, payload: { user_name: name } });
-      }
+      await unassignMutation.mutateAsync({ id: ride.id, payload: { user_names: names } });
       toast("info", names.length === 1 ? `${names[0]} uitgestapt` : `${names.length} personen uitgestapt`);
       return true;
     } catch {

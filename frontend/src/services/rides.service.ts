@@ -6,6 +6,7 @@ import type {
   Direction,
   RestaurantDriverRequest,
   LeaveRestaurantDriverRequest,
+  ClaimSeatRequest,
   RestaurantAssignRequest,
   RestaurantUnassignRequest,
 } from "../types";
@@ -25,11 +26,11 @@ export async function deleteRide(id: string): Promise<void> {
   await apiClient.delete(apiRoutes.rides.byId(id));
 }
 
-export async function claimSeat(id: string, payload: { user_name: string }): Promise<void> {
+export async function claimSeat(id: string, payload: ClaimSeatRequest): Promise<void> {
   await apiClient.post(apiRoutes.rides.claim(id), payload);
 }
 
-export async function leaveSeat(id: string, payload: { user_name: string }): Promise<void> {
+export async function leaveSeat(id: string, payload: ClaimSeatRequest): Promise<void> {
   await apiClient.post(apiRoutes.rides.leave(id), payload);
 }
 

@@ -143,9 +143,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   async function handleClaim() {
     if (claimNames.length === 0) return;
     try {
-      for (const name of claimNames) {
-        await claimMutation.mutateAsync({ id: ride.id, payload: { user_name: name } });
-      }
+      await claimMutation.mutateAsync({ id: ride.id, payload: { user_names: claimNames } });
       setClaimNames([]);
       setAction(null);
       toast("success", claimNames.length === 1 ? `${claimNames[0]} staat in de rit!` : `${claimNames.length} personen staan in de rit!`);
@@ -157,9 +155,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   async function handleLeave() {
     if (leaveNames.length === 0) return;
     try {
-      for (const name of leaveNames) {
-        await leaveMutation.mutateAsync({ id: ride.id, payload: { user_name: name } });
-      }
+      await leaveMutation.mutateAsync({ id: ride.id, payload: { user_names: leaveNames } });
       setLeaveNames([]);
       setAction(null);
       toast("success", leaveNames.length === 1 ? `${leaveNames[0]} is uitgestapt.` : `${leaveNames.length} personen uitgestapt.`);

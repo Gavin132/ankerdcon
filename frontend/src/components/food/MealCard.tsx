@@ -69,9 +69,7 @@ export function MealCard({ meal, userNames }: MealCardProps) {
   async function onRsvp() {
     if (rsvpNames.length === 0) return;
     try {
-      for (const name of rsvpNames) {
-        await rsvpMutation.mutateAsync({ id: meal.id, payload: { user_name: name } });
-      }
+      await rsvpMutation.mutateAsync({ id: meal.id, payload: { user_names: rsvpNames } });
       setRsvpNames([]);
       setRsvpOpen(false);
       toast(
@@ -88,9 +86,7 @@ export function MealCard({ meal, userNames }: MealCardProps) {
   async function onCancel() {
     if (cancelNames.length === 0) return;
     try {
-      for (const name of cancelNames) {
-        await cancelMutation.mutateAsync({ id: meal.id, payload: { user_name: name } });
-      }
+      await cancelMutation.mutateAsync({ id: meal.id, payload: { user_names: cancelNames } });
       setCancelNames([]);
       setCancelOpen(false);
       toast(

@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.models.names import OneOrMoreNames
+
 
 class RestaurantDriver(BaseModel):
     name: str
@@ -67,8 +69,8 @@ class CreateRideRequest(BaseModel):
     linked_meal_id: str | None = None
 
 
-class ClaimSeatRequest(BaseModel):
-    user_name: str = Field(min_length=1, max_length=100)
+class ClaimSeatRequest(OneOrMoreNames):
+    pass
 
 
 class RestaurantDriverRequest(BaseModel):
@@ -80,10 +82,9 @@ class LeaveRestaurantDriverRequest(BaseModel):
     user_name: str = Field(min_length=1, max_length=100)
 
 
-class RestaurantAssignRequest(BaseModel):
-    user_name: str = Field(min_length=1, max_length=100)
+class RestaurantAssignRequest(OneOrMoreNames):
     driver_name: str = Field(min_length=1, max_length=100)
 
 
-class RestaurantUnassignRequest(BaseModel):
-    user_name: str = Field(min_length=1, max_length=100)
+class RestaurantUnassignRequest(OneOrMoreNames):
+    pass

@@ -180,9 +180,10 @@ export interface CreateRideRequest {
   linked_meal_id?: string;
 }
 
-export interface ClaimSeatRequest {
-  user_name: string;
-}
+/** One person or several, in one request. */
+export type OneOrMoreNames = { user_name: string; user_names?: never } | { user_name?: never; user_names: string[] };
+
+export type ClaimSeatRequest = OneOrMoreNames;
 
 export interface RestaurantDriver {
   name: string;
@@ -218,14 +219,9 @@ export interface SetParkingSpotRequest {
   lng: number;
 }
 
-export interface RestaurantAssignRequest {
-  user_name: string;
-  driver_name: string;
-}
+export type RestaurantAssignRequest = OneOrMoreNames & { driver_name: string };
 
-export interface RestaurantUnassignRequest {
-  user_name: string;
-}
+export type RestaurantUnassignRequest = OneOrMoreNames;
 
 // Meals
 // Ride costs: what passengers owe a driver for a trip (an overview, nothing is booked).
@@ -435,9 +431,7 @@ export interface UpdateMealRequest {
   category_id?: string;
 }
 
-export interface RsvpRequest {
-  user_name: string;
-}
+export type RsvpRequest = OneOrMoreNames;
 
 // Ticket vote on a trip (Kaartverkoop)
 export interface TicketPollOption {

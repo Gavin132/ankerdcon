@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getMeals, getMealCategories, createMeal, updateMeal, deleteMeal, rsvpMeal, cancelRsvp } from "../services/meals.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
+import { namesOf } from "../utils/names";
 import type { CreateMealRequest, UpdateMealRequest, RsvpRequest, Meal, MealCategory } from "../types";
 
 export function useMeals() {
@@ -60,8 +61,8 @@ export function useRsvpMeal() {
       const previous = qc.getQueryData<Meal[]>(QUERY_KEYS.meals);
       qc.setQueryData<Meal[]>(QUERY_KEYS.meals, (old) =>
         old?.map((m) =>
-          m.id === id && !m.participants.includes(payload.user_name)
-            ? { ...m, participants: [...m.participants, payload.user_name] }
+          m.id === id
+            ? { ...m, participants: [...new Set([...m.participants, ...namesOf(payload)])] }
             : m,
         ),
       );
@@ -85,7 +86,7 @@ export function useCancelRsvp() {
       qc.setQueryData<Meal[]>(QUERY_KEYS.meals, (old) =>
         old?.map((m) =>
           m.id === id
-            ? { ...m, participants: m.participants.filter((p) => p !== payload.user_name) }
+            ? { ...m, participants: m.participants.filter((p) => !namesOf(payload).includes(p)) }
             : m,
         ),
       );
