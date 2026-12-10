@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, HardDrive, Loader2, Play, Plus, Trash2, UploadCloud, X } from "lucide-react";
+import { useBackClose } from "../../hooks/useBackClose";
 import { AdminPage } from "./components/AdminPage";
 import { AdminPageHeader } from "./components/AdminPageHeader";
 import { L } from "./styles";
@@ -299,6 +300,8 @@ function VideoThumb({ url }: { url: string }) {
 
 function Viewer({ item, position, onClose, onPrev, onNext, onDelete }: { item: CdnObject; position: string; onClose: () => void; onPrev?: () => void; onNext?: () => void; onDelete: () => Promise<void> }) {
   const [deleting, setDeleting] = useState(false);
+  // The back gesture closes the picture, not the page under it.
+  useBackClose(true, onClose);
 
   async function askDelete() {
     const ok = await askConfirm({
