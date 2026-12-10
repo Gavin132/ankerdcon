@@ -103,11 +103,19 @@ def headline(dm_content: str, title: str | None = None) -> str:
     exactly that, right after its emoji, the redundant part is dropped and
     only the detail (plus the emoji) is kept. Templates phrased as a full
     sentence ("Sam heeft een nieuwe rit aangemaakt") don't match this and are
-    left as they are."""
-    first_line = dm_content.strip().split("\n", 1)[0]
+    left as they are.
+
+    When the first line is nothing but the title (with at most a note in
+    brackets after it), the next line is what there is to say."""
+    first_line, _, others = dm_content.strip().partition("\n")
     emoji, _, rest = first_line.partition(" ")
     plain = rest.replace("**", "")
     if title and plain.startswith(f"{title}: "):
         plain = plain[len(title) + 2:]
+    elif title and (plain == title or plain.startswith(f"{title} (")):
+        note = plain[len(title):].strip()
+        following = others.strip().split("\n", 1)[0].replace("**", "")
+        if following:
+            plain = f"{note}: {following}" if note else following
     plain = f"{emoji} {plain}".strip()
     return plain if len(plain) <= 120 else plain[:117] + "…"
