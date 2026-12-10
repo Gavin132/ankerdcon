@@ -150,7 +150,7 @@ export function DialogueIntro({ me, onDone }: { me: User | undefined; onDone: ()
 
   return (
     <div
-      className="fixed inset-0 flex flex-col bg-paper"
+      className="fixed inset-0 flex select-none flex-col bg-paper"
       style={{ paddingTop: "env(safe-area-inset-top,0px)" }}
     >
       {/* Upper area — mascot */}
