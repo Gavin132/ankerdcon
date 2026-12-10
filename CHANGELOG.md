@@ -15,6 +15,7 @@ All notable changes to Ankerd Con are documented here.
 - **The splash screen of the installed app is now the dark page colour** (`#0D1216`) instead of white. The status bar keeps the header's colour.
 
 ### Fixed
+- **The "Type vervoer" choice is gone from "Rit aanbieden"**: a ride is a car.
 - **Admin → CDN: the back gesture closes the open file** instead of leaving the page.
 - **Notifications no longer say the same thing twice** (feedback, test message).
 - **The food icon on the Hub's day boxes sits by the date**, not by the number of people going.

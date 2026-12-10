@@ -12,7 +12,7 @@ import { toast } from "../../store/toast.store";
 import { quickDepartureOptions, splitDateTime, toDateKey } from "../../utils/date";
 import { buildTrip, tripIdOf } from "../../utils/trips";
 import { defaultRideEnds } from "../../utils/rideLocations";
-import type { CalendarEvent, Direction, VehicleType } from "../../types";
+import type { CalendarEvent, Direction } from "../../types";
 
 interface QuickRideModalProps {
   open: boolean;
@@ -55,7 +55,6 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
     });
   }
   const [seats, setSeats] = useState(5);
-  const [vehicleType, setVehicleType] = useState<VehicleType>("Car");
   const [parkingInfo, setParkingInfo] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
@@ -66,7 +65,6 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
       setEdited({ start: false, end: false });
       setDepartureTime(initialDeparture ?? quickDepartureOptions()[0].value);
       setSeats(5);
-      setVehicleType("Car");
       setParkingInfo("");
       setAdvancedOpen(false);
     }
@@ -94,12 +92,12 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
     try {
       await createMutation.mutateAsync({
         direction,
-        vehicle_type: vehicleType,
+        vehicle_type: "Car",
         driver,
         departure_time: departureTime,
         start_location: startLocation,
         end_location: endLocation || undefined,
-        total_seats: vehicleType === "Public Transport" ? 99 : seats,
+        total_seats: seats,
         parking_info: parkingInfo || undefined,
         linked_event_id: event.id,
       });
@@ -195,7 +193,7 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
           </div>
         </div>
 
-        {vehicleType !== "Public Transport" && <SeatPicker value={seats} onChange={setSeats} />}
+        <SeatPicker value={seats} onChange={setSeats} />
 
         {/* Advanced options */}
         <div>
@@ -220,19 +218,6 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
                 className="overflow-hidden"
               >
                 <div className="mt-3 space-y-3">
-                  <div>
-                    <label className="section-label mb-1.5 block">
-                      Type vervoer
-                    </label>
-                    <select
-                      className="input-field"
-                      value={vehicleType}
-                      onChange={(e) => setVehicleType(e.target.value as VehicleType)}
-                    >
-                      <option value="Car">Auto</option>
-                      <option value="Public Transport">Openbaar Vervoer</option>
-                    </select>
-                  </div>
                   <div>
                     <label className="section-label mb-1.5 block">
                       Parkeerinfo
