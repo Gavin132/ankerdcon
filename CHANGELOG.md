@@ -6,6 +6,8 @@ All notable changes to Ankerd Con are documented here.
 
 ## [Unreleased]
 
+## [2.3.0] - Not announced yet
+
 ### Added
 - **Vote on tickets from Discord** with buttons under the poll (when set up).
 - **Much more works without internet**: rides, activities, rooms, expenses and the crew are fetched ahead, also pages you have not opened. Changing something needs a connection, and the app says so.
