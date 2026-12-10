@@ -9,6 +9,7 @@ import { Segmented } from "../common/Segmented";
 import { NamePicker } from "../common/NamePicker";
 import { EventPicker } from "../common/EventPicker";
 import { useCalendar } from "../../hooks/useCalendar";
+import { ReceiptEditor, filledRows, rowAmount, type ReceiptRow } from "./ReceiptEditor";
 import { UserAvatar } from "../common/UserAvatar";
 import { useCreateExpense, useUpdateExpense } from "../../hooks/useExpenses";
 import { useUsers, useActingPermissions } from "../../hooks/useUsers";
@@ -83,6 +84,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const [manualName, setManualName]           = useState("");
   const [manualAmountStr, setManualAmountStr] = useState("");
   const [paymentUrl, setPaymentUrl]           = useState("");
+  const [receiptUrl, setReceiptUrl]           = useState("");
+  const [receiptRows, setReceiptRows]         = useState<ReceiptRow[]>([]);
 
   const {
     register,
@@ -123,6 +126,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     });
     setSplitMode(expense.open_split ? "zelf" : "handmatig");
     setPaymentUrl(expense.payment_url ?? "");
+    setReceiptUrl(expense.receipt_url ?? "");
+    setReceiptRows((expense.receipt_items ?? []).map((i) => ({ id: i.id, label: i.label, amount: String(i.amount) })));
     setManualRows(expense.shares.map((s) => ({ participant: s.participant, amount: s.amount })));
     // Only when it opens: a refetch of the list must not throw away what is being typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -160,9 +165,11 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const splitMatches = Math.round(sharesSum * 100) === Math.round(totalAmount * 100);
   const open_split   = splitMode === "zelf";
   const linkProblem  = paymentLinkProblem(paymentUrl);
-  const splitValid   = totalAmount > 0 && (open_split || (shares.length > 0 && splitMatches)) && !linkProblem;
+  const receiptSum   = open_split ? filledRows(receiptRows).reduce((s, r) => s + Math.round(rowAmount(r) * 100), 0) : 0;
+  const receiptOver  = receiptSum > Math.round(totalAmount * 100);
+  const splitValid   = totalAmount > 0 && (open_split || (shares.length > 0 && splitMatches)) && !linkProblem && !receiptOver;
   const splitHint =
-    open_split ? (totalAmount <= 0 ? "Vul eerst het bedrag in." : null) :
+    open_split ? (totalAmount <= 0 ? "Vul eerst het bedrag in." : receiptOver ? "De onderdelen zijn samen meer dan het totaal." : null) :
     totalAmount <= 0     ? "Vul eerst het bedrag in." :
     shares.length === 0  ? "Kies wie er meebetalen." :
     !splitMatches        ? `De verdeling (${formatAmount(sharesSum, currency)}) moet precies ${formatAmount(totalAmount, currency)} zijn.` :
@@ -191,6 +198,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setManualName("");
     setManualAmountStr("");
     setPaymentUrl("");
+    setReceiptUrl("");
+    setReceiptRows([]);
   }
 
   async function onSubmit(values: FormValues) {
@@ -201,6 +210,11 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
         shares: buildShares(),
         open_split,
         payment_url: paymentUrl.trim() || undefined,
+        receipt_url: (open_split && receiptUrl) || undefined,
+        // On a change always sent, so that removing every line removes them.
+        receipt_items: open_split && (receiptRows.length > 0 || expense?.receipt_items)
+          ? filledRows(receiptRows).map((r) => ({ id: r.id, label: r.label.trim(), amount: rowAmount(r) }))
+          : undefined,
       };
       if (expense) await updateMutation.mutateAsync({ id: expense.id, payload });
       else await createMutation.mutateAsync(payload);
@@ -351,6 +365,18 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               Iedereen vult bij de uitgave zelf in hoeveel van het totaal voor hen is. Wat niemand invult, blijft voor
               de betaler.
             </p>
+          )}
+
+          {splitMode === "zelf" && (
+            <ReceiptEditor
+              url={receiptUrl}
+              onUrl={setReceiptUrl}
+              rows={receiptRows}
+              onRows={setReceiptRows}
+              currency={currency}
+              total={totalAmount}
+              onUseSum={(sum) => setValue("amount", sum, { shouldValidate: true })}
+            />
           )}
 
           {/* ── Gelijk verdeeld ── */}

@@ -71,6 +71,8 @@ class ExpenseRoutes:
     LIST = "/"
     DETAIL = "/{expense_id}"
     MY_SHARE = "/{expense_id}/my-share"  # PUT, open bills only
+    ITEM = "/{expense_id}/items/{item_id}"  # PUT, claim a line of the receipt
+    RECEIPT = "/receipt"  # POST, the photo
     SHARE_CLAIM = "/shares/{share_id}/claim"
     SHARE_CONFIRM = "/shares/{share_id}/confirm"
 

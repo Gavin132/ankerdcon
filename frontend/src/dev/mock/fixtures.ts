@@ -183,6 +183,7 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
     { id: "e-2", paid_by: "Sam", amount: 54.8, currency: "EUR", description: "Tickets HMIA", date: dateKey(start - 30), created_at: ago(30), linked_event_id: "d-hmia-1", shares: [share("s-5", "e-2", ME, 27.4), share("s-6", "e-2", "Sam", 27.4, "confirmed")] },
     { id: "e-3", paid_by: "Alex", amount: 18, currency: "EUR", description: "Pizza", date: dateKey(-3), created_at: ago(3), shares: [share("s-7", "e-3", ME, 6), share("s-8", "e-3", "Sam", 6), share("s-9", "e-3", "Alex", 6, "confirmed")] },
     { id: "e-4", paid_by: ME, amount: 9.5, currency: "EUR", description: "Parkeren", date: dateKey(-1), created_at: ago(1), shares: [share("s-10", "e-4", "Bram", 4.75), share("s-11", "e-4", ME, 4.75, "confirmed")] },
+    { id: "e-5", paid_by: "Sam", amount: 42, currency: "EUR", description: "Eten op de bon", date: dateKey(-2), created_at: ago(2), open_split: true, shares: [share("s-12", "e-5", ME, 12.5)], receipt_items: [{ id: "a", label: "Pizza margherita met extra mozzarella en verse basilicum", amount: 12.5, claimed_by: ME }, { id: "b", label: "Cola", amount: 3, claimed_by: "Noor" }, { id: "c", label: "Pasta pesto", amount: 14 }] },
   ];
 
   const settle: SettleUpOverview = {

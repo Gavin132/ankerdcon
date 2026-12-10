@@ -62,6 +62,8 @@ export const apiRoutes = {
     base:         "/api/expenses/",
     byId:         (id: string) => `/api/expenses/${id}`,
     myShare:      (id: string) => `/api/expenses/${id}/my-share`,
+    item:         (id: string, itemId: string) => `/api/expenses/${id}/items/${itemId}`,
+    receipt:      "/api/expenses/receipt",
     claimShare:   (shareId: string) => `/api/expenses/shares/${shareId}/claim`,
     confirmShare: (shareId: string) => `/api/expenses/shares/${shareId}/confirm`,
   },

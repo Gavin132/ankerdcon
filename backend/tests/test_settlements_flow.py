@@ -1,6 +1,7 @@
 """The settle-up endpoints end to end, against a small in-memory stand-in for
 the Supabase client (only the query methods these routers use)."""
 import itertools
+import json
 import re
 
 import pytest
@@ -60,6 +61,10 @@ class _Query:
     def in_(self, col, vals):
         vals = list(vals)
         return self._add(lambda r: r.get(col) in vals)
+
+    def filter(self, col, op, val):
+        assert op == "eq"
+        return self._add(lambda r: r.get(col) == json.loads(val))
 
     def is_(self, col, val):
         assert val == "null"

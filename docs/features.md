@@ -159,6 +159,9 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
   drive that direction that day; the ride itself then offers **"Rit verwijderen"**. It asks
   to confirm and warns when others have joined. `DELETE /api/rides/{id}` is for the driver
   or an admin.
+- **"Ik neem mijn auto mee"** (while you drive nothing on the trip) asks only the seats and creates a Heen ride on the first
+  day and a Terug ride on the last (`utils/bringCar.ts`) with `time_known: false`: the time reads "--:--" / "Tijd volgt" and
+  no notification is sent. The driver fills in time and starting point on the ride itself (`PATCH /api/rides/{id}`).
 - **Restaurant rides** are created from a meal that needs transport and can have
   several cars, each with its own seats (`RestaurantRideGroup.tsx`, `CarCard.tsx`). "Who has no car yet" is one
   function, `restaurantCarGaps` (`utils/restaurantCars.ts`), used by the Hub's Voor jou, the ride/meal page and the
@@ -376,6 +379,11 @@ profile, and wiped when the payment is confirmed. Links outside the allowed
 providers are refused, and the database allows one open settlement per pair.
 While a share is inside a settlement it cannot be claimed, confirmed or deleted
 by hand, by members or admins.
+
+**Receipts.** With verdeling "Zelf" the payer can add a photo of the bill and type its lines. Everyone ticks their own
+lines (one person per line) and their share is the sum of them; what nobody ticks stays with the payer and is shown as
+"Nog niet gekozen". A claimed line cannot be repriced or removed, and amounts cannot also be typed by hand. The lines
+are not read from the photo.
 
 ## Agenda
 

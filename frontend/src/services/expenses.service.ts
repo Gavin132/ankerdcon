@@ -1,4 +1,4 @@
-import { apiClient } from "../lib/api/client";
+import { apiClient, UPLOAD_TIMEOUT_MS } from "../lib/api/client";
 import { apiRoutes } from "../config/api-routes";
 import type { Expense, CreateExpenseRequest } from "../types";
 
@@ -17,6 +17,20 @@ export async function updateExpense(id: string, payload: CreateExpenseRequest): 
 
 export async function setOwnShare(id: string, amount: number): Promise<void> {
   await apiClient.put(apiRoutes.expenses.myShare(id), { amount });
+}
+
+export async function claimReceiptItem(id: string, itemId: string, claim: boolean): Promise<void> {
+  await apiClient.put(apiRoutes.expenses.item(id, itemId), { claim });
+}
+
+export async function uploadReceipt(blob: Blob): Promise<string> {
+  const form = new FormData();
+  form.append("file", blob, "bon.jpg");
+  const { data } = await apiClient.post<{ url: string }>(apiRoutes.expenses.receipt, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+    timeout: UPLOAD_TIMEOUT_MS,
+  });
+  return data.url;
 }
 
 export async function deleteExpense(id: string): Promise<void> {

@@ -1,14 +1,26 @@
 # NOTE: No "from __future__ import annotations" — FastAPI 0.111 bug with 204 routes
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+import uuid
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 
 from app.config import Settings, get_settings
 from app.constants import Tables
+from app.core import minio_client
+from app.core.atomic import update_list
 from app.core.logging import get_logger
+from app.core.uploads import clean_image, read_capped
 from app.routers.settlements import valid_payment_url
 from app.dependencies import act_as, get_current_user, require_owner_or_admin
-from app.models.expense import CreateExpenseRequest, Expense, CreateExpenseShareInput, SetOwnShareRequest
+from app.models.expense import (
+    ClaimItemRequest,
+    CreateExpenseRequest,
+    CreateExpenseShareInput,
+    Expense,
+    SetOwnShareRequest,
+)
 from app.routes import ExpenseRoutes
 from app.core.database import supabase
 from app.services import notification_service
@@ -19,6 +31,29 @@ logger = get_logger(__name__)
 router = APIRouter(prefix=ExpenseRoutes.PREFIX, tags=["expenses"])
 
 _DB_ERROR = "Databasefout. Probeer het opnieuw."
+_RECEIPT_MAX_BYTES = 15 * 1024 * 1024
+
+
+def _own_receipt_url(url: str | None) -> str | None:
+    """Only a photo this app stored: the URL is shown to others as an image and a link."""
+    if url and not (minio_client.key_from_url(url) or "").startswith("receipt/"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Upload de bon opnieuw.")
+    return url or None
+
+
+def _store_receipt(content: bytes) -> dict:
+    content, content_type, ext = clean_image(content, {"JPEG", "PNG", "WEBP"})
+    try:
+        return {"url": minio_client.upload_bytes(f"receipt/{uuid.uuid4().hex}.{ext}", content, content_type)}
+    except Exception as e:
+        logger.error("Receipt upload failed: %s", e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Uploaden mislukt. Probeer het opnieuw.")
+
+
+@router.post(ExpenseRoutes.RECEIPT, status_code=status.HTTP_201_CREATED)
+async def upload_receipt(file: UploadFile = File(...), _: str = Depends(get_current_user)):
+    content = await read_capped(file, _RECEIPT_MAX_BYTES)
+    return await run_in_threadpool(_store_receipt, content)
 _IN_SETTLEMENT = "Dit aandeel zit in een afrekening; rond die af onder Afrekenen."
 
 
@@ -130,8 +165,13 @@ def create_expense(
 ):
     paid_by = act_as(current_user, body.paid_by)
     payment_url = valid_payment_url(body.payment_url)
-    # Only sent when used, so ordinary bills keep working before migration v2.45.
+    receipt_url = _own_receipt_url(body.receipt_url)
+    # Only sent when used, so ordinary bills keep working before migrations v2.45 and v2.48.
     extra = ({"open_split": True} if body.open_split else {}) | ({"payment_url": payment_url} if payment_url else {})
+    if receipt_url:
+        extra["receipt_url"] = receipt_url
+    if body.receipt_items:
+        extra["receipt_items"] = [{**i.model_dump(), "claimed_by": None} for i in body.receipt_items]
     try:
         result = supabase.table(Tables.EXPENSES).insert({
             "paid_by":         paid_by,
@@ -230,6 +270,8 @@ def set_own_share(expense_id: str, body: SetOwnShareRequest, current_user: str =
     expense = rows[0]
     if not expense.get("open_split"):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="De betaler heeft deze uitgave al verdeeld.")
+    if expense.get("receipt_items"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Kies je onderdelen van de bon.")
 
     mine = next((s for s in shares if s["participant"] == current_user), None)
     is_payer = current_user == expense["paid_by"]
@@ -257,6 +299,66 @@ def set_own_share(expense_id: str, body: SetOwnShareRequest, current_user: str =
             row = _share_rows(expense_id, expense["paid_by"], [CreateExpenseShareInput(participant=current_user, amount=cents / 100)])
             supabase.table(Tables.EXPENSE_SHARES).insert(row).execute()
     except Exception as e:
+        logger.error("Failed to set the share of %s on expense %s: %s", current_user, expense_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
+def _edited_items(old: list[dict], body: CreateExpenseRequest) -> list[dict]:
+    """The new lines of a receipt, keeping who claimed which. A claimed line may be renamed, not repriced or removed."""
+    new = {i.id: i for i in body.receipt_items or []}
+    for item in old:
+        kept = new.get(item["id"])
+        if item.get("claimed_by") and (kept is None or round(kept.amount * 100) != round(item["amount"] * 100)):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"{item['claimed_by']} heeft \"{item['label']}\" gekozen, dus dat onderdeel staat vast.",
+            )
+    claimed = {i["id"]: i.get("claimed_by") for i in old}
+    return [{**i.model_dump(), "claimed_by": claimed.get(i.id)} for i in new.values()]
+
+
+@router.put(ExpenseRoutes.ITEM, status_code=status.HTTP_204_NO_CONTENT)
+def claim_item(expense_id: str, item_id: str, body: ClaimItemRequest, current_user: str = Depends(get_current_user)):
+    """Take a line of the receipt as yours, or give it back. Your share is the sum of your lines."""
+    try:
+        rows = supabase.table(Tables.EXPENSES).select("*").eq("id", expense_id).execute().data
+        shares = supabase.table(Tables.EXPENSE_SHARES).select("*").eq("expense_id", expense_id).execute().data
+    except Exception as e:
+        logger.error("Failed to fetch expense %s: %s", expense_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not rows or not rows[0].get("receipt_items"):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bon niet gevonden.")
+    expense = rows[0]
+    mine = next((s for s in shares if s["participant"] == current_user), None)
+    if mine and current_user != expense["paid_by"] and (mine["status"] != "pending" or mine.get("settlement_id")):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Je hebt dit bedrag al betaald of het zit in een afrekening. Het staat nu vast.",
+        )
+
+    def change(items: list, _row: dict) -> list | None:
+        item = next((i for i in items if i["id"] == item_id), None)
+        if item is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Onderdeel niet gevonden.")
+        holder = item.get("claimed_by")
+        if holder and holder != current_user:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{holder} heeft dit al gekozen.")
+        item["claimed_by"] = current_user if body.claim else None
+        return items
+
+    _, items = update_list(Tables.EXPENSES, expense_id, "receipt_items", change, jsonb=True, not_found="Uitgave niet gevonden.")
+    cents = sum(round(i["amount"] * 100) for i in items if i.get("claimed_by") == current_user)
+    try:
+        if cents == 0:
+            if mine:
+                supabase.table(Tables.EXPENSE_SHARES).delete().eq("id", mine["id"]).execute()
+        elif mine:
+            supabase.table(Tables.EXPENSE_SHARES).update({"amount": cents / 100}).eq("id", mine["id"]).execute()
+        else:
+            row = _share_rows(expense_id, expense["paid_by"], [CreateExpenseShareInput(participant=current_user, amount=cents / 100)])
+            supabase.table(Tables.EXPENSE_SHARES).insert(row).execute()
+    except Exception as e:
+        # The line stays claimed; claiming or giving back any line adds the share up again.
         logger.error("Failed to set the share of %s on expense %s: %s", current_user, expense_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
@@ -289,8 +391,18 @@ def update_expense(expense_id: str, body: CreateExpenseRequest, current_user: st
             detail="Van verdelen naar zelf invullen (of andersom) kan niet. Maak een nieuwe uitgave.",
         )
     payment_url = valid_payment_url(body.payment_url)
+    receipt: dict = {}
+    if body.receipt_url and body.receipt_url != old.get("receipt_url"):
+        receipt["receipt_url"] = _own_receipt_url(body.receipt_url)
     if body.open_split:
         _check_open_edit(old, old_shares, paid_by, body)
+        if body.receipt_items is not None:
+            receipt["receipt_items"] = _edited_items(old.get("receipt_items") or [], body) or None
+        elif sum(round(i["amount"] * 100) for i in old.get("receipt_items") or []) > round(body.amount * 100):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Het totaal kan niet lager dan de bon.")
+        # Amounts filled in by hand would be overwritten by the first claim.
+        if receipt.get("receipt_items") and not old.get("receipt_items") and old_shares:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Er zijn al bedragen ingevuld; een bon toevoegen kan niet meer.")
 
     money_changed = not body.open_split and _split_of(old["paid_by"], old["amount"], old["currency"],
                               [(s["participant"], s["amount"]) for s in old_shares]) != \
@@ -314,6 +426,7 @@ def update_expense(expense_id: str, body: CreateExpenseRequest, current_user: st
             "date":            body.date,
             "linked_event_id": body.linked_event_id or None,
             **({"payment_url": payment_url} if payment_url or old.get("payment_url") else {}),
+            **receipt,
         }).eq("id", expense_id).execute()
         if money_changed:
             # Row by row per person, so someone who stays in the split keeps their row.

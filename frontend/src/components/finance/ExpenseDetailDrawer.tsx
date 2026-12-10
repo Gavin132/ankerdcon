@@ -6,6 +6,8 @@ import { UserAvatar } from "../common/UserAvatar";
 import { useClaimShare, useConfirmShare, useDeleteExpense } from "../../hooks/useExpenses";
 import { CreateExpenseDrawer } from "./CreateExpenseDrawer";
 import { OwnShareForm } from "./OwnShareForm";
+import { ReceiptClaims } from "./ReceiptClaims";
+import { useIsViewer } from "../../hooks/useIsViewer";
 import { linkInfo } from "../../utils/paymentLink";
 import { useCurrentUser } from "../../hooks/useUsers";
 import { formatAmount, formatDate } from "../../utils/format";
@@ -47,6 +49,7 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editing, setEditing] = useState(false);
   const { data: me } = useCurrentUser();
+  const viewer = useIsViewer();
 
   const claimMutation   = useClaimShare();
   const confirmMutation = useConfirmShare();
@@ -126,7 +129,16 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
         </div>
 
         {/* ── Open bill: fill in your own part ─────────────── */}
-        {expense.open_split && <OwnShareForm key={expense.id} expense={expense} myNames={myNames} />}
+        {expense.open_split && (expense.receipt_items?.length
+          ? <ReceiptClaims expense={expense} myNames={myNames} readOnly={viewer} />
+          : <OwnShareForm key={expense.id} expense={expense} myNames={myNames} />)}
+
+        {expense.receipt_url && (
+          <a href={expense.receipt_url} target="_blank" rel="noopener noreferrer" className="btn-secondary flex w-full items-center justify-center gap-2 px-4">
+            <ExternalLink size={16} />
+            Bekijk de bon
+          </a>
+        )}
 
         {link && (
           <a

@@ -418,7 +418,8 @@ def _plan_money(ctx: _Ctx, dropped_settlements: set[str]) -> None:
     owed by the payer to the payer is settled. Two shares of the member in one expense become one when
     they are in the same state; otherwise both stay, because adding them up would lose which is paid."""
     plan, old, new = ctx.plan, ctx.old, ctx.new
-    expenses = _select(Tables.EXPENSES, "id, paid_by")
+    # All columns: receipt_items only exists after migration v2.48.
+    expenses = _select(Tables.EXPENSES, "*")
     shares = _select(Tables.EXPENSE_SHARES, "id, expense_id, participant, amount, status, settlement_id")
     paid = [e for e in expenses if e["paid_by"] in old]
     payer_of = {e["id"]: e["paid_by"] for e in expenses}
@@ -474,6 +475,14 @@ def _plan_money(ctx: _Ctx, dropped_settlements: set[str]) -> None:
                     )))
 
     plan.counts["expense_shares"] = changed_shares
+
+    for expense in expenses:
+        if any(i.get("claimed_by") in old for i in expense.get("receipt_items") or []):
+            plan.ops.append(lambda i=expense["id"]: update_list(
+                Tables.EXPENSES, i, "receipt_items",
+                lambda items, _row: [{**x, "claimed_by": new if x.get("claimed_by") in old else x.get("claimed_by")} for x in items],
+                jsonb=True,
+            ))
     if paid:
         plan.counts["expenses"] = len(paid)
         plan.ops.append(lambda: _write("rename expenses.paid_by", lambda: (

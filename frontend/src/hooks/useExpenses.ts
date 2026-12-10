@@ -3,7 +3,7 @@ import {
   getExpenses,
   createExpense,
   deleteExpense,
-  updateExpense, setOwnShare,
+  updateExpense, setOwnShare, claimReceiptItem,
   claimShare,
   confirmShare,
 } from "../services/expenses.service";
@@ -39,6 +39,15 @@ export function useSetOwnShare() {
   return useMutation({
     mutationFn: ({ id, amount }: { id: string; amount: number }) => setOwnShare(id, amount),
     // Also on failure: someone else may have filled in the rest in the meantime.
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+  });
+}
+
+export function useClaimReceiptItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, itemId, claim }: { id: string; itemId: string; claim: boolean }) => claimReceiptItem(id, itemId, claim),
+    // Also on failure: someone else may have taken the line in the meantime.
     onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }

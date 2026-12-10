@@ -675,6 +675,16 @@ export interface Expense {
   open_split?: boolean;
   /** Where to pay this bill. */
   payment_url?: string | null;
+  receipt_url?: string | null;
+  /** The lines of the receipt, each claimed by one member at most. */
+  receipt_items?: ReceiptItem[] | null;
+}
+
+export interface ReceiptItem {
+  id: string;
+  label: string;
+  amount: number;
+  claimed_by?: string | null;
 }
 
 /** One payment settling everything open between two members (see Afrekenen). */
@@ -737,6 +747,8 @@ export interface CreateExpenseRequest {
   shares: CreateExpenseShareInput[];
   open_split?: boolean;
   payment_url?: string;
+  receipt_url?: string;
+  receipt_items?: Pick<ReceiptItem, "id" | "label" | "amount">[];
 }
 
 export interface RestaurantGap {

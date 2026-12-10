@@ -95,6 +95,7 @@ one place, `backend/app/routes.py`, and mirrored for the frontend in
 | --- | --- | --- |
 | `GET /rides/` (`?direction=`) | member | rides |
 | `POST /rides/` | member | offer a ride |
+| `PATCH /rides/{id}` | owner | fill in or change `departure_time` and `start_location` |
 | `DELETE /rides/{id}` | owner | remove a ride |
 | `POST /rides/{id}/claim`, `…/leave` | member | take or leave a seat |
 | `POST /rides/{id}/restaurant-driver`, `…/leave` | member | join or leave as a driver of a restaurant ride |
@@ -156,6 +157,8 @@ Best-effort throughout; neither resolving means no pin.
 | `PUT /expenses/{id}/my-share` | member | open bills only: set what you owe (`amount`, 0 removes it); never more than what is still unclaimed, and fixed once paid or in a settlement |
 | `PUT /expenses/{id}` | payer (or admin) | change it. Text, date and event always; amount, currency, payer and split only while nobody else has paid or reported paying (409), and not at all while in an open settlement |
 | `DELETE /expenses/{id}` | owner | remove (refused with 409 while a share is in an open settlement) |
+| `POST /expenses/receipt` | member | upload the photo of a receipt, returns its `url` |
+| `PUT /expenses/{id}/items/{item_id}` | member | claim (`claim: true`) or give back a line of a receipt; your share becomes the sum of your lines |
 | `POST /expenses/shares/{id}/claim` | the one who owes | "I paid" |
 | `POST /expenses/shares/{id}/confirm` | the payer (or admin) | "I received it" |
 

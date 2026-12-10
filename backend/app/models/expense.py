@@ -28,6 +28,23 @@ class Expense(BaseModel):
     open_split: bool = False
     # Where to pay this bill, shown to everyone who owes on it.
     payment_url: Optional[str] = None
+    # A photo of the bill and its lines, each claimed by one member at most.
+    receipt_url: Optional[str] = None
+    receipt_items: Optional[list["ReceiptItem"]] = None
+
+
+class ReceiptItemInput(BaseModel):
+    id: str = Field(min_length=1, max_length=40)
+    label: str = Field(min_length=1, max_length=80)
+    amount: float = Field(gt=0)
+
+
+class ReceiptItem(ReceiptItemInput):
+    claimed_by: Optional[str] = None
+
+
+class ClaimItemRequest(BaseModel):
+    claim: bool
 
 
 class CreateExpenseShareInput(BaseModel):
@@ -46,6 +63,9 @@ class CreateExpenseRequest(BaseModel):
     shares: list[CreateExpenseShareInput] = []
     open_split: bool = False
     payment_url: Optional[str] = Field(None, max_length=500)
+    receipt_url: Optional[str] = Field(None, max_length=500)
+    # Left out on a change means: leave the lines as they are.
+    receipt_items: Optional[list[ReceiptItemInput]] = Field(None, max_length=100)
 
     @model_validator(mode="after")
     def shares_add_up(self) -> "CreateExpenseRequest":
@@ -53,6 +73,13 @@ class CreateExpenseRequest(BaseModel):
         # whole bill: nothing left over, nothing counted twice.
         if self.amount <= 0:
             raise ValueError("Het bedrag moet groter dan 0 zijn.")
+        if self.receipt_items:
+            if not self.open_split:
+                raise ValueError("Een bon met onderdelen hoort bij zelf invullen.")
+            if len({i.id for i in self.receipt_items}) != len(self.receipt_items):
+                raise ValueError("Een onderdeel staat dubbel op de bon.")
+            if sum(round(i.amount * 100) for i in self.receipt_items) > round(self.amount * 100):
+                raise ValueError("De onderdelen zijn samen meer dan het totaal.")
         if self.open_split:
             if self.shares:
                 raise ValueError("Bij zelf invullen verdeel je het bedrag niet vooraf.")

@@ -101,6 +101,7 @@ export const screens = [
   { name: "hub-admin", path: "/", role: "admin" },
 
   // ── The admin panel ────────────────────────────────────────────────────────
+  { name: "finance-receipt", path: "/finance", role: "member", steps: click(byText(/Eten op de bon/)) },
   { name: "admin-dashboard", path: "/admin", role: "admin" },
   { name: "admin-users", path: "/admin/users", role: "admin" },
   { name: "admin-users-empty", path: "/admin/users", role: "admin", steps: async (page) => { await page.getByPlaceholder(/Zoek/).first().fill("zzzz"); await page.waitForTimeout(600); } },
