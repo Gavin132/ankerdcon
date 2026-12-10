@@ -70,6 +70,8 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
   const dataSaver = useDataSaverStore((s) => s.on);
   const [tappedVideos, setTappedVideos] = useState<Set<string>>(() => new Set());
   const videoProgress = useMotionValue(0);
+  /** The motion photo whose clip is playing. */
+  const [playingId, setPlayingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -113,10 +115,14 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
   // Driven by hand rather than by an animation: it is a timer the story depends on, which must not be
   // skipped when the person asked their device for reduced motion (see MotionConfig in App.tsx).
   const timed = !!currentId && (!currentIsVideo || failedVideoId === currentId);
+  const playingMotion = !!currentId && playingId === currentId;
+  // Going to another photo, or closing, stops it: it plays when asked for, once.
+  useEffect(() => setPlayingId(null), [currentId, open]);
   useEffect(() => {
     videoProgress.set(0);
     setBuffering(false);
-    if (!open || !currentId) return;
+    // The photo's own time starts over after its clip.
+    if (!open || !currentId || playingMotion) return;
     let frame = 0;
     if (timed) {
       let elapsed = 0;
@@ -139,7 +145,7 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
       frame = requestAnimationFrame(tick);
     }
     return () => cancelAnimationFrame(frame);
-  }, [open, currentId, timed, videoProgress]);
+  }, [open, currentId, timed, playingMotion, videoProgress]);
 
   /** The seek bar under a video. Its position follows the video without re-rendering, like the bar on top. */
   const seekRef = useRef<HTMLInputElement | null>(null);
@@ -468,6 +474,31 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
             )}
             <button type="button" aria-label="Vorige" onClick={prev} className="absolute inset-y-0 left-0 w-1/3" />
             <button type="button" aria-label="Volgende" onClick={next} className="absolute inset-y-0 right-0 w-2/3" />
+            {current.motion_url &&
+              (playingMotion ? (
+                <video
+                  key={current.id}
+                  src={current.motion_url}
+                  autoPlay
+                  playsInline
+                  disablePictureInPicture
+                  className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain"
+                  onEnded={() => setPlayingId(null)}
+                  onError={() => {
+                    setPlayingId(null);
+                    toast("error", "Kon de beweging niet afspelen.");
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPlayingId(current.id)}
+                  className="btn-secondary absolute bottom-3 left-1/2 -translate-x-1/2 gap-2 px-4"
+                >
+                  <Play size={16} />
+                  Afspelen
+                </button>
+              ))}
             {/* After the tap zones, so it lies on top of them. */}
             {current.media_type === "video" && !heldVideo && failedVideoId !== current.id && (
               <input

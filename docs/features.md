@@ -253,6 +253,9 @@ the form is open; saving waits until nothing is queued.
 
 `components/story/`, `backend/app/routers/stories.py`.
 
+- An Android motion photo keeps its clip: the browser cuts it out of the original before compressing
+  (`utils/motionPhoto.ts`), and the viewer shows an Afspelen button. A photo queued without reception is sent as a
+  still. iPhone Live Photos reach the browser as a still only.
 - Anyone can add photos to a day, from the Hub, the trip ticket or the Foto's
   tile. Each is compressed in the browser (max 2560 px, JPEG 88 %), checked by the
   backend and stored in MinIO.

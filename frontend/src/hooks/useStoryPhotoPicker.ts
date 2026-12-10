@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { uploadStoryPhoto, uploadStoryVideo } from "../services/stories.service";
 import { preparePhoto } from "../utils/imageCompression";
+import { extractMotion } from "../utils/motionPhoto";
 import { readExifDay, sortByCaptureTime } from "../utils/photoDate";
 import { routePhotoDay, type PhotoDay } from "../utils/storyDay";
 import { parseEventDate, toDateKey } from "../utils/date";
@@ -149,7 +150,7 @@ export function useStoryPhotoPicker(eventDayId: string | null) {
           outcome = await queueIfNetworkFailure(target.eventDayId, blob, { isOffline: true }, target.takenOn);
         } else {
           try {
-            await uploadStoryPhoto(target.eventDayId, blob, target.takenOn);
+            await uploadStoryPhoto(target.eventDayId, blob, target.takenOn, await extractMotion(file));
             outcome = "uploaded";
           } catch (err) {
             // Once the connection is gone the rest would only wait out the timeout too.

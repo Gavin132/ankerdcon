@@ -314,6 +314,8 @@ export interface StoryPhoto {
   thumb_url?: string | null;
   /** A 1280 px copy for the story viewer, only for a photo bigger than that (see `utils/storyMedia`). */
   preview_url?: string | null;
+  /** The short clip of a motion photo, played on request. */
+  motion_url?: string | null;
   media_type: "image" | "video";
   created_at: string;
   /** Set for a photo of the day just before or after the event, which has no event day of its own. */
