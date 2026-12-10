@@ -19,6 +19,8 @@ export const useToastStore = create<ToastStore>((set) => ({
   addToast: (type, message) => {
     const id = Math.random().toString(36).slice(2);
     set((s) => ({ toasts: [...s.toasts, { id, type, message }] }));
+    // A short buzz with every result, two for a failure. Only Android browsers can; iPhones ignore it.
+    if (type !== "info") navigator.vibrate?.(type === "error" ? [30, 60, 30] : 15);
     setTimeout(() => {
       set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
     }, 3500);
