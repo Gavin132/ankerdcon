@@ -15,6 +15,7 @@ backend/dist/
 frontend/dist/
 frontend/node_modules/
 frontend/playwright-out/
+frontend/public/ocr/
 
 # Coverage
 .coverage

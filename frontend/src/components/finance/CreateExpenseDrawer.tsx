@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -135,6 +135,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
 
   const totalAmount = Number(watch("amount")) || 0;
   const currency    = watch("currency") || "EUR";
+  const totalRef    = useRef(totalAmount);
+  totalRef.current  = totalAmount;
 
   // ── Computed shares ───────────────────────────────────────────
   function buildShares(): CreateExpenseShareInput[] {
@@ -376,6 +378,12 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               currency={currency}
               total={totalAmount}
               onUseSum={(sum) => setValue("amount", sum, { shouldValidate: true })}
+              onRead={({ total, date }) => {
+                // Only a new expense without an amount yet: an existing one keeps what it says.
+                if (expense || totalRef.current > 0) return;
+                if (total) setValue("amount", total, { shouldValidate: true });
+                if (date) setValue("date", date);
+              }}
             />
           )}
 

@@ -47,7 +47,8 @@ def _app_csp(settings: Settings) -> str:
         # Plus exactly one inline handler: index.html's non-blocking font
         # loader, onload="this.media='all'". Change that text and this hash
         # has to change with it, or the fonts stop loading.
-        "script-src 'self' 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='",
+        # 'wasm-unsafe-eval' lets the receipt reader compile its WebAssembly; it does not allow eval of script.
+        "script-src 'self' 'wasm-unsafe-eval' 'unsafe-hashes' 'sha256-MhtPZXr7+LpJUY5qtMutB+qWfQtMaPccfe7QXtCcEYc='",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src 'self' data: https://fonts.gstatic.com",
         "img-src 'self' data: blob: https:",

@@ -1,9 +1,11 @@
 import { useRef, useState } from "react";
-import { Camera, Plus, X } from "lucide-react";
+import { Camera, Plus, ScanText, X } from "lucide-react";
 import { uploadReceipt } from "../../services/expenses.service";
 import { preparePhoto } from "../../utils/imageCompression";
 import { formatAmount } from "../../utils/format";
 import { toast } from "../../store/toast.store";
+import { readReceiptText } from "../../utils/receiptOcr";
+import { parseReceipt, type ParsedReceipt } from "../../utils/receiptParse";
 
 export interface ReceiptRow {
   id: string;
@@ -14,7 +16,7 @@ export interface ReceiptRow {
 
 export const rowAmount = (row: ReceiptRow) => Number(row.amount.replace(",", ".")) || 0;
 export const filledRows = (rows: ReceiptRow[]) => rows.filter((r) => r.label.trim() && rowAmount(r) > 0);
-const newRow = (): ReceiptRow => ({ id: Math.random().toString(36).slice(2, 10), label: "", amount: "" });
+const newRow = (label = "", amount = ""): ReceiptRow => ({ id: Math.random().toString(36).slice(2, 10), label, amount });
 
 interface Props {
   url: string;
@@ -24,12 +26,19 @@ interface Props {
   currency: string;
   total: number;
   onUseSum: (sum: number) => void;
+  /** What was read off a new photo, for the form's own fields (total, date). */
+  onRead: (receipt: ParsedReceipt) => void;
 }
 
-/** The photo of a receipt and its lines, typed over by the payer for the others to pick from. */
-export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUseSum }: Props) {
+/** The photo of a receipt and its lines, read from the photo and corrected by the payer, for the others to pick from. */
+export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUseSum, onRead }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [photo, setPhoto] = useState<Blob>();
+  const [reading, setReading] = useState(false);
+  // Reading takes seconds; whatever was typed in the meantime must not be overwritten.
+  const latestRows = useRef(rows);
+  latestRows.current = rows;
   const sum = filledRows(rows).reduce((s, r) => s + Math.round(rowAmount(r) * 100), 0) / 100;
   const change = (id: string, patch: Partial<ReceiptRow>) => onRows(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
@@ -37,11 +46,31 @@ export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUse
     if (!file) return;
     setUploading(true);
     try {
-      onUrl(await uploadReceipt(await preparePhoto(file)));
+      const prepared = await preparePhoto(file);
+      onUrl(await uploadReceipt(prepared));
+      setPhoto(prepared);
+      if (filledRows(latestRows.current).length === 0) void read(prepared);
     } catch (e) {
       toast("error", e instanceof Error && e.message ? e.message : "Uploaden mislukt. Probeer het opnieuw.");
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function read(blob: Blob) {
+    setReading(true);
+    try {
+      const receipt = parseReceipt(await readReceiptText(blob));
+      if (receipt.lines.length === 0) {
+        toast("info", "Geen regels gevonden op de foto. Typ ze zelf, of probeer een scherpere foto.");
+      } else if (filledRows(latestRows.current).length === 0) {
+        onRows(receipt.lines.map((l) => newRow(l.label, l.amount.toFixed(2).replace(".", ","))));
+      }
+      onRead(receipt);
+    } catch {
+      toast("error", "De bon lezen is niet gelukt. Typ de regels zelf.");
+    } finally {
+      setReading(false);
     }
   }
 
@@ -54,6 +83,18 @@ export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUse
         <Camera size={16} />
         {uploading ? "Bezig met uploaden…" : url ? "Andere foto" : "Foto van de bon"}
       </button>
+      {reading && (
+        <p role="status" className="flex items-center gap-2 text-[13px] text-ink-2">
+          <ScanText size={16} />
+          De bon wordt gelezen. De eerste keer duurt dat langer.
+        </p>
+      )}
+      {!reading && photo && filledRows(rows).length === 0 && (
+        <button type="button" className="btn-ghost btn-compact px-3" onClick={() => void read(photo)}>
+          <ScanText size={14} />
+          Nog eens lezen
+        </button>
+      )}
 
       {rows.map((row, i) => (
         <div key={row.id} className="flex gap-2">
@@ -92,7 +133,7 @@ export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUse
         )}
       </div>
       {rows.length > 0 && (
-        <p className="text-xs text-ink-3">Elk onderdeel kan door één persoon gekozen worden. Zet meerdere dezelfde apart.</p>
+        <p className="text-xs text-ink-3">Controleer de regels met de bon. Elk onderdeel kan door één persoon gekozen worden.</p>
       )}
     </div>
   );
