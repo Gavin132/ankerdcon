@@ -7,6 +7,8 @@ import { Segmented } from "../common/Segmented";
 import { SeatPicker } from "../common/SeatPicker";
 import { useCurrentUser } from "../../hooks/useUsers";
 import { useCreateRide } from "../../hooks/useRides";
+import { useUsualSeats } from "../../hooks/useUsualSeats";
+import { rememberSeats } from "../../utils/carSeats";
 import { useCalendar } from "../../hooks/useCalendar";
 import { toast } from "../../store/toast.store";
 import { quickDepartureOptions, splitDateTime, toDateKey } from "../../utils/date";
@@ -54,7 +56,8 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
       isHotel: !!event.is_hotel,
     });
   }
-  const [seats, setSeats] = useState(5);
+  const usualSeats = useUsualSeats();
+  const [seats, setSeats] = useState(usualSeats);
   const [parkingInfo, setParkingInfo] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
@@ -64,7 +67,7 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
       setDirection(initialDirection);
       setEdited({ start: false, end: false });
       setDepartureTime(initialDeparture ?? quickDepartureOptions()[0].value);
-      setSeats(5);
+      setSeats(usualSeats());
       setParkingInfo("");
       setAdvancedOpen(false);
     }
@@ -101,6 +104,7 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
         parking_info: parkingInfo || undefined,
         linked_event_id: event.id,
       });
+      rememberSeats(seats);
       toast("success", "Rit toegevoegd!");
       onClose();
     } catch {

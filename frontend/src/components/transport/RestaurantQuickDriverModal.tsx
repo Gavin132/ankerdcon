@@ -6,6 +6,8 @@ import { SeatPicker } from "../common/SeatPicker";
 import { useCurrentUser } from "../../hooks/useUsers";
 import { useRsvpMeal } from "../../hooks/useMeals";
 import { useCreateRide, useAddRestaurantDriver, useClaimSeat } from "../../hooks/useRides";
+import { useUsualSeats } from "../../hooks/useUsualSeats";
+import { rememberSeats } from "../../utils/carSeats";
 import { toast } from "../../store/toast.store";
 import { splitDateTime, toDateTimeLocal } from "../../utils/date";
 import { getNow } from "../../store/time.store";
@@ -36,12 +38,13 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
   const claimMutation = useClaimSeat();
   const rsvpMealMutation = useRsvpMeal();
 
-  const [seats, setSeats] = useState(5);
+  const usualSeats = useUsualSeats();
+  const [seats, setSeats] = useState(usualSeats);
   const [departureTime, setDepartureTime] = useState("");
 
   useEffect(() => {
     if (!open) return;
-    setSeats(5);
+    setSeats(usualSeats());
     const fallback = new Date(meal.time.replace(" ", "T"));
     setDepartureTime(toDateTimeLocal(isNaN(fallback.getTime()) ? getNow() : fallback));
   }, [open, meal.time]);
@@ -72,6 +75,7 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
         rideId = created.id;
       }
       await addDriverMutation.mutateAsync({ id: rideId, payload: { user_name: driver, seats } });
+      rememberSeats(seats);
       if (!attendees.includes(driver)) {
         await claimMutation.mutateAsync({ id: rideId, payload: { user_name: driver } });
       }

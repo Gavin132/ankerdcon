@@ -29,6 +29,7 @@ import { restaurantCarGaps } from "../../utils/restaurantCars";
 import { toast } from "../../store/toast.store";
 import type { Meal, Ride, User } from "../../types";
 import { EmptyState } from "../common/EmptyState";
+import { useUsualSeats } from "../../hooks/useUsualSeats";
 
 interface Props {
   ride: Ride;
@@ -47,7 +48,8 @@ export function RestaurantDetailActions({
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [assignPersonOpen, setAssignPersonOpen] = useState(false);
   const [driverName, setDriverName] = useState("");
-  const [driverSeats, setDriverSeats] = useState(5);
+  const usualSeats = useUsualSeats();
+  const [driverSeats, setDriverSeats] = useState(usualSeats);
   const [leaveName, setLeaveName] = useState("");
   const [assignPersonName, setAssignPersonName] = useState("");
   const [assignPersonDriver, setAssignPersonDriver] = useState("");

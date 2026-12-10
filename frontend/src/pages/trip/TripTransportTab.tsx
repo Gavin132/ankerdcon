@@ -14,6 +14,8 @@ import { SeatPicker } from "../../components/common/SeatPicker";
 import { RideRow } from "../../components/transport/RideRow";
 import { RestaurantMealPrompt, RestaurantRideGroup } from "../../components/transport/RestaurantRideGroup";
 import { useRides, useCreateRide } from "../../hooks/useRides";
+import { useUsualSeats } from "../../hooks/useUsualSeats";
+import { rememberSeats } from "../../utils/carSeats";
 import { useUsers, useCurrentUser, useMyNames } from "../../hooks/useUsers";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useMeals } from "../../hooks/useMeals";
@@ -125,6 +127,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   const canonicalName = (name: string) =>
     ((users ?? []).find((u) => u.name === name || u.discord_username === name || u.aliases?.includes(name))?.name ?? name).toLowerCase();
   const createMutation = useCreateRide();
+  const usualSeats = useUsualSeats();
 
   // Each time the sheet opens, it picks the direction and day that are next up.
   useEffect(() => {
@@ -224,7 +227,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     resolver: zodResolver(createSchema),
     defaultValues: {
       direction: "Inbound",
-      total_seats: 5,
+      total_seats: usualSeats(),
     },
   });
 
@@ -268,7 +271,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     });
     reset({
       direction,
-      total_seats: 5,
+      total_seats: usualSeats(),
       driver: currentUser?.name ?? "",
       linked_event_id: direction === "Restaurant" ? undefined : defaultDay?.id,
       linked_meal_id: direction === "Restaurant" ? defaultMeal?.id : undefined,
@@ -305,6 +308,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
         linked_event_id: values.linked_event_id || undefined,
         linked_meal_id: values.linked_meal_id || undefined,
       });
+      if (values.driver === currentUser?.name) rememberSeats(values.total_seats);
       // Back on the list, looking at the ride that was just added.
       if (values.linked_event_id) setActiveDayId(values.linked_event_id);
       setExpandedRideId(null);
