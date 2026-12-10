@@ -7,6 +7,7 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ### Added
+- **The old sky blue** is back as an accent colour under Instellingen.
 - **Confirm a payment from the expense itself**, also when it is part of a settle-up payment.
 - **A short vibration** when something succeeds or fails (Android).
 - **Text fields have a maximum length** (names, descriptions, notes).
@@ -21,6 +22,7 @@ All notable changes to Ankerd Con are documented here.
 - **The splash screen of the installed app is now the dark page colour** (`#0D1216`) instead of white. The status bar keeps the header's colour.
 
 ### Fixed
+- **An admin can confirm a payment that is part of a settle-up payment**; that confirms the whole settlement.
 - **Logging out asks first, and only logs out the device you are on** (it used to log you out everywhere).
 - **Vervoer opens on a day you are going**, not on a day of the trip you skip.
 - **The "Type vervoer" choice is gone from "Rit aanbieden"**: a ride is a car.

@@ -186,6 +186,38 @@ def _dm(background_tasks: BackgroundTasks, settings: Settings, profile_id: str, 
     )
 
 
+def confirm_settlement(row: dict, profiles: list[dict], background_tasks: BackgroundTasks, settings: Settings) -> None:
+    """Mark a settlement and every share it covers as received, and tell the payer."""
+    settlement_id = row["id"]
+    now = _utcnow()
+    try:
+        supabase.table(Tables.SETTLEMENTS).update({
+            "status": "confirmed",
+            "confirmed_at": now,
+            # How to pay was only needed until now; don't keep bank details around.
+            "request_url": None,
+            "iban": None,
+            "account_name": None,
+        }).eq("id", settlement_id).execute()
+    except Exception as e:
+        raise _db_error(f"confirm settlement {settlement_id}", e)
+    _update_shares(settlement_id, {"status": "confirmed", "confirmed_at": now})
+
+    names = {p["id"]: p["name"] for p in profiles}
+    _dm(background_tasks, settings, row["from_user_id"], M.DM_SETTLEMENT_CONFIRMED.format(
+        creditor=escape_markdown(names.get(row["to_user_id"], "Iemand")),
+        amount=float(row["amount"]), currency=escape_markdown(row["currency"]),
+    ), "Betaling bevestigd")
+
+def confirm_settlement_of_share(share_id: str, background_tasks: BackgroundTasks, settings: Settings) -> None:
+    """For an admin confirming one share of an open settlement: the money covers all of them."""
+    try:
+        shares = supabase.table(Tables.EXPENSE_SHARES).select("settlement_id").eq("id", share_id).execute().data
+    except Exception as e:
+        raise _db_error(f"fetch share {share_id}", e)
+    confirm_settlement(_settlement(shares[0]["settlement_id"]), _profiles(), background_tasks, settings)
+
+
 # ── Endpoints ─────────────────────────────────────────────────────────────────
 
 @router.get(SettlementRoutes.LIST, response_model=SettleUpOverview)
@@ -410,25 +442,7 @@ def confirm(
     if row["status"] == "confirmed":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Deze afrekening is al bevestigd.")
 
-    now = _utcnow()
-    try:
-        supabase.table(Tables.SETTLEMENTS).update({
-            "status": "confirmed",
-            "confirmed_at": now,
-            # How to pay was only needed until now; don't keep bank details around.
-            "request_url": None,
-            "iban": None,
-            "account_name": None,
-        }).eq("id", settlement_id).execute()
-    except Exception as e:
-        raise _db_error(f"confirm settlement {settlement_id}", e)
-    _update_shares(settlement_id, {"status": "confirmed", "confirmed_at": now})
-
-    names = {p["id"]: p["name"] for p in profiles}
-    _dm(background_tasks, settings, row["from_user_id"], M.DM_SETTLEMENT_CONFIRMED.format(
-        creditor=escape_markdown(names.get(row["to_user_id"], "Iemand")),
-        amount=float(row["amount"]), currency=escape_markdown(row["currency"]),
-    ), "Betaling bevestigd")
+    confirm_settlement(row, profiles, background_tasks, settings)
     return {"status": "confirmed"}
 
 

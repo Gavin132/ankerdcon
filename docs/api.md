@@ -278,7 +278,7 @@ and description are left out. Only registered when the built frontend exists.
 | Hotel rooms | list, delete (editing is for every member, see Calendar) |
 | Event groups | list, create, update, delete, bulk delete |
 | Badges | list, create, update, delete, reorder |
-| Expenses | update (its linked event), delete, `PUT /admin/expense-shares/{id}` to force a status. Refused with 409 while the expense or share is in an open settlement. |
+| Expenses | update (its linked event), delete, `PUT /admin/expense-shares/{id}` to force a status. Refused with 409 while the expense or share is in an open settlement, except setting a share to `confirmed`: that confirms its whole settlement. |
 | Announcements, changelog | list, create, update, delete |
 | Images | `POST /admin/uploads/{kind}` for event covers and badge images |
 | Download as zip | `GET /admin/cdn/download?kind=&event=` streams one zip of the same selection, keeping the bucket's folders. Built while it is sent (stored, not recompressed), so a big one starts at once. Refused with 413 above 1.5 GB or 3000 files; 404 when nothing matches. A file MinIO cannot read is skipped and logged. |

@@ -59,6 +59,7 @@ from app.models.calendar import Event, EventDay, HotelRoom
 from app.routers.calendar import _hotel_group_key
 from app.routers.expenses import expense_in_open_settlement, share_in_open_settlement
 from app.routers.rides import _notify_ride_created
+from app.routers.settlements import confirm_settlement_of_share
 from app.services.geocoding_service import resolve_location
 from app.models.meal import Meal
 from app.models.rides import CreateRideRequest, Ride
@@ -757,12 +758,17 @@ def admin_delete_expense(expense_id: str, _: str = Depends(get_admin_user)) -> N
 def admin_set_share_status(
     share_id: str,
     body: AdminSetShareStatusRequest,
+    background_tasks: BackgroundTasks,
     _: str = Depends(get_admin_user),
+    settings: Settings = Depends(get_settings),
 ) -> None:
     """Lets an admin directly set a share's status (including reverting it),
     unlike the user-facing claim/confirm endpoints which only move forward
     one step at a time."""
     if share_in_open_settlement(share_id):
+        if body.status == "confirmed":
+            confirm_settlement_of_share(share_id, background_tasks, settings)
+            return
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Dit aandeel zit in een lopende afrekening. Bevestig of trek die in onder Afrekenen.",

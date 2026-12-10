@@ -381,3 +381,31 @@ def test_request_link_must_be_a_known_payment_provider(env, url, ok):
     user["name"] = "Timo"
     r = client.post("/api/settlements/", json={"counterparty_id": "b", "action": "request", "request_url": url})
     assert (r.status_code == 201) == ok, r.text
+
+
+def test_admin_confirming_one_share_confirms_the_settlement(env):
+    """Issue 96: an admin may confirm a payment that is part of an open settlement."""
+    from main import app
+    from app.dependencies import get_admin_user
+    from app.routers import admin, expenses
+
+    fake, client, user, _ = env
+    add_expense(client, user, "Timo", 20, ["Timo", "Bob"])
+    add_expense(client, user, "Timo", 10, ["Timo", "Bob"])
+    user["name"] = "Bob"
+    other = next(i for i in client.get("/api/settlements/").json()["items"])
+    assert client.post("/api/settlements/", json={"counterparty_id": other["counterparty_id"], "action": "paid"}).status_code == 201
+    share_id = next(s["id"] for s in fake.db["expense_shares"] if s["participant"] == "Bob")
+
+    app.dependency_overrides[get_admin_user] = lambda: "Admin"
+    originals = admin.supabase, expenses.supabase
+    admin.supabase = expenses.supabase = fake
+    try:
+        url = f"/api/admin/expense-shares/{share_id}"
+        assert client.put(url, json={"status": "pending"}).status_code == 409
+        assert client.put(url, json={"status": "confirmed"}).status_code == 204
+    finally:
+        admin.supabase, expenses.supabase = originals
+        app.dependency_overrides.pop(get_admin_user, None)
+    assert all(s["status"] == "confirmed" for s in fake.db["expense_shares"])
+    assert fake.db["settlements"][0]["status"] == "confirmed"
