@@ -141,6 +141,22 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
     return () => cancelAnimationFrame(frame);
   }, [open, currentId, timed, videoProgress]);
 
+  /** The seek bar under a video. Its position follows the video without re-rendering, like the bar on top. */
+  const seekRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => videoProgress.on("change", (p) => {
+    if (seekRef.current) seekRef.current.value = String(p);
+  }), [videoProgress]);
+  const attachSeek = useCallback((el: HTMLInputElement | null) => {
+    seekRef.current = el;
+    // A native listener: the swipe-to-close listens on the dialog itself, and would otherwise take the drag.
+    el?.addEventListener("pointerdown", (e) => e.stopPropagation());
+  }, []);
+
+  function seek(fraction: number) {
+    const v = videoRef.current;
+    if (v && v.duration) v.currentTime = fraction * v.duration;
+  }
+
   function startVideo(v: HTMLVideoElement) {
     v.muted = muted;
     v.play().catch(() => {
@@ -442,6 +458,21 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
             )}
             <button type="button" aria-label="Vorige" onClick={prev} className="absolute inset-y-0 left-0 w-1/3" />
             <button type="button" aria-label="Volgende" onClick={next} className="absolute inset-y-0 right-0 w-2/3" />
+            {/* After the tap zones, so it lies on top of them. */}
+            {current.media_type === "video" && !heldVideo && failedVideoId !== current.id && (
+              <input
+                key={current.id}
+                ref={attachSeek}
+                type="range"
+                min={0}
+                max={1}
+                step={0.001}
+                defaultValue={0}
+                aria-label="Zoeken in de video"
+                onChange={(e) => seek(Number(e.target.value))}
+                className="absolute inset-x-4 bottom-[env(safe-area-inset-bottom,0px)] z-10 h-11 accent-hero-ink"
+              />
+            )}
           </div>
         </motion.div>
       )}

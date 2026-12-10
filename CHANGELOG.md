@@ -7,6 +7,7 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ### Added
+- **You can seek in a story video** with the bar under it.
 - **A new ride starts with your car's number of seats**, the one you chose last.
 - **"Geen meldingen"** under Instellingen > Meldingen switches everything off, on all your devices.
 - **You can change an expense** (Uitgave aanpassen), as the payer or an admin. Once someone has paid, only the description, date and event can still change.
