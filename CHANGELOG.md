@@ -15,6 +15,11 @@ All notable changes to Ankerd Con are documented here.
 - **The splash screen of the installed app is now the dark page colour** (`#0D1216`) instead of white. The status bar keeps the header's colour.
 
 ### Fixed
+- **Notifications no longer say the same thing twice** (feedback, test message).
+- **The food icon on the Hub's day boxes sits by the date**, not by the number of people going.
+- **The swipe hint only shows on touch screens**, and a bit longer.
+- **The introduction's text can't be selected**, the page no longer shifts sideways between the app and the admin panel,
+  and the installed app no longer pinch-zooms.
 - **Pages open on what you saw last time** more often (up to a week back, and no longer cleared by a server restart), instead of loading from nothing.
 - **A deleted story photo disappears at once**, and comes back with a message if deleting failed.
 - **Adding or removing several people at once** (rides, restaurant cars, activities) goes in one go instead of a second or two per person.
