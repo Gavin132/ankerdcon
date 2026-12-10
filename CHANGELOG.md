@@ -7,6 +7,7 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ### Added
+- **You can change an expense** (Uitgave aanpassen), as the payer or an admin. Once someone has paid, only the description, date and event can still change.
 - **You can take your vote back in the ticket poll** ("Mijn stem intrekken"), until the tickets are bought.
 - **You can fill in the ticket poll for someone else.** Ask around, then choose the member under "Stem voor iemand anders" and pick their ticket (or take their vote back).
 
@@ -14,6 +15,7 @@ All notable changes to Ankerd Con are documented here.
 - **The splash screen of the installed app is now the dark page colour** (`#0D1216`) instead of white. The status bar keeps the header's colour.
 
 ### Fixed
+- **Your balance in Financiën starts with + or −** instead of a line saying whether you pay or receive.
 - **"Nieuwe versie beschikbaar" only shows when there is one**, no longer after a server restart or on your first visit.
 - **Videos over 20 MB can be added to a story again** (the maximum is 80 MB), and when a file is refused the message says why.
 - **In Settings, "Ankerd" in the "Powered by" line no longer drops to a new line on narrow phones.**

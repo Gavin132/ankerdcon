@@ -203,9 +203,11 @@ export function FinancePage() {
             ) : (
               <div className="flex flex-col gap-1.5 px-4 pb-[18px]">
                 <p className={`font-mono text-[32px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${netTone}`}>
+                  {/* A plus for money you get, a minus for money you owe; nothing when it evens out. */}
+                  {Math.abs(net) >= 0.01 && <span aria-hidden>{net > 0 ? "+" : "−"}</span>}
                   {formatAmount(Math.abs(net))}
+                  <span className="sr-only">{net >= 0 ? " netto te ontvangen" : " netto te betalen"}</span>
                 </p>
-                <p className="text-[13px] text-ink-2">{net >= 0 ? "Netto te ontvangen" : "Netto te betalen"}</p>
 
                 <div className="mt-2 flex h-2.5 gap-[3px] overflow-hidden rounded-full bg-sunken" aria-hidden>
                   {othersOweMe > 0.01 && (
