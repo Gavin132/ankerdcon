@@ -23,9 +23,9 @@ been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up t
       needs it, ideally after a backup.
 - [ ] Try the new root `Dockerfile` and `docker-compose.yml` (docs/installation.md) once on a
       throwaway machine: they were written but never run.
-- [ ] Apply the rest of the recommended stack from [docs/portainer-stacks.md](docs/portainer-stacks.md)
-      (Node 20, `npm ci`, restart policy on the backend, health check), on the beta stack first. The
-      live stack already has the `git fetch` + `reset --hard` clone step.
+- [ ] On the Portainer stacks: Node 20, `npm ci` and a health check on both, and the restart policy and
+      `VAPID_*` variables on beta if it does not have them yet. See
+      [docs/portainer-stacks.md](docs/portainer-stacks.md#still-worth-changing).
 
 ## Security
 
