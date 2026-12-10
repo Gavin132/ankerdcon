@@ -33,7 +33,7 @@ export function AdminLayout() {
       {/* Desktop sidebar */}
       <aside
         className={`hidden shrink-0 flex-col border-r-1.5 border-line bg-surface transition-[width] duration-300 ease-in-out lg:flex ${
-          collapsed ? "w-[68px]" : "w-60"
+          collapsed ? "w-[76px]" : "w-60"
         }`}
       >
         <AdminSidebar collapsed={collapsed} />

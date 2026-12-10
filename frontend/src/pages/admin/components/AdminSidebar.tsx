@@ -6,6 +6,7 @@ import {
   LogOut,
   X,
 } from "lucide-react";
+import { APP_NAME } from "../../../constants";
 import { routes } from "../../../config/routes";
 import { useAuthStore } from "../../../store/auth.store";
 import { useUser } from "../../../hooks/useUsers";
@@ -56,22 +57,13 @@ export function AdminSidebar({ collapsed, onClose }: Props) {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Logo */}
-      <div
-        className={`flex h-[60px] shrink-0 items-center ${
-          collapsed ? "justify-center" : "gap-2.5 px-4"
-        }`}
-      >
+      {/* Logo: the same mark, size and spot as in the app's sidebar, so nothing jumps when switching. */}
+      <div className={`flex shrink-0 items-center gap-2.5 pb-3 ${collapsed ? "justify-center pt-4" : "px-5 pt-5"}`}>
         <img src="/icons/icon-192.png" alt="" className="h-9 w-9 shrink-0 object-contain" />
         {!collapsed && (
-          <div className="min-w-0">
-            <p className="label-quiet leading-none">
-              Ankerd Con
-            </p>
-            <p className="mt-0.5 font-display text-[22px] font-black uppercase leading-none tracking-[0.02em] text-ink">
-              Admin
-            </p>
-          </div>
+          <span className="font-display text-[24px] font-black uppercase leading-none tracking-[0.02em] text-ink">
+            {APP_NAME}
+          </span>
         )}
         {onClose && (
           <button
