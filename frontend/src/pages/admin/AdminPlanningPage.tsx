@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import type L from "leaflet";
 import { Car, MapPin, Users, X } from "lucide-react";
 import { AdminPage } from "./components/AdminPage";
@@ -12,6 +12,7 @@ import { useAdminUsers, useDeletePlanPin, usePlanPins, useSetPlanPin } from "../
 import { useClaimSeat, useLeaveSeat, useRides } from "../../hooks/useRides";
 import { RegisterCarFor } from "./components/RegisterCarFor";
 import { useCalendar } from "../../hooks/useCalendar";
+import { useStoredState } from "../../hooks/useStoredState";
 import { toast } from "../../store/toast.store";
 import { buildTrips, isTripOver, tripPeople } from "../../utils/trips";
 import { distanceKm, planDay, stayNote, type PlanDirection } from "../../utils/planning";
@@ -24,6 +25,16 @@ const DIRECTIONS = [
   { value: "Inbound" as const, label: "Heen" },
   { value: "Outbound" as const, label: "Terug" },
 ];
+
+interface PlanView {
+  tripId: string | null;
+  dayIndex: number;
+  direction: PlanDirection;
+}
+const isPlanView = (v: unknown): v is PlanView => {
+  const o = v as PlanView | null;
+  return !!o && typeof o === "object" && (o.tripId === null || typeof o.tripId === "string") && Number.isInteger(o.dayIndex) && (o.direction === "Inbound" || o.direction === "Outbound");
+};
 
 /** Admin > Planning: who needs a ride on which day, the seats there are, and a map to put the cars on. */
 export function AdminPlanningPage() {
@@ -41,10 +52,13 @@ export function AdminPlanningPage() {
   const trips = useMemo(() => buildTrips(events), [events]);
   // The next trip that is not over yet; the last one when they all are.
   const defaultTrip = trips.find((t) => !isTripOver(t)) ?? trips[trips.length - 1];
-  const [tripId, setTripId] = useState<string | null>(null);
-  const trip = trips.find((t) => t.id === (tripId ?? defaultTrip?.id));
-  const [dayIndex, setDayIndex] = useState(0);
-  const [direction, setDirection] = useState<PlanDirection>("Inbound");
+  // The filters survive a reload of the tab; a trip that is gone falls back to the default one.
+  const [view, setView] = useStoredState<PlanView>("ankerd:planning", { tripId: null, dayIndex: 0, direction: "Inbound" }, isPlanView);
+  const { tripId, dayIndex, direction } = view;
+  const trip = trips.find((t) => t.id === (tripId ?? defaultTrip?.id)) ?? defaultTrip;
+  const setTripId = (id: string) => setView({ ...view, tripId: id, dayIndex: 0 });
+  const setDayIndex = (i: number) => setView({ ...view, dayIndex: i });
+  const setDirection = (d: PlanDirection) => setView({ ...view, direction: d });
 
   if (!trip) {
     return (
@@ -90,7 +104,7 @@ export function AdminPlanningPage() {
       />
 
       <div className="space-y-3">
-        <select aria-label="Evenement" className={FS} value={trip.id} onChange={(e) => { setTripId(e.target.value); setDayIndex(0); }}>
+        <select aria-label="Evenement" className={FS} value={trip.id} onChange={(e) => setTripId(e.target.value)}>
           {trips.map((t) => <option key={t.id} value={t.id}>{t.title} · {t.dateRange}</option>)}
         </select>
         <div className="flex flex-wrap items-center gap-3">

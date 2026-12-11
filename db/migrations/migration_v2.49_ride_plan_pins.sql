@@ -11,5 +11,7 @@ CREATE TABLE IF NOT EXISTS ride_plan_pins (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Only the backend (service role) reads it, like every other table.
+-- Only the backend (service role) reads it, like every other table. Without the grant it answers "permission denied"
+-- and a pin cannot be saved. Already ran this file before the grant was in it? Run it again.
 ALTER TABLE ride_plan_pins ENABLE ROW LEVEL SECURITY;
+GRANT ALL ON ride_plan_pins TO service_role;

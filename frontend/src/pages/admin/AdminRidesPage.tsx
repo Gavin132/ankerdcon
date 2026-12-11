@@ -16,6 +16,7 @@ import {
   useAdminBulkDeleteRides,
 } from "../../hooks/useAdmin";
 import { useCalendar } from "../../hooks/useCalendar";
+import { parseEventDate, toDateKey, todayKey } from "../../utils/date";
 import { AvatarStack } from "../../components/common/AvatarStack";
 import { groupPeople } from "../../utils/people";
 import { AdminDrawer } from "./AdminDrawer";
@@ -76,6 +77,11 @@ function RideDrawer({
   const { data: allEvents = [] } = useCalendar();
   const userNames = allUsers.map((u) => u.name);
   const isEdit = ride !== null && ride !== "new";
+  // Only events that have not happened yet, plus the one this ride is already linked to.
+  const linkableEvents = allEvents.filter((ev) => {
+    const day = parseEventDate(ev.date);
+    return !day || toDateKey(day) >= todayKey() || (isEdit && ev.id === ride.linked_event_id);
+  });
   const open = ride !== null;
 
   const {
@@ -266,7 +272,7 @@ function RideDrawer({
           <label className={L}>Koppel aan evenement</label>
           <select {...register("linked_event_id")} className={F}>
             <option value="">— Geen evenement —</option>
-            {allEvents.map((ev) => (
+            {linkableEvents.map((ev) => (
               <option key={ev.id} value={ev.id}>
                 {ev.event_name} ({ev.date})
               </option>
