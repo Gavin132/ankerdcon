@@ -406,8 +406,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
             <p className={ST}>Karakter</p>
             <div>
               <label className={SL}>Karakter naam</label>
-              <input className="input-field" placeholder="Bijv. Luffy, Batman, Pikachu…" autoComplete="off" maxLength={100} {...register("character_name")} />
-              {errors.character_name && <p className="field-error">{errors.character_name.message}</p>}
+              <input className={`input-field ${errors.character_name ? "input-invalid" : ""}`} placeholder="Bijv. Luffy, Batman, Pikachu…" autoComplete="off" maxLength={100} {...register("character_name")} />
             </div>
             <div>
               <label className={SL}>Serie / film / game <OptionalMark /></label>

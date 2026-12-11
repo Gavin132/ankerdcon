@@ -28,6 +28,7 @@ import { AdminPage } from "./components/AdminPage";
 import { ToggleRow } from "../../components/common/ToggleRow";
 import { OptionalMark } from "../../components/common/OptionalMark";
 import { AdminPageHeader } from "./components/AdminPageHeader";
+import { CarCallSheet } from "./components/CarCallSheet";
 import { AdminSearch } from "./components/AdminSearch";
 import { AdminTableSkeleton } from "./components/AdminTableSkeleton";
 import { AdminPagination } from "./components/AdminPagination";
@@ -54,7 +55,6 @@ const rideSchema = z.object({
   end_location: z.string().optional(),
   total_seats: z.coerce.number().min(0),
   parking_info: z.string().optional(),
-  car_available: z.boolean().optional(),
   action_required: z.boolean().optional(),
   linked_event_id: z.string().optional(),
 });
@@ -98,14 +98,13 @@ function RideDrawer({
       end_location: isEdit ? (ride.end_location ?? "") : "",
       total_seats: isEdit ? ride.total_seats : 5,
       parking_info: isEdit ? ride.parking_info : "",
-      car_available: isEdit ? ride.car_available : false,
       action_required: isEdit ? ride.action_required : false,
       linked_event_id: isEdit ? (ride.linked_event_id ?? "") : "",
     },
   });
   const vehicleType = watch("vehicle_type");
   const isPT = vehicleType === "Public Transport";
-  const carAvailable = watch("car_available");
+  const isRestaurant = watch("direction") === "Restaurant";
   const actionRequired = watch("action_required");
 
   async function onSubmit(values: RideForm) {
@@ -194,24 +193,15 @@ function RideDrawer({
                 value={field.value}
                 onChange={field.onChange}
                 placeholder="Zoek naam of alias…"
+                invalid={!!errors.driver}
               />
             )}
           />
-          {errors.driver && (
-            <p className="field-error">
-              {errors.driver.message}
-            </p>
-          )}
         </div>
 
         <div>
           <label className={L}>Vertrektijd</label>
-          <input {...register("departure_time")} type="datetime-local" className={F} />
-          {errors.departure_time && (
-            <p className="field-error">
-              {errors.departure_time.message}
-            </p>
-          )}
+          <input {...register("departure_time")} type="datetime-local" className={`${F} ${errors.departure_time ? "input-invalid" : ""}`} />
         </div>
 
         <div>
@@ -223,14 +213,11 @@ function RideDrawer({
               <LocationSearchInput
                 value={field.value ?? ""}
                 onChange={field.onChange}
-                inputClassName={F}
+                inputClassName={`${F} ${errors.start_location ? "input-invalid" : ""}`}
                 placeholder="Zoek vertrekpunt…"
               />
             )}
           />
-          {errors.start_location && (
-            <p className="field-error">{errors.start_location.message}</p>
-          )}
         </div>
 
         <div>
@@ -264,20 +251,16 @@ function RideDrawer({
         </div>
 
         <div className={SECTION}>
-        <ToggleRow
-          plain
-          icon={<Car size={16} />}
-          label="Auto beschikbaar"
-          checked={!!carAvailable}
-          onChange={() => setValue("car_available", !carAvailable, { shouldDirty: true })}
-        />
-        <ToggleRow
-          plain
-          icon={<AlertCircle size={16} />}
-          label="Actie vereist"
-          checked={!!actionRequired}
-          onChange={() => setValue("action_required", !actionRequired, { shouldDirty: true })}
-        />
+        {isRestaurant && (
+          <ToggleRow
+            plain
+            icon={<AlertCircle size={16} />}
+            label="Actie vereist"
+            hint="Laat een waarschuwing zien bij de rit en in Discord: neem contact op met de chauffeur."
+            checked={!!actionRequired}
+            onChange={() => setValue("action_required", !actionRequired, { shouldDirty: true })}
+          />
+        )}
 
         <div>
           <label className={L}>Koppel aan evenement</label>
@@ -318,6 +301,7 @@ export function AdminRidesPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [drawer, setDrawer] = useState<Ride | "new" | null>(null);
+  const [carCall, setCarCall] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const filtered = rides.filter((r) => {
@@ -379,13 +363,19 @@ export function AdminRidesPage() {
         title="Ritten"
         subtitle={`${rides.length} ${rides.length === 1 ? "rit" : "ritten"} gepland`}
         action={
-          <button
-            onClick={() => setDrawer("new")}
-            className="btn-primary gap-2 px-4"
-          >
-            <Plus size={16} />
-            Nieuwe rit
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={() => setCarCall(true)} className="btn-secondary gap-2 px-4">
+              <Car size={16} />
+              Auto&apos;s vragen in Discord
+            </button>
+            <button
+              onClick={() => setDrawer("new")}
+              className="btn-primary gap-2 px-4"
+            >
+              <Plus size={16} />
+              Nieuwe rit
+            </button>
+          </div>
         }
       />
 
@@ -514,6 +504,7 @@ export function AdminRidesPage() {
         />
       </div>
 
+      <CarCallSheet open={carCall} onClose={() => setCarCall(false)} />
       <RideDrawer
         key={
           typeof drawer === "object" && drawer !== null

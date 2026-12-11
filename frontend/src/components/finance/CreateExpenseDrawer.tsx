@@ -291,11 +291,10 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
             <label className={SL} htmlFor="expense-description">Wat was het voor?</label>
             <input
               id="expense-description"
-              className="input-field"
+              className={`input-field ${errors.description ? "input-invalid" : ""}`}
               placeholder="Bijv. Parkeerkosten Jaarbeurs"
               maxLength={120} {...register("description")}
             />
-            {errors.description && <p className={ERR}>{errors.description.message}</p>}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -308,7 +307,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                   inputMode="decimal"
                   step="0.01"
                   min="0"
-                  className="input-field flex-1"
+                  className={`input-field flex-1 ${errors.amount ? "input-invalid" : ""}`}
                   placeholder="0,00"
                   {...register("amount")}
                 />
@@ -322,11 +321,10 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                   ))}
                 </select>
               </div>
-              {errors.amount && <p className={ERR}>{errors.amount.message}</p>}
             </div>
             <div>
               <label className={SL} htmlFor="expense-date">Datum</label>
-              <input id="expense-date" type="date" className="input-field" {...register("date")} />
+              <input id="expense-date" type="date" className={`input-field ${errors.date ? "input-invalid" : ""}`} {...register("date")} />
             </div>
           </div>
 
@@ -338,8 +336,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               onChange={(name) => setValue("paid_by", name, { shouldValidate: true })}
               color="sky"
               placeholder="Zoek naam…"
+              invalid={!!errors.paid_by}
             />
-            {errors.paid_by && <p className={ERR}>{errors.paid_by.message}</p>}
           </div>
         </SheetSection>
 

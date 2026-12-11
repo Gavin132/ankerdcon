@@ -15,7 +15,6 @@ import { NamePicker } from "../../components/common/NamePicker";
 import { SeatPicker } from "../../components/common/SeatPicker";
 import { Segmented } from "../../components/common/Segmented";
 import { UserAvatar } from "../../components/common/UserAvatar";
-import { AskCarsInDiscord } from "../../components/transport/AskCarsInDiscord";
 import { BringCar } from "../../components/transport/BringCar";
 import { RideRow } from "../../components/transport/RideRow";
 import { RestaurantMealPrompt, RestaurantRideGroup } from "../../components/transport/RestaurantRideGroup";
@@ -429,7 +428,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   const offerDirections = (["Inbound", "Outbound"] as Direction[]).filter((d) => sectionOf(d).canOffer);
   const listFooter =
     offerDirections.length > 0 ? (
-      <Button variant="secondary" className="w-full" onClick={() => openCreate(offerDirections[0], activeDayId)}>
+      <Button className="w-full" onClick={() => openCreate(offerDirections[0], activeDayId)}>
         <Car size={16} /> Rit aanbieden
       </Button>
     ) : undefined;
@@ -517,9 +516,9 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                 }}
                 placeholder="Zoek naam…"
                 autoFocus
+                invalid={!!errors.driver}
               />
             )}
-            {errors.driver && <p className="field-error">{errors.driver.message}</p>}
             {!restaurant && (
               <div className="mt-4">
                 <SeatPicker
@@ -544,12 +543,11 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                     <LocationSearchInput
                       value={field.value ?? ""}
                       onChange={field.onChange}
-                      inputClassName="input-field"
+                      inputClassName={`input-field ${errors.start_location ? "input-invalid" : ""}`}
                       placeholder="Zoek plek"
                     />
                   )}
                 />
-                {errors.start_location && <p className="field-error">{errors.start_location.message}</p>}
               </div>
               <div>
                 <label className={SL}>{restaurant ? "Vertrektijd" : "Hoe laat"}</label>
@@ -557,7 +555,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="date"
-                      className="input-field"
+                      className={`input-field ${errors.departure_time ? "input-invalid" : ""}`}
                       value={splitDateTime(watch("departure_time") ?? "")[0]}
                       onChange={(e) => {
                         const time = splitDateTime(watch("departure_time") ?? "")[1] || "09:00";
@@ -566,7 +564,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                     />
                     <input
                       type="time"
-                      className="input-field"
+                      className={`input-field ${errors.departure_time ? "input-invalid" : ""}`}
                       value={splitDateTime(watch("departure_time") ?? "")[1]}
                       onChange={(e) => {
                         const date = splitDateTime(watch("departure_time") ?? "")[0];
@@ -575,13 +573,10 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                     />
                   </div>
                 ) : (
-                  <input type="time" className="input-field" {...register("ride_time")} />
+                  <input type="time" className={`input-field ${errors.ride_time ? "input-invalid" : ""}`} {...register("ride_time")} />
                 )}
               </div>
             </div>
-            {(errors.departure_time || errors.ride_time) && (
-              <p className="field-error">{(errors.departure_time ?? errors.ride_time)?.message}</p>
-            )}
             {restaurant && (
               <p className="text-xs text-ink-3">
                 Waar vertrekt deze rit vandaan? De bestemming (het restaurant) is al ingevuld vanuit het etentje.
@@ -655,7 +650,6 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
               <BringCar trip={trip} driver={currentUser.name} />
             )}
 
-          {currentUser?.is_admin && !isTripOver(trip) && <AskCarsInDiscord tripId={trip.id} />}
 
           <AnimatePresence mode="wait" initial={false}>
             <motion.div

@@ -169,25 +169,15 @@ function MealDrawer({
           <label className={L}>Naam</label>
           <input
             {...register("meal_name")}
-            className={F}
+            className={`${F} ${errors.meal_name ? "input-invalid" : ""}`}
             placeholder="Pizzeria Roma"
           />
-          {errors.meal_name && (
-            <p className="field-error">
-              {errors.meal_name.message}
-            </p>
-          )}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className={L}>Datum & tijd</label>
-            <input {...register("time")} type="datetime-local" className={F} />
-            {errors.time && (
-              <p className="field-error">
-                {errors.time.message}
-              </p>
-            )}
+            <input {...register("time")} type="datetime-local" className={`${F} ${errors.time ? "input-invalid" : ""}`} />
           </div>
           <div>
             <label className={L}>Kosten (€)</label>

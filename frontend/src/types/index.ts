@@ -628,6 +628,8 @@ export type BaseProps = {
   color?: "sky" | "rose" | "green";
   /** Put the cursor in the field as it appears, so typing finds a name straight away. */
   autoFocus?: boolean;
+  /** The field is required and empty: it is shown red. */
+  invalid?: boolean;
 };
 
 export type SingleProps = BaseProps & {

@@ -457,6 +457,11 @@
     @apply focus:border-brand-text focus:outline-none;
   }
 
+  /* A required field that is empty or wrong: the field itself turns red, no message under it. */
+  .input-field.input-invalid {
+    @apply border-bad-line bg-bad-soft;
+  }
+
   .avatar {
     @apply flex items-center justify-center rounded-full font-bold text-avatar-on;
   }

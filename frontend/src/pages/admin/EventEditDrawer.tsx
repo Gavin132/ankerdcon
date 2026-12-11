@@ -404,10 +404,7 @@ export function EventEditDrawer({
         <AdminSection title="Basisgegevens">
           <div>
             <label className={L}>Naam</label>
-            <input {...register("event_name")} className={F} placeholder="DoKomi 2027" />
-            {errors.event_name && (
-              <p className="field-error">{errors.event_name.message}</p>
-            )}
+            <input {...register("event_name")} className={`${F} ${errors.event_name ? "input-invalid" : ""}`} placeholder="DoKomi 2027" />
           </div>
           <div>
             <label className={L}>Groep</label>

@@ -21,6 +21,9 @@ import { FillInRide } from "./FillInRide";
 
 const PILL = "pill";
 
+/** "Brussels Expo, Place de Belgique, 1020" becomes "Brussels Expo": the full address is on the ride's page. */
+const shortPlace = (place: string) => place.split(",")[0].trim() || place;
+
 const rangeText = (g: CarGuidance) => (g.low === g.high ? `${g.low}` : `${g.low}–${g.high}`);
 
 /** "Timo, Els en Noor" */
@@ -118,7 +121,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   const fromLabel = rideLocationLabel(ride.start_location, linkedEvent, "Onbekende locatie");
   const toLabel = rideLocationLabel(ride.end_location, linkedEvent, "Bestemming");
   const route = isInbound ? fromLabel : ride.end_location ? `Naar ${toLabel}` : `Vanaf ${fromLabel}`;
-  const routeText = ride.start_location && ride.end_location ? `${fromLabel} → ${toLabel}` : route;
+  const routeText = ride.start_location && ride.end_location ? `${shortPlace(fromLabel)} → ${shortPlace(toLabel)}` : route;
   const sub = `${timeOpen ? "Tijd volgt · " : ""}${resolveName(ride.driver)} rijdt`;
   const dotCount = isPT ? 0 : ride.total_seats;
   const dotsTaken = ride.total_seats - ride.seats_left;
