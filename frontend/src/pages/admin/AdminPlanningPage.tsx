@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type L from "leaflet";
-import { Car, MapPin, Users } from "lucide-react";
+import { Car, MapPin, Users, X } from "lucide-react";
 import { AdminPage } from "./components/AdminPage";
 import { AdminPageHeader } from "./components/AdminPageHeader";
 import { PlanningMap, type PlanCar } from "./components/PlanningMap";
@@ -8,7 +8,9 @@ import { AskCarsInDiscord } from "../../components/transport/AskCarsInDiscord";
 import { DayChips } from "../../components/trip/DayChips";
 import { Segmented } from "../../components/common/Segmented";
 import { UserAvatar } from "../../components/common/UserAvatar";
-import { useAdminRides, useAdminUsers, useDeletePlanPin, usePlanPins, useSetPlanPin } from "../../hooks/useAdmin";
+import { useAdminUsers, useDeletePlanPin, usePlanPins, useSetPlanPin } from "../../hooks/useAdmin";
+import { useClaimSeat, useLeaveSeat, useRides } from "../../hooks/useRides";
+import { RegisterCarFor } from "./components/RegisterCarFor";
 import { useCalendar } from "../../hooks/useCalendar";
 import { toast } from "../../store/toast.store";
 import { buildTrips, isTripOver, tripPeople } from "../../utils/trips";
@@ -26,7 +28,10 @@ const DIRECTIONS = [
 /** Admin > Planning: who needs a ride on which day, the seats there are, and a map to put the cars on. */
 export function AdminPlanningPage() {
   const { data: events = [] } = useCalendar();
-  const { data: rides = [] } = useAdminRides();
+  // The ride list the rest of the app uses, so putting somebody in a car shows at once and stays in step.
+  const { data: rides = [] } = useRides();
+  const claim = useClaimSeat();
+  const leave = useLeaveSeat();
   const { data: users = [] } = useAdminUsers();
   const { data: pins = [] } = usePlanPins();
   const setPin = useSetPlanPin();
@@ -60,6 +65,11 @@ export function AdminPlanningPage() {
   const shortBy = plan.spare < 0 ? -plan.spare : 0;
   const people = tripPeople(trip, users);
   const visitors = people.map((person) => ({ person, note: stayNote(trip, person) })).filter((x) => x.note);
+
+  const carsWithRoom = plan.cars.filter((r) => r.passengers.length < r.total_seats);
+  const failed = (text: string) => ({ onError: (e: unknown) => toast("error", e instanceof Error && e.message ? e.message : text) });
+  const putIn = (rideId: string, name: string) => claim.mutate({ id: rideId, payload: { user_name: name } }, failed("Kon niemand in de auto zetten. Probeer opnieuw."));
+  const takeOut = (rideId: string, name: string) => leave.mutate({ id: rideId, payload: { user_name: name } }, failed("Kon niet uit de auto halen. Probeer opnieuw."));
 
   function place(rideId: string) {
     // At the middle of what is on screen; the admin drags it from there.
@@ -133,6 +143,15 @@ export function AdminPlanningPage() {
                   <button type="button" className="btn-secondary" onClick={() => (pin ? deletePin.mutate(r.id) : place(r.id))}>
                     <MapPin size={14} /> {pin ? "Van de kaart" : "Zet op kaart"}
                   </button>
+                  {r.passengers.some((n) => n !== r.driver) && (
+                    <div className="flex w-full flex-wrap gap-1.5">
+                      {r.passengers.filter((n) => n !== r.driver).map((n) => (
+                        <button key={n} type="button" onClick={() => takeOut(r.id, n)} aria-label={`${n} uit de auto halen`} className="chip chip-off gap-1">
+                          {n} <X size={12} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -153,6 +172,18 @@ export function AdminPlanningPage() {
                 <UserAvatar name={p.name} className="h-7 w-7 shrink-0 text-xs" />
                 <span className="text-sm text-ink">{p.name}</span>
                 {findUser(users, p.name)?.discord_username && <span className="tag">Discord</span>}
+                <select
+                  aria-label={`${p.name} in een auto zetten`}
+                  className="input-field ml-auto !w-auto !py-2 text-sm"
+                  value=""
+                  disabled={carsWithRoom.length === 0}
+                  onChange={(e) => e.target.value && putIn(e.target.value, p.name)}
+                >
+                  <option value="">{carsWithRoom.length === 0 ? "Geen plek" : "In auto…"}</option>
+                  {carsWithRoom.map((r) => (
+                    <option key={r.id} value={r.id}>{r.driver} ({r.total_seats - r.passengers.length} vrij)</option>
+                  ))}
+                </select>
               </li>
             ))}
           </ul>
@@ -174,6 +205,7 @@ export function AdminPlanningPage() {
         </section>
       )}
 
+      <RegisterCarFor trip={trip} drivers={rides.filter((r) => r.vehicle_type === "Car" && trip.eventIds.includes(r.linked_event_id ?? "")).map((r) => r.driver)} />
       <AskCarsInDiscord tripId={trip.id} />
     </AdminPage>
   );
