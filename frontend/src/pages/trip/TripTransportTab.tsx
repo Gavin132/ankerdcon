@@ -13,6 +13,7 @@ import { OptionalMark } from "../../components/common/OptionalMark";
 import { DayChips } from "../../components/trip/DayChips";
 import { NamePicker } from "../../components/common/NamePicker";
 import { SeatPicker } from "../../components/common/SeatPicker";
+import { Segmented } from "../../components/common/Segmented";
 import { UserAvatar } from "../../components/common/UserAvatar";
 import { AskCarsInDiscord } from "../../components/transport/AskCarsInDiscord";
 import { BringCar } from "../../components/transport/BringCar";
@@ -291,7 +292,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
         : undefined,
     });
     setChangingDriver(false);
-    setParkingOpen(!!defaultDay?.parking_info);
+    setParkingOpen(false);
     setView("form");
   }
 
@@ -347,31 +348,20 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   }
 
   function renderSection(direction: Direction) {
-    const { active, past, canOffer, plan, missingDrivers } = sectionOf(direction);
+    const { active, past, plan, missingDrivers } = sectionOf(direction);
     const isEten = direction === "Restaurant";
     const count = active.length + (isEten ? mealsWithoutRide.length : 0);
     const historyShown = historyOpen.includes(direction);
     return (
       <section key={direction} ref={(el) => { sectionRefs.current[direction] = el; }} className="scroll-mt-2 space-y-2.5">
-        <div className="flex items-center justify-between gap-2.5">
-          <h3 className="flex items-baseline gap-2">
-            <span className="section-label text-ink-2">{SECTION_LABEL[direction]}</span>
-            {count > 0 && (
-              <span className="text-xs text-ink-3">
-                {count} {isEten ? (count === 1 ? "activiteit" : "activiteiten") : count === 1 ? "rit" : "ritten"}
-              </span>
-            )}
-          </h3>
-          {canOffer && (
-            <button
-              type="button"
-              onClick={() => openCreate(direction, activeDayId)}
-              className="btn-primary shrink-0 px-3"
-            >
-              <Car size={14} /> Rit aanbieden
-            </button>
+        <h3 className="flex items-baseline justify-between gap-2.5 text-[12.5px] font-semibold text-ink-3">
+          {SECTION_LABEL[direction]}
+          {count > 0 && (
+            <span className="font-normal">
+              {count} {isEten ? (count === 1 ? "activiteit" : "activiteiten") : count === 1 ? "rit" : "ritten"}
+            </span>
           )}
-        </div>
+        </h3>
 
         {missingDrivers.length > 0 && (
           <p className="text-[12.5px] leading-snug text-ink-2">
@@ -395,7 +385,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
         ) : active.length === 0 ? (
           missingDrivers.length > 0 ? null : <p className="py-1 text-xs text-ink-3">Nog geen rit.</p>
         ) : (
-          <div className="card-surface divide-y divide-line overflow-hidden">{active.map((ride) => renderRow(ride, plan))}</div>
+          <div className="space-y-2.5">{active.map((ride) => renderRow(ride, plan))}</div>
         )}
 
         {past.length > 0 && (
@@ -424,7 +414,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                       {past.map((ride) => <RestaurantRideGroup key={ride.id} ride={ride} userNames={userNames} />)}
                     </div>
                   ) : (
-                    <div className="card-surface mt-2 divide-y divide-line overflow-hidden">{past.map((ride) => renderRow(ride, plan, true))}</div>
+                    <div className="mt-2 space-y-2.5">{past.map((ride) => renderRow(ride, plan, true))}</div>
                   )}
                 </motion.div>
               )}
@@ -433,6 +423,22 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
         )}
       </section>
     );
+  }
+
+  // One button for both ways; the form asks which one (Heen or Terug).
+  const offerDirections = (["Inbound", "Outbound"] as Direction[]).filter((d) => sectionOf(d).canOffer);
+  const listFooter =
+    offerDirections.length > 0 ? (
+      <Button variant="secondary" className="w-full" onClick={() => openCreate(offerDirections[0], activeDayId)}>
+        <Car size={16} /> Rit aanbieden
+      </Button>
+    ) : undefined;
+
+  function switchDirection(next: Direction) {
+    const keep = { driver: watch("driver") ?? "", seats: Number(watch("total_seats")) || usualSeats() };
+    openCreate(next, activeDayId);
+    setValue("driver", keep.driver);
+    setValue("total_seats", keep.seats);
   }
 
   const formFooter = (
@@ -455,7 +461,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
             : "Vul de details van de rit in"
           : `${trip.title} · ${trip.dateRange}`
       }
-      footer={view === "form" ? formFooter : undefined}
+      footer={view === "form" ? formFooter : listFooter}
     >
       {view === "form" ? (
         <form id="create-ride-form" onSubmit={handleSubmit(onCreate)}>
@@ -465,6 +471,18 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
 
           {formDirection === "Restaurant" && (
             <p className="text-xs text-ink-3">Zet tijd en locatie neer. Pas als iemand “Ik rijd” aangeeft, is er echt een rit.</p>
+          )}
+
+          {!restaurant && (
+            <SheetSection>
+              <Segmented
+                label="Richting"
+                fill
+                options={[{ value: "Inbound", label: "Heen" }, { value: "Outbound", label: "Terug" }]}
+                value={formDirection as "Inbound" | "Outbound"}
+                onChange={(d) => switchDirection(d as Direction)}
+              />
+            </SheetSection>
           )}
 
           {/* Auto: who drives and how many can come along. Someone else's ride: Wijzig. */}
@@ -498,6 +516,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                   if (v) setChangingDriver(false);
                 }}
                 placeholder="Zoek naam…"
+                autoFocus
               />
             )}
             {errors.driver && <p className="field-error">{errors.driver.message}</p>}
@@ -588,7 +607,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
             {formDirection === "Inbound" && <p className="text-xs text-ink-3">Alvast ingevuld met de locatie van dit evenement.</p>}
             {formDirection === "Outbound" && <p className="text-xs text-ink-3">Het vertrekpunt is alvast ingevuld met de locatie van dit evenement.</p>}
             {!restaurant &&
-              (parkingOpen || !!watch("parking_info") ? (
+              (parkingOpen ? (
                 <div>
                   <label className={SL}>Parkeerinfo <OptionalMark /></label>
                   <textarea
@@ -604,7 +623,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                   onClick={() => setParkingOpen(true)}
                   className="hit-area flex items-center gap-1.5 text-[12.5px] font-semibold text-brand-text hover:underline"
                 >
-                  <Plus size={14} /> Parkeerinfo toevoegen
+                  <Plus size={14} /> {watch("parking_info") ? "Parkeerinfo bekijken" : "Parkeerinfo toevoegen"}
                 </button>
               ))}
           </SheetSection>

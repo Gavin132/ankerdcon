@@ -223,6 +223,7 @@ export function NamePicker(props: NamePickerProps) {
         <input
           ref={inputRef}
           className="input-field pl-8"
+          autoFocus={props.autoFocus}
           enterKeyHint="search"
           autoCorrect="off"
           placeholder={placeholder}

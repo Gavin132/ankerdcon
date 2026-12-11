@@ -119,17 +119,17 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
                 ref={(el) => { sectionRefs.current[direction] = el; }}
                 className="scroll-mt-2 space-y-2.5"
               >
-                <h3 className="flex items-baseline gap-2 font-display text-[22px] font-extrabold uppercase leading-none text-ink">
+                <h3 className="flex items-baseline justify-between gap-2 text-[12.5px] font-semibold text-ink-3">
                   {label}
                   {sectionRides.length > 0 && (
-                    <span className="font-mono text-[12px] font-semibold tabular-nums text-ink-3">{sectionRides.length}</span>
+                    <span className="font-normal">{sectionRides.length} {sectionRides.length === 1 ? "rit" : "ritten"}</span>
                   )}
                 </h3>
 
                 {sectionRides.length === 0 ? (
                   <p className="py-1 text-xs text-ink-3">Nog geen rit.</p>
                 ) : (
-                  <div className="card-surface divide-y divide-line overflow-hidden">
+                  <div className="space-y-2.5">
                     {sectionRides.map((ride) => (
                       <RideRow
                         key={ride.id}

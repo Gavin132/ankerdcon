@@ -626,6 +626,8 @@ export type BaseProps = {
   options: string[];
   placeholder?: string;
   color?: "sky" | "rose" | "green";
+  /** Put the cursor in the field as it appears, so typing finds a name straight away. */
+  autoFocus?: boolean;
 };
 
 export type SingleProps = BaseProps & {

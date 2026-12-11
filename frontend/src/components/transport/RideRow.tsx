@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, ChevronDown, ChevronRight, ParkingCircle, Plus, Timer, Trash2, UserMinus, Users } from "lucide-react";
+import { AlertCircle, ParkingCircle, Plus, Timer, Trash2, UserMinus, Users } from "lucide-react";
 import { Button } from "../common/Button";
 import { Collapse } from "../common/Collapse";
 import { NamePicker } from "../common/NamePicker";
@@ -108,17 +108,20 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   // Without a time there is nothing to count down to; the car only goes to history after its day.
   const status = timeOpen && timed.status !== "past" ? "upcoming" : timed.status;
   const isPT = ride.is_public_transport;
-  const isInbound = ride.direction === "Inbound";
   const isRecent = status === "recent";
   const isPast = status === "past";
   const canAct = !isRecent && !isPast;
   const dim = ride.is_full || isRecent || isPast;
   const isMyRide = isMine(ride.driver);
+  const isInbound = ride.direction === "Inbound";
 
   const fromLabel = rideLocationLabel(ride.start_location, linkedEvent, "Onbekende locatie");
   const toLabel = rideLocationLabel(ride.end_location, linkedEvent, "Bestemming");
   const route = isInbound ? fromLabel : ride.end_location ? `Naar ${toLabel}` : `Vanaf ${fromLabel}`;
-  const sub = !timeOpen ? route : ride.start_location || ride.end_location ? `Tijd volgt · ${route}` : "Tijd en vertrekpunt volgen";
+  const routeText = ride.start_location && ride.end_location ? `${fromLabel} → ${toLabel}` : route;
+  const sub = `${timeOpen ? "Tijd volgt · " : ""}${resolveName(ride.driver)} rijdt`;
+  const dotCount = isPT ? 0 : ride.total_seats;
+  const dotsTaken = ride.total_seats - ride.seats_left;
 
   const resolvedPassengers = new Set(ride.passengers.map(resolveName));
   const availableToJoin = userNames.filter((n) => !resolvedPassengers.has(n));
@@ -180,38 +183,49 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   }
 
   const names = action === "claim" ? claimNames : leaveNames;
+  const detailsLink = (
+    <Link to={routes.ride.view(ride.id)} className="btn-secondary shrink-0 px-4">
+      Details
+    </Link>
+  );
 
   return (
-    <div className={isRecent || isPast ? "opacity-70" : ""}>
+    <div className={`card-surface overflow-hidden ${isRecent || isPast ? "opacity-70" : ""}`}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors ${mine ? MINE_CLASS : "hover:bg-sunken"}`}
+        className={`flex w-full items-center gap-4 px-4 py-4 text-left transition-colors ${mine ? MINE_CLASS : "hover:bg-sunken"}`}
       >
         <span
           className={`w-[62px] shrink-0 font-display text-[28px] font-extrabold leading-[0.95] tabular-nums ${
-            mine ? "" : dim ? "text-ink-3" : "text-ink-2"
+            mine ? "" : dim ? "text-ink-3" : "text-ink"
           }`}
         >
           {timeOpen ? "--:--" : formatTime(ride.departure_time)}
         </span>
-        <span className="min-w-0 flex-1 leading-[1.3]">
-          <span className={`block truncate text-[14px] font-semibold ${mine ? "" : "text-ink-2"}`}>{resolveName(ride.driver)}</span>
+        <span className="min-w-0 flex-1 leading-[1.35]">
+          <span className={`line-clamp-2 break-words text-[14px] font-semibold ${mine ? "" : "text-ink"}`}>{routeText}</span>
           <span className={`block truncate text-[12px] ${mine ? "text-ink-2" : "text-ink-3"}`}>{sub}</span>
         </span>
         <span className="shrink-0 text-right leading-[1.3]">
-          <span className={`block text-[12px] ${ride.is_full ? "font-semibold" : ""} ${mine ? "text-ink-2" : "text-ink-2"}`}>{seatsText}</span>
+          {dotCount > 0 && dotCount <= 8 && (
+            <span aria-hidden className="mb-1.5 flex justify-end gap-1">
+              {Array.from({ length: dotCount }, (_, i) => (
+                <span
+                  key={i}
+                  className={`h-2.5 w-2.5 rounded-full border-1.5 border-current ${i < dotsTaken ? "bg-current" : "opacity-40"}`}
+                />
+              ))}
+            </span>
+          )}
+          <span className={`block text-[12px] ${ride.is_full ? "font-semibold" : ""} text-ink-2`}>{seatsText}</span>
           {goalText && <span className={`block text-[12px] font-semibold ${mine ? "text-ink" : goalTone}`}>{goalText}</span>}
         </span>
-        <ChevronDown
-          size={14}
-          className={`shrink-0 transition-transform duration-200 ${expanded ? "rotate-180" : ""} ${mine ? "text-ink-2" : "text-ink-3"}`}
-        />
       </button>
 
       <Collapse open={expanded}>
-        <div className="space-y-2.5 pb-4 pl-[92px] pr-4 pt-3 text-[12.5px] text-ink-2">
+        <div className="mx-4 space-y-3 border-t-1.5 border-line pb-4 pt-3.5 text-[13px] text-ink-2">
           {((guidance && canAct && !isPT) || statusPill || (ride.action_required && !isPast)) && (
             <div className="flex flex-wrap items-center gap-1.5">
               {guidance && canAct && !isPT && <LoadPill guidance={guidance} />}
@@ -231,11 +245,11 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
           )}
 
           <div className="flex items-start gap-2">
-            <Users size={14} className="mt-0.5 shrink-0 text-ink-3" />
+            <Users size={16} className="mt-px shrink-0 text-ink-3" />
             <span>
               {otherPassengers.length > 0
                 ? `${joinNames(otherPassengers)} ${otherPassengers.length === 1 ? "rijdt" : "rijden"} mee`
-                : "Nog geen meerijders"}
+                : "Nog niemand stapt in"}
             </span>
           </div>
 
@@ -243,7 +257,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
 
           {ride.parking_info && (
             <div className="flex items-start gap-2">
-              <ParkingCircle size={14} className="mt-0.5 shrink-0 text-ink-3" />
+              <ParkingCircle size={16} className="mt-px shrink-0 text-ink-3" />
               <span>{ride.parking_info}</span>
             </div>
           )}
@@ -286,19 +300,20 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                   </div>
                 </>
               ) : (
-                <div className="flex flex-wrap gap-2">
+                <div className="flex gap-2">
                   {!ride.is_full && (
-                    <Button size="sm" className="flex-1" onClick={() => openAction("claim")}>
-                      <Plus size={14} />
+                    <Button className="min-w-0 flex-1" onClick={() => openAction("claim")}>
+                      <Plus size={16} />
                       Stap in
                     </Button>
                   )}
                   {ride.passengers.length > 0 && (
-                    <Button size="sm" onClick={() => openAction("leave")}>
-                      <UserMinus size={14} />
+                    <Button variant="secondary" onClick={() => openAction("leave")}>
+                      <UserMinus size={16} />
                       Uitstappen
                     </Button>
                   )}
+                  {detailsLink}
                 </div>
               )}
 
@@ -332,12 +347,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
             </div>
           )}
 
-          <Link
-            to={routes.ride.view(ride.id)}
-            className="inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-brand-text hover:underline"
-          >
-            Bekijk rit <ChevronRight size={14} />
-          </Link>
+          {!(canAct && !viewer) && <div className="flex">{detailsLink}</div>}
         </div>
       </Collapse>
     </div>
