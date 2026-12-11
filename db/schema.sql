@@ -172,3 +172,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.announcements TO service_role;
 -- backend (service_role). After running the migrations, run
 -- migrations/migration_v2.22_lock_down_direct_access.sql to remove the
 -- anon/authenticated grants Supabase adds by default and enable RLS everywhere.
+
+-- Where the admins put each car on the planning map (migration v2.49).
+CREATE TABLE IF NOT EXISTS ride_plan_pins (
+  ride_id uuid PRIMARY KEY REFERENCES rides(id) ON DELETE CASCADE,
+  lat double precision NOT NULL,
+  lng double precision NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

@@ -104,6 +104,7 @@ export const routes = {
     base:              "/admin",
     users:             "/admin/users",
     rides:             "/admin/rides",
+    planning:          "/admin/planning",
     meals:             "/admin/meals",
     mealCategories:    "/admin/meal-categories",
     events:            "/admin/events",

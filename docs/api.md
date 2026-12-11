@@ -158,6 +158,7 @@ Best-effort throughout; neither resolving means no pin.
 | `PUT /expenses/{id}` | payer (or admin) | change it. Text, date and event always; amount, currency, payer and split only while nobody else has paid or reported paying (409), and not at all while in an open settlement |
 | `DELETE /expenses/{id}` | owner | remove (refused with 409 while a share is in an open settlement) |
 | `POST /expenses/receipt` | member | upload the photo of a receipt, returns its `url` |
+| `GET /admin/planning/pins`, `PUT` / `DELETE /admin/planning/pins/{ride_id}` | admin | where each car stands on the planning map (`ride_plan_pins`) |
 | `POST /discord/car-call/{trip_id}` | admin | post "who brings a car?" with a button per number of seats (2 to 7) in `DISCORD_POLL_CHANNEL_ID`; a press registers the clicker's car (`cc:<event id>:<seats\|none>` through `/discord/interactions`) |
 | `POST /expenses/receipt/scan` | member | read the text of a receipt photo (one line per row); the app turns it into lines, total and date |
 | `PUT /expenses/{id}/items/{item_id}` | member | claim (`claim: true`) or give back a line of a receipt; your share becomes the sum of your lines |

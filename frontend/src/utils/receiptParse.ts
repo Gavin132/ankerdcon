@@ -58,6 +58,9 @@ export function parseReceipt(text: string): ParsedReceipt {
     }
   }
 
+  // No "totaal" line found (or read): the lines add up to it, near enough to start from.
+  if (total === undefined && lines.length > 0) total = Math.round(lines.reduce((s, l) => s + Math.round(l.amount * 100), 0)) / 100;
+
   const time = text.match(/\b([01]\d|2[0-3]):([0-5]\d)(?::\d{2})?\b/);
   return { lines, total, date: readDate(text), time: time ? `${time[1]}:${time[2]}` : undefined };
 }

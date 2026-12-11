@@ -2,9 +2,20 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from app.core.validation import ImageUrl, WebUrl
 from app.models.calendar import EventType
+
+
+class PlanPin(BaseModel):
+    ride_id: str
+    lat: float
+    lng: float
+
+
+class SetPlanPinRequest(BaseModel):
+    lat: float = Field(..., ge=-90, le=90)
+    lng: float = Field(..., ge=-180, le=180)
 
 
 class AdminCreateUserRequest(BaseModel):

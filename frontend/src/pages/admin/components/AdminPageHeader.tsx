@@ -3,7 +3,7 @@ interface Props {
   subtitle: string;
   action?: React.ReactNode;
   /** The sidebar group the page sits in. */
-  eyebrow?: "Beheer" | "Entiteiten" | "Testen";
+  eyebrow?: "Beheer" | "Planning" | "Entiteiten" | "Testen";
 }
 
 export function AdminPageHeader({ title, subtitle, action, eyebrow = "Entiteiten" }: Props) {

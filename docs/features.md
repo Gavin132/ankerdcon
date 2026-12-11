@@ -159,6 +159,10 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
   drive that direction that day; the ride itself then offers **"Rit verwijderen"**. It asks
   to confirm and warns when others have joined. `DELETE /api/rides/{id}` is for the driver
   or an admin.
+- **Autoplanning** (Admin > Planning, `pages/admin/AdminPlanningPage.tsx`) is the admins' overview of a trip's cars. Per day and
+  direction it counts the people who travel (Heen: whoever arrives that day, Terug: whoever leaves that day, so a late arrival or
+  early departure lands on the right day, `utils/planning.ts`), the cars and their seats, and who is in no car. The map
+  (`PlanningMap.tsx`) holds a pin per car that an admin puts and drags (`ride_plan_pins`); members never see it.
 - **Admins can ask in Discord** (button above the rides, under Vervoer) who brings a car: a channel message with buttons for 2 to 7
   seats and one to take it back. A press registers or changes the clicker's car like the next item, nothing is stored about
   the message, and it counts the cars and seats as of the last press in Discord.

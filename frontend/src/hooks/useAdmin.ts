@@ -30,6 +30,9 @@ import {
   getAdminEventDays,
   getAdminMeals,
   getAdminRides,
+  getPlanPins,
+  setPlanPin,
+  deletePlanPin,
   getAdminStats,
   getAdminUsers,
   removeAdminEventParticipant,
@@ -56,7 +59,7 @@ import {
   type AdminUpdateRidePayload,
   type AdminUpdateUserPayload,
 } from "../services/admin.service";
-import type { CreateRideRequest, ExpenseShare } from "../types";
+import type { CreateRideRequest, ExpenseShare, PlanPin } from "../types";
 
 // ── Queries ───────────────────────────────────────────────────────────────────
 
@@ -70,6 +73,41 @@ export function useAdminUsers() {
 
 export function useAdminRides() {
   return useQuery({ queryKey: QUERY_KEYS.adminRides, queryFn: getAdminRides });
+}
+
+export function usePlanPins() {
+  return useQuery({ queryKey: QUERY_KEYS.planPins, queryFn: getPlanPins });
+}
+
+/** A car placed or moved shows at once, and goes back when the server refuses it. */
+export function useSetPlanPin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ rideId, lat, lng }: { rideId: string; lat: number; lng: number }) => setPlanPin(rideId, lat, lng),
+    onMutate: async ({ rideId, lat, lng }) => {
+      await qc.cancelQueries({ queryKey: QUERY_KEYS.planPins });
+      const before = qc.getQueryData<PlanPin[]>(QUERY_KEYS.planPins);
+      qc.setQueryData<PlanPin[]>(QUERY_KEYS.planPins, (pins = []) => [...pins.filter((p) => p.ride_id !== rideId), { ride_id: rideId, lat, lng }]);
+      return { before };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(QUERY_KEYS.planPins, ctx?.before),
+    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.planPins }),
+  });
+}
+
+export function useDeletePlanPin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (rideId: string) => deletePlanPin(rideId),
+    onMutate: async (rideId) => {
+      await qc.cancelQueries({ queryKey: QUERY_KEYS.planPins });
+      const before = qc.getQueryData<PlanPin[]>(QUERY_KEYS.planPins);
+      qc.setQueryData<PlanPin[]>(QUERY_KEYS.planPins, (pins = []) => pins.filter((p) => p.ride_id !== rideId));
+      return { before };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(QUERY_KEYS.planPins, ctx?.before),
+    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.planPins }),
+  });
 }
 
 export function useAdminMeals() {

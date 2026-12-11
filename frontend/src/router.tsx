@@ -50,6 +50,7 @@ const AdminOnboardingPreviewPage = lazyPage(() => import("./pages/admin/AdminOnb
 const AdminDashboardPage = lazyPage(() => import("./pages/admin/AdminDashboardPage"), "AdminDashboardPage");
 const AdminUsersPage = lazyPage(() => import("./pages/admin/AdminUsersPage"), "AdminUsersPage");
 const AdminWhitelistPage = lazyPage(() => import("./pages/admin/AdminWhitelistPage"), "AdminWhitelistPage");
+const AdminPlanningPage = lazyPage(() => import("./pages/admin/AdminPlanningPage"), "AdminPlanningPage");
 const AdminRidesPage = lazyPage(() => import("./pages/admin/AdminRidesPage"), "AdminRidesPage");
 const AdminMealsPage = lazyPage(() => import("./pages/admin/AdminMealsPage"), "AdminMealsPage");
 const AdminEventsPage = lazyPage(() => import("./pages/admin/AdminEventsPage"), "AdminEventsPage");
@@ -177,6 +178,7 @@ export const router = createBrowserRouter([
                   { path: routes.admin.users,      element: <AdminUsersPage /> },
                   { path: routes.admin.whitelist,  element: <AdminWhitelistPage /> },
                   { path: routes.admin.rides,      element: <AdminRidesPage /> },
+                  { path: routes.admin.planning,   element: <AdminPlanningPage /> },
                   { path: routes.admin.meals,      element: <AdminMealsPage /> },
                   { path: routes.admin.mealCategories, element: <AdminMealCategoriesPage /> },
                   { path: routes.admin.events,      element: <AdminEventsPage /> },

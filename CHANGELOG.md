@@ -20,6 +20,7 @@ All notable changes to Ankerd Con are documented here.
 - **On a phone, Afrekenen is at the bottom of Financiën**, under your expenses.
 - **Ik neem mijn auto mee**: register your car for an event with only the number of seats, under Vervoer. Fill in the time and starting point later.
 - **Receipts**: with verdeling "Zelf" you can add a photo of the bill and its lines; the lines, total and date are read from the photo for you to check (on our own server, the photo goes nowhere else). Everyone taps what was theirs, and what nobody took is shown.
+- **Autoplanning for admins** (Admin > Planning): per day and direction who has to travel, how many cars and seats there are, who has no seat yet, and who comes late or leaves early. Cars can be put on a map and dragged, only visible to admins. The Discord car message can be posted from there too.
 - **Ask in Discord who brings a car** (admins, under Vervoer): a message with a button for 2 to 7 seats. Pressing one registers your car there and back, without a time; the message counts the cars and seats.
 - **A new expense you were filling in comes back** when the app has to reload while you take a photo of the receipt.
 - **No more loading screen** when you come back to the app after a while.

@@ -410,7 +410,10 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               onRead={({ total, date }) => {
                 // Only a new expense without an amount yet: an existing one keeps what it says.
                 if (expense || totalRef.current > 0) return;
-                if (total) setValue("amount", total, { shouldValidate: true });
+                if (total) {
+                  setValue("amount", total, { shouldValidate: true, shouldDirty: true });
+                  toast("success", `Totaal ${formatAmount(total, currency)} ingevuld van de bon.`);
+                }
                 if (date) setValue("date", date);
               }}
             />

@@ -2,6 +2,7 @@ import { apiClient, VIDEO_UPLOAD_TIMEOUT_MS } from "../lib/api/client";
 import { apiRoutes } from "../config/api-routes";
 import { filenameFromContentDisposition, triggerBlobDownload } from "../utils/downloadFile";
 import type {
+  PlanPin,
   AdminStats,
   CdnListing,
   Event,
@@ -151,6 +152,20 @@ export async function impersonateAdminUser(id: string): Promise<ImpersonateRespo
 }
 
 // ── Rides ─────────────────────────────────────────────────────────────────────
+
+export async function getPlanPins(): Promise<PlanPin[]> {
+  const { data } = await apiClient.get<PlanPin[]>(apiRoutes.admin.planningPins.base);
+  return data;
+}
+
+export async function setPlanPin(rideId: string, lat: number, lng: number): Promise<PlanPin> {
+  const { data } = await apiClient.put<PlanPin>(apiRoutes.admin.planningPins.byRide(rideId), { lat, lng });
+  return data;
+}
+
+export async function deletePlanPin(rideId: string): Promise<void> {
+  await apiClient.delete(apiRoutes.admin.planningPins.byRide(rideId));
+}
 
 export async function getAdminRides(): Promise<Ride[]> {
   const { data } = await apiClient.get<Ride[]>(apiRoutes.admin.rides.base);

@@ -43,6 +43,8 @@ const GETS: [RegExp, Handler][] = [
   [/^\/api\/admin\/stats$/, (_m, _q, fx) => ({ users: fx.users.length, rides: fx.rides.length, meals: fx.meals.length, events: 4 })],
   [/^\/api\/admin\/users$/, (_m, _q, fx) => fx.users],
   [/^\/api\/admin\/rides$/, (_m, _q, fx) => fx.rides],
+  // Two cars already placed, so the planning screen shows a map with something on it.
+  [/^\/api\/admin\/planning\/pins$/, (_m, _q, fx) => fx.rides.slice(0, 2).map((r, i) => ({ ride_id: r.id, lat: 52.1 + i * 0.25, lng: 5.2 + i * 0.4 }))],
   [/^\/api\/admin\/meals$/, (_m, _q, fx) => fx.meals],
   [/^\/api\/admin\/meal-categories$/, () => CATEGORIES],
   [/^\/api\/admin\/events$/, (_m, _q, fx) => adminEvents(fx).events],

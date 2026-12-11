@@ -43,6 +43,8 @@ from app.models.admin import (
     BulkRsvpRequest,
     MergeUserRequest,
     MergeUserResult,
+    PlanPin,
+    SetPlanPinRequest,
     BulkSetEventGroupRequest,
     CreateEventDayRequest,
     UpdateEventDayRequest,
@@ -529,6 +531,41 @@ def admin_delete_whitelist_entry(entry_id: str, _: str = Depends(get_admin_user)
         supabase.table(Tables.WHITELIST).delete().eq("id", entry_id).execute()
     except Exception as e:
         logger.error("Failed to delete whitelist entry %s: %s", entry_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
+# ── Planning (where the admins put each car on the map) ───────────────────────
+
+@router.get(AdminRoutes.PLAN_PINS, response_model=list[PlanPin])
+def admin_list_plan_pins(_: str = Depends(get_admin_user)) -> list[PlanPin]:
+    try:
+        return supabase.table(Tables.RIDE_PLAN_PINS).select("ride_id, lat, lng").execute().data or []
+    except Exception as e:
+        logger.error("Failed to list planning pins: %s", e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
+@router.put(AdminRoutes.PLAN_PIN, response_model=PlanPin)
+def admin_set_plan_pin(ride_id: str, body: SetPlanPinRequest, _: str = Depends(get_admin_user)) -> PlanPin:
+    try:
+        if not supabase.table(Tables.RIDES).select("id").eq("id", ride_id).execute().data:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rit niet gevonden.")
+        row = {"ride_id": ride_id, "lat": body.lat, "lng": body.lng, "updated_at": "now()"}
+        supabase.table(Tables.RIDE_PLAN_PINS).upsert(row, on_conflict="ride_id").execute()
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Failed to set the planning pin of ride %s: %s", ride_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    return PlanPin(ride_id=ride_id, lat=body.lat, lng=body.lng)
+
+
+@router.delete(AdminRoutes.PLAN_PIN, status_code=status.HTTP_204_NO_CONTENT)
+def admin_delete_plan_pin(ride_id: str, _: str = Depends(get_admin_user)) -> None:
+    try:
+        supabase.table(Tables.RIDE_PLAN_PINS).delete().eq("ride_id", ride_id).execute()
+    except Exception as e:
+        logger.error("Failed to remove the planning pin of ride %s: %s", ride_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
 

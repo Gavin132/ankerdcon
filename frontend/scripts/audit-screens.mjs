@@ -122,6 +122,7 @@ export const screens = [
   },
   { name: "admin-whitelist", path: "/admin/whitelist", role: "admin" },
   { name: "admin-rides", path: "/admin/rides", role: "admin" },
+  { name: "admin-planning", path: "/admin/planning", role: "admin" },
   { name: "admin-rides-edit", path: "/admin/rides", role: "admin", steps: click(byLabel(/bewerken$/i)) },
   { name: "admin-meals", path: "/admin/meals", role: "admin" },
   { name: "admin-meals-edit", path: "/admin/meals", role: "admin", steps: click(byLabel(/bewerken$/i)) },

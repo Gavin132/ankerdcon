@@ -51,6 +51,7 @@ last refreshed from Discord/Google — see [security.md](security.md#authenticat
 | `push_subscriptions` | Web push, per device | `user_name`, `endpoint` (unique — a device's own push-service URL, upserted on resubscribe, deleted when a push comes back 404/410), `p256dh`, `auth`. See [deployment.md#web-push](deployment.md#web-push). |
 | `parking_spots` | Where a driver's car is parked, for the crew map | `trip_id` (plain text, not a foreign key — see the migration's own header for why), `driver`, `lat`/`lng`, `placed_by`. `UNIQUE (trip_id, driver)`: one row per driver per trip, upserted. |
 | `ride_costs` | What a driver spent on a trip, for the ride-cost overview in Financiën | `trip_id` (plain text, like `parking_spots`), `driver`, `total_amount` (the one amount the trip cost the driver), `parking_amount` (unused since the amounts became one: always 0, an older value is added to `total_amount` when read), `updated_at`. `UNIQUE (trip_id, driver)`. `rides.distance_km` / `distance_source` are unused leftovers of an earlier by-distance version. |
+| `ride_plan_pins` | Where the admins put a car on the planning map (Admin > Planning), never shown to members | `ride_id` (primary key, cascades with the ride), `lat`, `lng`, `updated_at`. |
 | `ticket_polls` | The ticket vote on a trip ("Kaartverkoop"): one per trip, open until an admin says who bought the tickets | `event_id` (the real parent event, `UNIQUE`, cascades), `status` (`open` or `bought`), `options` (jsonb `[{id, label, price}]`, own ids `o1`, `o2`… because `events.ticket_types` has none), `buyer` (a name), `chosen_option`, `created_at`, `bought_at`. |
 | `ticket_votes` | One vote per member per ticket vote | `poll_id` (cascades), `voter` (a name), `choice` (an option id, or `unsure`), `updated_at`. `UNIQUE (poll_id, voter)`. Kept after the tickets are bought. |
 | `badges` | Badge definitions | `name`, `description`, `image_url`, `display_order`. Members reference them through `profiles.badge_ids`. |
@@ -155,6 +156,7 @@ order, not the number in the title.
 | `migration_v2.33_venue_geocoding` | `events.location_lat/lng`, `events.hotel_location_lat/lng`, `meals.location_lat/lng`, `meals.maps_url` — venue pins for the crew map. **Run before the deploy** — the backend writes these columns on every event/meal save. |
 | `migration_v2.34_venue_maps_url` | `events.location_maps_url`, `events.hotel_location_maps_url` — admin-set exact Maps links, for a venue (e.g. a hotel chain) whose address doesn't geocode reliably. **Run before the deploy**, same reason as v2.33. |
 | `migration_v2.35_parking_spots` | `parking_spots` table — one pin per (trip, driver) for the crew map. **Run before the deploy**: setting a spot writes to this table, and it doesn't exist until this runs. |
+| `migration_v2.49_ride_plan_pins` | `ride_plan_pins` table. Run before the deploy; only the planning page needs it (it answers 503 until then). |
 | `migration_v2.48_receipts` | `expenses.receipt_url` and `receipt_items`. Run before the deploy, after v2.45: without it adding a receipt fails. |
 | `migration_v2.47_ride_time_unknown` | `rides.time_known`. Run before the deploy: without it registering a car without a time fails. |
 | `migration_v2.46_ticket_poll_message` | `ticket_polls.discord_channel_id` and `discord_message_id`. Run before the deploy: without them votes cast in the app do not update the Discord message. |
@@ -206,6 +208,7 @@ Run in the SQL editor:
 | v2.43 | `select 1 from information_schema.columns where table_name = 'story_photos' and column_name = 'taken_on'` returns a row |
 | v2.44 | `select 1 from information_schema.columns where table_name = 'profiles' and column_name = 'quiet_hours_start'` returns a row |
 | v2.45 | `select 1 from information_schema.columns where table_name = 'expenses' and column_name = 'open_split'` returns a row |
+| v2.49 | `select to_regclass('public.ride_plan_pins')` is not null |
 | v2.48 | `select 1 from information_schema.columns where table_name = 'expenses' and column_name = 'receipt_items'` returns a row |
 | v2.47 | `select 1 from information_schema.columns where table_name = 'rides' and column_name = 'time_known'` returns a row |
 | v2.46 | `select 1 from information_schema.columns where table_name = 'ticket_polls' and column_name = 'discord_message_id'` returns a row |

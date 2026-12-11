@@ -144,6 +144,13 @@ export interface LocationPingRequest {
 export type VehicleType = "Car" | "Public Transport";
 export type Direction = "Inbound" | "Outbound" | "Restaurant";
 
+/** Where an admin put a car on the planning map. */
+export interface PlanPin {
+  ride_id: string;
+  lat: number;
+  lng: number;
+}
+
 export interface Ride {
   id: string;
   direction: Direction;

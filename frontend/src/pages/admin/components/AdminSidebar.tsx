@@ -31,6 +31,7 @@ export function AdminSidebar({ collapsed, onClose }: Props) {
   const { data: me } = useUser(currentUser ?? "");
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     beheer: true,
+    planning: true,
     entiteiten: true,
     testen: true,
   });

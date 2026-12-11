@@ -16,6 +16,7 @@ import {
   ListChecks,
   AlertTriangle,
   HardDrive,
+  Route,
   MessageSquareText,
 } from "lucide-react";
 import { routes } from "../../config/routes";
@@ -53,6 +54,13 @@ export const NAV_GROUPS: NavGroup[] = [
         end: true,
       },
       { label: "CDN", path: routes.admin.cdn, icon: HardDrive },
+    ],
+  },
+  {
+    key: "planning",
+    label: "Planning",
+    items: [
+      { label: "Autoplanning", path: routes.admin.planning, icon: Route },
     ],
   },
   {
