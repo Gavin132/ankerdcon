@@ -67,7 +67,7 @@ interface ImageEntry {
 }
 
 // Flat form sections separated by a divider; labels follow the design system.
-const ST = "section-label";
+const ST = "mb-3 text-[12.5px] font-semibold text-ink-3";
 const SL = "field-label";
 
 // ── Page ──────────────────────────────────────────────────────────────────────
