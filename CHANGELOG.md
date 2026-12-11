@@ -6,7 +6,7 @@ All notable changes to Ankerd Con are documented here.
 
 ## [Unreleased]
 
-## [2.3.0] - Not announced yet
+## [2.3.1] - Not announced yet
 
 ### Added
 - **Vote on tickets from Discord** with buttons under the poll (when set up). The message shows how many picked each ticket and follows votes cast in the app.
@@ -25,7 +25,6 @@ All notable changes to Ankerd Con are documented here.
 - Messages appear on top of the story photos, deleting a story photo is quicker, filter rows no longer scroll up and down, the activity icon on the Hub is yellow, and your profile no longer jumps when you switch to Admin.
 - **The old sky blue** is back as an accent colour under Instellingen.
 - **Confirm a payment from the expense itself**, also when it is part of a settle-up payment.
-- **A short vibration** when something succeeds or fails (Android).
 - **Text fields have a maximum length** (names, descriptions, notes).
 - **You can seek in a story video** with the bar under it.
 - **A new ride starts with your car's number of seats**, the one you chose last.
