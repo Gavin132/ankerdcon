@@ -163,7 +163,7 @@ thread that can never fail the login. Claiming a stub and an admin adding a prof
   `Referrer-Policy`, `Permissions-Policy` (camera, microphone and payment off,
   geolocation only for the app), HSTS. The app gets a tight
   **Content-Security-Policy** (scripts only from the app itself plus one hashed inline
-  handler for the font loader; WebAssembly may be compiled, for reading receipts; images over https; connections to the app, Supabase,
+  handler for the font loader; images over https; connections to the app, Supabase,
   Open-Meteo and Nominatim; frames only for Google Maps). The API's CSP forbids
   everything. **If you change the inline `onload` in `frontend/index.html`, the hash in
   `_app_csp` must change with it**, or the fonts stop loading.

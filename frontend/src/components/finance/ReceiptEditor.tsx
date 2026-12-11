@@ -1,10 +1,9 @@
 import { useRef, useState } from "react";
 import { Camera, Plus, ScanText, X } from "lucide-react";
-import { uploadReceipt } from "../../services/expenses.service";
+import { scanReceipt, uploadReceipt } from "../../services/expenses.service";
 import { preparePhoto } from "../../utils/imageCompression";
 import { formatAmount } from "../../utils/format";
 import { toast } from "../../store/toast.store";
-import { readReceiptText } from "../../utils/receiptOcr";
 import { parseReceipt, type ParsedReceipt } from "../../utils/receiptParse";
 
 export interface ReceiptRow {
@@ -60,7 +59,7 @@ export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUse
   async function read(blob: Blob) {
     setReading(true);
     try {
-      const receipt = parseReceipt(await readReceiptText(blob));
+      const receipt = parseReceipt(await scanReceipt(blob));
       if (receipt.lines.length === 0) {
         toast("info", "Geen regels gevonden op de foto. Typ ze zelf, of probeer een scherpere foto.");
       } else if (filledRows(latestRows.current).length === 0) {
@@ -86,7 +85,7 @@ export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUse
       {reading && (
         <p role="status" className="flex items-center gap-2 text-[13px] text-ink-2">
           <ScanText size={16} />
-          De bon wordt gelezen. De eerste keer duurt dat langer.
+          De bon wordt gelezen. Dat duurt een paar seconden.
         </p>
       )}
       {!reading && photo && filledRows(rows).length === 0 && (

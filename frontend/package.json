@@ -4,9 +4,7 @@
   "version": "2.3.0",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/copy-ocr.mjs",
     "dev": "vite",
-    "prebuild": "node scripts/copy-ocr.mjs",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest",
@@ -21,7 +19,6 @@
     "@tanstack/query-sync-storage-persister": "^5.103.1",
     "@tanstack/react-query": "^5.0.0",
     "@tanstack/react-query-persist-client": "^5.103.1",
-    "@tesseract.js-data/nld": "^1.0.0",
     "axios": "^1.6.0",
     "date-fns": "^3.0.0",
     "framer-motion": "^10.18.0",
@@ -34,7 +31,6 @@
     "react-leaflet": "^4.2.1",
     "react-router-dom": "^6.22.0",
     "recharts": "^3.9.0",
-    "tesseract.js": "^6.0.1",
     "zod": "^3.22.0",
     "zustand": "^4.5.0"
   },

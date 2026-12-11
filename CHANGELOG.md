@@ -19,7 +19,7 @@ All notable changes to Ankerd Con are documented here.
 - **Notifications about a new activity** start with an emoji that fits it.
 - **On a phone, Afrekenen is at the bottom of Financiën**, under your expenses.
 - **Ik neem mijn auto mee**: register your car for an event with only the number of seats, under Vervoer. Fill in the time and starting point later.
-- **Receipts**: with verdeling "Zelf" you can add a photo of the bill and its lines; the lines, total and date are read from the photo for you to check. Everyone taps what was theirs, and what nobody took is shown.
+- **Receipts**: with verdeling "Zelf" you can add a photo of the bill and its lines; the lines, total and date are read from the photo for you to check (on our own server, the photo goes nowhere else). Everyone taps what was theirs, and what nobody took is shown.
 - **No more loading screen** when you come back to the app after a while.
 - **Pulling to refresh without internet** keeps showing the saved app.
 - Messages appear on top of the story photos, deleting a story photo is quicker, filter rows no longer scroll up and down, the activity icon on the Hub is yellow, and your profile no longer jumps when you switch to Admin.

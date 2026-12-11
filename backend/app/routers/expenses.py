@@ -12,6 +12,7 @@ from app.core import minio_client
 from app.core.atomic import update_list
 from app.core.logging import get_logger
 from app.core.uploads import clean_image, read_capped
+from app.services import receipt_scan
 from app.routers.settlements import valid_payment_url
 from app.dependencies import act_as, get_current_user, require_owner_or_admin
 from app.models.expense import (
@@ -315,6 +316,23 @@ def _edited_items(old: list[dict], body: CreateExpenseRequest) -> list[dict]:
             )
     claimed = {i["id"]: i.get("claimed_by") for i in old}
     return [{**i.model_dump(), "claimed_by": claimed.get(i.id)} for i in new.values()]
+
+
+def _scan_receipt(content: bytes) -> dict:
+    photo, _, _ = clean_image(content, {"JPEG", "PNG", "WEBP"})
+    try:
+        return {"text": receipt_scan.read_receipt(photo)}
+    except Exception as e:
+        logger.error("Reading a receipt failed: %s", e, exc_info=True)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="De bon lezen is niet gelukt. Typ de regels zelf.")
+
+
+@router.post(ExpenseRoutes.RECEIPT_SCAN)
+async def scan_receipt(file: UploadFile = File(...), _: str = Depends(get_current_user)):
+    """The text on a photo of a receipt, a line per row. The app turns it into the lines of the bill."""
+    content = await read_capped(file, _RECEIPT_MAX_BYTES)
+    # Seconds of work: in the threadpool, or the whole app waits for it.
+    return await run_in_threadpool(_scan_receipt, content)
 
 
 @router.put(ExpenseRoutes.ITEM, status_code=status.HTTP_204_NO_CONTENT)

@@ -33,6 +33,17 @@ export async function uploadReceipt(blob: Blob): Promise<string> {
   return data.url;
 }
 
+/** The text on a photo of a receipt, read by the server: a line per row. */
+export async function scanReceipt(blob: Blob): Promise<string> {
+  const form = new FormData();
+  form.append("file", blob, "bon.jpg");
+  const { data } = await apiClient.post<{ text: string }>(apiRoutes.expenses.receiptScan, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+    timeout: UPLOAD_TIMEOUT_MS,
+  });
+  return data.text;
+}
+
 export async function deleteExpense(id: string): Promise<void> {
   await apiClient.delete(apiRoutes.expenses.byId(id));
 }

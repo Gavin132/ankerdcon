@@ -73,6 +73,7 @@ class ExpenseRoutes:
     MY_SHARE = "/{expense_id}/my-share"  # PUT, open bills only
     ITEM = "/{expense_id}/items/{item_id}"  # PUT, claim a line of the receipt
     RECEIPT = "/receipt"  # POST, the photo
+    RECEIPT_SCAN = "/receipt/scan"  # POST, the text on it
     SHARE_CLAIM = "/shares/{share_id}/claim"
     SHARE_CONFIRM = "/shares/{share_id}/confirm"
 

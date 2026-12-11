@@ -16,3 +16,6 @@ pillow-heif>=1,<1.9
 imageio-ffmpeg>=0.6,<1
 tzdata
 pywebpush>=2,<3
+# Reads receipts (app/services/receipt_scan.py): PaddleOCR's models run by onnxruntime. About 250 MB of packages.
+rapidocr>=3.10,<4
+onnxruntime>=1.20,<2

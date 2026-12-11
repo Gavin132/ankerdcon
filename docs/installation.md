@@ -241,7 +241,8 @@ value once and the compose file passes it on.
 The repository has one **`Dockerfile`** in its root. It builds the frontend in a first stage,
 copies the result into the FastAPI image, and starts `uvicorn` on port 8000. One container serves
 both the API (`/api/…`) and the app. It runs as an unprivileged user and has a health check on
-`/api/health`. `docker-compose.yml` next to it wraps that in one service.
+`/api/health`. `docker-compose.yml` next to it wraps that in one service. The image holds the receipt reader
+(RapidOCR, about 250 MB of packages plus its models, which the build downloads once); nothing is fetched at run time.
 
 > The Dockerfile and compose file were written from the project's build steps and have **not**
 > been run against a Docker daemon yet. Do a first build somewhere you can throw away and watch

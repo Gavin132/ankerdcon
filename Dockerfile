@@ -41,6 +41,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # .dockerignore keeps .env (and every other secret) out of the image;
 # configuration comes from the container's environment at runtime.
 COPY backend/ .
+# The receipt reader's models, fetched now: the unprivileged user could not save them at run time.
+RUN python -c "from app.services.receipt_scan import warm_up; warm_up()"
 COPY --from=frontend /build/backend/dist ./dist
 
 # Run as an unprivileged user, not root.

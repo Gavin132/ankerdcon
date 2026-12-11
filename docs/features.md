@@ -381,8 +381,8 @@ While a share is inside a settlement it cannot be claimed, confirmed or deleted
 by hand, by members or admins.
 
 **Receipts.** With verdeling "Zelf" the payer can add a photo of the bill. Its lines, total and date are read from it in
-the browser (`utils/receiptOcr.ts`, Tesseract, Dutch; served by the app from `/ocr`, about 6 MB on first use) and turned
-into rows by `utils/receiptParse.ts`; the payer corrects them or types their own. The time is read but not stored, an
+the server (`services/receipt_scan.py`, RapidOCR: PaddleOCR's models run by onnxruntime, `POST /expenses/receipt/scan`) and
+turned into rows by `utils/receiptParse.ts`; the payer corrects them or types their own. The time is read but not stored, an
 expense only has a date. Everyone ticks their own
 lines (one person per line) and their share is the sum of them; what nobody ticks stays with the payer and is shown as
 "Nog niet gekozen". A claimed line cannot be repriced or removed, and amounts cannot also be typed by hand.

@@ -64,6 +64,7 @@ export const apiRoutes = {
     myShare:      (id: string) => `/api/expenses/${id}/my-share`,
     item:         (id: string, itemId: string) => `/api/expenses/${id}/items/${itemId}`,
     receipt:      "/api/expenses/receipt",
+    receiptScan:  "/api/expenses/receipt/scan",
     claimShare:   (shareId: string) => `/api/expenses/shares/${shareId}/claim`,
     confirmShare: (shareId: string) => `/api/expenses/shares/${shareId}/confirm`,
   },
