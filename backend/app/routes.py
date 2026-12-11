@@ -169,6 +169,7 @@ class TicketPollRoutes:
 class DiscordRoutes:
     PREFIX = "/discord"
     INTERACTIONS = "/interactions"  # POST, called by Discord (signed)
+    CAR_CALL = "/car-call/{trip_id}"  # POST, an admin posts "who brings a car?" in the channel
 
 
 class AdminRoutes:

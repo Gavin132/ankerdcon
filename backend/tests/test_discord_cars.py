@@ -1,0 +1,116 @@
+"""Registering a car with a seats button in Discord (issue 113)."""
+import json
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from fastapi.testclient import TestClient
+
+import main
+from app.config import get_settings
+from app.dependencies import get_admin_user
+from app.routers import discord_interactions, ticket_polls
+from app.services import discord_cars, discord_polls
+from tests.test_settlements_flow import FakeSupabase
+
+_KEY = Ed25519PrivateKey.generate()
+_PUBLIC = _KEY.public_key().public_bytes_raw().hex()
+
+
+class _Ok:
+    def raise_for_status(self):
+        pass
+
+
+@pytest.fixture
+def env(monkeypatch):
+    fake = FakeSupabase()
+    fake.db = {
+        "profiles": [{"name": "Sam", "discord_id": "1", "is_active": True, "is_viewer": False}],
+        "events": [{"id": "e1", "event_name": "HMIA", "location": "Expo", "is_hotel": True, "hotel_location": "Hotel"}],
+        "event_days": [
+            {"id": "d2", "event_id": "e1", "date": "13-06-2027", "participants": ["Sam"]},
+            {"id": "d1", "event_id": "e1", "date": "12-06-2027", "participants": ["Sam", "Kim"]},
+        ],
+        "rides": [],
+    }
+    for module in (discord_interactions, discord_cars, discord_polls, ticket_polls):
+        monkeypatch.setattr(module, "supabase", fake)
+    calls = {"patch": [], "post": []}
+    monkeypatch.setattr(discord_cars.requests, "patch", lambda url, **kw: (calls["patch"].append((url, kw["json"])), _Ok())[1])
+    monkeypatch.setattr(discord_cars.requests, "post", lambda url, **kw: (calls["post"].append((url, kw["json"])), _Ok())[1])
+    settings = get_settings().model_copy(update={
+        "discord_public_key": _PUBLIC, "discord_bot_token": "x", "discord_poll_channel_id": "chan"})
+    main.app.dependency_overrides[get_settings] = lambda: settings
+    main.app.dependency_overrides[get_admin_user] = lambda: "Admin"
+    client = TestClient(main.app)
+
+    def press(choice, user="1"):
+        body = json.dumps({"type": 3, "channel_id": "c", "message": {"id": "m"}, "member": {"user": {"id": user}},
+                           "data": {"custom_id": f"cc:e1:{choice}"}}).encode()
+        return client.post("/api/discord/interactions", content=body, headers={
+            "X-Signature-Ed25519": _KEY.sign(b"1" + body).hex(), "X-Signature-Timestamp": "1"}).json()
+
+    yield fake, client, press, calls
+    main.app.dependency_overrides.pop(get_settings, None)
+    main.app.dependency_overrides.pop(get_admin_user, None)
+
+
+def test_a_button_registers_a_car_there_and_back(env):
+    fake, _, press, calls = env
+    assert "4 plekken" in press("4")["data"]["content"]
+    rides = fake.db["rides"]
+    heen = next(r for r in rides if r["direction"] == "Inbound")
+    terug = next(r for r in rides if r["direction"] == "Outbound")
+    # Heen on the first day by date (not by row order), Terug on the last.
+    assert heen["linked_event_id"] == "d1" and terug["linked_event_id"] == "d2"
+    assert heen["driver"] == "Sam" and heen["total_seats"] == 4 and heen["passengers"] == ["Sam"]
+    assert heen["time_known"] is False and heen["departure_time"] == "2027-06-12T23:59"
+    assert heen["end_location"] == "Expo" and terug["start_location"] == "Expo"
+    # The message is edited with the counts, and never names anybody.
+    content = calls["patch"][-1][1]["content"]
+    assert "**Heen:** 1 auto · 4 plekken" in content and "Sam" not in content
+
+
+def test_pressing_another_number_changes_the_seats(env):
+    fake, _, press, _ = env
+    press("4")
+    press("6")
+    assert [r["total_seats"] for r in fake.db["rides"]] == [6, 6]
+
+
+def test_not_bringing_it_removes_the_car(env):
+    fake, _, press, _ = env
+    press("3")
+    assert "weggehaald" in press("none")["data"]["content"]
+    assert fake.db["rides"] == []
+
+
+def test_a_car_with_passengers_is_not_shrunk_or_removed(env):
+    fake, _, press, _ = env
+    press("4")
+    fake.db["rides"][0]["passengers"] = ["Sam", "Kim", "Lou"]
+    assert "3 mensen" in press("2")["data"]["content"]
+    assert "Haal je rit weg" in press("none")["data"]["content"]
+    assert fake.db["rides"][0]["total_seats"] == 4 and len(fake.db["rides"]) == 2
+
+
+def test_somebody_unknown_registers_nothing(env):
+    fake, _, press, _ = env
+    reply = press("4", user="999")
+    assert reply["data"]["flags"] == 64 and fake.db["rides"] == []
+
+
+def test_a_broken_button_is_refused(env):
+    fake, _, press, _ = env
+    assert "werkt niet meer" in press("9")["data"]["content"]
+    assert fake.db["rides"] == []
+
+
+def test_an_admin_posts_the_message_with_six_buttons_and_a_way_out(env):
+    _, client, _, calls = env
+    assert client.post("/api/discord/car-call/d1").status_code == 204
+    url, body = calls["post"][0]
+    assert url.endswith("/channels/chan/messages")
+    ids = [b["custom_id"] for row in body["components"] for b in row["components"]]
+    assert ids == [f"cc:e1:{n}" for n in range(2, 8)] + ["cc:e1:none"]
+    assert "**Heen:** 0 auto’s · 0 plekken" in body["content"] and "2 mensen gaan mee" in body["content"]

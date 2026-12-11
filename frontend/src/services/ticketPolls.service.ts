@@ -2,6 +2,11 @@ import { apiClient } from "../lib/api/client";
 import { apiRoutes } from "../config/api-routes";
 import type { TicketPoll } from "../types";
 
+/** Posts "who brings a car?" with a button per number of seats in the Discord channel. */
+export async function postCarCall(tripId: string): Promise<void> {
+  await apiClient.post(apiRoutes.discord.carCall(tripId));
+}
+
 /** The trip's ticket vote, or null when there is none. */
 export async function getTicketPoll(tripId: string): Promise<TicketPoll | null> {
   const { data } = await apiClient.get<TicketPoll | null>(apiRoutes.ticketPolls.trip(tripId));

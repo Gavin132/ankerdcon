@@ -44,6 +44,9 @@ export const apiRoutes = {
 
   mealCategories: "/api/meal-categories",
 
+  discord: {
+    carCall: (tripId: string) => `/api/discord/car-call/${encodeURIComponent(tripId)}`,
+  },
   ticketPolls: {
     trip:   (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}`,
     vote:   (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/vote`,

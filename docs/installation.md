@@ -160,6 +160,9 @@ Discord or the app.
 3. Restart the app, then set **Interactions Endpoint URL** (same page) to `https://<your domain>/api/discord/interactions`.
    Discord checks it when you save, so the app has to be running with the public key already.
 
+The same setup serves the car message: an admin presses "Vraag in Discord wie een auto meeneemt" under a trip's Vervoer
+(`services/discord_cars.py`). Its buttons register a car for whoever's Discord account is linked, like "Ik neem mijn auto mee".
+
 An application has one endpoint URL: use a second bot for beta if it should have its own polls.
 
 ---

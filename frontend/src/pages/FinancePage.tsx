@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Wallet, Plus, ArrowDownLeft, ArrowUpRight, CheckCircle2 } from "lucide-react";
@@ -7,6 +7,7 @@ import { EmptyState } from "../components/common/EmptyState";
 import { UserAvatar } from "../components/common/UserAvatar";
 import { ExpenseCard } from "../components/finance/ExpenseCard";
 import { CreateExpenseDrawer } from "../components/finance/CreateExpenseDrawer";
+import { clearExpenseDraft, loadExpenseDraft } from "../utils/expenseDraft";
 import { SharedLinkSheet, sharedPaymentLink } from "../components/finance/SharedLinkSheet";
 import { ExpenseDetailDrawer } from "../components/finance/ExpenseDetailDrawer";
 import { SettleUpCard, type SettleTarget } from "../components/finance/SettleUpCard";
@@ -29,8 +30,11 @@ function resolveUser(name: string, users: User[]) {
 
 export function FinancePage() {
   const viewer = useIsViewer();
-  const [createOpen, setCreateOpen]           = useState(false);
+  // A new expense that was being filled in when the page was thrown away (the camera was in front) opens again.
+  const [createOpen, setCreateOpen]           = useState(() => loadExpenseDraft() !== null);
   const [detailExpenseId, setDetailExpenseId] = useState<string | null>(null);
+  // Leaving the page on purpose throws the draft away; only a reload brings it back.
+  useEffect(() => clearExpenseDraft, []);
   // Hub › Voor jou links here with `?expense=<id>` to open that expense directly.
   const [searchParams, setSearchParams] = useSearchParams();
   const linkedExpenseId = searchParams.get("expense");

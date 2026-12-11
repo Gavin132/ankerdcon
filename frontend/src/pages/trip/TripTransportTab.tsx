@@ -11,6 +11,7 @@ import { TripSheet } from "../../components/trip/TripSheet";
 import { DayChips } from "../../components/trip/DayChips";
 import { NamePicker } from "../../components/common/NamePicker";
 import { SeatPicker } from "../../components/common/SeatPicker";
+import { AskCarsInDiscord } from "../../components/transport/AskCarsInDiscord";
 import { BringCar } from "../../components/transport/BringCar";
 import { RideRow } from "../../components/transport/RideRow";
 import { RestaurantMealPrompt, RestaurantRideGroup } from "../../components/transport/RestaurantRideGroup";
@@ -631,6 +632,8 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
             !tripAllRides.some((r) => r.direction !== "Restaurant" && isMyName(r.driver)) && (
               <BringCar trip={trip} driver={currentUser.name} />
             )}
+
+          {currentUser?.is_admin && !isTripOver(trip) && <AskCarsInDiscord tripId={trip.id} />}
 
           <AnimatePresence mode="wait" initial={false}>
             <motion.div

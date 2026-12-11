@@ -5,6 +5,7 @@ Interactions Endpoint URL). There is no session: the request is trusted because 
 and the clicker is the member whose profile has that Discord id.
 """
 import json
+from typing import Optional
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -15,8 +16,11 @@ from app.config import Settings, get_settings
 from app.constants import Tables
 from app.core.database import supabase
 from app.core.logging import get_logger
+from app.dependencies import get_admin_user
+from app.routers.ticket_polls import _event_id
 from app.routes import DiscordRoutes
 from app.services.discord_bot import escape_markdown
+from app.services import discord_cars
 from app.services.discord_polls import refresh_poll
 
 logger = get_logger(__name__)
@@ -38,6 +42,37 @@ def _verified(public_key: str, signature: str, timestamp: str, body: bytes) -> b
 
 def _tell(text: str) -> dict:
     return {"type": _REPLY, "data": {"content": text, "flags": _ONLY_YOU}}
+
+
+def _member_of(discord_id: str) -> tuple[Optional[dict], str]:
+    """The member behind a Discord account, or why there is none."""
+    members = supabase.table(Tables.PROFILES).select("name, is_active, is_viewer").eq("discord_id", discord_id).execute().data
+    member = members[0] if members else None
+    if not member or member.get("is_active") is False:
+        return None, "Je Discord-account hoort niet bij een lid van Ankerd Con. Koppel Discord in de app of vraag een beheerder."
+    if member.get("is_viewer"):
+        return None, "Je kunt alleen meekijken, dus dit kan niet."
+    return member, ""
+
+
+def _car(discord_id: str, custom_id: str, saved: list[str]) -> dict:
+    """The answer to someone who pressed a seats button. `saved` gets the trip's id when a car changed."""
+    parts = custom_id.split(":")
+    if len(parts) != 3 or parts[0] != discord_cars.PREFIX or not (parts[2] == discord_cars.NONE or parts[2].isdigit()):
+        return _tell("Deze knop werkt niet meer.")
+    _, event_id, choice = parts
+    seats = None if choice == discord_cars.NONE else int(choice)
+    if seats is not None and seats not in discord_cars.SEATS:
+        return _tell("Deze knop werkt niet meer.")
+    member, problem = _member_of(discord_id)
+    if member is None:
+        return _tell(problem)
+    try:
+        text = discord_cars.set_car(member["name"], event_id, seats)
+    except discord_cars.CarCallError as e:
+        return _tell(str(e))
+    saved.append(event_id)
+    return _tell(text)
 
 
 def _vote(discord_id: str, custom_id: str, saved: list[str]) -> dict:
@@ -99,15 +134,26 @@ async def interactions(
     discord_id = ((payload.get("member") or {}).get("user") or payload.get("user") or {}).get("id", "")
     custom_id = (payload.get("data") or {}).get("custom_id", "")
     saved: list[str] = []
+    cars = custom_id.startswith(f"{discord_cars.PREFIX}:")
     try:
-        reply = await run_in_threadpool(_vote, discord_id, custom_id, saved)
+        reply = await run_in_threadpool(_car if cars else _vote, discord_id, custom_id, saved)
     except Exception as e:
-        logger.error("Discord vote failed (%s): %s", custom_id, e)
-        return _tell("Je stem is niet opgeslagen. Probeer het zo nog eens.")
+        logger.error("Discord button failed (%s): %s", custom_id, e)
+        return _tell("Dit is niet opgeslagen. Probeer het zo nog eens.")
     # The counts follow right after: Discord wants an answer within three seconds.
     if saved:
-        background_tasks.add_task(
-            refresh_poll, settings.discord_bot_token, saved[0],
-            payload.get("channel_id"), (payload.get("message") or {}).get("id"),
-        )
+        message = (payload.get("channel_id"), (payload.get("message") or {}).get("id"))
+        task = discord_cars.refresh_car_call if cars else refresh_poll
+        background_tasks.add_task(task, settings.discord_bot_token, saved[0], *message)
     return reply
+
+
+@router.post(DiscordRoutes.CAR_CALL, status_code=status.HTTP_204_NO_CONTENT)
+def post_car_call(trip_id: str, settings: Settings = Depends(get_settings), _: str = Depends(get_admin_user)) -> None:
+    """Posts "who brings a car?" with seats buttons in the channel. A trip's id is its event's or one of its days'."""
+    if not (settings.discord_bot_token and settings.discord_public_key and settings.discord_poll_channel_id):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Discord is niet ingesteld voor knoppen.")
+    try:
+        discord_cars.post_car_call(settings.discord_bot_token, settings.discord_poll_channel_id, _event_id(trip_id))
+    except discord_cars.CarCallError as e:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(e))

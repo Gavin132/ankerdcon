@@ -1,0 +1,180 @@
+"""
+"Who brings a car?" in Discord (issue 113): one message per trip with a button per number of seats (2 to 7).
+
+Pressing one registers the member's car like "Ik neem mijn auto mee" in the app: a Heen ride on the trip's first day
+and a Terug ride on its last, with the time and starting point still open. Pressing another number changes the seats;
+"niet" takes the car back. The message shows how many cars and seats there are, never whose. Needs DISCORD_BOT_TOKEN,
+DISCORD_PUBLIC_KEY and DISCORD_POLL_CHANNEL_ID (the same channel as the ticket polls).
+
+Nothing about the post is stored: the id of the trip is in each button, and a click says which message it was on. So the
+message follows presses in Discord, not cars registered or removed in the app.
+"""
+from datetime import datetime
+from typing import Any, Optional
+
+import requests
+
+from app.constants import Tables
+from app.core.database import supabase
+from app.core.logging import get_logger
+from app.services.discord_bot import escape_markdown
+from app.services.discord_polls import event_title
+
+logger = get_logger(__name__)
+
+_DISCORD_API = "https://discord.com/api/v10"
+SEATS = range(2, 8)
+NONE = "none"
+PREFIX = "cc"
+# The same time stand-in the app uses for "sometime that day" (utils/bringCar.ts).
+_SOMETIME = "23:59"
+
+
+class CarCallError(Exception):
+    """Something to tell the admin or the clicker, in Dutch."""
+
+
+def _date_key(value: str) -> str:
+    for fmt in ("%d-%m-%Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(value[:10], fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+    raise CarCallError("Een dag van dit evenement heeft geen geldige datum.")
+
+
+def trip_days(event_id: str) -> list[dict[str, Any]]:
+    days = supabase.table(Tables.EVENT_DAYS).select("*").eq("event_id", event_id).execute().data or []
+    if not days:
+        raise CarCallError("Dit evenement bestaat niet (meer).")
+    return sorted(days, key=lambda d: _date_key(d["date"]))
+
+
+def _rides(day_ids: list[str]) -> list[dict[str, Any]]:
+    rows = supabase.table(Tables.RIDES).select("*").in_("linked_event_id", day_ids).execute().data or []
+    return [r for r in rows if r.get("vehicle_type") == "Car" and r.get("direction") in ("Inbound", "Outbound")]
+
+
+def counts(event_id: str) -> dict[str, int]:
+    days = trip_days(event_id)
+    first, last = days[0]["id"], days[-1]["id"]
+    rides = _rides([first, last])
+    heen = [r for r in rides if r["direction"] == "Inbound" and r["linked_event_id"] == first]
+    terug = [r for r in rides if r["direction"] == "Outbound" and r["linked_event_id"] == last]
+    people = {name for d in days for name in (d.get("participants") or [])}
+    return {
+        "people": len(people),
+        "heen_cars": len(heen), "heen_seats": sum(r.get("total_seats") or 0 for r in heen),
+        "terug_cars": len(terug), "terug_seats": sum(r.get("total_seats") or 0 for r in terug),
+    }
+
+
+def _cars(n: int, seats: int) -> str:
+    return f"{n} {'auto' if n == 1 else 'auto’s'} · {seats} {'plek' if seats == 1 else 'plekken'}"
+
+
+def car_message(event_name: str, c: dict[str, int]) -> dict:
+    title = escape_markdown(event_name)
+    people = "1 persoon gaat" if c["people"] == 1 else f"{c['people']} mensen gaan"
+    lines = [
+        f"## 🚗 {title}",
+        "Neem je je auto mee? Kies hieronder hoeveel plekken je hebt, **jezelf meegeteld**.",
+        "",
+        f"**Heen:** {_cars(c['heen_cars'], c['heen_seats'])}",
+        f"**Terug:** {_cars(c['terug_cars'], c['terug_seats'])}",
+        "",
+        f"-# {people} mee · tijd en vertrekpunt vul je later in de app in",
+    ]
+    return {
+        "allowed_mentions": {"parse": []},
+        "content": "\n".join(lines),
+        "components": [{"type": 1, "components": b} for b in _button_rows(event_id=c["event_id"])],
+    }
+
+
+def _button_rows(event_id: str) -> list[list[dict]]:
+    seats = [
+        {"type": 2, "style": 1, "label": f"{n} plekken", "custom_id": f"{PREFIX}:{event_id}:{n}"} for n in SEATS
+    ]
+    drop = {"type": 2, "style": 4, "label": "Ik neem mijn auto niet mee", "custom_id": f"{PREFIX}:{event_id}:{NONE}"}
+    return [seats[:5], [*seats[5:], drop]]
+
+
+def message_for(event_id: str) -> dict:
+    return car_message(event_title(event_id), {**counts(event_id), "event_id": event_id})
+
+
+def _headers(bot_token: str) -> dict[str, str]:
+    return {"Authorization": f"Bot {bot_token}"}
+
+
+def post_car_call(bot_token: str, channel_id: str, event_id: str) -> None:
+    """Posts the message. Raises CarCallError with a Dutch reason: the admin who pressed the button wants to know."""
+    body = message_for(event_id)
+    try:
+        requests.post(
+            f"{_DISCORD_API}/channels/{channel_id}/messages", headers=_headers(bot_token), json=body, timeout=10,
+        ).raise_for_status()
+    except requests.RequestException as e:
+        logger.warning("Could not post the car call of %s to Discord: %s", event_id, e)
+        raise CarCallError("Posten in Discord is niet gelukt. Controleer het kanaal en de rechten van de bot.")
+
+
+def refresh_car_call(bot_token: str, event_id: str, channel_id: Optional[str], message_id: Optional[str]) -> None:
+    """Edits the message to the cars as they are now. Never raises."""
+    if not (bot_token and channel_id and message_id):
+        return
+    try:
+        requests.patch(
+            f"{_DISCORD_API}/channels/{channel_id}/messages/{message_id}",
+            headers=_headers(bot_token), json=message_for(event_id), timeout=10,
+        ).raise_for_status()
+    except Exception as e:
+        logger.warning("Could not update the Discord message of the car call of %s: %s", event_id, e)
+
+
+def set_car(member: str, event_id: str, seats: Optional[int]) -> str:
+    """Registers, changes or removes `member`'s car on the trip, and says what happened. `seats` None removes it."""
+    days = trip_days(event_id)
+    first, last = days[0], days[-1]
+    legs = (("Inbound", first), ("Outbound", last))
+    mine = [r for r in _rides([first["id"], last["id"]]) if r["driver"] == member]
+    row_for = {direction: next((r for r in mine if r["direction"] == direction and r["linked_event_id"] == day["id"]), None)
+               for direction, day in legs}
+
+    if seats is None:
+        if not any(row_for.values()):
+            return "Je had geen auto opgegeven."
+        if any(len(r.get("passengers") or []) > 1 for r in row_for.values() if r):
+            return "Er zitten al mensen in je auto. Haal je rit weg in de app, dan weten zij het ook."
+        for r in row_for.values():
+            if r:
+                supabase.table(Tables.RIDES).delete().eq("id", r["id"]).execute()
+        return "Je auto is weggehaald."
+
+    for r in row_for.values():
+        if r and len(r.get("passengers") or []) > seats:
+            return f"Er zitten al {len(r['passengers'])} mensen in je auto. Kies minstens dat aantal."
+    for direction, day in legs:
+        existing = row_for[direction]
+        if existing:
+            supabase.table(Tables.RIDES).update({"total_seats": seats}).eq("id", existing["id"]).execute()
+            continue
+        event = supabase.table(Tables.EVENTS).select("*").eq("id", event_id).execute().data[0]
+        venue = event.get("location") or ""
+        hotel = event.get("hotel_location") or ""
+        # Where the car goes, as far as the trip tells (utils/rideLocations.ts): the venue on the event's side.
+        index = days.index(day)
+        stay = bool(event.get("is_hotel")) and bool(hotel)
+        if direction == "Inbound":
+            start, end = (hotel if stay and index > 0 else ""), venue
+        else:
+            start, end = venue, (hotel if stay and index < len(days) - 1 else "")
+        supabase.table(Tables.RIDES).insert({
+            "direction": direction, "vehicle_type": "Car", "driver": member,
+            "departure_time": f"{_date_key(day['date'])}T{_SOMETIME}", "time_known": False,
+            "start_location": start, "end_location": end or None,
+            "total_seats": seats, "passengers": [member], "restaurant_drivers": [],
+            "linked_event_id": day["id"],
+        }).execute()
+    return f"✅ Je auto staat erbij met **{seats} plekken**, heen en terug. Pas de tijd aan in de app als je die weet."

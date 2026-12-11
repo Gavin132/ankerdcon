@@ -18,6 +18,7 @@ import { formatAmount } from "../../utils/format";
 import { closestEventId } from "../../utils/closestEvent";
 import { toast } from "../../store/toast.store";
 import { paymentLinkProblem } from "../../utils/paymentLink";
+import { clearExpenseDraft, loadExpenseDraft, saveExpenseDraft } from "../../utils/expenseDraft";
 import type { CreateExpenseShareInput, Expense, User } from "../../types";
 
 // ── Form schema ───────────────────────────────────────────────────────────────
@@ -113,6 +114,23 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     if (open && initialPaymentUrl) setPaymentUrl(initialPaymentUrl);
   }, [open, initialPaymentUrl]);
 
+  // A form that was open when the page was thrown away (the camera was in front) comes back as it was.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (!open || expense || restored.current) return;
+    restored.current = true;
+    const draft = loadExpenseDraft();
+    if (!draft) return;
+    reset(draft.form as FormValues);
+    setSplitMode(draft.splitMode as SplitMode);
+    setSplitParticipants(draft.splitParticipants);
+    setFixedAmountStr(draft.fixedAmountStr);
+    setManualRows(draft.manualRows);
+    setPaymentUrl(draft.paymentUrl);
+    setReceiptUrl(draft.receiptUrl);
+    setReceiptRows(draft.receiptRows.map((r) => ({ ...r, id: r.id ?? "" })) as ReceiptRow[]);
+  }, [open, expense, reset]);
+
   // Editing starts from the expense as it is; the split as typed amounts, which is what it is stored as.
   useEffect(() => {
     if (!open || !expense) return;
@@ -137,6 +155,15 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const currency    = watch("currency") || "EUR";
   const totalRef    = useRef(totalAmount);
   totalRef.current  = totalAmount;
+
+  // Kept on every change while a new expense is open (the form's own values are read here, so a typed letter counts).
+  const formValues = watch();
+  useEffect(() => {
+    if (!open || expense) return;
+    saveExpenseDraft({
+      form: formValues, splitMode, splitParticipants, fixedAmountStr, manualRows, paymentUrl, receiptUrl, receiptRows,
+    });
+  });
 
   // ── Computed shares ───────────────────────────────────────────
   function buildShares(): CreateExpenseShareInput[] {
@@ -191,6 +218,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   }
 
   function handleClose() {
+    clearExpenseDraft();
+    restored.current = false;
     onClose();
     reset({ date: todayKey(), currency: "EUR", paid_by: me ?? "", linked_event_id: "" });
     setSplitMode("gelijk");

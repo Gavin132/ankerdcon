@@ -1,0 +1,46 @@
+/**
+ * A new expense that is being filled in, kept while the form is open. Taking a photo of the receipt puts the camera in
+ * front of the app, and the phone may then throw the page away and load it again: this brings the form back.
+ * Per tab (sessionStorage), so it is gone once the app is closed.
+ */
+const KEY = "ankerd.expenseDraft";
+/** A draft older than this is not a form that was thrown away just now. */
+const MAX_AGE_MS = 30 * 60 * 1000;
+
+export interface ExpenseDraft {
+  form: Record<string, unknown>;
+  splitMode: string;
+  splitParticipants: string[];
+  fixedAmountStr: string;
+  manualRows: { participant: string; amount: number }[];
+  paymentUrl: string;
+  receiptUrl: string;
+  receiptRows: { id?: string; label: string; amount: string }[];
+  savedAt?: number;
+}
+
+export function saveExpenseDraft(draft: ExpenseDraft): void {
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify({ ...draft, savedAt: Date.now() }));
+  } catch {
+    // Storage full or off: the form just is not kept.
+  }
+}
+
+export function loadExpenseDraft(): ExpenseDraft | null {
+  try {
+    const raw = sessionStorage.getItem(KEY);
+    const draft = raw ? (JSON.parse(raw) as ExpenseDraft) : null;
+    return draft && Date.now() - (draft.savedAt ?? 0) < MAX_AGE_MS ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearExpenseDraft(): void {
+  try {
+    sessionStorage.removeItem(KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
