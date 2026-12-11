@@ -8,6 +8,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "../../components/common/Button";
 import { TripSheet } from "../../components/trip/TripSheet";
+import { SheetSection } from "../../components/trip/SheetSection";
+import { OptionalMark } from "../../components/common/OptionalMark";
 import { DayChips } from "../../components/trip/DayChips";
 import { NamePicker } from "../../components/common/NamePicker";
 import { SeatPicker } from "../../components/common/SeatPicker";
@@ -70,7 +72,6 @@ type CreateForm = z.infer<typeof createSchema>;
 
 // Field labels are `field-label`; a group of fields is a heading with a line above it, not a grey panel.
 const SL = "field-label";
-const SF = "space-y-4 border-t border-line pt-5 first:border-0 first:pt-0";
 const ST = "section-label";
 
 const container = {
@@ -450,7 +451,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
       footer={view === "form" ? formFooter : undefined}
     >
       {view === "form" ? (
-        <form id="create-ride-form" onSubmit={handleSubmit(onCreate)} className="space-y-5">
+        <form id="create-ride-form" onSubmit={handleSubmit(onCreate)}>
           {/* Richting en event/etentje komen uit welke "+" is aangeklikt — dat is al
               duidelijk uit de sectie en dag waar de rit vandaan komt, dus geen keuze
               meer hier. */}
@@ -460,7 +461,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
           )}
 
           {/* Chauffeur — defaults to jezelf, maar kan verwijderd worden als je de rit voor iemand anders aanmaakt */}
-          <div className={SF}>
+          <SheetSection className="space-y-4">
             <p className={ST}>{formDirection === "Restaurant" ? "Organisator" : "Chauffeur"}</p>
             <div className="relative">
               <NamePicker
@@ -483,10 +484,10 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
             {errors.driver && (
               <p className="field-error">{errors.driver.message}</p>
             )}
-          </div>
+          </SheetSection>
 
           {/* Vertrektijd & zitplaatsen */}
-          <div className={SF}>
+          <SheetSection className="space-y-4">
             <p className={ST}>Timing</p>
             <div className="space-y-4">
               <div>
@@ -525,10 +526,10 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                 <SeatPicker value={Number(watch("total_seats")) || 5} onChange={(n) => setValue("total_seats", n)} />
               )}
             </div>
-          </div>
+          </SheetSection>
 
           {/* Route */}
-          <div className={SF}>
+          <SheetSection className="space-y-4">
             <p className={ST}>{formDirection === "Restaurant" ? "Vertrek" : "Route"}</p>
             <div>
               <label className={SL}>Vertrekpunt</label>
@@ -574,7 +575,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
               </div>
             ) : (
               <div>
-                <label className={SL}>Bestemming (optioneel)</label>
+                <label className={SL}>Bestemming <OptionalMark /></label>
                 <Controller
                   name="end_location"
                   control={control}
@@ -592,10 +593,11 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                 )}
               </div>
             )}
-          </div>
+          </SheetSection>
 
           {/* Restaurant opties */}
           {formDirection === "Restaurant" && (
+            <SheetSection>
             <div className="space-y-3 notice-warn p-4">
               <p className="section-label mb-3 text-warn">Restaurant opties</p>
               <label className="flex items-center gap-3 cursor-pointer">
@@ -606,19 +608,20 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                 </div>
               </label>
             </div>
+            </SheetSection>
           )}
 
           {/* Parkeerinfo */}
           {formDirection !== "Restaurant" && (
-            <div className={SF}>
-              <p className={ST}>Parkeren (optioneel)</p>
+            <SheetSection className="space-y-4">
+              <p className={ST}>Parkeren <OptionalMark /></p>
               <textarea
                 rows={3}
                 className="input-field resize-none"
                 placeholder="Bijv. P2 niveau 1, vak A4. Druk op de groene knop bij de slagboom."
                 maxLength={500} {...register("parking_info")}
               />
-            </div>
+            </SheetSection>
           )}
         </form>
       ) : (

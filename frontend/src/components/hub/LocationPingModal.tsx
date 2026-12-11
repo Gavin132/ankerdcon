@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Check, Crosshair, MapPin } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { SheetSection } from "../trip/SheetSection";
+import { OptionalMark } from "../common/OptionalMark";
 import { Button } from "../common/Button";
 import { NamePicker } from "../common/NamePicker";
 import { useCurrentUser, usePingLocation, useActingPermissions } from "../../hooks/useUsers";
@@ -115,10 +117,11 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
         </Button>
       }
     >
-      <div className="space-y-5">
+      <>
+        <SheetSection className="space-y-4">
         {isMe && (
           <div>
-            <p className="section-label mb-2">Jouw positie</p>
+            <p className="field-label">Jouw positie</p>
             {coords ? (
               <div className="flex items-center gap-3 notice-ok px-3.5 py-3">
                 <Check size={16} className="shrink-0 text-ok" />
@@ -141,7 +144,7 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
         )}
 
         <div>
-          <p className="section-label mb-2">Zone</p>
+          <p className="field-label">Zone</p>
           <div className="flex flex-wrap gap-1.5">
             {ZONES.map((z) => (
               <button
@@ -156,10 +159,12 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
             ))}
           </div>
         </div>
+        </SheetSection>
 
+        <SheetSection className="space-y-4">
         <div>
-          <label htmlFor="ping-text" className="section-label mb-2 block">
-            Details {hasPin ? "(optioneel)" : ""}
+          <label htmlFor="ping-text" className="field-label">
+            Details {hasPin && <OptionalMark />}
           </label>
           <input
             id="ping-text"
@@ -172,7 +177,7 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
         </div>
 
         <div>
-          <p className="section-label mb-2">Wie pingt?</p>
+          <p className="field-label">Wie pingt?</p>
           <NamePicker
             options={actable(userNames)}
             value={name}
@@ -184,7 +189,8 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
             color="sky"
           />
         </div>
-      </div>
+        </SheetSection>
+      </>
     </TripSheet>
   );
 }

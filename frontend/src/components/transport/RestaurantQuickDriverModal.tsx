@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Car } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
 import { SeatPicker } from "../common/SeatPicker";
 import { useCurrentUser } from "../../hooks/useUsers";
@@ -103,7 +104,7 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
       subtitle={`Hoeveel mensen kun je meenemen naar ${meal.location || meal.meal_name}?`}
       footer={footer}
     >
-      <div className="space-y-5">
+      <SheetSection className="space-y-4">
         {alreadyDriving ? (
           <p className="notice-warn px-4 py-3 text-sm font-semibold text-warn">
             Je staat al als chauffeur geregistreerd voor deze rit. Pas je aantal plaatsen aan via de ritdetails.
@@ -112,7 +113,7 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
           <>
             {!existingRide && (
               <div>
-                <label className="section-label mb-1.5 block">
+                <label className="field-label">
                   Vertrektijd
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -135,7 +136,7 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
             <SeatPicker value={seats} onChange={setSeats} />
           </>
         )}
-      </div>
+      </SheetSection>
     </TripSheet>
   );
 }

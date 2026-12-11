@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { SheetSection } from "../trip/SheetSection";
+import { OptionalMark } from "../common/OptionalMark";
 import { Button } from "../common/Button";
 import { Segmented } from "../common/Segmented";
 import { SeatPicker } from "../common/SeatPicker";
@@ -126,7 +128,8 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
       subtitle="Alleen de vertrektijd en het aantal plekken zijn nodig."
       footer={footer}
     >
-      <div className="space-y-5">
+      <>
+        <SheetSection className="space-y-4">
         {/* Direction toggle */}
         <Segmented
           label="Richting"
@@ -161,6 +164,9 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
           </p>
         )}
 
+        </SheetSection>
+
+        <SheetSection className="space-y-4">
         {/* Vertrektijd — quick presets plus separate date/time fields, so
             "when" is never hidden behind a single fiddly datetime-local
             control (its time portion is easy to miss/mistap on mobile). */}
@@ -199,8 +205,10 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
 
         <SeatPicker value={seats} onChange={setSeats} />
 
+        </SheetSection>
+
         {/* Advanced options */}
-        <div>
+        <SheetSection>
           <button
             type="button"
             onClick={() => setAdvancedOpen((v) => !v)}
@@ -223,12 +231,12 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
               >
                 <div className="mt-3 space-y-3">
                   <div>
-                    <label className="section-label mb-1.5 block">
-                      Parkeerinfo
+                    <label className="field-label">
+                      Parkeerinfo <OptionalMark />
                     </label>
                     <input
                       className="input-field"
-                      placeholder="Optioneel"
+                      placeholder="Bijv. parkeerplaats of garage"
                       maxLength={500} value={parkingInfo}
                       onChange={(e) => setParkingInfo(e.target.value)}
                     />
@@ -237,8 +245,8 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
               </motion.div>
             )}
           </AnimatePresence>
-        </div>
-      </div>
+        </SheetSection>
+      </>
     </TripSheet>
   );
 }

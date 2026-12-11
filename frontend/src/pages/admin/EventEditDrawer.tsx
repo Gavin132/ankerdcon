@@ -30,6 +30,7 @@ import { toast } from "../../store/toast.store";
 import { F, L, SECTION, SECTION_TITLE, CHECK_ROW } from "./styles";
 import { EVENT_TYPE_LABEL } from "./constants";
 import { AdminSection } from "./components/AdminSection";
+import { OptionalMark } from "../../components/common/OptionalMark";
 import { ToggleRow } from "../../components/common/ToggleRow";
 import { LocationSearchInput } from "../../components/common/LocationSearchInput";
 import { uploadEventCoverImage } from "../../services/storage.service";
@@ -398,12 +399,11 @@ export function EventEditDrawer({
       <form
         id="event-form"
         onSubmit={handleSubmit(onSubmit)}
-        className="space-y-4"
       >
         {/* ── Basisgegevens ────────────────────────────────────────── */}
         <AdminSection title="Basisgegevens">
           <div>
-            <label className={L}>Naam *</label>
+            <label className={L}>Naam</label>
             <input {...register("event_name")} className={F} placeholder="DoKomi 2027" />
             {errors.event_name && (
               <p className="field-error">{errors.event_name.message}</p>
@@ -455,7 +455,7 @@ export function EventEditDrawer({
           )}
           {isHotel && (
             <div>
-              <label className={L}>Google Maps-link hotel (optioneel)</label>
+              <label className={L}>Google Maps-link hotel <OptionalMark /></label>
               <input {...register("hotel_location_maps_url")} className={F} placeholder="https://maps.app.goo.gl/…" />
               <p className="mt-1 text-xs text-ink-3">
                 Voor als de locatie hierboven niet goed gevonden wordt, bijvoorbeeld een hotelketen die naar de
@@ -603,7 +603,7 @@ export function EventEditDrawer({
             />
           </div>
           <div>
-            <label className={L}>Google Maps-link (optioneel)</label>
+            <label className={L}>Google Maps-link <OptionalMark /></label>
             <input {...register("location_maps_url")} className={F} placeholder="https://maps.app.goo.gl/…" />
             <p className="mt-1 text-xs text-ink-3">
               Voor als de locatie hierboven niet goed gevonden wordt. Opent direct deze link vanaf de

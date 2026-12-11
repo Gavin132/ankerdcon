@@ -85,7 +85,6 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
       onClose={onClose}
       title="Activiteit toevoegen"
       subtitle={trip.title}
-      plainTitle
       headerExtra={categories.length === 0 ? undefined : <CategoryPicker hideLabel categories={categories} value={category.id} onChange={(c) => setCategoryId(c.id)} />}
       footer={
         <Button onClick={save} loading={createMutation.isPending} disabled={!canSave} className="w-full">

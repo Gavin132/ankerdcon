@@ -16,8 +16,6 @@ interface TripSheetProps {
   footer?: React.ReactNode;
   /** A row under the title that belongs to the whole form (the kind of activity): sits in the header, above a line of its own. */
   headerExtra?: React.ReactNode;
-  /** The title in the body's own type, sentence case, instead of the big display type. For forms. */
-  plainTitle?: boolean;
   /** For a sheet opened over something that is not itself a TripSheet (an admin drawer): sits above it. A sheet over another TripSheet needs nothing; it is stacked by itself. */
   stacked?: boolean;
   /** Change this when the sheet swaps to another internal view (list ↔ form): the old view fades out, the new one slides in and the sheet eases to its new height. */
@@ -38,7 +36,7 @@ let scrollLocks = 0;
  * than one internal view (e.g. a list and an add-form) without stacking a
  * second overlay on top — only the header's X fully closes it.
  */
-export function TripSheet({ open, onClose, title, subtitle, onBack, footer, headerExtra, plainTitle, viewKey, stacked, children }: TripSheetProps) {
+export function TripSheet({ open, onClose, title, subtitle, onBack, footer, headerExtra, viewKey, stacked, children }: TripSheetProps) {
   // True while this sheet owns a history entry of its own (see below).
   const ownsEntry = useRef(false);
   const dragControls = useDragControls();
@@ -178,7 +176,7 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
                   </button>
                 )}
                 <div className="min-w-0">
-                  <h2 className={`line-clamp-2 break-words text-ink ${plainTitle ? "text-lg font-bold leading-tight" : "font-display text-2xl font-extrabold uppercase leading-none tracking-[0.01em]"}`}>
+                  <h2 className="line-clamp-2 break-words text-lg font-bold leading-tight text-ink">
                     {title}
                   </h2>
                   {subtitle && <p className="mt-0.5 truncate text-xs text-ink-3">{subtitle}</p>}

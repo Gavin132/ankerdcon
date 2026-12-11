@@ -22,10 +22,11 @@ import { AdminDrawer } from "./AdminDrawer";
 import { NamePicker } from "../../components/common/NamePicker";
 import { toast } from "../../store/toast.store";
 import type { Ride } from "../../types";
-import { F, FS, L, TH, TD, TR, TR_SELECTED, TAG } from "./styles";
+import { F, FS, L, SECTION, TH, TD, TR, TR_SELECTED, TAG } from "./styles";
 import { DIRECTION_LABEL, VEHICLE_LABEL } from "./constants";
 import { AdminPage } from "./components/AdminPage";
 import { ToggleRow } from "../../components/common/ToggleRow";
+import { OptionalMark } from "../../components/common/OptionalMark";
 import { AdminPageHeader } from "./components/AdminPageHeader";
 import { AdminSearch } from "./components/AdminSearch";
 import { AdminTableSkeleton } from "./components/AdminTableSkeleton";
@@ -157,8 +158,8 @@ function RideDrawer({
       <form
         id="ride-form"
         onSubmit={handleSubmit(onSubmit)}
-        className="space-y-4"
       >
+        <div className={`${SECTION} space-y-4`}>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className={L}>Richting</label>
@@ -214,7 +215,7 @@ function RideDrawer({
         </div>
 
         <div>
-          <label className={L}>Startlocatie *</label>
+          <label className={L}>Startlocatie</label>
           <Controller
             name="start_location"
             control={control}
@@ -233,7 +234,7 @@ function RideDrawer({
         </div>
 
         <div>
-          <label className={L}>Bestemming (optioneel)</label>
+          <label className={L}>Bestemming <OptionalMark /></label>
           <Controller
             name="end_location"
             control={control}
@@ -257,17 +258,21 @@ function RideDrawer({
         )}
 
         <div>
-          <label className={L}>Parkeertips</label>
-          <input {...register("parking_info")} className={F} placeholder="Optioneel" />
+          <label className={L}>Parkeertips <OptionalMark /></label>
+          <input {...register("parking_info")} className={F} placeholder="Bijv. parkeerplaats of garage" />
+        </div>
         </div>
 
+        <div className={SECTION}>
         <ToggleRow
+          plain
           icon={<Car size={16} />}
           label="Auto beschikbaar"
           checked={!!carAvailable}
           onChange={() => setValue("car_available", !carAvailable, { shouldDirty: true })}
         />
         <ToggleRow
+          plain
           icon={<AlertCircle size={16} />}
           label="Actie vereist"
           checked={!!actionRequired}
@@ -284,6 +289,7 @@ function RideDrawer({
               </option>
             ))}
           </select>
+        </div>
         </div>
 
         {isEdit && (

@@ -97,7 +97,6 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
       onClose={onClose}
       title="Activiteit bewerken"
       subtitle={meal.meal_name}
-      plainTitle
       headerExtra={categories.length === 0 ? undefined : <CategoryPicker hideLabel categories={categories} value={category.id} onChange={(c) => setCategoryId(c.id)} />}
       footer={
         <Button onClick={save} loading={updateMutation.isPending} disabled={!canSave} className="w-full">

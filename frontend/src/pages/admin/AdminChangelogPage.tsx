@@ -7,6 +7,8 @@ import {
   useDeleteChangelogEntry,
 } from "../../hooks/useChangelog";
 import { AdminDrawer } from "./AdminDrawer";
+import { SheetSection } from "../../components/trip/SheetSection";
+import { OptionalMark } from "../../components/common/OptionalMark";
 import { toDateKey } from "../../utils/date";
 import { getNow } from "../../store/time.store";
 import { formatDate } from "../../utils/format";
@@ -100,9 +102,10 @@ function ChangelogDrawer({
         />
       }
     >
-      <form id="changelog-form" onSubmit={handleSave} className="space-y-4">
+      <form id="changelog-form" onSubmit={handleSave}>
+        <SheetSection className="space-y-4">
         <div>
-          <label className={L}>Titel *</label>
+          <label className={L}>Titel</label>
           <input
             className={F}
             value={form.title}
@@ -111,7 +114,7 @@ function ChangelogDrawer({
           />
         </div>
         <div>
-          <label className={L}>Datum</label>
+          <label className={L}>Datum <OptionalMark /></label>
           <input
             type="date"
             className={F}
@@ -120,7 +123,7 @@ function ChangelogDrawer({
           />
         </div>
         <div>
-          <label className={L}>Wat is er veranderd? *</label>
+          <label className={L}>Wat is er veranderd?</label>
           <textarea
             className={F}
             rows={6}
@@ -130,6 +133,7 @@ function ChangelogDrawer({
           />
           <p className="mt-1.5 text-xs text-ink-3">Eén punt per regel.</p>
         </div>
+        </SheetSection>
       </form>
     </AdminDrawer>
     <DiscardChangesConfirm open={confirming} onCancel={cancelDiscard} onConfirm={confirmDiscard} />

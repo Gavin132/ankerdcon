@@ -7,6 +7,7 @@ import {
   useDeleteAnnouncement,
 } from "../../hooks/useAnnouncements";
 import { AdminDrawer } from "./AdminDrawer";
+import { SheetSection } from "../../components/trip/SheetSection";
 import { AdminPage } from "./components/AdminPage";
 import { AdminPageHeader } from "./components/AdminPageHeader";
 import { AdminTableSkeleton } from "./components/AdminTableSkeleton";
@@ -122,9 +123,10 @@ function AnnouncementDrawer({
         />
       }
     >
-      <form id="announcement-form" onSubmit={handleSave} className="space-y-4">
+      <form id="announcement-form" onSubmit={handleSave}>
+        <SheetSection className="space-y-4">
         <div>
-          <label className={L}>Bericht *</label>
+          <label className={L}>Bericht</label>
           <textarea
             className={F}
             rows={3}
@@ -145,13 +147,17 @@ function AnnouncementDrawer({
             <option value="urgent">Urgent (rood)</option>
           </select>
         </div>
+        </SheetSection>
+        <SheetSection className="space-y-3">
         <ToggleRow
+          plain
           icon={<X size={16} />}
           label="Gebruikers kunnen dit sluiten"
           checked={form.dismissible}
           onChange={() => setForm((f) => ({ ...f, dismissible: !f.dismissible }))}
         />
         <ToggleRow
+          plain
           icon={<MessageSquare size={16} />}
           label="Ook naar het Discord-kanaal sturen"
           checked={form.notify_discord}
@@ -159,6 +165,7 @@ function AnnouncementDrawer({
         />
         {isEdit && (
           <ToggleRow
+          plain
             icon={<Eye size={16} />}
             label="Actief"
             hint="Zichtbaar voor iedereen."
@@ -166,6 +173,7 @@ function AnnouncementDrawer({
             onChange={() => setForm((f) => ({ ...f, active: !f.active }))}
           />
         )}
+        </SheetSection>
       </form>
     </AdminDrawer>
     <DiscardChangesConfirm open={confirming} onCancel={cancelDiscard} onConfirm={confirmDiscard} />

@@ -23,6 +23,8 @@ import {
   type CosplayFilterState,
 } from "../../components/cosplay/CosplayFilterPanel";
 import { TripSheet } from "../../components/trip/TripSheet";
+import { SheetSection } from "../../components/trip/SheetSection";
+import { OptionalMark } from "../../components/common/OptionalMark";
 import { SelectableDayCards } from "../../components/trip/SelectableDayCards";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -65,7 +67,6 @@ interface ImageEntry {
 }
 
 // Flat form sections separated by a divider; labels follow the design system.
-const SF = "space-y-3 border-t-1.5 border-line pt-5 first:border-t-0 first:pt-0";
 const ST = "section-label";
 const SL = "field-label";
 
@@ -393,29 +394,29 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
           onLeave={onClose}
         />
       ) : view === "form" ? (
-        <form id="cosplay-create-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+        <form id="cosplay-create-form" onSubmit={handleSubmit(onSubmit)}>
 
-          <div className={SF}>
+          <SheetSection className="space-y-3">
             <p className={ST}>Wie draagt dit?</p>
             <NamePicker options={actable(userNames)} value={selectedUser} onChange={setSelectedUser} placeholder="Zoek naam…" color="sky" />
             {!selectedUser && <p className="mt-1 text-xs text-ink-3">Selecteer de persoon die dit cosplay draagt.</p>}
-          </div>
+          </SheetSection>
 
-          <div className={SF}>
+          <SheetSection className="space-y-3">
             <p className={ST}>Karakter</p>
             <div>
-              <label className={SL}>Karakter naam *</label>
+              <label className={SL}>Karakter naam</label>
               <input className="input-field" placeholder="Bijv. Luffy, Batman, Pikachu…" autoComplete="off" maxLength={100} {...register("character_name")} />
               {errors.character_name && <p className="field-error">{errors.character_name.message}</p>}
             </div>
             <div>
-              <label className={SL}>Serie / film / game (optioneel)</label>
+              <label className={SL}>Serie / film / game <OptionalMark /></label>
               <input className="input-field" placeholder="Bijv. One Piece, DC Comics…" autoComplete="off" maxLength={100} {...register("series")} />
             </div>
-          </div>
+          </SheetSection>
 
           {isMultiDay && (
-            <div className={SF}>
+            <SheetSection className="space-y-3">
               <p className={ST}>Welke dag(en)?</p>
               <SelectableDayCards
                 days={trip.days}
@@ -428,11 +429,11 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
                 label="Welke dagen draag je dit?"
               />
               {selectedDays.length === 0 && <p className="field-error">Selecteer minimaal één dag.</p>}
-            </div>
+            </SheetSection>
           )}
 
-          <div className={SF}>
-            <p className={ST}>Inspiratie afbeeldingen (optioneel)</p>
+          <SheetSection className="space-y-3">
+            <p className={ST}>Inspiratie afbeeldingen <OptionalMark /></p>
             <div className="space-y-3">
               {images.map((entry, index) => (
                 <div key={index} className="space-y-1.5">
@@ -510,12 +511,12 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
             ) : (
               <p className="text-[12.5px] text-ink-3">Maximaal {MAX_IMAGES} afbeeldingen.</p>
             )}
-          </div>
+          </SheetSection>
 
-          <div className={SF}>
-            <p className={ST}>Notities (optioneel)</p>
+          <SheetSection className="space-y-3">
+            <p className={ST}>Notities <OptionalMark /></p>
             <textarea className="input-field resize-none" rows={3} placeholder="Extra info over je cosplay, progress updates…" maxLength={1000} {...register("notes")} />
-          </div>
+          </SheetSection>
         </form>
       ) : (
         <div>

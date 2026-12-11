@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
 import { UserAvatar } from "../common/UserAvatar";
 import { useRideCosts, useSetRideCost } from "../../hooks/useRideCosts";
@@ -79,9 +80,9 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
         </Button>
       }
     >
-      <div className="space-y-6">
-        <section className="space-y-2">
-          <label htmlFor="ride-cost-amount" className="section-label block">Wat kostte het rijden?</label>
+      <>
+        <SheetSection className="space-y-2">
+          <label htmlFor="ride-cost-amount" className="field-label">Wat kostte het rijden?</label>
           <div className="relative">
             <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3">€</span>
             <input
@@ -97,10 +98,10 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
           <p className="text-xs leading-snug text-ink-3">
             Brandstof, tol en parkeren voor de hele trip. Gedeeld met iedereen die op de heenrit bij jou zat.
           </p>
-        </section>
+        </SheetSection>
 
-        <section className="space-y-2.5">
-          <p className="section-label">Wie deelt mee</p>
+        <SheetSection className="space-y-2.5">
+          <p className="field-label">Wie deelt mee</p>
           {sheet.group.length === 0 ? (
             <p className="text-xs text-ink-3">
               Niemand zat op de heenrit bij jou in de auto, dus er is niemand om iets te vragen. Je kosten blijven bij jou.
@@ -156,8 +157,8 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
               </p>
             </>
           )}
-        </section>
-      </div>
+        </SheetSection>
+      </>
     </TripSheet>
   );
 }

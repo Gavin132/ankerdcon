@@ -4,6 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { X, Plus } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { SheetSection } from "../trip/SheetSection";
+import { OptionalMark } from "../common/OptionalMark";
 import { Button } from "../common/Button";
 import { Segmented } from "../common/Segmented";
 import { NamePicker } from "../common/NamePicker";
@@ -46,7 +48,6 @@ const SPLIT_MODES: { id: SplitMode; label: string }[] = [
 ];
 
 const SL = "field-label";
-const SF = "card-surface space-y-3 p-4";
 const ST = "section-label";
 
 // ── Main component ────────────────────────────────────────────────────────────
@@ -282,10 +283,10 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
       subtitle={moneyFixed ? "Er is al betaald: alleen omschrijving, datum en evenement" : expense ? undefined : "Registreer een groepsuitgave"}
       footer={footer}
     >
-      <form id="create-expense-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+      <form id="create-expense-form" onSubmit={handleSubmit(onSubmit)}>
 
-        {/* ── What it was, how much, when, who paid, for which event: plain fields, no card each ── */}
-        <div className="space-y-4">
+        {/* ── What it was, how much, when, who paid: what is needed comes first ── */}
+        <SheetSection className="space-y-4">
           <div>
             <label className={SL} htmlFor="expense-description">Wat was het voor?</label>
             <input
@@ -340,9 +341,11 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
             />
             {errors.paid_by && <p className={ERR}>{errors.paid_by.message}</p>}
           </div>
+        </SheetSection>
 
+        <SheetSection className="space-y-4">
           <div>
-            <p className={SL}>Evenement (optioneel)</p>
+            <p className={SL}>Evenement <OptionalMark /></p>
             <EventPicker
               events={events}
               value={watch("linked_event_id") || undefined}
@@ -353,10 +356,9 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               Dan staat de uitgave ook bij de uitgaven van die trip.
             </p>
           </div>
-        </div>
 
-        <div>
-          <label className={SL} htmlFor="expense-link">Betaallink (optioneel)</label>
+          <div>
+          <label className={SL} htmlFor="expense-link">Betaallink <OptionalMark /></label>
           <input
             id="expense-link"
             type="url"
@@ -372,10 +374,11 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
           ) : (
             <p className="mt-1.5 text-xs text-ink-3">Bijv. een Tikkie. Wie meebetaalt ziet de link bij de uitgave.</p>
           )}
-        </div>
+          </div>
+        </SheetSection>
 
         {/* ── Verdeling ─────────────────────────────────────── */}
-        <div className={SF}>
+        <SheetSection className="space-y-3">
           <p className={ST}>Verdeling</p>
 
           {/* Mode tabs */}
@@ -559,7 +562,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               </div>
             </div>
           )}
-        </div>
+        </SheetSection>
       </form>
     </TripSheet>
   );

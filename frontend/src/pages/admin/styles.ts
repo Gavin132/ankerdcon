@@ -12,7 +12,7 @@ export const L = "field-label";
 export const SECTION_TITLE = "section-label";
 
 /** A block of fields in a sheet: no card of its own (the sheet is the card), a divider between blocks. */
-export const SECTION = "space-y-3 border-t border-line pt-5 first:border-t-0 first:pt-0";
+export const SECTION = "-mx-5 space-y-3 border-t-1.5 border-line px-5 py-5 first:border-t-0 first:pt-0 last:pb-0";
 
 /** Flat panel that holds a table or a list. */
 export const PANEL = "card-surface overflow-hidden";

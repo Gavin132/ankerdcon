@@ -23,6 +23,7 @@ All notable changes to Ankerd Con are documented here.
 - **Autoplanning for admins** (Admin > Planning): per day and direction who has to travel, how many cars and seats there are, who has no seat yet, and who comes late or leaves early. Cars can be put on a map and dragged, only visible to admins. Admins can put people in a car, take them out, and register a car for somebody else (a placeholder profile, or a member who is not on the app yet). The Discord car message can be posted from there too.
 - **Ask in Discord who brings a car** (admins, under Vervoer): a message with a button for 2 to 7 seats. Pressing one registers your car there and back, without a time; the message counts the cars and seats.
 - **A new expense you were filling in comes back** when the app has to reload while you take a photo of the receipt.
+- **One layout for every form sheet**: what is needed comes first and what may stay empty says *optioneel*, blocks are told apart by a line instead of boxes, and the title is plain text. The activity sheets also put the kind of activity under the title and take one field for a place or a Maps link.
 - **No more loading screen** when you come back to the app after a while.
 - **Pulling to refresh without internet** keeps showing the saved app.
 - Messages appear on top of the story photos, deleting a story photo is quicker, filter rows no longer scroll up and down, the activity icon on the Hub is yellow, and your profile no longer jumps when you switch to Admin.

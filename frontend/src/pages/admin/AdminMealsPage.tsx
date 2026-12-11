@@ -163,10 +163,10 @@ function MealDrawer({
       <form
         id="meal-form"
         onSubmit={handleSubmit(onSubmit)}
-        className="space-y-4"
       >
+        <div className={`${SECTION} space-y-4`}>
         <div>
-          <label className={L}>Naam *</label>
+          <label className={L}>Naam</label>
           <input
             {...register("meal_name")}
             className={F}
@@ -181,7 +181,7 @@ function MealDrawer({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className={L}>Datum & tijd *</label>
+            <label className={L}>Datum & tijd</label>
             <input {...register("time")} type="datetime-local" className={F} />
             {errors.time && (
               <p className="field-error">
@@ -233,11 +233,14 @@ function MealDrawer({
         </div>
 
         <ToggleRow
+          plain
           icon={<Bus size={16} />}
           label="Vervoer nodig"
           checked={!!transportNeeded}
           onChange={() => setValue("transport_needed", !transportNeeded, { shouldDirty: true })}
         />
+
+        </div>
 
         {/* ── Extended info ─────────────────────────────────────────── */}
         <div className={SECTION}>

@@ -4,6 +4,7 @@ import { scanReceipt, uploadReceipt } from "../../services/expenses.service";
 import { preparePhoto } from "../../utils/imageCompression";
 import { formatAmount } from "../../utils/format";
 import { toast } from "../../store/toast.store";
+import { OptionalMark } from "../common/OptionalMark";
 import { parseReceipt, type ParsedReceipt } from "../../utils/receiptParse";
 
 export interface ReceiptRow {
@@ -75,7 +76,7 @@ export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUse
 
   return (
     <div className="space-y-3 border-t border-line pt-3">
-      <p className="field-label">Bon (optioneel)</p>
+      <p className="field-label">Bon <OptionalMark /></p>
       <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
       {url && <img src={url} alt="De bon" className="max-h-64 w-full rounded-xl border-1.5 border-line object-contain" />}
       <button type="button" className="btn-secondary w-full" disabled={uploading} onClick={() => input.current?.click()}>

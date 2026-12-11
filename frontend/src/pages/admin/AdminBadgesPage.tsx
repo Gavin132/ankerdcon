@@ -124,13 +124,14 @@ function BadgeDrawer({
         />
       }
     >
-      <form id="badge-form" onSubmit={handleSave} className="space-y-4">
+      <form id="badge-form" onSubmit={handleSave}>
+        <div className={`${SECTION} space-y-4`}>
         <div>
-          <label className={L}>Naam *</label>
+          <label className={L}>Naam</label>
           <input className={F} value={form.name} onChange={set("name")} placeholder="Bijvoorbeeld: Reisleider" />
         </div>
         <div>
-          <label className={L}>Omschrijving (tooltip) *</label>
+          <label className={L}>Omschrijving (tooltip)</label>
           <input
             className={F}
             value={form.description}
@@ -141,7 +142,7 @@ function BadgeDrawer({
         {/* Image input */}
         <div>
           <div className="flex items-center justify-between">
-            <label className={`${L} !mb-0`}>Afbeelding *</label>
+            <label className={`${L} !mb-0`}>Afbeelding</label>
             <button
               type="button"
               onClick={() => setUrlMode((v) => !v)}
@@ -215,6 +216,7 @@ function BadgeDrawer({
             </div>
           )}
         </div>
+        </div>
       </form>
     </AdminDrawer>
     <DiscardChangesConfirm open={confirming} onCancel={cancelDiscard} onConfirm={confirmDiscard} />
@@ -269,7 +271,7 @@ function AssignDrawer({
       title="Badges toewijzen"
       subtitle="Kies een gebruiker en wijs badges toe"
     >
-      <div className="space-y-4">
+      <div>
         {/* User search */}
         <div className={SECTION}>
           <p className={SECTION_TITLE}>Gebruiker zoeken</p>

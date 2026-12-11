@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Send } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
 import { useSubmitFeedback } from "../../hooks/useFeedback";
 import { toast } from "../../store/toast.store";
@@ -59,9 +60,10 @@ export function FeedbackSheet({ open, onClose }: { open: boolean; onClose: () =>
         </Button>
       }
     >
-      <div className="space-y-5">
+      <>
+        <SheetSection className="space-y-4">
         <div>
-          <p className="section-label mb-2">Waar gaat het over?</p>
+          <p className="field-label">Waar gaat het over?</p>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Soort feedback">
             {FEEDBACK_KINDS.map((k) => (
               <button
@@ -78,7 +80,7 @@ export function FeedbackSheet({ open, onClose }: { open: boolean; onClose: () =>
         </div>
 
         <div>
-          <label htmlFor="feedback-message" className="section-label mb-2 block">Je bericht</label>
+          <label htmlFor="feedback-message" className="field-label">Je bericht</label>
           <textarea
             id="feedback-message"
             className="input-field resize-none"
@@ -90,7 +92,9 @@ export function FeedbackSheet({ open, onClose }: { open: boolean; onClose: () =>
           />
           <p className="mt-1 text-right font-mono text-[12px] tabular-nums text-ink-3">{trimmed.length} / {MAX}</p>
         </div>
+        </SheetSection>
 
+        <SheetSection>
         <label htmlFor="feedback-anonymous" className="flex cursor-pointer items-start gap-2.5 text-sm text-ink-2">
           <input
             id="feedback-anonymous"
@@ -106,7 +110,8 @@ export function FeedbackSheet({ open, onClose }: { open: boolean; onClose: () =>
             </span>
           </span>
         </label>
-      </div>
+        </SheetSection>
+      </>
     </TripSheet>
   );
 }

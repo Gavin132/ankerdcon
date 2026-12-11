@@ -15,7 +15,7 @@ import { UserAvatar } from "../../components/common/UserAvatar";
 import { AdminDrawer } from "./AdminDrawer";
 import { toast } from "../../store/toast.store";
 import type { User } from "../../types";
-import { F, L, TH, TD, TR, TR_SELECTED, PILL_NEUTRAL, CHIP_ON, CHIP_OFF } from "./styles";
+import { F, L, SECTION, TH, TD, TR, TR_SELECTED, PILL_NEUTRAL, CHIP_ON, CHIP_OFF } from "./styles";
 import { AdminPage } from "./components/AdminPage";
 import { AdminPageHeader } from "./components/AdminPageHeader";
 import { AdminSearch } from "./components/AdminSearch";
@@ -27,6 +27,7 @@ import { DiscardChangesConfirm } from "./components/DiscardChangesConfirm";
 import { AdminBulkBar } from "./components/AdminBulkBar";
 import { RowCheckbox } from "./components/RowCheckbox";
 import { ToggleRow } from "../../components/common/ToggleRow";
+import { OptionalMark } from "../../components/common/OptionalMark";
 import { useTableSelection } from "../../hooks/useTableSelection";
 import { useConfirmDiscard } from "../../hooks/useConfirmDiscard";
 import { askConfirm } from "../../store/confirm.store";
@@ -96,9 +97,10 @@ function UserCreateDrawer({ open, onClose }: { open: boolean; onClose: () => voi
         />
       }
     >
-      <form id="user-create-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form id="user-create-form" onSubmit={handleSubmit(onSubmit)}>
+        <div className={`${SECTION} space-y-4`}>
         <div>
-          <label className={L}>Naam *</label>
+          <label className={L}>Naam</label>
           <input
             {...register("name")}
             className={F}
@@ -114,7 +116,7 @@ function UserCreateDrawer({ open, onClose }: { open: boolean; onClose: () => voi
         </div>
 
         <div>
-          <label className={L}>Discord ID (optioneel)</label>
+          <label className={L}>Discord ID <OptionalMark /></label>
           <input
             {...register("discord_id")}
             className={`${F} font-mono`}
@@ -124,20 +126,25 @@ function UserCreateDrawer({ open, onClose }: { open: boolean; onClose: () => voi
             Alleen nodig als deze persoon zelf met Discord gaat inloggen — voor een stabielere koppeling na naamwijzigingen. Laat dit leeg voor iemand zonder eigen account (bijv. iemand die niet mee wil doen aan de app); je kunt ze dan nog steeds overal aan toevoegen.
           </p>
         </div>
+        </div>
 
+        <div className={`${SECTION} space-y-3`}>
         <ToggleRow
+          plain
           icon={<Shield size={16} />}
           label="Admin-rechten"
           checked={!!isAdmin}
           onChange={() => setValue("is_admin", !isAdmin, { shouldDirty: true })}
         />
         <ToggleRow
+          plain
           icon={<Eye size={16} />}
           label="Alleen kijken"
           hint="Kan alles bekijken, maar niets aanpassen of zich ergens voor aanmelden."
           checked={!!isViewer}
           onChange={() => setValue("is_viewer", !isViewer, { shouldDirty: true })}
         />
+        </div>
       </form>
     </AdminDrawer>
     <DiscardChangesConfirm open={confirming} onCancel={cancelDiscard} onConfirm={confirmDiscard} />
@@ -260,10 +267,9 @@ function UserEditDrawer({
         <form
           id="user-edit-form"
           onSubmit={handleSubmit(onSubmit)}
-          className="space-y-4"
         >
           {/* Identity */}
-          <div className="flex items-center gap-3 pb-4 border-b border-line">
+          <div className={`${SECTION} flex items-center gap-3`}>
             <UserAvatar
               name={user.name}
               className="h-12 w-12 text-sm shrink-0"
@@ -276,8 +282,9 @@ function UserEditDrawer({
             </div>
           </div>
 
+          <div className={`${SECTION} space-y-4`}>
           <div>
-            <label className={L}>Telefoonnummer</label>
+            <label className={L}>Telefoonnummer <OptionalMark /></label>
             <input
               {...register("phone_number")}
               className={F}
@@ -286,7 +293,7 @@ function UserEditDrawer({
           </div>
 
           <div>
-            <label className={L}>Voornaamwoorden</label>
+            <label className={L}>Voornaamwoorden <OptionalMark /></label>
             <input
               {...register("pronouns")}
               className={F}
@@ -328,7 +335,7 @@ function UserEditDrawer({
 
           {/* Aliases */}
           <div>
-            <label className={L}>Aliassen</label>
+            <label className={L}>Aliassen <OptionalMark /></label>
             <div className="flex gap-2">
               <input
                 type="text"
@@ -382,14 +389,18 @@ function UserEditDrawer({
               Zoekopdrachten in aanmeldformulieren herkennen deze namen ook.
             </p>
           </div>
+          </div>
 
+          <div className={`${SECTION} space-y-3`}>
           <ToggleRow
+          plain
             icon={<Shield size={16} />}
             label="Admin-rechten"
             checked={!!isAdmin}
             onChange={() => setValue("is_admin", !isAdmin, { shouldDirty: true })}
           />
           <ToggleRow
+          plain
             icon={<Eye size={16} />}
             label="Alleen kijken"
             hint="Kan alles bekijken, maar niets aanpassen of zich ergens voor aanmelden."
@@ -397,12 +408,14 @@ function UserEditDrawer({
             onChange={() => setValue("is_viewer", !isViewer, { shouldDirty: true })}
           />
           <ToggleRow
+          plain
             icon={<Ban size={16} />}
             label="Account actief"
             hint="Uitzetten blokkeert inloggen en haalt de persoon van alle evenementen af."
             checked={isActive !== false}
             onChange={() => setValue("is_active", isActive === false, { shouldDirty: true })}
           />
+          </div>
         </form>
       )}
     </AdminDrawer>

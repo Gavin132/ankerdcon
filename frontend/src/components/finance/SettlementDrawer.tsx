@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Copy, Check, ExternalLink, Info } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
 import { UserAvatar } from "../common/UserAvatar";
 import {
@@ -322,10 +323,8 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
 
   return (
     <TripSheet open={!!target} onClose={onClose} title={title} subtitle={subtitle || undefined} footer={footer ?? undefined}>
-      <div className="space-y-5">
-        {hero}
-        {body}
-      </div>
+      <SheetSection>{hero}</SheetSection>
+      <SheetSection>{body}</SheetSection>
     </TripSheet>
   );
 }

@@ -17,6 +17,8 @@ import { AvatarStack } from "../../components/common/AvatarStack";
 import { EmptyState } from "../../components/common/EmptyState";
 import { NamePicker } from "../../components/common/NamePicker";
 import { TripSheet } from "../../components/trip/TripSheet";
+import { SheetSection } from "../../components/trip/SheetSection";
+import { OptionalMark } from "../../components/common/OptionalMark";
 import { Button } from "../../components/common/Button";
 import { ApiError } from "../../lib/api/client";
 import { toast } from "../../store/toast.store";
@@ -104,7 +106,7 @@ function RoomModal({
       onClose={onClose}
       stacked
       title={isEdit ? `${room?.room_number || "Kamer"} bewerken` : "Nieuwe kamer"}
-      subtitle={isEdit ? "Pas de kamerdetails aan" : "Voeg een hotelkamer toe aan dit evenement"}
+      subtitle={isEdit ? "Pas de kamerdetails aan" : "Niets is verplicht: je kunt alles later invullen"}
       footer={
         <Button type="submit" form="room-form" loading={isPending} className="w-full">
           <BedDouble size={16} />
@@ -112,7 +114,8 @@ function RoomModal({
         </Button>
       }
     >
-      <form id="room-form" onSubmit={handleSubmit} className="space-y-4">
+      <form id="room-form" onSubmit={handleSubmit}>
+        <SheetSection className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="field-label">
@@ -144,7 +147,7 @@ function RoomModal({
 
         <div>
           <label className="field-label">
-            Verdieping
+            Verdieping <OptionalMark />
           </label>
           <input
             className="input-field"
@@ -156,7 +159,7 @@ function RoomModal({
 
         <div>
           <label className="field-label">
-            Routebeschrijving / instructies
+            Routebeschrijving / instructies <OptionalMark />
           </label>
           <textarea
             className="input-field resize-none"
@@ -166,10 +169,12 @@ function RoomModal({
             onChange={(e) => setValues((v) => ({ ...v, instructions: e.target.value }))}
           />
         </div>
+        </SheetSection>
 
+        <SheetSection>
         <div>
           <label className="field-label">
-            Bewoners
+            Bewoners <OptionalMark />
           </label>
           <NamePicker
             multiple
@@ -180,6 +185,7 @@ function RoomModal({
           />
           {movingHere && <p className="mt-1.5 text-[12.5px] leading-snug text-ink-3">{movingHere}</p>}
         </div>
+        </SheetSection>
       </form>
     </TripSheet>
   );
@@ -248,7 +254,8 @@ function BulkRoomModal({
         </Button>
       }
     >
-      <form id="bulk-room-form" onSubmit={handleSubmit} className="space-y-4">
+      <form id="bulk-room-form" onSubmit={handleSubmit}>
+        <SheetSection className="space-y-4">
         <p className="text-sm text-ink-3">
           Bijv. 10 kamers voor 2 personen, 2 kamers voor 3 personen. Kamernummers vul je later in, als je inchecked.
         </p>
@@ -300,6 +307,7 @@ function BulkRoomModal({
           <Plus size={14} />
           Nog een groep
         </button>
+        </SheetSection>
       </form>
     </TripSheet>
   );
