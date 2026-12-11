@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Save, Trash2 } from "lucide-react";
+import { MapPin, Save, Trash2 } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
 import { CategoryPicker } from "./CategoryPicker";
 import { useDeleteMeal, useMealCategories, useUpdateMeal } from "../../hooks/useMeals";
@@ -96,6 +97,8 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
       onClose={onClose}
       title="Activiteit bewerken"
       subtitle={meal.meal_name}
+      plainTitle
+      headerExtra={categories.length === 0 ? undefined : <CategoryPicker hideLabel categories={categories} value={category.id} onChange={(c) => setCategoryId(c.id)} />}
       footer={
         <Button onClick={save} loading={updateMutation.isPending} disabled={!canSave} className="w-full">
           <Save size={16} />
@@ -103,46 +106,60 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
         </Button>
       }
     >
-      <div className="space-y-5">
-        <CategoryPicker categories={categories} value={category.id} onChange={(c) => setCategoryId(c.id)} />
-
+      <SheetSection className="space-y-4">
         <div>
-          <label htmlFor="meal-edit-name" className="section-label mb-2 block">{category.is_meal ? "Waar eten we?" : "Wat gaan we doen?"}</label>
+          <label htmlFor="meal-edit-name" className="field-label">{category.is_meal ? "Wat gaan we eten?" : "Wat gaan we doen?"}</label>
           <input
             id="meal-edit-name"
             className="input-field"
-            placeholder={category.is_meal ? "Bijv. Pizza bij Luigi's" : "Bijv. Bowlen of Groepsfoto"}
+            placeholder={category.is_meal ? "Pizza" : "Bowlen of groepsfoto"}
             maxLength={80}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
         </div>
 
-        <div>
-          <label htmlFor="meal-edit-time" className="section-label mb-2 block">Datum & tijd</label>
-          <input
-            id="meal-edit-time"
-            type="datetime-local"
-            className="input-field"
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-          />
+        <div className={category.has_cost ? "grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" : ""}>
+          <div>
+            <label htmlFor="meal-edit-time" className="field-label">Datum & tijd</label>
+            <input id="meal-edit-time" type="datetime-local" className="input-field" value={time} onChange={(e) => setTime(e.target.value)} />
+          </div>
+          {category.has_cost && (
+            <div>
+              <label htmlFor="meal-edit-cost" className="field-label">Prijs p.p.</label>
+              <div className="relative">
+                <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3">€</span>
+                <input
+                  id="meal-edit-cost"
+                  className="input-field pl-8"
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  maxLength={100}
+                  value={cost}
+                  onChange={(e) => setCost(e.target.value.replace(",", "."))}
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         <div>
-          <label htmlFor="meal-edit-location" className="section-label mb-2 block">Locatie (optioneel)</label>
-          <input
-            id="meal-edit-location"
-            className="input-field"
-            placeholder={category.is_meal ? "Adres of naam van het restaurant" : "Adres of naam van de plek"}
-            maxLength={120}
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-          />
+          <label htmlFor="meal-edit-location" className="field-label">Waar?</label>
+          <div className="relative">
+            <MapPin size={16} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
+            <input
+              id="meal-edit-location"
+              className="input-field pl-10"
+              placeholder={category.is_meal ? "Naam of adres van het restaurant" : "Naam of adres van de plek"}
+              maxLength={120}
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+            />
+          </div>
         </div>
 
         <div>
-          <label htmlFor="meal-edit-maps-url" className="section-label mb-2 block">Google Maps-link (optioneel)</label>
+          <label htmlFor="meal-edit-maps-url" className="field-label">Google Maps-link</label>
           <input
             id="meal-edit-maps-url"
             type="url"
@@ -151,27 +168,11 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
             value={mapsUrl}
             onChange={(e) => setMapsUrl(e.target.value)}
           />
+          <p className="mt-1.5 text-xs text-ink-3">Een link geeft een exacte pin.</p>
         </div>
 
-        {category.has_cost && (
         <div>
-          <label htmlFor="meal-edit-cost" className="section-label mb-2 block">Prijs p.p. (optioneel)</label>
-          <div className="relative">
-            <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3">€</span>
-            <input
-              id="meal-edit-cost"
-              className="input-field pl-8"
-              inputMode="decimal"
-              placeholder="0,00"
-              maxLength={100} value={cost}
-              onChange={(e) => setCost(e.target.value.replace(",", "."))}
-            />
-          </div>
-        </div>
-        )}
-
-        <div>
-          <label htmlFor="meal-edit-linked-event" className="section-label mb-2 block">Gekoppeld evenement (optioneel)</label>
+          <label htmlFor="meal-edit-linked-event" className="field-label">Gekoppeld evenement</label>
           <select
             id="meal-edit-linked-event"
             className="input-field"
@@ -186,48 +187,51 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
             ))}
           </select>
         </div>
+      </SheetSection>
 
-        {category.has_transport && (
-        <ToggleRow
-          label="Vervoer regelen"
-          hint="Er komt een rit naartoe waar mensen zich voor kunnen aanmelden."
-          checked={transport}
-          onChange={() => setTransport((v) => !v)}
-        />
-        )}
+      {category.has_transport && (
+        <SheetSection>
+          <ToggleRow
+            plain
+            label="Vervoer regelen"
+            hint="Mensen kunnen zich aanmelden voor een rit"
+            checked={transport}
+            onChange={() => setTransport((v) => !v)}
+          />
+        </SheetSection>
+      )}
 
-        {/* Removing is a different thing from saving, so it sits apart and asks first. */}
-        <div className="border-t-1.5 border-line pt-5">
-          {confirmDelete ? (
-            <div className="space-y-3 rounded-xl border-1.5 border-bad-line bg-bad-soft p-3.5">
-              <p className="text-[13px] leading-snug text-bad">
-                <b>{meal.meal_name}</b> verwijderen?
-                {meal.participants.length > 0 &&
-                  ` ${meal.participants.length} ${meal.participants.length === 1 ? "aanmelding gaat" : "aanmeldingen gaan"} mee.`}
-                {meal.transport_needed && " De rit ernaartoe wordt ook verwijderd."} Dit kan niet ongedaan worden.
-              </p>
-              <div className="flex gap-2">
-                <Button variant="danger" onClick={remove} loading={deleteMutation.isPending} className="flex-1">
-                  <Trash2 size={16} />
-                  Ja, verwijderen
-                </Button>
-                <Button variant="secondary" onClick={() => setConfirmDelete(false)} disabled={deleteMutation.isPending} className="flex-1">
-                  Annuleren
-                </Button>
-              </div>
+      {/* Removing is a different thing from saving, so it sits apart and asks first. */}
+      <SheetSection>
+        {confirmDelete ? (
+          <div className="space-y-3 rounded-xl border-1.5 border-bad-line bg-bad-soft p-3.5">
+            <p className="text-[13px] leading-snug text-bad">
+              <b>{meal.meal_name}</b> verwijderen?
+              {meal.participants.length > 0 &&
+                ` ${meal.participants.length} ${meal.participants.length === 1 ? "aanmelding gaat" : "aanmeldingen gaan"} mee.`}
+              {meal.transport_needed && " De rit ernaartoe wordt ook verwijderd."} Dit kan niet ongedaan worden.
+            </p>
+            <div className="flex gap-2">
+              <Button variant="danger" onClick={remove} loading={deleteMutation.isPending} className="flex-1">
+                <Trash2 size={16} />
+                Ja, verwijderen
+              </Button>
+              <Button variant="secondary" onClick={() => setConfirmDelete(false)} disabled={deleteMutation.isPending} className="flex-1">
+                Annuleren
+              </Button>
             </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmDelete(true)}
-              className="flex items-center gap-2 text-[13px] font-semibold text-bad transition-opacity hover:opacity-80"
-            >
-              <Trash2 size={14} />
-              Activiteit verwijderen
-            </button>
-          )}
-        </div>
-      </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(true)}
+            className="flex items-center gap-2 text-[13px] font-semibold text-bad transition-opacity hover:opacity-80"
+          >
+            <Trash2 size={14} />
+            Activiteit verwijderen
+          </button>
+        )}
+      </SheetSection>
     </TripSheet>
   );
 }

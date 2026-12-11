@@ -121,6 +121,12 @@ export function AdminPlanningPage() {
       />
       <p className="text-xs text-ink-3">Zet een auto op de kaart en sleep hem naar waar hij vertrekt. De kaart wordt alleen hier getoond.</p>
 
+      {/* Under the map, where the thumb is: both add cars. */}
+      <div className="space-y-2.5">
+        <RegisterCarFor trip={trip} drivers={rides.filter((r) => r.vehicle_type === "Car" && trip.eventIds.includes(r.linked_event_id ?? "")).map((r) => r.driver)} />
+        <AskCarsInDiscord tripId={trip.id} />
+      </div>
+
       <section className="card-surface overflow-hidden">
         <p className="section-label flex items-center gap-1.5 border-b-1.5 border-line px-4 py-3"><Car size={14} /> Auto&apos;s ({plan.cars.length})</p>
         {plan.cars.length === 0 ? (
@@ -205,8 +211,6 @@ export function AdminPlanningPage() {
         </section>
       )}
 
-      <RegisterCarFor trip={trip} drivers={rides.filter((r) => r.vehicle_type === "Car" && trip.eventIds.includes(r.linked_event_id ?? "")).map((r) => r.driver)} />
-      <AskCarsInDiscord tripId={trip.id} />
     </AdminPage>
   );
 }

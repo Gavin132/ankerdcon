@@ -14,6 +14,10 @@ interface TripSheetProps {
   /** Shown as a back-chevron in place of the close-adjacent gap; goes to a previous view within the same sheet instead of closing it. */
   onBack?: () => void;
   footer?: React.ReactNode;
+  /** A row under the title that belongs to the whole form (the kind of activity): sits in the header, above a line of its own. */
+  headerExtra?: React.ReactNode;
+  /** The title in the body's own type, sentence case, instead of the big display type. For forms. */
+  plainTitle?: boolean;
   /** For a sheet opened over something that is not itself a TripSheet (an admin drawer): sits above it. A sheet over another TripSheet needs nothing; it is stacked by itself. */
   stacked?: boolean;
   /** Change this when the sheet swaps to another internal view (list ↔ form): the old view fades out, the new one slides in and the sheet eases to its new height. */
@@ -34,7 +38,7 @@ let scrollLocks = 0;
  * than one internal view (e.g. a list and an add-form) without stacking a
  * second overlay on top — only the header's X fully closes it.
  */
-export function TripSheet({ open, onClose, title, subtitle, onBack, footer, viewKey, stacked, children }: TripSheetProps) {
+export function TripSheet({ open, onClose, title, subtitle, onBack, footer, headerExtra, plainTitle, viewKey, stacked, children }: TripSheetProps) {
   // True while this sheet owns a history entry of its own (see below).
   const ownsEntry = useRef(false);
   const dragControls = useDragControls();
@@ -161,7 +165,7 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, view
             <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-line" aria-hidden />
 
             {/* Header */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b-1.5 border-line px-5 py-4">
+            <div className={`flex shrink-0 items-center justify-between gap-3 px-5 ${headerExtra ? "pb-3 pt-4" : "border-b-1.5 border-line py-4"}`}>
               <div className="flex min-w-0 items-center gap-1.5">
                 {onBack && (
                   <button
@@ -174,7 +178,7 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, view
                   </button>
                 )}
                 <div className="min-w-0">
-                  <h2 className="line-clamp-2 break-words font-display text-2xl font-extrabold uppercase leading-none tracking-[0.01em] text-ink">
+                  <h2 className={`line-clamp-2 break-words text-ink ${plainTitle ? "text-lg font-bold leading-tight" : "font-display text-2xl font-extrabold uppercase leading-none tracking-[0.01em]"}`}>
                     {title}
                   </h2>
                   {subtitle && <p className="mt-0.5 truncate text-xs text-ink-3">{subtitle}</p>}
@@ -191,6 +195,7 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, view
               </button>
             </div>
             </div>
+            {headerExtra && <div className="shrink-0 border-b-1.5 border-line px-5 pb-4">{headerExtra}</div>}
 
             {/* Scrollable body */}
             <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5">
