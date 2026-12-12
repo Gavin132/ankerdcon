@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type L from "leaflet";
-import { Car, MapPin, Users, X } from "lucide-react";
+import { Car, MapPin, Trash2, Users, X } from "lucide-react";
 import { AdminPage } from "./components/AdminPage";
 import { AdminPageHeader } from "./components/AdminPageHeader";
 import { PlanningMap, type PlanCar } from "./components/PlanningMap";
@@ -9,7 +9,8 @@ import { DayChips } from "../../components/trip/DayChips";
 import { Segmented } from "../../components/common/Segmented";
 import { UserAvatar } from "../../components/common/UserAvatar";
 import { useAdminUsers, useDeletePlanPin, usePlanPins, useSetPlanPin } from "../../hooks/useAdmin";
-import { useClaimSeat, useLeaveSeat, useRides } from "../../hooks/useRides";
+import { useClaimSeat, useDeleteRide, useLeaveSeat, useRides } from "../../hooks/useRides";
+import { ConfirmInline } from "./components/ConfirmInline";
 import { RegisterCarFor } from "./components/RegisterCarFor";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useStoredState } from "../../hooks/useStoredState";
@@ -43,6 +44,9 @@ export function AdminPlanningPage() {
   const { data: rides = [] } = useRides();
   const claim = useClaimSeat();
   const leave = useLeaveSeat();
+  const remove = useDeleteRide();
+  // The ride whose car is about to be removed, waiting for the yes.
+  const [removing, setRemoving] = useState<string | null>(null);
   const { data: users = [] } = useAdminUsers();
   const { data: pins = [] } = usePlanPins();
   const setPin = useSetPlanPin();
@@ -86,6 +90,26 @@ export function AdminPlanningPage() {
   const failed = (text: string) => ({ onError: (e: unknown) => toast("error", e instanceof Error && e.message ? e.message : text) });
   const putIn = (rideId: string, name: string) => claim.mutate({ id: rideId, payload: { user_name: name } }, failed("Kon niemand in de auto zetten. Probeer opnieuw."));
   const takeOut = (rideId: string, name: string) => leave.mutate({ id: rideId, payload: { user_name: name } }, failed("Kon niet uit de auto halen. Probeer opnieuw."));
+
+  const nameOf = (stored: string) => findUser(users, stored)?.name ?? stored;
+  /** Every ride of this driver's car on the trip: somebody who does not come after all drives neither way. */
+  const carOf = (driver: string) =>
+    rides.filter((r) => r.vehicle_type === "Car" && r.direction !== "Restaurant" && trip.eventIds.includes(r.linked_event_id ?? "") && nameOf(r.driver) === nameOf(driver));
+  const removeQuestion = (driver: string) => {
+    const riders = [...new Set(carOf(driver).flatMap((r) => r.passengers).map(nameOf))].filter((n) => n !== nameOf(driver));
+    const lost = riders.length === 0 ? "" : ` ${riders.join(", ")} ${riders.length === 1 ? "verliest zijn" : "verliezen hun"} plek.`;
+    return `Auto van ${driver} weghalen, heen en terug?${lost}`;
+  };
+
+  async function removeCar(driver: string) {
+    try {
+      for (const ride of carOf(driver)) await remove.mutateAsync(ride.id);
+      toast("success", `De auto van ${driver} is weggehaald.`);
+      setRemoving(null);
+    } catch (e) {
+      toast("error", e instanceof Error && e.message ? e.message : "Kon de auto niet weghalen. Probeer opnieuw.");
+    }
+  }
 
   function place(rideId: string) {
     // At the middle of what is on screen; the admin drags it from there.
@@ -169,9 +193,19 @@ export function AdminPlanningPage() {
                       {r.start_location ? ` · ${r.start_location}` : ""}{away !== null ? ` · ${away} km van het evenement` : ""}
                     </p>
                   </div>
-                  <button type="button" className="btn-secondary w-full sm:w-auto" onClick={() => (pin ? deletePin.mutate(r.id) : place(r.id))}>
-                    <MapPin size={14} /> {pin ? "Van de kaart" : "Zet op kaart"}
-                  </button>
+                  <div className="flex w-full gap-2 sm:w-auto">
+                    <button type="button" className="btn-secondary flex-1" onClick={() => (pin ? deletePin.mutate(r.id) : place(r.id))}>
+                      <MapPin size={14} /> {pin ? "Van de kaart" : "Zet op kaart"}
+                    </button>
+                    <button type="button" className="btn-danger-soft px-3.5" aria-label={`Auto van ${r.driver} weghalen`} onClick={() => setRemoving(r.id)}>
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                  {removing === r.id && (
+                    <div className="w-full">
+                      <ConfirmInline question={removeQuestion(r.driver)} confirmLabel="Weghalen" isPending={remove.isPending} onConfirm={() => removeCar(r.driver)} onCancel={() => setRemoving(null)} />
+                    </div>
+                  )}
                   {r.passengers.some((n) => n !== r.driver) && (
                     <div className="flex w-full flex-wrap gap-1.5">
                       {r.passengers.filter((n) => n !== r.driver).map((n) => (
