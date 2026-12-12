@@ -332,6 +332,7 @@ export function CrewPage() {
           onClose={() => setParkingOpen(false)}
           tripId={tripId}
           manageableDrivers={manageableDrivers}
+          own={currentUserName}
         />
       )}
     </div>

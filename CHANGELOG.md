@@ -26,6 +26,7 @@ All notable changes to Ankerd Con are documented here.
 - **Autoplanning keeps your trip, direction and day** when the page reloads.
 - **Vervoer fits a phone better**: the seats sit under the route so place names have room, *Stap in* has its own line, and the driver of a car no longer gets an *Uitstappen* button (delete the ride instead). The day buttons of Vervoer, Meerijden and Weer, and Kopen/Mijn ticket, stay put under the title.
 - **Remove a car in Autoplanning** (admins): when someone does not drive after all, their car goes, there and back, after a question that says who loses a seat.
+- **A parking spot starts on your own car** instead of the first driver in the alphabet, which could save it under somebody else. With several other cars you pick one first, and the message says whose spot was saved. The weather forecast no longer sits in a box.
 - **The same look everywhere**: every action is a blue button (also *Uitstappen*, *Details*, *Zet op kaart*, *Ik neem mijn auto mee* and the receipt buttons), button labels read the same way (*Link kopiëren*, *Inloggen als*, *Toewijzen*), and the admin lists match each other.
 - **Autoplanning follows who is still there**: the first day shows who arrives, later days who leaves that day, and a car no longer counts after its driver has gone home with it.
 - **A new ride only lists events that have not happened yet** under *Koppel aan evenement*.

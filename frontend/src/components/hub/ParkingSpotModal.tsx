@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Crosshair, MapPinned } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
 import { useSetParkingSpot } from "../../hooks/useParking";
 import { toast } from "../../store/toast.store";
@@ -19,6 +20,8 @@ interface Props {
    * anyone they share one of this trip's rides with, either direction —
    * mirrors the backend's own check in app/routers/parking.py. */
   manageableDrivers: string[];
+  /** The current member's name, to start on their own car. */
+  own?: string;
 }
 
 /**
@@ -27,16 +30,19 @@ interface Props {
  * pinging. Anyone who shares a ride with that driver can set or correct it;
  * it deliberately doesn't matter who actually taps the pin down.
  */
-export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers }: Props) {
+export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers, own }: Props) {
   const setMutation = useSetParkingSpot(tripId);
-  const [driver, setDriver] = useState("");
+  const [picked, setDriver] = useState("");
+  // Your own car, or the only one there is. With several others nothing is chosen: a guess would save the spot under
+  // somebody else's car without anyone noticing. Worked out on every render, so rides that load late still count.
+  const driver = picked || (own && manageableDrivers.includes(own) ? own : manageableDrivers.length === 1 ? manageableDrivers[0] : "");
   const [coords, setCoords] = useState<Coords | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState("");
 
   useEffect(() => {
     if (!open) return;
-    setDriver(manageableDrivers[0] ?? "");
+    setDriver("");
     setCoords(null);
     setLocating(false);
     setGeoError("");
@@ -74,7 +80,7 @@ export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers }: P
     if (!canSubmit) return;
     try {
       await setMutation.mutateAsync({ driver, lat: coords!.lat, lng: coords!.lng });
-      toast("success", "Parkeerplek opgeslagen!");
+      toast("success", `Parkeerplek van ${driver} opgeslagen.`);
       onClose();
     } catch {
       toast("error", "Kon parkeerplek niet opslaan. Probeer opnieuw.");
@@ -88,15 +94,45 @@ export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers }: P
       title="Parkeerplek"
       subtitle="Laat zien waar de auto staat"
       footer={
-        <Button onClick={submit} loading={setMutation.isPending} disabled={!canSubmit} className="w-full">
-          <MapPinned size={16} />
-          Opslaan
-        </Button>
+        <>
+          {coords && !driver && manageableDrivers.length > 0 && (
+            <p className="mb-2 text-center text-xs text-ink-3">Kies eerst wiens auto het is.</p>
+          )}
+          <Button onClick={submit} loading={setMutation.isPending} disabled={!canSubmit} className="w-full">
+            <MapPinned size={16} />
+            Opslaan
+          </Button>
+        </>
       }
     >
-      <div className="space-y-5">
-        <div>
-          <p className="section-label mb-2">Positie</p>
+      <SheetSection>
+        <p className="field-label">Wiens auto?</p>
+        {manageableDrivers.length === 0 ? (
+          <p className="text-sm text-ink-3">
+            Je rijdt met niemand mee op deze trip, dus er is geen auto om een plek voor in te stellen.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {manageableDrivers.map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDriver(d)}
+                aria-pressed={driver === d}
+                className={`chip ${driver === d ? "chip-on" : "chip-off"}`}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="mt-2 text-xs text-ink-3">
+          Alleen chauffeurs van wie je meerijdt (of jezelf, als je zelf rijdt).
+        </p>
+      </SheetSection>
+
+      <SheetSection>
+        <p className="field-label">Waar staat de auto?</p>
           {coords ? (
             <div className="flex items-center gap-3 notice-ok px-3.5 py-3">
               <Check size={16} className="shrink-0 text-ok" />
@@ -115,34 +151,7 @@ export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers }: P
             </Button>
           )}
           {geoError && <p className="mt-2 text-xs text-bad">{geoError}</p>}
-        </div>
-
-        <div>
-          <p className="section-label mb-2">Wiens auto?</p>
-          {manageableDrivers.length === 0 ? (
-            <p className="text-sm text-ink-3">
-              Je rijdt met niemand mee op deze trip, dus er is geen auto om een plek voor in te stellen.
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {manageableDrivers.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setDriver(d)}
-                  aria-pressed={driver === d}
-                  className={`chip ${driver === d ? "chip-on" : "chip-off"}`}
-                >
-                  {d}
-                </button>
-              ))}
-            </div>
-          )}
-          <p className="mt-2 text-xs text-ink-3">
-            Alleen chauffeurs van wie je meerijdt (of jezelf, als je zelf rijdt).
-          </p>
-        </div>
-      </div>
+      </SheetSection>
     </TripSheet>
   );
 }
