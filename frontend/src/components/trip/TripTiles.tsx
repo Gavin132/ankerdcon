@@ -506,9 +506,14 @@ export function WeatherSheet({ open, onClose, trip }: { open: boolean; onClose: 
   const { data: weather, isLoading } = useEventWeather(trip.location, toDateKey(day.date), trip.locationCoords);
 
   return (
-    <TripSheet open={open} onClose={onClose} title="Weer" subtitle={trip.title}>
+    <TripSheet
+      open={open}
+      onClose={onClose}
+      title="Weer"
+      subtitle={trip.title}
+      headerExtra={trip.days.length > 1 ? <DayChips days={trip.days} value={day.ev.id} onChange={(id) => id && setDayId(id)} /> : undefined}
+    >
       <div className="space-y-3">
-        {trip.days.length > 1 && <DayChips days={trip.days} value={day.ev.id} onChange={(id) => id && setDayId(id)} />}
         {isLoading ? (
           <WeatherSkeleton />
         ) : weather?.kind === "forecast" ? (
@@ -771,17 +776,21 @@ export function TicketSheet({
   }
 
   return (
-    <TripSheet open={open} onClose={onClose} title={hasBuy ? "Tickets" : "Mijn ticket"} subtitle={trip.title}>
-      {hasBuy && (
+    <TripSheet
+      open={open}
+      onClose={onClose}
+      title={hasBuy ? "Tickets" : "Mijn ticket"}
+      subtitle={trip.title}
+      headerExtra={hasBuy ? (
         <Segmented
           label="Tickets"
           fill
-          className="mb-4"
           options={[{ value: "buy", label: poll?.status === "bought" ? "Gekocht" : "Kopen" }, { value: "mine", label: "Mijn ticket" }]}
           value={shown}
           onChange={setView}
         />
-      )}
+      ) : undefined}
+    >
       {shown === "buy" && (
         <>
           {poll?.status === "open" && <TicketVoteView trip={trip} poll={poll} />}

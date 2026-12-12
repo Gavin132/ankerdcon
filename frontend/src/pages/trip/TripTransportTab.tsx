@@ -469,6 +469,9 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
             : "Vul de details van de rit in"
           : `${trip.title} · ${trip.dateRange}`
       }
+      headerExtra={view === "list" && trip.days.length > 1 ? (
+        <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
+      ) : undefined}
       footer={view === "form" ? formFooter : listFooter}
     >
       {view === "form" ? (
@@ -649,10 +652,6 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
         </form>
       ) : (
         <div className="space-y-5">
-          {trip.days.length > 1 && (
-            <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
-          )}
-
           {/* Only while you drive nothing on this trip yet. */}
           {!viewer && !isLoading && !isTripOver(trip) && currentUser &&
             !tripAllRides.some((r) => r.direction !== "Restaurant" && isMyName(r.driver)) && (

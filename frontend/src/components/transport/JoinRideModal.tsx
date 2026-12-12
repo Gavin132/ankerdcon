@@ -104,12 +104,16 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
   }
 
   return (
-    <TripSheet open={open} onClose={close} title="Meerijden" subtitle={`Ritten voor ${event.event_name}`}>
+    <TripSheet
+      open={open}
+      onClose={close}
+      title="Meerijden"
+      subtitle={`Ritten voor ${event.event_name}`}
+      headerExtra={days.length > 1 ? (
+        <DayChips days={days} value={activeDay.ev.id} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
+      ) : undefined}
+    >
       <div className="space-y-5">
-        {days.length > 1 && (
-          <DayChips days={days} value={activeDay.ev.id} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
-        )}
-
         <div className="space-y-6">
           {SECTIONS.map(({ direction, label }) => {
             const sectionRides = dayRides.filter((r) => r.direction === direction).sort((a, b) => departureOf(a) - departureOf(b));
