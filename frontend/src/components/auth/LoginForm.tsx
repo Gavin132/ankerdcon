@@ -54,8 +54,8 @@ export function LoginForm() {
 
       if (error) throw error;
 
-    } catch (err: any) {
-      setError(err.message || "Er is een fout opgetreden bij het inloggen.");
+    } catch (err) {
+      setError((err instanceof Error && err.message) || "Er is een fout opgetreden bij het inloggen.");
       setLoading(null);
     }
   }

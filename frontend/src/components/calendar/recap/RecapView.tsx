@@ -96,6 +96,8 @@ export function RecapView({ trips, myNames, users, rides, meals, onJoin, onLeave
 
   const summaryIds = useMemo(
     () => [...new Set([...inGrid.filter(isPast), ...lastYear, ...(selectedTrip ? [selectedTrip] : [])].flatMap((t) => t.eventIds))].sort(),
+    // Keyed on the trip ids: the lists themselves are new arrays on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [inGrid.map((t) => t.id).join(), lastYear.map((t) => t.id).join(), selectedTrip?.id],
   );
   const { data: storySummary } = useStorySummary(summaryIds);

@@ -46,7 +46,7 @@ export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers, own
     setCoords(null);
     setLocating(false);
     setGeoError("");
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]);
 
   function locate() {
     if (!("geolocation" in navigator)) {

@@ -73,6 +73,8 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
       setParkingInfo("");
       setAdvancedOpen(false);
     }
+  // The form is filled once on opening, not again while it is being edited.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialDirection, event]);
 
   function switchDirection(d: Direction) {

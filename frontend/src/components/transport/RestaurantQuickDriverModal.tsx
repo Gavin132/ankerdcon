@@ -48,6 +48,8 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
     setSeats(usualSeats());
     const fallback = new Date(meal.time.replace(" ", "T"));
     setDepartureTime(toDateTimeLocal(isNaN(fallback.getTime()) ? getNow() : fallback));
+  // usualSeats is only the starting value.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, meal.time]);
 
   const alreadyDriving = !!existingRide?.restaurant_drivers?.some((d) => d.name === driver);

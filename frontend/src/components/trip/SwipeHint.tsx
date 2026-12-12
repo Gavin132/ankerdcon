@@ -39,7 +39,6 @@ export function SwipeHint({ enabled, dismissedBy }: { enabled: boolean; dismisse
     const t = window.setTimeout(() => setShow(false), AUTO_DISMISS_MS);
     return () => window.clearTimeout(t);
     // Only ever arms once, when a swipeable trip page is first reached.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled]);
 
   // A real swipe already taught the lesson — cut the hint short instead of

@@ -1,5 +1,5 @@
 // The Cloudflare Worker in cloudflare/ is plain JavaScript with no types of its own.
-// @ts-ignore
+// @ts-expect-error -- no types
 import worker from "../../../cloudflare/error-page-worker.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

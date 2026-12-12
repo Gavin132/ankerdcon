@@ -86,7 +86,6 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
     setRequestUrl(initialRequestUrl ?? "");
     setIban("");
     setAccountName("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetKey, initialRequestUrl]);
 
   if (!target) return null;

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "../lib/api/client";
 import { apiRoutes } from "../config/api-routes";
+import { getNow } from "../store/time.store";
 
 export interface HourlySlot {
   hour: number;
@@ -118,7 +119,7 @@ async function fetchClimateAverage(
   // Full past years relative to *today*, not the event's (possibly future)
   // year — the archive only covers dates up to the present, so an event a
   // year or more out must still sample years that have actually happened.
-  const endYear = new Date().getFullYear() - 1;
+  const endYear = getNow().getFullYear() - 1;
   const startYear = endYear - (CLIMATE_YEARS - 1);
 
   const { data } = await apiClient.get(apiRoutes.weather.archive, {

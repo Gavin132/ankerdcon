@@ -13,6 +13,7 @@ import { RouteErrorFallback } from "./components/common/RouteErrorFallback";
 // dead weight on first load. LoginPage stays eager since it's the one page
 // a logged-out visitor needs before there's any other network activity to
 // hide a chunk fetch behind.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a lazy page takes whatever props its route gives it
 function lazyPage<T extends ComponentType<any>>(
   factory: () => Promise<Record<string, T>>,
   name: string,

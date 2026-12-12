@@ -318,7 +318,7 @@ function BulkRoomModal({
 interface RoomCardProps {
   room: HotelRoom;
   eventId: string;
-  users: ReturnType<typeof useUsers>["data"] & {};
+  users: NonNullable<ReturnType<typeof useUsers>["data"]>;
   currentUserName: string | undefined;
   /** Every name the signed-in member can be on this room under (`useMyNames`). */
   myNames: string[];

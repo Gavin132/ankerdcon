@@ -79,6 +79,8 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
       setIndex(initialIndex);
       highestSeqRef.current = 0;
     }
+  // initialIndex only says where to start; a new one must not move an open viewer.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, eventDayId, takenOn]);
 
   // dragY lives on this component, not the sheet it drags — the sheet unmounts

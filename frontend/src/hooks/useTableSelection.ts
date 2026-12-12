@@ -11,6 +11,8 @@ export function useTableSelection(pageIds: string[]) {
   // If the page changes, clear selection to avoid ghost selections.
   useEffect(() => {
     setSelectedIds(new Set());
+  // Keyed on the ids: pageIds is a new array on every render.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageIds.join(",")]);
 
   function toggleSelect(id: string) {

@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { createHash } from "crypto";
@@ -97,6 +98,10 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
         },
       },
+    },
+    // Tests need no real project: config/env.ts only refuses to load without these, and CI has no .env.
+    test: {
+      env: { VITE_SUPABASE_URL: "http://supabase.test", VITE_SUPABASE_PUBLISHABLE_KEY: "test-key" },
     },
     build: {
       outDir: "../backend/dist",
