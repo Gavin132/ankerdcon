@@ -24,6 +24,7 @@ All notable changes to Ankerd Con are documented here.
 - **Ask in Discord who brings a car** (admins, under Vervoer): a message with a button for 2 to 7 seats. Pressing one registers your car there and back, without a time; the message counts the cars and seats.
 - **A new expense you were filling in comes back** when the app has to reload while you take a photo of the receipt.
 - **Autoplanning keeps your trip, direction and day** when the page reloads.
+- **Vervoer fits a phone better**: the seats sit under the route so place names have room, *Stap in* has its own line, and the driver of a car no longer gets an *Uitstappen* button (delete the ride instead).
 - **Autoplanning follows who is still there**: the first day shows who arrives, later days who leaves that day, and a car no longer counts after its driver has gone home with it.
 - **A new ride only lists events that have not happened yet** under *Koppel aan evenement*.
 - **Rit aanbieden picks Heen or Terug again** by the time of day, and a Terug ride starts with the destination you came from on your Heen ride. Press it to change it.

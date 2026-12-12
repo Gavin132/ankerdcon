@@ -41,7 +41,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-30 border-b-1.5 border-line bg-surface pt-[env(safe-area-inset-top,0px)] lg:bg-paper">
-      <div className="flex h-14 items-center gap-3 px-4 max-[359px]:gap-2 md:px-8 lg:px-10">
+      <div className="flex h-14 items-center gap-3 px-4 max-[399px]:gap-1.5 max-[399px]:px-3 md:px-8 lg:px-10">
         {own ? (
           <button type="button" onClick={goBack} aria-label="Terug" className="icon-btn -ml-2 shrink-0">
             <ChevronLeft size={20} />
@@ -71,7 +71,7 @@ export function Header() {
         <div className="md:hidden">
           <TimeTravelControl variant="icon" />
         </div>
-        <div id={HEADER_ACTIONS_ID} className="flex items-center gap-2 empty:hidden" />
+        <div id={HEADER_ACTIONS_ID} className="flex items-center gap-2 max-[399px]:gap-0.5 empty:hidden" />
         <div className="lg:hidden">
           <AccountMenu />
         </div>

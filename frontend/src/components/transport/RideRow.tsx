@@ -129,6 +129,8 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   const resolvedPassengers = new Set(ride.passengers.map(resolveName));
   const availableToJoin = userNames.filter((n) => !resolvedPassengers.has(n));
   const otherPassengers = ride.passengers.filter((p) => p !== ride.driver).map(resolveName);
+  // The driver of a car does not get out of it; they delete the ride.
+  const canLeave = isPT ? ride.passengers : ride.passengers.filter((p) => p !== ride.driver);
 
   const seatsText = isPT ? `${ride.passengers.length} mee` : ride.is_full ? "Vol" : `${ride.seats_left} vrij`;
   // Collapsed, a row only says "2 vrij" / "Vol"; the goal shows when the car is short of it. "On course" is in the
@@ -207,23 +209,25 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
         >
           {timeOpen ? "--:--" : formatTime(ride.departure_time)}
         </span>
+        {/* Seats sit under the route, not beside it: beside it they leave a phone no room for the place names. */}
         <span className="min-w-0 flex-1 leading-[1.35]">
           <span className={`line-clamp-2 break-words text-[14px] font-semibold ${mine ? "" : "text-ink"}`}>{routeText}</span>
           <span className={`block truncate text-[12px] ${mine ? "text-ink-2" : "text-ink-3"}`}>{sub}</span>
-        </span>
-        <span className="shrink-0 text-right leading-[1.3]">
-          {dotCount > 0 && dotCount <= 8 && (
-            <span aria-hidden className="mb-1.5 flex justify-end gap-1">
-              {Array.from({ length: dotCount }, (_, i) => (
-                <span
-                  key={i}
-                  className={`h-2.5 w-2.5 rounded-full border-1.5 border-current ${i < dotsTaken ? "bg-current" : "opacity-40"}`}
-                />
-              ))}
-            </span>
-          )}
-          <span className={`block text-[12px] ${ride.is_full ? "font-semibold" : ""} text-ink-2`}>{seatsText}</span>
-          {goalText && <span className={`block text-[12px] font-semibold ${mine ? "text-ink" : goalTone}`}>{goalText}</span>}
+          <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            {dotCount > 0 && dotCount <= 8 && (
+              <span aria-hidden className="flex gap-1">
+                {Array.from({ length: dotCount }, (_, i) => (
+                  <span
+                    key={i}
+                    className={`h-2.5 w-2.5 rounded-full border-1.5 border-current ${i < dotsTaken ? "bg-current" : "opacity-40"}`}
+                  />
+                ))}
+              </span>
+            )}
+            <span className={`text-[12px] ${ride.is_full ? "font-semibold" : ""} text-ink-2`}>{seatsText}</span>
+            {/* Opened, the pill below says the same. */}
+            {goalText && !expanded && <span className={`text-[12px] font-semibold ${mine ? "text-ink" : goalTone}`}>{goalText}</span>}
+          </span>
         </span>
       </button>
 
@@ -279,7 +283,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                       color="sky"
                     />
                   ) : (
-                    <NamePicker multiple options={ride.passengers} value={leaveNames} onChange={setLeaveNames} color="rose" />
+                    <NamePicker multiple options={canLeave} value={leaveNames} onChange={setLeaveNames} color="rose" />
                   )}
                   <div className="flex gap-2">
                     <Button size="sm" variant="secondary" onClick={() => setAction(null)}>
@@ -303,20 +307,23 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                   </div>
                 </>
               ) : (
-                <div className="flex gap-2">
+                // Getting in has the whole width; the quieter two share the row under it.
+                <div className="grid grid-cols-2 gap-2">
                   {!ride.is_full && (
-                    <Button className="min-w-0 flex-1" onClick={() => openAction("claim")}>
+                    <Button className="col-span-2" onClick={() => openAction("claim")}>
                       <Plus size={16} />
                       Stap in
                     </Button>
                   )}
-                  {ride.passengers.length > 0 && (
-                    <Button variant="secondary" onClick={() => openAction("leave")}>
+                  {canLeave.length > 0 && (
+                    <Button variant="secondary" className="min-w-0 !px-2 [&>svg]:shrink-0" onClick={() => openAction("leave")}>
                       <UserMinus size={16} />
                       Uitstappen
                     </Button>
                   )}
-                  {detailsLink}
+                  <Link to={routes.ride.view(ride.id)} className={`btn-secondary px-4 ${canLeave.length > 0 ? "" : "col-span-2"}`}>
+                    Details
+                  </Link>
                 </div>
               )}
 
@@ -341,9 +348,9 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                       </div>
                     </div>
                   ) : (
-                    <Button size="sm" variant="secondary" onClick={() => setConfirmDelete(true)}>
+                    <button type="button" className="btn-danger-soft w-full" onClick={() => setConfirmDelete(true)}>
                       <Trash2 size={14} /> Rit verwijderen
-                    </Button>
+                    </button>
                   )}
                 </div>
               )}
