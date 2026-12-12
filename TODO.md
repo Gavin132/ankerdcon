@@ -55,9 +55,6 @@ leaked signing secret. What to change:
 - [ ] **Audit log.** A table with admin, target, time and what was done, shown
       in the admin panel. Right now the only trace is one line in the server log,
       and everything done while impersonating is recorded as the target.
-- [ ] **Its own signing secret** (for example `IMPERSONATION_SECRET`) instead of
-      `SUPABASE_JWT_SECRET`. Today anyone who learns that one value can forge a
-      login for any user, admins included.
 - [ ] **Shorter lifetime**, 30 minutes instead of 2 hours; there is no way to
       revoke a token before it expires.
 - [ ] Optionally tell the impersonated member (Discord DM) when it happens.
@@ -89,12 +86,15 @@ leaked signing secret. What to change:
       it from the live database (`pg_dump --schema-only`). Until then a fresh
       project means `schema.sql` plus every migration in order, which does not
       run cleanly. See [docs/database.md](docs/database.md#a-fresh-database).
-- [ ] `backend/app/routers/payments.py` and `models/payment.py` are dead code:
-      not mounted, nothing calls them. Kept on purpose for now; delete when sure.
 - [ ] Withdrawing a settlement puts its shares back to "pending", which also
       clears an earlier per-share "claimed". Harmless, but lossy.
 - [ ] Migration file names are inconsistent (`migration_v1.1.sql` is titled v2.2
       inside, there is no v2.24). Rename or index them; see the table in
       [docs/database.md](docs/database.md#migrations).
-- [ ] ESLint is not set up: `npm run lint` fails because the repo has no ESLint config file. Add one (the
-      plugins are already in `devDependencies`) and fix what it finds, or drop the script.
+- [ ] Revoke the legacy JWT secret in Supabase (Project Settings → JWT Keys), so it can no longer forge anything.
+      The app no longer needs it for logins or for "log in as". It still seeds the calendar link: before removing
+      `SUPABASE_JWT_SECRET`, set `CALENDAR_FEED_TOKEN` (to keep the current links, to the token in an existing one).
+- [ ] Split the files that have grown large: `routers/admin.py` (1,700+ lines) by area, then `ProfilePage.tsx`,
+      `TripTiles.tsx`, `EventEditDrawer.tsx` and `types/index.ts`.
+- [ ] Narrow the broad `except Exception` blocks, starting with the ones that swallow the error.
+- [ ] Update old pins: httpx, pydantic-settings, ruff, pytest.

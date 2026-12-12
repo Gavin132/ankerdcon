@@ -6,7 +6,7 @@ All notable changes to Ankerd Con are documented here.
 
 ## [Unreleased]
 
-## [2.3.1] - Not announced yet
+## [2.3.2] - Not announced yet
 
 ### Added
 - **Vote on tickets from Discord** with buttons under the poll (when set up). The message shows how many picked each ticket and follows votes cast in the app.
