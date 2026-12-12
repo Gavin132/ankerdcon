@@ -52,10 +52,3 @@ export const ACTIVITY_STOPS = [
 export const YEAR_MIN = 1990;
 export const YEAR_MAX = new Date().getFullYear();
 export const YEAR_DEFAULT = 2005;
-
-export const STARS = Array.from({ length: 36 }, (_, i) => ({
-  left:    `${((i * 47 + 13) % 97) + 1}%`,
-  top:     `${((i * 31 + 7)  % 90) + 1}%`,
-  opacity: (((i * 17 + 5)    % 4)  * 0.07 + 0.06),
-  size:    i % 7 === 0 ? 2 : 1,
-}));

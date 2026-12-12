@@ -25,6 +25,7 @@ All notable changes to Ankerd Con are documented here.
 - **A new expense you were filling in comes back** when the app has to reload while you take a photo of the receipt.
 - **Autoplanning keeps your trip, direction and day** when the page reloads.
 - **A new ride only lists events that have not happened yet** under *Koppel aan evenement*.
+- **Rit aanbieden picks Heen or Terug again** by the time of day, and a Terug ride starts with the destination you came from on your Heen ride. Press it to change it.
 - **A required field you left empty turns red** instead of getting a "Verplicht" line under it.
 - **Vervoer looks different**: each ride is a card with the time, the route (from → to), who drives and a dot per seat; one tap opens who rides along, parking info, Stap in and Details. One *Rit aanbieden* button at the bottom for Heen and Terug, with the choice in the form. The place names on the cards are short ("Brussels Expo"; the whole address is under Details). In the form, Wijzig lets you type a name straight away and parking info is a link until you need it.
 - **One layout for every form sheet**: what is needed comes first and what may stay empty says *optioneel*, blocks are told apart by a line instead of boxes, and the title is plain text. The activity sheets also put the kind of activity under the title and take one field for a place or a Maps link.

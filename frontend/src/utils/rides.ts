@@ -1,7 +1,6 @@
 import type { LucideIcon } from "lucide-react";
-import { Car, Train, Truck } from "lucide-react";
 import { getNow } from "../store/time.store";
-import { toDateKey, todayKey } from "./date";
+import { Car, Train, Truck } from "lucide-react";
 import type { CalendarEvent, Ride, User } from "../types";
 
 // telegy's own long-running truck-icon joke. Tied to his account rather than
@@ -73,28 +72,5 @@ export function rideLocationLabel(
     if (linkedEvent.hotel_location && location === linkedEvent.hotel_location) return "Hotel";
   }
   return location;
-}
-
-/** "Vandaag" / "Morgen" / "zaterdag 25 september", for a group heading. */
-function rideDayLabel(date: Date): string {
-  const key = toDateKey(date);
-  if (key === todayKey()) return "Vandaag";
-  const tomorrow = new Date(getNow());
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  if (key === toDateKey(tomorrow)) return "Morgen";
-  return date.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" });
-}
-
-/** Buckets an already time-sorted ride list into consecutive same-day groups. */
-export function groupRidesByDay(rides: Ride[]): { label: string; rides: Ride[] }[] {
-  const groups: { label: string; rides: Ride[] }[] = [];
-  for (const ride of rides) {
-    const parsed = new Date(ride.departure_time.replace(" ", "T"));
-    const label = isNaN(parsed.getTime()) ? "Onbekende datum" : rideDayLabel(parsed);
-    const last = groups[groups.length - 1];
-    if (last && last.label === label) last.rides.push(ride);
-    else groups.push({ label, rides: [ride] });
-  }
-  return groups;
 }
 

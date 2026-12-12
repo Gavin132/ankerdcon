@@ -103,6 +103,8 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   useTimeStore((s) => s.override); // re-render when the time-travel override changes
   const [view, setView] = useState<"list" | "form">("list");
   const [changingDriver, setChangingDriver] = useState(false);
+  // The way the "Rit aanbieden" button goes: Heen or Terug by the time of day, like the tiles on the Hub (see `defaultTransportView`).
+  const [startDirection, setStartDirection] = useState<Direction>("Inbound");
   const [parkingOpen, setParkingOpen] = useState(false);
   // The sheet stays mounted when closed, so without this it reopened on the
   // create form. Waits for the slide-out to finish so the content does not
@@ -141,6 +143,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     const myDayIds = trip.days.filter((d) => (d.ev.participants ?? []).some(isMyName)).map((d) => d.ev.id);
     const start = defaultTransportView(trip, meals, undefined, myDayIds);
     setActiveDayId(start.dayId);
+    setStartDirection(start.direction);
     setExpandedRideId(null);
     setHistoryOpen([]);
     // Waits out the sheet's slide-in, so the scroll isn't swallowed by it.
@@ -259,7 +262,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  function openCreate(direction: Direction = "Inbound", explicitDayId?: string) {
+  function openCreate(direction: Direction = "Inbound", explicitDayId?: string, driver = currentUser?.name ?? "") {
     const defaultDay = upcomingTripDays.find((d) => d.id === (explicitDayId ?? activeDayId)) ?? upcomingTripDays[0];
     // The meal a new restaurant ride links to by default — whichever of this
     // day's etentjes comes first; falls back to the trip's next one if this
@@ -277,14 +280,21 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
       hotel: trip.days.find((d) => d.ev.hotel_location)?.ev.hotel_location ?? "",
       isHotel: trip.isHotel,
     });
+    // Going back, the ride ends where this driver's ride there started (they can still change it).
+    const cameFrom =
+      direction === "Outbound"
+        ? tripAllRides
+            .filter((r) => r.direction === "Inbound" && !!r.start_location && canonicalName(r.driver) === canonicalName(driver))
+            .sort((a, b) => departureTime(a) - departureTime(b))[0]?.start_location
+        : undefined;
     reset({
       direction,
       total_seats: usualSeats(),
-      driver: currentUser?.name ?? "",
+      driver,
       linked_event_id: direction === "Restaurant" ? undefined : defaultDay?.id,
       linked_meal_id: direction === "Restaurant" ? defaultMeal?.id : undefined,
       start_location: ends.start,
-      end_location: direction === "Restaurant" ? defaultMeal?.location ?? "" : ends.end,
+      end_location: direction === "Restaurant" ? defaultMeal?.location ?? "" : cameFrom || ends.end,
       parking_info: defaultDay?.parking_info ?? "",
       departure_time: direction === "Restaurant"
         ? `${toDateKey(parseEventDate(defaultDay?.date ?? "") ?? getNow())}T${defaultMeal ? splitDateTime(defaultMeal.time)[1] : "18:00"}`
@@ -428,16 +438,15 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   const offerDirections = (["Inbound", "Outbound"] as Direction[]).filter((d) => sectionOf(d).canOffer);
   const listFooter =
     offerDirections.length > 0 ? (
-      <Button className="w-full" onClick={() => openCreate(offerDirections[0], activeDayId)}>
+      <Button className="w-full" onClick={() => openCreate(offerDirections.includes(startDirection) ? startDirection : offerDirections[0], activeDayId)}>
         <Car size={16} /> Rit aanbieden
       </Button>
     ) : undefined;
 
   function switchDirection(next: Direction) {
-    const keep = { driver: watch("driver") ?? "", seats: Number(watch("total_seats")) || usualSeats() };
-    openCreate(next, activeDayId);
-    setValue("driver", keep.driver);
-    setValue("total_seats", keep.seats);
+    const seats = Number(watch("total_seats")) || usualSeats();
+    openCreate(next, activeDayId, watch("driver") ?? "");
+    setValue("total_seats", seats);
   }
 
   const formFooter = (

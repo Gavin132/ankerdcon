@@ -82,8 +82,6 @@ export const apiRoutes = {
   calendar: {
     base:         "/api/calendar/",
     feedUrl:      "/api/calendar/feed-url",
-    rsvp:         (id: string) => `/api/calendar/${id}/rsvp`,
-    leave:        (id: string) => `/api/calendar/${id}/leave`,
     rsvpBulk:     (id: string) => `/api/calendar/${id}/rsvp/bulk`,
     leaveBulk:    (id: string) => `/api/calendar/${id}/leave/bulk`,
     hotelRooms:   (eventId: string) => `/api/calendar/${eventId}/hotel-rooms`,
@@ -138,7 +136,6 @@ export const apiRoutes = {
   // ── Parking spots (crew map) ─────────────────────────────────────
   parking: {
     byTrip: (tripId: string) => `/api/parking/${encodeURIComponent(tripId)}`,
-    detail: (tripId: string, driver: string) => `/api/parking/${encodeURIComponent(tripId)}/${encodeURIComponent(driver)}`,
   },
 
   changelog: {

@@ -564,10 +564,6 @@
 }
 
 @layer utilities {
-  .focus-ring {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-text focus-visible:ring-offset-2;
-  }
-
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom, 0);
   }

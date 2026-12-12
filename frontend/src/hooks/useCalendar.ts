@@ -2,8 +2,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getCalendar,
   getCalendarFeedPath,
-  rsvpCalendarEvent,
-  leaveCalendarEvent,
   rsvpCalendarEventBulk,
   leaveCalendarEventBulk,
   getHotelRooms,
@@ -31,30 +29,6 @@ export function useCalendarFeedPath(enabled: boolean) {
     queryFn: getCalendarFeedPath,
     staleTime: Infinity,
     enabled,
-  });
-}
-
-export function useRsvpCalendarEvent() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, userName }: { id: string; userName: string }) =>
-      rsvpCalendarEvent(id, userName),
-    onMutate: async ({ id, userName }) => {
-      await qc.cancelQueries({ queryKey: QUERY_KEYS.calendar });
-      const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar);
-      qc.setQueryData<CalendarEvent[]>(QUERY_KEYS.calendar, (old) =>
-        old?.map((ev) =>
-          ev.id === id && !ev.participants.includes(userName)
-            ? { ...ev, participants: [...ev.participants, userName] }
-            : ev,
-        ),
-      );
-      return { previous };
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.previous) qc.setQueryData(QUERY_KEYS.calendar, ctx.previous);
-    },
-    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
   });
 }
 
@@ -201,29 +175,5 @@ export function useLeaveHotelRoom() {
       if (ctx?.previous) qc.setQueryData(QUERY_KEYS.hotelRooms(eventId), ctx.previous);
     },
     onSettled: (_d, _e, { eventId }) => qc.invalidateQueries({ queryKey: QUERY_KEYS.hotelRooms(eventId) }),
-  });
-}
-
-export function useLeaveCalendarEvent() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, userName }: { id: string; userName: string }) =>
-      leaveCalendarEvent(id, userName),
-    onMutate: async ({ id, userName }) => {
-      await qc.cancelQueries({ queryKey: QUERY_KEYS.calendar });
-      const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar);
-      qc.setQueryData<CalendarEvent[]>(QUERY_KEYS.calendar, (old) =>
-        old?.map((ev) =>
-          ev.id === id
-            ? { ...ev, participants: ev.participants.filter((p) => p !== userName) }
-            : ev,
-        ),
-      );
-      return { previous };
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.previous) qc.setQueryData(QUERY_KEYS.calendar, ctx.previous);
-    },
-    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
   });
 }

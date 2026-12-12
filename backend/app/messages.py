@@ -74,63 +74,6 @@ DM_SETTLEMENT_CONFIRMED = "✅ **{creditor} heeft je betaling van {amount:.2f} {
 DM_SETTLEMENT_CANCELLED = "↩️ **{name} heeft de afrekening van {amount:.2f} {currency} ingetrokken**\nWat openstond, staat weer open in de app.{link_line}"
 DM_SETTLEMENT_NOT_RECEIVED = "⚠️ **{creditor} heeft je betaling van {amount:.2f} {currency} nog niet ontvangen**\n\nHet bedrag staat weer open in de app.{link_line}"
 
-# ══════════════════════════════════════════════════════════════════════════════
-# Webhook embed titles
-# ══════════════════════════════════════════════════════════════════════════════
-
-EMBED_EVENT_TITLE    = "📅  {event_name}"
-EMBED_RIDE_TITLE     = "🚗  Nieuwe rit — {direction}"
-EMBED_MEAL_TITLE     = "🍽️  {meal_name}"
-EMBED_TICKET_TITLE   = "🎟️  Kaartverkoop"
-EMBED_REMINDER_TITLE = "{icon}  {event_name} — {urgency}"
-EMBED_EXPENSE_TITLE  = "💸  {description}"
-
-# ── Reminder urgency levels: label → (icon, Dutch label, embed colour) ────────
-
-REMINDER_LEVELS: dict[str, tuple[str, str, int]] = {
-    "7d":     ("📆", "Over een week!",        0x818CF8),  # indigo
-    "1d":     ("⏰", "Morgen is het zover!",  0xFBBF24),  # amber
-    "day_of": ("🎉", "Vandaag is het zover!", 0x34D399),  # emerald
-}
-
-# ══════════════════════════════════════════════════════════════════════════════
-# Webhook field labels (emoji + Dutch text)
-# ══════════════════════════════════════════════════════════════════════════════
-
-FIELD_DATE           = "📅 Datum"
-FIELD_LOCATION       = "📍 Locatie"
-FIELD_WEATHER        = "Weer"
-FIELD_TICKET_SALE    = "🗓️ Kaartverkoop start"
-FIELD_TICKETS        = "🎫 Tickets"
-FIELD_LOCKERS        = "🔒 Lockers"
-FIELD_PARKING        = "🅿️ Parkeren"
-FIELD_WHAT_TO_BRING  = "🎒 Meenemen"
-
-FIELD_DRIVER         = "🧑‍✈️ Chauffeur"
-FIELD_DEPARTURE      = "🕐 Vertrek"
-FIELD_START_LOCATION = "📍 Startpunt"
-FIELD_SEATS          = "💺 Plekken"
-FIELD_VEHICLE_TYPE   = "🚆 Type"
-FIELD_ACTION_REQ     = "⚠️ Actie vereist"
-
-FIELD_MEAL_TIME      = "🕐 Tijd"
-FIELD_MEAL_COST      = "💶 Kosten"
-FIELD_MEAL_TRANSPORT = "🚌 Transport"
-
-# ══════════════════════════════════════════════════════════════════════════════
 # Webhook action link labels
-# ══════════════════════════════════════════════════════════════════════════════
 
-LINK_APP_TRANSPORT = "📱 Open de app"
-LINK_APP_FOOD      = "📱 Open de app"
-LINK_APP_CALENDAR  = "📱 Open de app"
-LINK_APP_FINANCE   = "📱 Open de app"
-LINK_TICKETS       = "🎟️ Koop tickets"
-LINK_WEBSITE       = "🌐 Website"
-LINK_MAPS          = "🗺️ Google Maps"
-
-FIELD_EXPENSE_PAYER  = "💳 Betaald door"
-FIELD_EXPENSE_AMOUNT = "💰 Totaalbedrag"
-FIELD_EXPENSE_SHARES = "👥 Verdeling"
-
-EXPENSE_INTRO = "**{paid_by}** heeft een nieuwe groepsuitgave aangemaakt. Open de app om je aandeel te verrekenen."
+LINK_APP_CALENDAR = "📱 Open de app"

@@ -1,14 +1,3 @@
-// Auth
-export interface LoginRequest {
-  user_name: string;
-  passcode: string;
-}
-
-export interface TokenResponse {
-  access_token: string;
-  token_type: string;
-}
-
 // Badges
 export interface Badge {
   id: string;
@@ -615,10 +604,6 @@ export interface AdminStats {
   events: number;
 }
 
-export interface CalendarRsvpRequest {
-  user_name: string;
-}
-
 // UI helpers
 export type TabId = "hub" | "trip" | "calendar" | "finance" | "crew";
 
@@ -647,17 +632,6 @@ export type MultiProps = BaseProps & {
 };
 
 export type NamePickerProps = SingleProps | MultiProps;
-
-export interface MissingItem {
-  name: string;
-  items: string[];
-}
-
-export interface ActionAlert {
-  date: string;
-  eventName: string;
-  missing: MissingItem[];
-}
 
 // Expenses
 export interface ExpenseShare {

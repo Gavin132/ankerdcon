@@ -1,4 +1,4 @@
-import type { Ride, Meal } from "../types";
+import type { Ride } from "../types";
 
 function formatIcsDate(dateStr: string): string {
   const d = new Date(dateStr.replace(" ", "T"));
@@ -80,24 +80,4 @@ export function exportRideToIcs(ride: Ride) {
   });
 
   shareOrDownloadIcs(ics, `rit-${ride.id}.ics`);
-}
-
-export function exportMealToIcs(meal: Meal) {
-  const description = [
-    meal.participants.length > 0 ? `Aangemeld: ${meal.participants.join(", ")}` : "",
-    meal.cost ? `Kosten p.p.: ${meal.cost}` : "",
-    meal.transport_needed ? "Vervoer nodig vanuit hotel" : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const ics = buildIcs({
-    uid: `meal-${meal.id}@ankerdcon`,
-    dtstart: formatIcsDate(meal.time),
-    summary: meal.meal_name,
-    location: meal.location || undefined,
-    description: description || undefined,
-  });
-
-  shareOrDownloadIcs(ics, `maaltijd-${meal.id}.ics`);
 }

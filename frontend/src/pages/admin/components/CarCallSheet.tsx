@@ -10,12 +10,12 @@ import { toast } from "../../../store/toast.store";
 import { FS, L } from "../styles";
 
 /** Admins: pick a trip and post the "who brings a car?" message in Discord (buttons for 2 to 7 seats). */
-export function CarCallSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CarCallSheet({ open, onClose, tripId: fixedTripId }: { open: boolean; onClose: () => void; /** The trip is known: no picker. */ tripId?: string }) {
   const { data: events = [] } = useCalendar();
   const trips = useMemo(() => buildTrips(events).filter((t) => !isTripOver(t)), [events]);
   const [tripId, setTripId] = useState("");
   const [busy, setBusy] = useState(false);
-  const chosen = tripId || trips[0]?.id || "";
+  const chosen = fixedTripId ?? (tripId || trips[0]?.id || "");
 
   async function post() {
     setBusy(true);
@@ -43,7 +43,7 @@ export function CarCallSheet({ open, onClose }: { open: boolean; onClose: () => 
       }
     >
       <SheetSection className="space-y-4">
-        {trips.length === 0 ? (
+        {fixedTripId ? null : trips.length === 0 ? (
           <p className="text-sm text-ink-3">Er is geen aankomend evenement om naar te vragen.</p>
         ) : (
           <div>

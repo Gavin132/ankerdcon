@@ -4,8 +4,7 @@ meal): `geocode()` turns free text into coordinates via Nominatim
 (OpenStreetMap's free, keyless geocoder — the same one the frontend already
 uses for its own location search, components/common/LocationSearchInput.tsx),
 and `resolve_maps_url()` extracts coordinates directly from a Google Maps
-link a member supplied. `geocode()` also backs weather_service.py's forecast
-lookups.
+link a member supplied.
 
 Open-Meteo's own geocoding API was tried here first, but it only knows
 cities and towns (it's backed by GeoNames), not venues — "Jaarbeurs Utrecht"

@@ -1,10 +1,10 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import type L from "leaflet";
 import { Car, MapPin, Users, X } from "lucide-react";
 import { AdminPage } from "./components/AdminPage";
 import { AdminPageHeader } from "./components/AdminPageHeader";
 import { PlanningMap, type PlanCar } from "./components/PlanningMap";
-import { AskCarsInDiscord } from "../../components/transport/AskCarsInDiscord";
+import { CarCallSheet } from "./components/CarCallSheet";
 import { DayChips } from "../../components/trip/DayChips";
 import { Segmented } from "../../components/common/Segmented";
 import { UserAvatar } from "../../components/common/UserAvatar";
@@ -55,6 +55,7 @@ export function AdminPlanningPage() {
   // The filters survive a reload of the tab; a trip that is gone falls back to the default one.
   const [view, setView] = useStoredState<PlanView>("ankerd:planning", { tripId: null, dayIndex: 0, direction: "Inbound" }, isPlanView);
   const { tripId, dayIndex, direction } = view;
+  const [carCall, setCarCall] = useState(false);
   const trip = trips.find((t) => t.id === (tripId ?? defaultTrip?.id)) ?? defaultTrip;
   const setTripId = (id: string) => setView({ ...view, tripId: id, dayIndex: 0 });
   const setDayIndex = (i: number) => setView({ ...view, dayIndex: i });
@@ -136,9 +137,12 @@ export function AdminPlanningPage() {
       <p className="text-xs text-ink-3">Zet een auto op de kaart en sleep hem naar waar hij vertrekt. De kaart wordt alleen hier getoond.</p>
 
       {/* Under the map, where the thumb is: both add cars. */}
-      <div className="space-y-2.5">
+      <div className="flex gap-2.5">
         <RegisterCarFor trip={trip} drivers={rides.filter((r) => r.vehicle_type === "Car" && trip.eventIds.includes(r.linked_event_id ?? "")).map((r) => r.driver)} />
-        <AskCarsInDiscord tripId={trip.id} />
+        <button type="button" onClick={() => setCarCall(true)} className="btn-primary min-w-0 flex-1 gap-2 px-3">
+          <Car size={16} className="shrink-0" /> <span className="truncate">Vraag in Discord</span>
+        </button>
+        <CarCallSheet open={carCall} onClose={() => setCarCall(false)} tripId={trip.id} />
       </div>
 
       <section className="card-surface overflow-hidden">
