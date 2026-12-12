@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, field_validator
 
@@ -17,17 +17,17 @@ class Feedback(BaseModel):
     kind: FeedbackKind
     message: str
     # None when the member chose to send it anonymously.
-    user_name: Optional[str] = None
-    app_version: Optional[str] = None
+    user_name: str | None = None
+    app_version: str | None = None
     status: FeedbackStatus = "new"
-    created_at: Optional[datetime] = None
+    created_at: datetime | None = None
 
 
 class CreateFeedbackRequest(BaseModel):
     kind: FeedbackKind
     message: str
     anonymous: bool = False
-    app_version: Optional[str] = None
+    app_version: str | None = None
 
     @field_validator("message")
     @classmethod
@@ -41,7 +41,7 @@ class CreateFeedbackRequest(BaseModel):
 
     @field_validator("app_version")
     @classmethod
-    def _version_length(cls, v: Optional[str]) -> Optional[str]:
+    def _version_length(cls, v: str | None) -> str | None:
         return v[:20] if v else None
 
 

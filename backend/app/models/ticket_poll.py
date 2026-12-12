@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from typing import Optional
 
 from pydantic import BaseModel, Field
 
@@ -29,13 +28,13 @@ class TicketPoll(BaseModel):
     options: list[TicketOption]
     votes: list[TicketVote] = []
     # Set once the tickets are bought.
-    buyer: Optional[str] = None
-    chosen_option: Optional[str] = None
+    buyer: str | None = None
+    chosen_option: str | None = None
 
 
 class CastVoteRequest(BaseModel):
     # None votes for yourself; any member's name fills the vote in for them.
-    user_name: Optional[str] = None
+    user_name: str | None = None
     choice: str = Field(..., min_length=1, max_length=40)
 
 

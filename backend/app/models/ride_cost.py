@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from typing import Optional
 
 from pydantic import BaseModel, Field
 
@@ -16,11 +15,11 @@ class DriverCostSheet(BaseModel):
     trip_id: str
     driver: str
     # Everything the trip cost the driver. None while nothing is entered.
-    amount: Optional[float] = None
+    amount: float | None = None
     # Who shares it with the driver, the driver not included, whether or not an amount is entered.
     group: list[str] = []
     passengers: list[RidePassengerCost] = []
-    own_share: Optional[float] = None
+    own_share: float | None = None
     # The driver's rides in this trip, for a heading ("2 ritten"), not for the arithmetic.
     rides: int = 0
     # The date of the last of them (YYYY-MM-DD), to order the trips.
@@ -42,4 +41,4 @@ class RideCostOverview(BaseModel):
 
 class SetRideCostRequest(BaseModel):
     # Everything the trip cost the driver, shared by them and the people who went with them. None (or 0) means none.
-    amount: Optional[float] = Field(default=None, ge=0, le=10000)
+    amount: float | None = Field(default=None, ge=0, le=10000)

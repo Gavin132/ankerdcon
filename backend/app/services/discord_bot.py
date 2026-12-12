@@ -16,6 +16,9 @@ from __future__ import annotations
 import httpx
 
 from app import messages
+from app.core.logging import get_logger
+
+logger = get_logger(__name__)
 
 _DISCORD_API = "https://discord.com/api/v10"
 
@@ -49,9 +52,9 @@ def _open_dm_channel(bot_token: str, discord_id: str) -> str | None:
             )
             if r.status_code == 200:
                 return r.json()["id"]
-            print(f"[discord_bot] open_dm failed ({r.status_code}): {r.text}")
+            logger.warning("Discord: opening a DM failed (%s): %s", r.status_code, r.text)
     except Exception as e:
-        print(f"[discord_bot] open_dm error: {e}")
+        logger.warning("Discord: opening a DM failed: %s", e)
     return None
 
 
@@ -71,9 +74,9 @@ def _send_dm(bot_token: str, discord_id: str, content: str) -> None:
                 json={"content": content, "allowed_mentions": {"parse": []}},
             )
             if r.status_code not in (200, 201):
-                print(f"[discord_bot] send_message failed ({r.status_code}): {r.text}")
+                logger.warning("Discord: sending a DM failed (%s): %s", r.status_code, r.text)
     except Exception as e:
-        print(f"[discord_bot] send_dm error: {e}")
+        logger.warning("Discord: sending a DM failed: %s", e)
 
 
 # ── Public send functions ──────────────────────────────────────────────────────

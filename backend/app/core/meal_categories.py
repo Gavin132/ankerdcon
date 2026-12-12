@@ -1,7 +1,6 @@
 """Looking up meal categories from the places that save a meal."""
 from __future__ import annotations
 
-from typing import Optional
 
 from fastapi import HTTPException, status
 
@@ -40,7 +39,7 @@ def require_category(category_id: str) -> None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Deze categorie bestaat niet (meer). Kies een andere.")
 
 
-def default_category_id() -> Optional[str]:
+def default_category_id() -> str | None:
     """The category a new item gets when none is given: the first one, which is
     Eten unless an admin reordered them. None when there are no categories (or the
     table does not exist yet), in which case the item is saved without one."""

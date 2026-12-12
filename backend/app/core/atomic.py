@@ -12,7 +12,8 @@ database beyond what is already there.
 from __future__ import annotations
 
 import json
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 from fastapi import HTTPException, status
 

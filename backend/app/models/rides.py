@@ -72,7 +72,7 @@ class CreateRideRequest(BaseModel):
     linked_meal_id: str | None = None
 
     @model_validator(mode="after")
-    def start_known_with_time(self) -> "CreateRideRequest":
+    def start_known_with_time(self) -> CreateRideRequest:
         # Only a car whose time is still open may also leave open where it starts.
         if self.time_known and not self.start_location.strip():
             raise ValueError("Vul een vertrekpunt in.")

@@ -1,7 +1,7 @@
 """The scheduled reminders, run against canned rows. A regression test: the daily job
 used to crash on every event (`.date()` on a plain date), so nothing was ever sent."""
 import asyncio
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, UTC
 
 import pytest
 
@@ -99,7 +99,7 @@ def test_now_is_dutch_time_not_the_servers():
     # Naive (comparable to the naive dates in the database) and within a day of UTC.
     now = rs._local_now()
     assert now.tzinfo is None
-    assert abs((now - datetime.now(timezone.utc).replace(tzinfo=None)).total_seconds()) < 3 * 3600
+    assert abs((now - datetime.now(UTC).replace(tzinfo=None)).total_seconds()) < 3 * 3600
 
 
 def _tickets(monkeypatch, sale_at, now, sent_before=None):

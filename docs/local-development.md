@@ -205,7 +205,8 @@ For a Docker install, every value and where to get it is in [installation.md](in
 | --- | --- | --- |
 | `SUPABASE_URL` | yes | Same project URL as the frontend |
 | `SUPABASE_SECRET_KEY` | yes | Supabase → Settings → API → secret key. Keep it out of the frontend. |
-| `SUPABASE_JWT_SECRET` | for "log in as" | Signs and checks admin "log in as" tokens and seeds the calendar feed link. Real logins do not need it: they are checked against the project's published ES256 key. |
+| `SUPABASE_JWT_SECRET` | no | Only seeds the calendar feed link. |
+| `IMPERSONATION_SECRET` | no | Signs admin "log in as" tokens. Empty derives the key from `SUPABASE_SECRET_KEY`. |
 | `CORS_ORIGINS` | no | Comma-separated. Defaults to `http://localhost:5173` |
 | `DISCORD_WEBHOOK_URL` | no | The group's Discord channel (shared posts) |
 | `DISCORD_BOT_TOKEN` | no | Personal DMs. Without it no DM is sent. |

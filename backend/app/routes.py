@@ -60,12 +60,6 @@ class MealRoutes:
     DETAIL = "/{meal_id}"
 
 
-class PaymentRoutes:
-    PREFIX = "/payments"
-    LIST = "/"
-    DETAIL = "/{payment_id}"
-
-
 class ExpenseRoutes:
     PREFIX = "/expenses"
     LIST = "/"

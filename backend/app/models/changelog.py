@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel
 
@@ -11,8 +10,8 @@ class ChangelogEntry(BaseModel):
     title: str
     items: list[str] = []
     released_at: str
-    created_at: Optional[datetime] = None
-    created_by: Optional[str] = None
+    created_at: datetime | None = None
+    created_by: str | None = None
 
 
 class CreateChangelogEntryRequest(BaseModel):
@@ -22,6 +21,6 @@ class CreateChangelogEntryRequest(BaseModel):
 
 
 class UpdateChangelogEntryRequest(BaseModel):
-    title: Optional[str] = None
-    items: Optional[list[str]] = None
-    released_at: Optional[str] = None
+    title: str | None = None
+    items: list[str] | None = None
+    released_at: str | None = None

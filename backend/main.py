@@ -4,7 +4,7 @@ import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI, Request
@@ -218,11 +218,6 @@ app.include_router(meal_categories.router, prefix=API_PREFIX)
 app.include_router(ride_costs.router, prefix=API_PREFIX)
 app.include_router(ticket_polls.router, prefix=API_PREFIX)
 app.include_router(discord_interactions.router, prefix=API_PREFIX)
-# payments.router is deliberately NOT mounted — superseded by the expenses
-# router (Financiën / "Betalingen" in admin) before any client ever called
-# it. The code stays in app/routers/payments.py and app/models/payment.py in
-# case it's ever worth reusing, but it shouldn't be a live, reachable API
-# with nothing on the other end of it.
 app.include_router(calendar.router, prefix=API_PREFIX)
 app.include_router(badges.router,    prefix=API_PREFIX)
 app.include_router(announcements.router, prefix=API_PREFIX)

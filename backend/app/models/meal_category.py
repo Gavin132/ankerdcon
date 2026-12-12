@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from typing import Optional
 
 from pydantic import BaseModel, Field
 
@@ -24,9 +23,9 @@ class CreateMealCategoryRequest(BaseModel):
 
 
 class UpdateMealCategoryRequest(BaseModel):
-    name: Optional[str] = Field(default=None, min_length=1, max_length=40)
-    sort_order: Optional[int] = None
-    has_signup: Optional[bool] = None
-    has_cost: Optional[bool] = None
-    has_transport: Optional[bool] = None
-    is_meal: Optional[bool] = None
+    name: str | None = Field(default=None, min_length=1, max_length=40)
+    sort_order: int | None = None
+    has_signup: bool | None = None
+    has_cost: bool | None = None
+    has_transport: bool | None = None
+    is_meal: bool | None = None

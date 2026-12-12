@@ -6,8 +6,9 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Any, Callable
+from datetime import datetime, timedelta, UTC
+from typing import Any
+from collections.abc import Callable
 
 import httpx
 from gotrue.errors import AuthRetryableError
@@ -16,6 +17,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
 
 from app.config import Settings, get_settings
+from app.core import impersonation
 from app.core.database import supabase
 from app.core.logging import get_logger
 from app.services import discord_bot, notification_service
@@ -84,7 +86,7 @@ def _avatar_stale(profile_row: dict) -> bool:
         synced = datetime.fromisoformat(str(synced_at).replace("Z", "+00:00"))
     except ValueError:
         return True
-    return datetime.now(timezone.utc) - synced > timedelta(seconds=_AVATAR_RESYNC_SECONDS)
+    return datetime.now(UTC) - synced > timedelta(seconds=_AVATAR_RESYNC_SECONDS)
 
 
 def _strip_discriminator(name: str | None) -> str | None:
@@ -138,11 +140,14 @@ def _decode_token(token: str, settings: Settings) -> dict[str, Any] | None:
         algorithm = jwt.get_unverified_header(token).get("alg")
         options: dict[str, Any] = {"require": ["exp", "sub"]}
         if algorithm == _HS256:
-            if not settings.supabase_jwt_secret:
+            # The only HS256 token trusted here is our own "log in as" one. Anything else is for Supabase to judge,
+            # so a leaked JWT secret is worth nothing once it has been revoked there.
+            key = impersonation.signing_key(settings)
+            if not key or jwt.decode(token, options={"verify_signature": False}).get("iss") != impersonation.ISSUER:
                 return None
             return jwt.decode(
                 token,
-                settings.supabase_jwt_secret,
+                key,
                 algorithms=[_HS256],
                 audience=_JWT_AUDIENCE,
                 leeway=_CLOCK_LEEWAY_SECONDS,
@@ -490,7 +495,7 @@ def _finalize_returning_user(profile_row: dict, user_id: str, settings: Settings
                 sync["avatar_url"] = avatar
             # Stamped whether or not it changed, so an unchanged avatar isn't
             # re-fetched from Supabase on every request either.
-            sync["avatar_synced_at"] = datetime.now(timezone.utc).isoformat()
+            sync["avatar_synced_at"] = datetime.now(UTC).isoformat()
         if sync:
             supabase.table("profiles").update(sync).eq("id", user_id).execute()
     except Exception:

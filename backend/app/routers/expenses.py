@@ -1,5 +1,5 @@
 # NOTE: No "from __future__ import annotations" — FastAPI 0.111 bug with 204 routes
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 import uuid
 
@@ -59,7 +59,7 @@ _IN_SETTLEMENT = "Dit aandeel zit in een afrekening; rond die af onder Afrekenen
 
 
 def _utcnow() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _share_rows(expense_id: str, paid_by: str, shares: list) -> list[dict]:
@@ -193,17 +193,11 @@ def create_expense(
 
     expense_id = result.data[0]["id"]
 
-    inserted_shares: list[dict] = []
     if body.shares:
         # The amount is the whole bill, so the payer's own part of it is
         # already paid — it's recorded as settled instead of owed to themselves.
         try:
-            inserted_shares = (
-                supabase.table(Tables.EXPENSE_SHARES)
-                .insert(_share_rows(expense_id, paid_by, body.shares))
-                .execute()
-                .data
-            )
+            supabase.table(Tables.EXPENSE_SHARES).insert(_share_rows(expense_id, paid_by, body.shares)).execute()
         except Exception as e:
             logger.error("Failed to insert expense shares for expense %s: %s", expense_id, e)
             # Don't leave a bill behind with nobody owing anything on it —

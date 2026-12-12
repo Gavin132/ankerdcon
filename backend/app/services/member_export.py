@@ -6,7 +6,8 @@ places). It only ever reads, and only what is the member's own: their rows, neve
 """
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 from fastapi import HTTPException, status
 

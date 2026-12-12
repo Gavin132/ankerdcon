@@ -57,7 +57,7 @@ Open **Project Settings → API Keys** (older projects: **Settings → API**).
 | **Project URL**, `https://<ref>.supabase.co` | `SUPABASE_URL` | The same value is used by the backend and, at build time, by the frontend. |
 | **Publishable key**, starts with `sb_publishable_…` (older projects: the `anon` key) | `SUPABASE_PUBLISHABLE_KEY` | Public by design, baked into the frontend. Never put the secret key here. |
 | **Secret key**, starts with `sb_secret_…` (older projects: the `service_role` key) | `SUPABASE_SECRET_KEY` | Full access to the database. Only ever in the backend's environment. |
-| **JWT secret** | `SUPABASE_JWT_SECRET` | **Project Settings → JWT Keys → Legacy JWT Secret** (older: Settings → API → JWT Settings). Needed for the admin "log in as" feature and to seed the calendar link. Normal logins do not use it. |
+| **JWT secret** | `SUPABASE_JWT_SECRET` | **Project Settings → JWT Keys → Legacy JWT Secret** (older: Settings → API → JWT Settings). Only used to seed the calendar link; you can leave it out. |
 
 `SUPABASE_PUBLISHABLE_KEY` is called `VITE_SUPABASE_PUBLISHABLE_KEY` in `frontend/.env`. The
 Docker files in this repository take it under the shorter name and pass it on.

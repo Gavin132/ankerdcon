@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator
 from app.core.validation import ImageUrl, WebUrl
@@ -20,7 +19,7 @@ class SetPlanPinRequest(BaseModel):
 
 class AdminCreateUserRequest(BaseModel):
     name: str
-    discord_id: Optional[str] = None
+    discord_id: str | None = None
     is_admin: bool = False
     is_viewer: bool = False
 
@@ -45,29 +44,29 @@ class MergeUserResult(BaseModel):
 
 
 class AdminUpdateUserRequest(BaseModel):
-    hotel_room: Optional[str] = None
-    phone_number: Optional[str] = None
-    pronouns: Optional[str] = None
-    bio: Optional[str] = None
-    color: Optional[str] = None
-    is_admin: Optional[bool] = None
-    is_viewer: Optional[bool] = None
-    is_active: Optional[bool] = None
-    aliases: Optional[list[str]] = None
+    hotel_room: str | None = None
+    phone_number: str | None = None
+    pronouns: str | None = None
+    bio: str | None = None
+    color: str | None = None
+    is_admin: bool | None = None
+    is_viewer: bool | None = None
+    is_active: bool | None = None
+    aliases: list[str] | None = None
 
 
 class AdminUpdateRideRequest(BaseModel):
-    direction: Optional[str] = None
-    vehicle_type: Optional[str] = None
-    driver: Optional[str] = None
-    departure_time: Optional[str] = None
-    start_location: Optional[str] = None
-    total_seats: Optional[int] = None
-    parking_info: Optional[str] = None
-    maps_link: Optional[str] = None
-    car_available: Optional[bool] = None
-    action_required: Optional[bool] = None
-    linked_event_id: Optional[str] = None
+    direction: str | None = None
+    vehicle_type: str | None = None
+    driver: str | None = None
+    departure_time: str | None = None
+    start_location: str | None = None
+    total_seats: int | None = None
+    parking_info: str | None = None
+    maps_link: str | None = None
+    car_available: bool | None = None
+    action_required: bool | None = None
+    linked_event_id: str | None = None
 
 
 class AdminCreateMealRequest(BaseModel):
@@ -77,75 +76,75 @@ class AdminCreateMealRequest(BaseModel):
     maps_url: WebUrl = None
     cost: float = 0.0
     transport_needed: bool = False
-    linked_event_id: Optional[str] = None
+    linked_event_id: str | None = None
     website: WebUrl = None
     menu_url: WebUrl = None
-    description: Optional[str] = None
-    dietary_options: Optional[str] = None
-    parking_info: Optional[str] = None
-    extra_notes: Optional[str] = None
-    category_id: Optional[str] = None
+    description: str | None = None
+    dietary_options: str | None = None
+    parking_info: str | None = None
+    extra_notes: str | None = None
+    category_id: str | None = None
 
 
 class AdminUpdateMealRequest(BaseModel):
-    meal_name: Optional[str] = None
-    time: Optional[str] = None
-    location: Optional[str] = None
+    meal_name: str | None = None
+    time: str | None = None
+    location: str | None = None
     maps_url: WebUrl = None
-    cost: Optional[float] = None
-    transport_needed: Optional[bool] = None
-    linked_event_id: Optional[str] = None
+    cost: float | None = None
+    transport_needed: bool | None = None
+    linked_event_id: str | None = None
     website: WebUrl = None
     menu_url: WebUrl = None
-    description: Optional[str] = None
-    dietary_options: Optional[str] = None
-    parking_info: Optional[str] = None
-    extra_notes: Optional[str] = None
-    category_id: Optional[str] = None
+    description: str | None = None
+    dietary_options: str | None = None
+    parking_info: str | None = None
+    extra_notes: str | None = None
+    category_id: str | None = None
 
 
 class AdminCreateEventRequest(BaseModel):
     event_name: str
-    event_group_id: Optional[str] = None
+    event_group_id: str | None = None
     is_hotel: bool = False
-    event_type: Optional[EventType] = None
-    hotel_location: Optional[str] = None
+    event_type: EventType | None = None
+    hotel_location: str | None = None
     hotel_location_maps_url: WebUrl = None
-    hotel_info: Optional[str] = None
+    hotel_info: str | None = None
     image_url: ImageUrl = None
-    description: Optional[str] = None
-    location: Optional[str] = None
+    description: str | None = None
+    location: str | None = None
     location_maps_url: WebUrl = None
     website: WebUrl = None
     ticket_url: WebUrl = None
-    ticket_sale_start: Optional[str] = None
-    ticket_types: Optional[list[dict]] = None
-    locker_info: Optional[str] = None
-    parking_info: Optional[str] = None
-    special_instructions: Optional[str] = None
-    what_to_bring: Optional[str] = None
+    ticket_sale_start: str | None = None
+    ticket_types: list[dict] | None = None
+    locker_info: str | None = None
+    parking_info: str | None = None
+    special_instructions: str | None = None
+    what_to_bring: str | None = None
 
 
 class AdminUpdateEventRequest(BaseModel):
-    event_name: Optional[str] = None
-    event_group_id: Optional[str] = None
-    is_hotel: Optional[bool] = None
-    event_type: Optional[EventType] = None
-    hotel_location: Optional[str] = None
+    event_name: str | None = None
+    event_group_id: str | None = None
+    is_hotel: bool | None = None
+    event_type: EventType | None = None
+    hotel_location: str | None = None
     hotel_location_maps_url: WebUrl = None
-    hotel_info: Optional[str] = None
+    hotel_info: str | None = None
     image_url: ImageUrl = None
-    description: Optional[str] = None
-    location: Optional[str] = None
+    description: str | None = None
+    location: str | None = None
     location_maps_url: WebUrl = None
     website: WebUrl = None
     ticket_url: WebUrl = None
-    ticket_sale_start: Optional[str] = None
-    ticket_types: Optional[list[dict]] = None
-    locker_info: Optional[str] = None
-    parking_info: Optional[str] = None
-    special_instructions: Optional[str] = None
-    what_to_bring: Optional[str] = None
+    ticket_sale_start: str | None = None
+    ticket_types: list[dict] | None = None
+    locker_info: str | None = None
+    parking_info: str | None = None
+    special_instructions: str | None = None
+    what_to_bring: str | None = None
 
 
 class CreateEventDayRequest(BaseModel):
@@ -154,8 +153,8 @@ class CreateEventDayRequest(BaseModel):
 
 
 class UpdateEventDayRequest(BaseModel):
-    date: Optional[str] = None
-    has_con: Optional[bool] = None
+    date: str | None = None
+    has_con: bool | None = None
 
 
 class EventGroup(BaseModel):
@@ -206,7 +205,7 @@ class BulkSetEventGroupRequest(BaseModel):
 
 
 class AdminUpdateExpenseRequest(BaseModel):
-    linked_event_id: Optional[str] = None
+    linked_event_id: str | None = None
 
 
 class AdminSetShareStatusRequest(BaseModel):
@@ -228,7 +227,7 @@ class CdnObject(BaseModel):
     # Which part of the app put it there, from the folder it sits in.
     kind: str  # story | cosplay | banner | badge | event-cover | upload | other
     # Who, when the database still knows (story photos, banners, cosplay images).
-    owner: Optional[str] = None
+    owner: str | None = None
 
 
 class CdnListing(BaseModel):

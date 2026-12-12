@@ -1,26 +1,26 @@
 import re
-from typing import Literal, Optional
+from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class User(BaseModel):
     id: str
     name: str
-    phone_number: Optional[str] = None
-    hotel_room: Optional[str] = None
-    live_location_ping: Optional[str] = None
-    passcode: Optional[str] = None
-    color: Optional[str] = None
-    font: Optional[str] = None
-    pronouns: Optional[str] = None
-    bio: Optional[str] = None
-    banner_color: Optional[str] = None
-    banner_url: Optional[str] = None
-    banner_position: Optional[str] = None
-    discord_id: Optional[str] = None
-    discord_username: Optional[str] = None
-    avatar_url: Optional[str] = None
-    avatar_custom: Optional[bool] = False
+    phone_number: str | None = None
+    hotel_room: str | None = None
+    live_location_ping: str | None = None
+    passcode: str | None = None
+    color: str | None = None
+    font: str | None = None
+    pronouns: str | None = None
+    bio: str | None = None
+    banner_color: str | None = None
+    banner_url: str | None = None
+    banner_position: str | None = None
+    discord_id: str | None = None
+    discord_username: str | None = None
+    avatar_url: str | None = None
+    avatar_custom: bool | None = False
     is_admin: bool = False
     # Read-only: can look at everything, change nothing (see dependencies.get_current_user).
     is_viewer: bool = False
@@ -37,9 +37,9 @@ class User(BaseModel):
     # Only get a notification about a trip's activities and expenses when going on that trip.
     notify_own_trips_only: bool = True
     # No category notification by Discord DM or push between these two hours (0-23, Dutch time); both None: off.
-    quiet_hours_start: Optional[int] = None
-    quiet_hours_end: Optional[int] = None
-    created_at: Optional[str] = None
+    quiet_hours_start: int | None = None
+    quiet_hours_end: int | None = None
+    created_at: str | None = None
 
 class UpdateNameRequest(BaseModel):
     new_name: str
@@ -59,28 +59,28 @@ class LocationPingRequest(BaseModel):
     zone: str = Field(..., min_length=1, max_length=40)
     text: str = Field("", max_length=120)
     # Optional GPS fix from the browser; both or neither.
-    lat: Optional[float] = Field(None, ge=-90, le=90)
-    lng: Optional[float] = Field(None, ge=-180, le=180)
-    accuracy: Optional[float] = Field(None, ge=0, le=100_000)
+    lat: float | None = Field(None, ge=-90, le=90)
+    lng: float | None = Field(None, ge=-180, le=180)
+    accuracy: float | None = Field(None, ge=0, le=100_000)
 
 
 class UpdatePreferencesRequest(BaseModel):
-    color: Optional[str] = None
-    font: Optional[Literal["default", "mono", "serif", "cursive", "display"]] = None
-    bio: Optional[str] = None
-    banner_color: Optional[str] = None
-    banner_position: Optional[str] = None
-    pronouns: Optional[str] = None
-    phone_number: Optional[str] = None
-    aliases: Optional[list[str]] = None
-    allow_dm: Optional[bool] = None
-    show_greeting: Optional[bool] = None
-    notify_own_trips_only: Optional[bool] = None
-    notification_categories: Optional[list[str]] = None
-    quiet_hours_start: Optional[int] = Field(None, ge=0, le=23)
-    quiet_hours_end: Optional[int] = Field(None, ge=0, le=23)
+    color: str | None = None
+    font: Literal["default", "mono", "serif", "cursive", "display"] | None = None
+    bio: str | None = None
+    banner_color: str | None = None
+    banner_position: str | None = None
+    pronouns: str | None = None
+    phone_number: str | None = None
+    aliases: list[str] | None = None
+    allow_dm: bool | None = None
+    show_greeting: bool | None = None
+    notify_own_trips_only: bool | None = None
+    notification_categories: list[str] | None = None
+    quiet_hours_start: int | None = Field(None, ge=0, le=23)
+    quiet_hours_end: int | None = Field(None, ge=0, le=23)
     # Switches the quiet hours off (the two hours above cannot say "none": an absent field means "leave as it is").
-    quiet_hours_off: Optional[bool] = None
+    quiet_hours_off: bool | None = None
 
     @model_validator(mode="after")
     def quiet_hours_make_a_window(self):
@@ -94,7 +94,7 @@ class UpdatePreferencesRequest(BaseModel):
 
     @field_validator("notification_categories")
     @classmethod
-    def valid_categories(cls, v: Optional[list[str]]) -> Optional[list[str]]:
+    def valid_categories(cls, v: list[str] | None) -> list[str] | None:
         if v is None:
             return v
         from app.services.notification_service import ALL_CATEGORIES
@@ -105,7 +105,7 @@ class UpdatePreferencesRequest(BaseModel):
 
     @field_validator("color", "banner_color")
     @classmethod
-    def valid_hex(cls, v: Optional[str]) -> Optional[str]:
+    def valid_hex(cls, v: str | None) -> str | None:
         if v is None:
             return v
         v = v.strip()
@@ -115,21 +115,21 @@ class UpdatePreferencesRequest(BaseModel):
 
     @field_validator("bio")
     @classmethod
-    def max_bio_length(cls, v: Optional[str]) -> Optional[str]:
+    def max_bio_length(cls, v: str | None) -> str | None:
         if v and len(v) > 200:
             raise ValueError("Bio mag maximaal 200 tekens bevatten")
         return v
 
     @field_validator("pronouns")
     @classmethod
-    def max_pronouns_length(cls, v: Optional[str]) -> Optional[str]:
+    def max_pronouns_length(cls, v: str | None) -> str | None:
         if v and len(v) > 40:
             raise ValueError("Voornaamwoorden mogen maximaal 40 tekens bevatten")
         return v
 
     @field_validator("phone_number")
     @classmethod
-    def valid_phone(cls, v: Optional[str]) -> Optional[str]:
+    def valid_phone(cls, v: str | None) -> str | None:
         if not v or not v.strip():
             return None
         stripped = re.sub(r"[\s\-().]", "", v.strip())
@@ -139,18 +139,18 @@ class UpdatePreferencesRequest(BaseModel):
 
 
 class CompleteOnboardingRequest(BaseModel):
-    pronouns: Optional[str] = None
-    bio: Optional[str] = None
-    phone_number: Optional[str] = None
-    color: Optional[str] = None
-    banner_color: Optional[str] = None
+    pronouns: str | None = None
+    bio: str | None = None
+    phone_number: str | None = None
+    color: str | None = None
+    banner_color: str | None = None
     allow_dm: bool = True
-    aliases: Optional[list[str]] = None
-    notification_categories: Optional[list[str]] = None
+    aliases: list[str] | None = None
+    notification_categories: list[str] | None = None
 
     @field_validator("notification_categories")
     @classmethod
-    def valid_categories(cls, v: Optional[list[str]]) -> Optional[list[str]]:
+    def valid_categories(cls, v: list[str] | None) -> list[str] | None:
         if v is None:
             return v
         from app.services.notification_service import ALL_CATEGORIES
@@ -161,7 +161,7 @@ class CompleteOnboardingRequest(BaseModel):
 
     @field_validator("color", "banner_color")
     @classmethod
-    def valid_hex(cls, v: Optional[str]) -> Optional[str]:
+    def valid_hex(cls, v: str | None) -> str | None:
         if v is None:
             return v
         v = v.strip()

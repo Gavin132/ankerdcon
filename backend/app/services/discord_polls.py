@@ -5,7 +5,7 @@ The message shows how many picked each ticket, never who. It is edited after eve
 a button (`routers/discord_interactions.py`) or in the app. Needs DISCORD_BOT_TOKEN, DISCORD_PUBLIC_KEY and
 DISCORD_POLL_CHANNEL_ID; without them nothing is posted.
 """
-from typing import Any, Optional
+from typing import Any
 
 import requests
 
@@ -100,7 +100,7 @@ def post_poll(bot_token: str, channel_id: str, poll: dict[str, Any]) -> None:
 
 
 def refresh_poll(
-    bot_token: str, poll_id: str, channel_id: Optional[str] = None, message_id: Optional[str] = None,
+    bot_token: str, poll_id: str, channel_id: str | None = None, message_id: str | None = None,
 ) -> None:
     """Edit the poll's message to match the votes as they are now. A button click says which message it was;
     otherwise it is the one remembered when posting. Never raises."""

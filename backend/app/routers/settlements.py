@@ -13,8 +13,7 @@ A payer can also start at "claimed" (they just paid), and a receiver can go
 straight to "confirmed" (cash in hand). Withdrawing a settlement before it's
 confirmed puts its shares back to open.
 """
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import datetime, UTC
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
@@ -52,7 +51,7 @@ _HISTORY_LIMIT = 20
 
 
 def _utcnow() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _db_error(what: str, e: Exception) -> HTTPException:
@@ -143,7 +142,7 @@ def _update_shares(settlement_id: str, updates: dict) -> None:
 
 # ── Validation ────────────────────────────────────────────────────────────────
 
-def valid_payment_url(raw: Optional[str]) -> Optional[str]:
+def valid_payment_url(raw: str | None) -> str | None:
     url = (raw or "").strip()
     if not url:
         return None
@@ -161,7 +160,7 @@ def valid_payment_url(raw: Optional[str]) -> Optional[str]:
     return url
 
 
-def _valid_iban(raw: Optional[str]) -> Optional[str]:
+def _valid_iban(raw: str | None) -> str | None:
     if not (raw or "").strip():
         return None
     iban = normalize_iban(raw)
@@ -172,7 +171,7 @@ def _valid_iban(raw: Optional[str]) -> Optional[str]:
 
 # ── Notifications ─────────────────────────────────────────────────────────────
 
-def _link_line(settings: Settings, settlement_id: Optional[str] = None) -> str:
+def _link_line(settings: Settings, settlement_id: str | None = None) -> str:
     """Our own app link (never a member-supplied one) for the end of a DM."""
     base = (settings.app_url or "").rstrip("/")
     if not base:

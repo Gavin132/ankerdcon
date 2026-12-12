@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -15,8 +15,8 @@ class Announcement(BaseModel):
     active: bool = True
     dismissible: bool = True
     notify_discord: bool = False
-    created_at: Optional[datetime] = None
-    created_by: Optional[str] = None
+    created_at: datetime | None = None
+    created_by: str | None = None
 
 
 class CreateAnnouncementRequest(BaseModel):
@@ -27,8 +27,8 @@ class CreateAnnouncementRequest(BaseModel):
 
 
 class UpdateAnnouncementRequest(BaseModel):
-    message: Optional[str] = None
-    severity: Optional[AnnouncementSeverity] = None
-    active: Optional[bool] = None
-    dismissible: Optional[bool] = None
-    notify_discord: Optional[bool] = None
+    message: str | None = None
+    severity: AnnouncementSeverity | None = None
+    active: bool | None = None
+    dismissible: bool | None = None
+    notify_discord: bool | None = None

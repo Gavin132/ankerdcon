@@ -1,13 +1,12 @@
 """A request about one person or several: `user_name` or `user_names`."""
-from typing import Optional
 
 from pydantic import BaseModel, Field, model_validator
 
 
 class OneOrMoreNames(BaseModel):
-    user_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    user_name: str | None = Field(default=None, min_length=1, max_length=100)
     # Several people in one request: signing a group up one by one took seconds per person.
-    user_names: Optional[list[str]] = Field(default=None, min_length=1, max_length=200)
+    user_names: list[str] | None = Field(default=None, min_length=1, max_length=200)
 
     @model_validator(mode="after")
     def one_of_the_two(self):

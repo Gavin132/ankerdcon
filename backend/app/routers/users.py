@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import json
 import time
 import uuid
@@ -261,7 +261,7 @@ def ping_location(
     ping: dict = {
         "zone": body.zone.strip(),
         "text": body.text.strip(),
-        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     if body.lat is not None and body.lng is not None:
         ping["lat"] = round(body.lat, 5)
@@ -620,7 +620,7 @@ def _store_avatar(current_user: str, content: bytes) -> dict:
         supabase.table(Tables.PROFILES).update({
             "avatar_url": url,
             "avatar_custom": True,
-            "avatar_synced_at": datetime.now(timezone.utc).isoformat(),
+            "avatar_synced_at": datetime.now(UTC).isoformat(),
         }).eq("name", current_user).execute()
     except Exception as e:
         logger.error("Failed to save avatar URL for user %s: %s", current_user, e)

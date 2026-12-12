@@ -5,7 +5,6 @@ Interactions Endpoint URL). There is no session: the request is trusted because 
 and the clicker is the member whose profile has that Discord id.
 """
 import json
-from typing import Optional
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -44,7 +43,7 @@ def _tell(text: str) -> dict:
     return {"type": _REPLY, "data": {"content": text, "flags": _ONLY_YOU}}
 
 
-def _member_of(discord_id: str) -> tuple[Optional[dict], str]:
+def _member_of(discord_id: str) -> tuple[dict | None, str]:
     """The member behind a Discord account, or why there is none."""
     members = supabase.table(Tables.PROFILES).select("name, is_active, is_viewer").eq("discord_id", discord_id).execute().data
     member = members[0] if members else None

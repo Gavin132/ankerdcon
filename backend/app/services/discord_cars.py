@@ -10,7 +10,7 @@ Nothing about the post is stored: the id of the trip is in each button, and a cl
 message follows presses in Discord, not cars registered or removed in the app.
 """
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 import requests
 
@@ -120,7 +120,7 @@ def post_car_call(bot_token: str, channel_id: str, event_id: str) -> None:
         raise CarCallError("Posten in Discord is niet gelukt. Controleer het kanaal en de rechten van de bot.")
 
 
-def refresh_car_call(bot_token: str, event_id: str, channel_id: Optional[str], message_id: Optional[str]) -> None:
+def refresh_car_call(bot_token: str, event_id: str, channel_id: str | None, message_id: str | None) -> None:
     """Edits the message to the cars as they are now. Never raises."""
     if not (bot_token and channel_id and message_id):
         return
@@ -133,7 +133,7 @@ def refresh_car_call(bot_token: str, event_id: str, channel_id: Optional[str], m
         logger.warning("Could not update the Discord message of the car call of %s: %s", event_id, e)
 
 
-def set_car(member: str, event_id: str, seats: Optional[int]) -> str:
+def set_car(member: str, event_id: str, seats: int | None) -> str:
     """Registers, changes or removes `member`'s car on the trip, and says what happened. `seats` None removes it."""
     days = trip_days(event_id)
     first, last = days[0], days[-1]

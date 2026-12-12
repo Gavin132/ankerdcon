@@ -1,11 +1,10 @@
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 import re
 import time
 import uuid
 
 from fastapi.concurrency import run_in_threadpool
-from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import StreamingResponse
@@ -13,7 +12,7 @@ import jwt
 
 from app.config import Settings, get_settings
 from app.constants import Tables
-from app.core import minio_client
+from app.core import impersonation, minio_client
 from app.core.atomic import update_list
 from app.core.logging import get_logger
 from app.core.meal_categories import default_category_id, list_meals_with_category, require_category
@@ -244,7 +243,8 @@ def admin_impersonate_user(
     browse and act in the app as that user. Mainly for guest ("dummy")
     profiles that have no Discord account and can't log in themselves, but
     works for any profile."""
-    if not settings.supabase_jwt_secret:
+    key = impersonation.signing_key(settings)
+    if not key:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Inloggen als gebruiker is niet geconfigureerd op deze server.",
@@ -275,8 +275,9 @@ def admin_impersonate_user(
     # works for guest profiles without any linked login too. The metadata only
     # mirrors a real token's shape; nothing on the backend reads it.
     is_discord = bool(profile.get("discord_id")) or not profile.get("email")
-    now = int(datetime.now(timezone.utc).timestamp())
+    now = int(datetime.now(UTC).timestamp())
     payload: dict = {
+        "iss": impersonation.ISSUER,
         "sub": profile["id"],
         "aud": "authenticated",
         "role": "authenticated",
@@ -296,7 +297,7 @@ def admin_impersonate_user(
     }
     if profile.get("email"):
         payload["email"] = profile["email"]
-    token = jwt.encode(payload, settings.supabase_jwt_secret, algorithm="HS256")
+    token = jwt.encode(payload, key, algorithm="HS256")
     return {"access_token": token, "name": profile["name"]}
 
 
@@ -819,7 +820,7 @@ def admin_set_share_status(
             status_code=status.HTTP_409_CONFLICT,
             detail="Dit aandeel zit in een lopende afrekening. Bevestig of trek die in onder Afrekenen.",
         )
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     updates: dict = {"status": body.status}
     if body.status == "pending":
         updates["claimed_at"] = None
@@ -1640,7 +1641,7 @@ _ZIP_MAX_BYTES = 1500 * 1024 * 1024
 _ZIP_MAX_FILES = 3000
 
 
-def _cdn_objects(kind: Optional[str], event: Optional[str]) -> tuple[list[dict], bool]:
+def _cdn_objects(kind: str | None, event: str | None) -> tuple[list[dict], bool]:
     """The bucket's objects, each tagged with its kind. Raises the 503 the CDN
     endpoints share when the bucket cannot be read."""
     if event is not None and not _EVENT_ID.match(event):
@@ -1663,7 +1664,7 @@ def _cdn_objects(kind: Optional[str], event: Optional[str]) -> tuple[list[dict],
     return objects, capped
 
 
-def _cdn_choose(objects: list[dict], kind: Optional[str], event: Optional[str]) -> list[dict]:
+def _cdn_choose(objects: list[dict], kind: str | None, event: str | None) -> list[dict]:
     """Narrow to one feature and/or one event (story photos are stored under
     <event id>/, so the event is a key prefix)."""
     chosen = objects
@@ -1678,8 +1679,8 @@ def _cdn_choose(objects: list[dict], kind: Optional[str], event: Optional[str]) 
 def admin_cdn(
     limit: int = Query(60, ge=1, le=300),
     offset: int = Query(0, ge=0),
-    kind: Optional[str] = None,
-    event: Optional[str] = None,
+    kind: str | None = None,
+    event: str | None = None,
     _: str = Depends(get_admin_user),
 ) -> CdnListing:
     """Every file in the photo bucket, newest first — so an admin can look for
@@ -1715,8 +1716,8 @@ def _cdn_zip_entries(objects: list[dict]):
 
 @router.get(AdminRoutes.CDN_DOWNLOAD)
 def admin_download_cdn(
-    kind: Optional[str] = None,
-    event: Optional[str] = None,
+    kind: str | None = None,
+    event: str | None = None,
     admin: str = Depends(get_admin_user),
 ) -> StreamingResponse:
     """Everything the CDN page currently shows (one feature and/or event) as a

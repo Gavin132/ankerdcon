@@ -53,7 +53,7 @@ def _require_day_id(event_day_id: str) -> None:
     otherwise reach Supabase as a malformed filter and surface as an opaque
     503/500 instead of a clear 422."""
     if not event_day_id:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="event_day_id ontbreekt.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="event_day_id ontbreekt.")
 
 
 def _preview_of(photo: dict) -> str:
@@ -71,7 +71,7 @@ def _clean_taken_on(taken_on: str | None, day_date: str | None) -> str | None:
         taken = date.fromisoformat(taken_on)
         day = date.fromisoformat(day_date[:10]) if day_date else None
     except ValueError:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="De datum van de foto klopt niet.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="De datum van de foto klopt niet.")
     if day is None:
         return None
     gap = abs((taken - day).days)
@@ -80,7 +80,7 @@ def _clean_taken_on(taken_on: str | None, day_date: str | None) -> str | None:
     if gap == 1:
         return taken.isoformat()
     raise HTTPException(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         detail="Deze foto is te lang voor of na het evenement genomen voor deze dag.",
     )
 
@@ -431,7 +431,7 @@ async def upload_story_photo(
             detail="Bestandstype niet toegestaan. Gebruik JPG, PNG, WebP, HEIC, MP4, MOV of WebM.",
         )
     if is_video and poster is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Bij een video hoort een stilstaand beeld.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Bij een video hoort een stilstaand beeld.")
 
     content = await read_capped(file, _VIDEO_MAX_BYTES if is_video else _MAX_BYTES)
     poster_bytes = await read_capped(poster, _POSTER_MAX_BYTES) if is_video and poster else None

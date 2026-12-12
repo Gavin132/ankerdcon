@@ -121,14 +121,14 @@ def _take_out(group_key: str, keep_room_id: str, people: list[_Person], rooms: l
         removed: list[_Person] = []
 
         def remove(current: list, _row: dict) -> list | None:
-            removed.clear()  # runs again on fresh data when someone else changed the room first
+            removed.clear()  # noqa: B023 -- called within this iteration; runs again on fresh data when someone else changed the room first
             keep = []
             for stored in current:
                 owner = owner_of.get(stored.casefold())
                 if owner is None:
                     keep.append(stored)
                 else:
-                    removed.append(owner)
+                    removed.append(owner)  # noqa: B023
             return keep if len(keep) != len(current) else None
 
         try:

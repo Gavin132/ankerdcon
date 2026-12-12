@@ -1,4 +1,3 @@
-from typing import Optional
 from pydantic import BaseModel, model_validator, Field
 
 
@@ -8,10 +7,10 @@ class ExpenseShare(BaseModel):
     participant: str
     amount: float
     status: str  # pending | claimed | confirmed
-    claimed_at: Optional[str] = None
-    confirmed_at: Optional[str] = None
+    claimed_at: str | None = None
+    confirmed_at: str | None = None
     # Set while (or since) the share is covered by a settle-up payment.
-    settlement_id: Optional[str] = None
+    settlement_id: str | None = None
 
 
 class Expense(BaseModel):
@@ -21,16 +20,16 @@ class Expense(BaseModel):
     currency: str
     description: str
     date: str
-    created_at: Optional[str] = None
-    linked_event_id: Optional[str] = None
+    created_at: str | None = None
+    linked_event_id: str | None = None
     shares: list[ExpenseShare] = []
     # Everyone fills in their own amount; what nobody claims stays with the payer.
     open_split: bool = False
     # Where to pay this bill, shown to everyone who owes on it.
-    payment_url: Optional[str] = None
+    payment_url: str | None = None
     # A photo of the bill and its lines, each claimed by one member at most.
-    receipt_url: Optional[str] = None
-    receipt_items: Optional[list["ReceiptItem"]] = None
+    receipt_url: str | None = None
+    receipt_items: list["ReceiptItem"] | None = None
 
 
 class ReceiptItemInput(BaseModel):
@@ -40,7 +39,7 @@ class ReceiptItemInput(BaseModel):
 
 
 class ReceiptItem(ReceiptItemInput):
-    claimed_by: Optional[str] = None
+    claimed_by: str | None = None
 
 
 class ClaimItemRequest(BaseModel):
@@ -59,13 +58,13 @@ class CreateExpenseRequest(BaseModel):
     description: str = Field(max_length=120)
     date: str
     # Any day of the trip the expense belongs to; the app groups by trip.
-    linked_event_id: Optional[str] = None
+    linked_event_id: str | None = None
     shares: list[CreateExpenseShareInput] = []
     open_split: bool = False
-    payment_url: Optional[str] = Field(None, max_length=500)
-    receipt_url: Optional[str] = Field(None, max_length=500)
+    payment_url: str | None = Field(None, max_length=500)
+    receipt_url: str | None = Field(None, max_length=500)
     # Left out on a change means: leave the lines as they are.
-    receipt_items: Optional[list[ReceiptItemInput]] = Field(None, max_length=100)
+    receipt_items: list[ReceiptItemInput] | None = Field(None, max_length=100)
 
     @model_validator(mode="after")
     def shares_add_up(self) -> "CreateExpenseRequest":

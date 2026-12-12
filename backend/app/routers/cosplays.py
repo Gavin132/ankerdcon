@@ -43,7 +43,7 @@ def list_cosplays(_: str = Depends(get_current_user)):
 def create_cosplay(body: CreateCosplayRequest, current_user: str = Depends(get_current_user)):
     if not body.linked_event_ids:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Selecteer minimaal één dag.",
         )
     row = {**body.model_dump(), "user_name": act_as(current_user, body.user_name)}

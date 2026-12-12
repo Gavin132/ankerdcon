@@ -10,7 +10,7 @@ resolved to the event, which the vote belongs to (one per trip).
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
@@ -63,7 +63,7 @@ def _event_id(trip_id: str) -> str:
     return day[0]["event_id"]
 
 
-def _poll_row(event_id: str) -> Optional[dict[str, Any]]:
+def _poll_row(event_id: str) -> dict[str, Any] | None:
     try:
         rows = supabase.table(Tables.TICKET_POLLS).select("*").eq("event_id", event_id).execute().data
     except Exception as e:
@@ -115,8 +115,8 @@ def _event_name(event_id: str) -> str:
     return escape_markdown(event_title(event_id))
 
 
-@router.get(TicketPollRoutes.TRIP, response_model=Optional[TicketPoll])
-def get_ticket_poll(trip_id: str, current_user: str = Depends(get_current_user)) -> Optional[TicketPoll]:
+@router.get(TicketPollRoutes.TRIP, response_model=TicketPoll | None)
+def get_ticket_poll(trip_id: str, current_user: str = Depends(get_current_user)) -> TicketPoll | None:
     poll = _poll_row(_event_id(trip_id))
     return _view(poll) if poll else None
 
@@ -183,7 +183,7 @@ def cast_ticket_vote(
 def withdraw_ticket_vote(
     trip_id: str,
     background_tasks: BackgroundTasks,
-    user_name: Optional[str] = None,
+    user_name: str | None = None,
     current_user: str = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
 ) -> None:

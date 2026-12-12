@@ -55,7 +55,7 @@ Required in production:
 | Variable | Notes |
 | --- | --- |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | the project's URL and **secret** key |
-| `SUPABASE_JWT_SECRET` | needed for "log in as"; see [security.md](security.md#secrets) |
+| `SUPABASE_JWT_SECRET` | only seeds the calendar link; see [security.md](security.md#secrets) |
 | `CORS_ORIGINS` | the site's own origin(s), comma-separated |
 | `APP_URL` | public URL, used in Discord messages |
 | `DISCORD_PUBLIC_KEY`, `DISCORD_POLL_CHANNEL_ID` | voting on ticket polls from Discord ([installation.md](installation.md)); optional |

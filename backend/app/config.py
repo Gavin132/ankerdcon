@@ -17,7 +17,9 @@ class Settings(BaseSettings):
     # Supabase
     supabase_url: str = ""
     supabase_secret_key: str = ""
-    supabase_jwt_secret: str = ""
+    supabase_jwt_secret: str = ""  # only seeds the calendar feed link now
+    # Signs "log in as" tokens (core/impersonation.py). Empty = derived from the service key.
+    impersonation_secret: str = ""
 
     # Integrations
     discord_webhook_url: str = ""

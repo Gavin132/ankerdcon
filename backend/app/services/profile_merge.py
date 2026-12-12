@@ -29,9 +29,10 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from decimal import Decimal
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 from fastapi import HTTPException, status
 
@@ -245,7 +246,7 @@ def _plan_lists(ctx: _Ctx) -> None:
 
 def _plan_renames(ctx: _Ctx) -> None:
     """Text columns that hold a name and have nothing unique about them."""
-    plan, old, new = ctx.plan, ctx.old, ctx.new
+    plan, new = ctx.plan, ctx.new
     for table, column, kind, optional in (
         (Tables.COSPLAYS, "user_name", "cosplays", False),
         (Tables.STORY_PHOTOS, "uploaded_by", "photos", False),
@@ -428,7 +429,7 @@ def _plan_money(ctx: _Ctx, dropped_settlements: set[str]) -> None:
         by_expense[share["expense_id"]].append(share)
 
     affected = {s["expense_id"] for s in shares if s["participant"] in old} | {e["id"] for e in paid}
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     changed_shares = 0
 
     for expense_id in sorted(affected):

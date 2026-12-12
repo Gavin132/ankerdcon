@@ -45,7 +45,7 @@ def warm_up() -> None:
 
 def rows_of(boxes: list[list[list[float]]], texts: list[str]) -> list[str]:
     """Text pieces put back into rows, top to bottom, each left to right. `boxes` hold four (x, y) corners each."""
-    pieces = [(b, t.strip()) for b, t in zip(boxes, texts) if t and t.strip()]
+    pieces = [(b, t.strip()) for b, t in zip(boxes, texts, strict=False) if t and t.strip()]
     if not pieces:
         return []
 
@@ -75,7 +75,7 @@ def rows_of(boxes: list[list[list[float]]], texts: list[str]) -> list[str]:
     for row in rows:
         row.sort(key=lambda p: p[0])
         line = ""
-        for i, (x, _, _, text) in enumerate(row):
+        for i, (_x, _, _, text) in enumerate(row):
             line += (" " * (3 if i else 0)) + text
         lines.append(line)
     return lines

@@ -15,7 +15,7 @@ Adding a new public post:
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from typing import Any
 
 import httpx
@@ -44,7 +44,7 @@ def _embed(
     embed: dict[str, Any] = {
         "title": title,
         "color": color,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "footer": _FOOTER,
     }
     if description:

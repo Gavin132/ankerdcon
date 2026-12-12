@@ -95,7 +95,7 @@ use the app as another member, mainly for guest profiles that have no login.
 
 - Admin only. It refuses deactivated profiles and **other admins**.
 - The backend mints a token for that profile (`sub` = the profile id), signed **HS256**
-  with `SUPABASE_JWT_SECRET`, valid **2 hours**. The frontend shows a banner while
+  with the server's own key (`core/impersonation.py`: derived from `IMPERSONATION_SECRET`, or from the service key when that is empty), valid **2 hours**. The frontend shows a banner while
   it is active and clears its cached data on entering and leaving.
 - Every use is written to the server log with the admin and the target.
 
@@ -105,8 +105,6 @@ What this is **not** protected against, and what is planned, is in
 - an impersonation session is **indistinguishable from the member**: whatever is done is
   recorded as them and nothing stops sensitive actions (a payment request pointing at the
   attacker's own bank link, renaming or unlinking an account);
-- the tokens are signed with the same secret that verifies them, so **anyone who learns
-  `SUPABASE_JWT_SECRET` can forge a login for any user**, admins included;
 - a token cannot be revoked before it expires.
 
 The risk is therefore a **hijacked admin account** or a **leaked secret**, not anything an
@@ -229,7 +227,8 @@ the badge uses it.
 | Secret | Lives in | Grants | If it leaks |
 | --- | --- | --- | --- |
 | `SUPABASE_SECRET_KEY` | backend env | full database access | rotate it in Supabase; whoever has it bypasses every rule |
-| `SUPABASE_JWT_SECRET` | backend env | signs and accepts "log in as" tokens; seeds the calendar feed link | anyone can forge a login for any user. Rotate it and redeploy. |
+| `SUPABASE_JWT_SECRET` | backend env | seeds the calendar feed link. The app itself trusts no login signed with it, but Supabase does until the legacy secret is revoked | revoke it in Supabase (Project Settings → JWT Keys) |
+| `IMPERSONATION_SECRET` | backend env, optional | seeds the key for "log in as" tokens | anyone can forge a login to the app. Set a new value and redeploy. |
 | `DISCORD_BOT_TOKEN`, `DISCORD_WEBHOOK_URL` | backend env | send DMs and channel posts as the bot | reset in the Discord developer portal |
 | `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` | backend env | read, write and list the bucket | recreate the key with `mc admin accesskey create` |
 | MinIO root password | Portainer stack | administer MinIO itself | change it in the stack; then check that the app's key still works |
