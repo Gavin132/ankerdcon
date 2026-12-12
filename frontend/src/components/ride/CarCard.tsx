@@ -1,6 +1,6 @@
 import { forwardRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Plus, UserMinus } from "lucide-react";
 import { Button } from "../common/Button";
 import { NamePicker } from "../common/NamePicker";
 import { UserAvatar } from "../common/UserAvatar";
@@ -99,15 +99,10 @@ export const CarCard = forwardRef<HTMLDivElement, CarCardProps>(function CarCard
         {canAct && (
           <div className="ml-auto flex items-center gap-3">
             {driver.passengers.length > 0 && (
-              <button
-                type="button"
-                onClick={() => toggle("leave")}
-                disabled={isPending}
-                aria-expanded={action === "leave"}
-                className={`hit-area text-xs font-semibold transition-colors ${action === "leave" ? "text-bad" : "text-ink-2 hover:text-ink"}`}
-              >
+              <Button size="sm" onClick={() => toggle("leave")} disabled={isPending} aria-expanded={action === "leave"}>
+                <UserMinus size={14} />
                 Uitstappen
-              </button>
+              </Button>
             )}
             {!isFull && (
               <Button

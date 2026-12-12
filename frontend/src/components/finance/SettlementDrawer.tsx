@@ -50,10 +50,10 @@ function CopyField({ label, value, display }: { label: string; value: string; di
       <button
         type="button"
         onClick={copy}
-        className="btn-secondary btn-compact shrink-0 gap-1 px-3"
+        className="btn-primary btn-compact shrink-0 gap-1 px-3"
         aria-label={`${label} kopiëren`}
       >
-        {copied ? <Check size={12} className="text-ok" /> : <Copy size={12} />}
+        {copied ? <Check size={14} /> : <Copy size={14} />}
         {copied ? "Gekopieerd" : "Kopiëren"}
       </button>
     </div>

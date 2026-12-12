@@ -134,7 +134,7 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
           : <OwnShareForm key={expense.id} expense={expense} myNames={myNames} />)}
 
         {expense.receipt_url && (
-          <a href={expense.receipt_url} target="_blank" rel="noopener noreferrer" className="btn-secondary flex w-full items-center justify-center gap-2 px-4">
+          <a href={expense.receipt_url} target="_blank" rel="noopener noreferrer" className="btn-primary flex w-full items-center justify-center gap-2 px-4">
             <ExternalLink size={16} />
             Bekijk de bon
           </a>
@@ -225,7 +225,7 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
                         <button
                           type="button"
                           onClick={() => onOpenSettlement(share.settlement_id!)}
-                          className="btn-secondary btn-compact ml-auto px-3"
+                          className="btn-primary btn-compact ml-auto px-3"
                         >
                           {isPayer && share.status === "claimed" ? "Bevestigen" : "Bekijk afrekening"}
                         </button>

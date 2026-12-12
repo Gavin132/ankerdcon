@@ -137,11 +137,11 @@ export function AdminCdnPage() {
               type="button"
               onClick={() => void downloadAll()}
               disabled={downloading || tooBig || !data || data.total === 0}
-              title={tooBig ? "Te veel voor één zip: kies eerst een onderdeel of evenement." : `Download ${scope} als zip`}
+              title={tooBig ? "Te veel voor één zip: kies eerst een onderdeel of evenement." : `${scope.charAt(0).toUpperCase()}${scope.slice(1)} downloaden als zip`}
               className="btn-primary px-4 disabled:opacity-50"
             >
               {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-              {downloading ? `Bezig… ${formatBytes(downloaded ?? 0)}` : `Download ${scope} (zip)`}
+              {downloading ? `Bezig… ${formatBytes(downloaded ?? 0)}` : `${scope.charAt(0).toUpperCase()}${scope.slice(1)} downloaden (zip)`}
             </button>
             <button
               type="button"

@@ -54,7 +54,7 @@ export function ErrorFallback({ error }: { error?: unknown }) {
       actions={
         <>
           <button type="button" disabled={busy} onClick={() => reset()} className="btn-primary px-4">
-            {busy ? "Even geduld…" : "Probeer opnieuw"}
+            {busy ? "Even geduld…" : "Opnieuw proberen"}
           </button>
           <button type="button" disabled={busy} onClick={() => reset(routes.hub)} className="btn-primary px-4">
             Terug naar start

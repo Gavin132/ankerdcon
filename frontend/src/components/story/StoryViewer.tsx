@@ -376,8 +376,8 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
                 type="button"
                 disabled={downloadingAll}
                 onClick={handleDownloadAll}
-                title="Download alle foto's van deze dag als zip"
-                aria-label="Download alle foto's van deze dag"
+                title="Alle foto's van deze dag downloaden als zip"
+                aria-label="Alle foto's van deze dag downloaden"
                 className="hit-area flex h-9 w-9 items-center justify-center rounded-full text-hero-ink/75 transition-colors hover:bg-hero-ink/10 hover:text-hero-ink disabled:opacity-50"
               >
                 {downloadingAll ? <Loader2 size={16} className="animate-spin" /> : <FolderDown size={16} />}

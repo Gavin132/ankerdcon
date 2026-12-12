@@ -189,7 +189,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
 
   const names = action === "claim" ? claimNames : leaveNames;
   const detailsLink = (
-    <Link to={routes.ride.view(ride.id)} className="btn-secondary shrink-0 px-4">
+    <Link to={routes.ride.view(ride.id)} className="btn-primary shrink-0 px-4">
       Details
     </Link>
   );
@@ -316,12 +316,12 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                     </Button>
                   )}
                   {canLeave.length > 0 && (
-                    <Button variant="secondary" className="min-w-0 !px-2 [&>svg]:shrink-0" onClick={() => openAction("leave")}>
+                    <Button className="min-w-0 !px-2 [&>svg]:shrink-0" onClick={() => openAction("leave")}>
                       <UserMinus size={16} />
                       Uitstappen
                     </Button>
                   )}
-                  <Link to={routes.ride.view(ride.id)} className={`btn-secondary px-4 ${canLeave.length > 0 ? "" : "col-span-2"}`}>
+                  <Link to={routes.ride.view(ride.id)} className={`btn-primary px-4 ${canLeave.length > 0 ? "" : "col-span-2"}`}>
                     Details
                   </Link>
                 </div>

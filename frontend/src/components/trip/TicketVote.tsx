@@ -319,7 +319,7 @@ export function StartTicketVote({ trip }: { trip: Trip }) {
       {options.length < 8 && (
         <button
           type="button"
-          className="btn-tonal btn-compact w-full px-3.5"
+          className="btn-primary btn-compact w-full px-3.5"
           onClick={() => {
             setOptions((all) => [...all, { key: counter, label: "", price: "" }]);
             setCounter((c) => c + 1);

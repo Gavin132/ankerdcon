@@ -23,7 +23,7 @@ interface Props {
 }
 
 /**
- * Tell the group where you are: tap "Gebruik mijn locatie" for a GPS pin (the
+ * Tell the group where you are: tap "Mijn locatie gebruiken" for a GPS pin (the
  * browser asks permission once), add a note, and it shows on Crew and profiles
  * for a couple of hours. The browser only gives a location while the app is
  * open, so this is a ping, not live tracking.
@@ -136,7 +136,7 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
             ) : (
               <Button type="button" onClick={locate} loading={locating} className="w-full">
                 <Crosshair size={16} />
-                Gebruik mijn locatie
+                Mijn locatie gebruiken
               </Button>
             )}
             {geoError && <p className="mt-2 text-xs text-bad">{geoError}</p>}

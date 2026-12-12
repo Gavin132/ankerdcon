@@ -33,7 +33,7 @@ export function SharedLinkSheet({ link, onClose, owesMe, onNewExpense, onRequest
             Nieuwe uitgave
           </Button>
           {owesMe.map((item) => (
-            <Button key={`${item.counterparty_id}-${item.currency}`} variant="secondary" className="w-full" onClick={() => onRequest(item)}>
+            <Button key={`${item.counterparty_id}-${item.currency}`} className="w-full" onClick={() => onRequest(item)}>
               Geld vragen aan {item.counterparty} · {formatAmount(item.amount, item.currency)}
             </Button>
           ))}

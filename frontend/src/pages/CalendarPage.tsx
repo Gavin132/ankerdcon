@@ -124,7 +124,7 @@ export function CalendarPage() {
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={copyFeedUrl} disabled={!feedUrl} className="btn-primary px-3">
                   {copied ? <Check size={16} className="text-ok" /> : <Copy size={16} />}
-                  {copied ? "Gekopieerd" : feedUrl ? "Kopieer link" : "Link ophalen…"}
+                  {copied ? "Gekopieerd" : feedUrl ? "Link kopiëren" : "Link ophalen…"}
                 </button>
                 <a
                   href={feedUrl ? googleCalUrl : undefined}

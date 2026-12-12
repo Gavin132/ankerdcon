@@ -111,7 +111,7 @@ export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers }: P
           ) : (
             <Button type="button" onClick={locate} loading={locating} className="w-full">
               <Crosshair size={16} />
-              Gebruik mijn locatie
+              Mijn locatie gebruiken
             </Button>
           )}
           {geoError && <p className="mt-2 text-xs text-bad">{geoError}</p>}

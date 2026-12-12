@@ -47,7 +47,7 @@ const MAX_IMAGES = 3;
 // ── Form ──────────────────────────────────────────────────────────────────────
 
 const schema = z.object({
-  character_name: z.string().min(1, "Karakter naam is verplicht"),
+  character_name: z.string().min(1, "Karakternaam is verplicht"),
   series: z.string().optional(),
   notes: z.string().optional(),
 });
@@ -405,7 +405,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
           <SheetSection className="space-y-3">
             <p className={ST}>Karakter</p>
             <div>
-              <label className={SL}>Karakter naam</label>
+              <label className={SL}>Karakternaam</label>
               <input className={`input-field ${errors.character_name ? "input-invalid" : ""}`} placeholder="Bijv. Luffy, Batman, Pikachu…" autoComplete="off" maxLength={100} {...register("character_name")} />
             </div>
             <div>

@@ -227,7 +227,7 @@ export function StepProfile({ state, onChange }: StepProfileProps) {
             <textarea
               rows={3}
               maxLength={200}
-              placeholder="Vertel iets over jezelf..."
+              placeholder="Vertel iets over jezelf…"
               className="input-field resize-none"
               value={state.bio}
               onChange={(e) => onChange({ bio: e.target.value })}

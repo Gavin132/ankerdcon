@@ -76,11 +76,11 @@ export function AdminImpersonatePage() {
         </div>
       )}
 
-      <div className="space-y-2">
+      <div className={filtered.length ? "card-surface divide-y divide-line overflow-hidden" : "hidden"}>
         {filtered.map((user) => (
           <div
             key={user.id}
-            className="card-surface flex items-center gap-3 px-4 py-3"
+            className="flex items-center gap-3 px-4 py-3"
           >
             <UserAvatar name={user.name} className="h-9 w-9 text-xs shrink-0" />
             <div className="min-w-0 flex-1">
@@ -104,7 +104,7 @@ export function AdminImpersonatePage() {
               ) : (
                 <>
                   <LogIn size={16} />
-                  Log in als
+                  Inloggen als
                 </>
               )}
             </button>

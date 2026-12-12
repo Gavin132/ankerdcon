@@ -21,6 +21,7 @@ import { AvatarStack } from "../../components/common/AvatarStack";
 import { groupPeople } from "../../utils/people";
 import { AdminDrawer } from "./AdminDrawer";
 import { NamePicker } from "../../components/common/NamePicker";
+import { SeatPicker } from "../../components/common/SeatPicker";
 import { toast } from "../../store/toast.store";
 import type { Ride } from "../../types";
 import { F, FS, L, SECTION, TH, TD, TR, TR_SELECTED, TAG } from "./styles";
@@ -102,7 +103,7 @@ function RideDrawer({
       departure_time: isEdit ? ride.departure_time.replace(" ", "T").slice(0, 16) : "",
       start_location: isEdit ? ride.start_location : "",
       end_location: isEdit ? (ride.end_location ?? "") : "",
-      total_seats: isEdit ? ride.total_seats : 5,
+      total_seats: isEdit ? ride.total_seats : 4,
       parking_info: isEdit ? ride.parking_info : "",
       action_required: isEdit ? ride.action_required : false,
       linked_event_id: isEdit ? (ride.linked_event_id ?? "") : "",
@@ -243,11 +244,11 @@ function RideDrawer({
         </div>
 
         {!isPT && (
-          <div>
-            <label className={L}>Totaal aantal plekken in de auto</label>
-            <input {...register("total_seats")} type="number" min={0} className={F} />
-            <p className="mt-1.5 text-xs text-ink-3">Incl. de chauffeur</p>
-          </div>
+          <SeatPicker
+            value={Number(watch("total_seats"))}
+            onChange={(n) => setValue("total_seats", n, { shouldDirty: true })}
+            label="Totaal aantal plekken in de auto"
+          />
         )}
 
         <div>
@@ -369,10 +370,10 @@ export function AdminRidesPage() {
         title="Ritten"
         subtitle={`${rides.length} ${rides.length === 1 ? "rit" : "ritten"} gepland`}
         action={
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => setCarCall(true)} className="btn-secondary gap-2 px-4">
+          <>
+            <button onClick={() => setCarCall(true)} className="btn-primary gap-2 px-4">
               <Car size={16} />
-              Auto&apos;s vragen in Discord
+              Auto&apos;s vragen
             </button>
             <button
               onClick={() => setDrawer("new")}
@@ -381,7 +382,7 @@ export function AdminRidesPage() {
               <Plus size={16} />
               Nieuwe rit
             </button>
-          </div>
+          </>
         }
       />
 

@@ -1,3 +1,4 @@
+import { EmptyState } from "../common/EmptyState";
 import { isTimeOpen } from "../../utils/rides";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -824,7 +825,7 @@ export function TicketSheet({
           {error && <p className="mb-4 text-sm text-bad" role="alert">{error}</p>}
 
           {mine.length === 0 ? (
-            <p className="py-6 text-center text-sm text-ink-3">Nog geen ticket toegevoegd.</p>
+            <EmptyState compact icon={<TicketIcon size={22} />} title="Nog geen ticket toegevoegd" />
           ) : (
             <div className="space-y-2">
               {mine.map((t) => (

@@ -550,7 +550,7 @@ export function AdminUsersPage() {
             aria-pressed={!placeholdersOnly}
             onClick={() => { setOnlyPlaceholders(false); setPage(0); }}
           >
-            Iedereen · {users.length}
+            Iedereen <span className="font-mono text-xs opacity-70">{users.length}</span>
           </button>
           <button
             type="button"
@@ -558,7 +558,7 @@ export function AdminUsersPage() {
             aria-pressed={placeholdersOnly}
             onClick={() => { setOnlyPlaceholders(true); setPage(0); }}
           >
-            Placeholders · {placeholderCount}
+            Placeholders <span className="font-mono text-xs opacity-70">{placeholderCount}</span>
           </button>
         </div>
       )}
@@ -697,7 +697,7 @@ export function AdminUsersPage() {
                               <button
                                 onClick={() => setMerging(user)}
                                 className="icon-btn text-ink-3"
-                                title="Voeg samen met…"
+                                title="Samenvoegen met…"
                                 aria-label={`${user.name} samenvoegen met een lid`}
                               >
                                 <GitMerge size={16} />

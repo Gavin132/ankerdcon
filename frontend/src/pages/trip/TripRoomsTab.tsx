@@ -164,7 +164,7 @@ function RoomModal({
           <textarea
             className="input-field resize-none"
             rows={3}
-            placeholder="Bijv. Neem lift A naar verdieping 3, dan links de gang in..."
+            placeholder="Bijv. Neem lift A naar verdieping 3, dan links de gang in…"
             maxLength={1000} value={values.instructions}
             onChange={(e) => setValues((v) => ({ ...v, instructions: e.target.value }))}
           />

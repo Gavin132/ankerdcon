@@ -408,7 +408,7 @@ lines (one person per line) and their share is the sum of them; what nobody tick
 - **Recap** looks back: days of past trips show their photos (grey when you did not
   go), and a past trip opens a look-back with who went and the rides and dinners.
 - Past trips are collected as stubs per year.
-- **Agenda-link** gives a private `.ics` link for a calendar app ("Kopieer link" or open it in Google Calendar)
+- **Agenda-link** gives a private `.ics` link for a calendar app ("Link kopiëren" or open it in Google Calendar)
   (`GET /api/calendar/feed.ics?token=…`). Change `CALENDAR_FEED_TOKEN` to invalidate
   every shared link.
 

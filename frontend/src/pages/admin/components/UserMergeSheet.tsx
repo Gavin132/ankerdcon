@@ -24,7 +24,7 @@ function joinNl(parts: string[]): string {
 }
 
 /**
- * Admin › Gebruikers › "Voeg samen met…": pick the real member a placeholder profile stands for, read what
+ * Admin › Gebruikers › "Samenvoegen met…": pick the real member a placeholder profile stands for, read what
  * would move (the preview is asked from the server, nothing changes yet) and confirm. The server decides
  * everything; this only shows it.
  */
@@ -62,7 +62,7 @@ export function UserMergeSheet({ source, users, onClose }: Props) {
     <AdminDrawer
       open={!!source}
       onClose={onClose}
-      title="Voeg samen met…"
+      title="Samenvoegen met…"
       subtitle={source ? `${source.name} · placeholder` : undefined}
       footer={
         <div className="flex gap-2">

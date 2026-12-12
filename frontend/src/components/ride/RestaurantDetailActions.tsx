@@ -282,7 +282,7 @@ export function RestaurantDetailActions({
                       }}
                       className="btn-primary shrink-0 px-3"
                     >
-                      Wijs toe
+                      Toewijzen
                     </button>
                   )}
                 </div>

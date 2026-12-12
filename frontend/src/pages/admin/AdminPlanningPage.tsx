@@ -194,7 +194,7 @@ export function AdminPlanningPage() {
                     </p>
                   </div>
                   <div className="flex w-full gap-2 sm:w-auto">
-                    <button type="button" className="btn-secondary flex-1" onClick={() => (pin ? deletePin.mutate(r.id) : place(r.id))}>
+                    <button type="button" className="btn-primary flex-1" onClick={() => (pin ? deletePin.mutate(r.id) : place(r.id))}>
                       <MapPin size={14} /> {pin ? "Van de kaart" : "Zet op kaart"}
                     </button>
                     <button type="button" className="btn-danger-soft px-3.5" aria-label={`Auto van ${r.driver} weghalen`} onClick={() => setRemoving(r.id)}>

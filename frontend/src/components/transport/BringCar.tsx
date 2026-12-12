@@ -29,7 +29,7 @@ export function BringCar({ trip, driver }: { trip: Trip; driver: string }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => { setSeats(usualSeats()); setOpen(true); }} className="btn-secondary w-full">
+      <button type="button" onClick={() => { setSeats(usualSeats()); setOpen(true); }} className="btn-primary w-full">
         <Car size={16} /> Ik neem mijn auto mee
       </button>
     );
