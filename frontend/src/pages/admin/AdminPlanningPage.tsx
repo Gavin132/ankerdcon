@@ -142,7 +142,7 @@ export function AdminPlanningPage() {
       <p className="text-xs text-ink-3">Zet een auto op de kaart en sleep hem naar waar hij vertrekt. De kaart wordt alleen hier getoond.</p>
 
       {/* Under the map, where the thumb is: both add cars. */}
-      <div className="flex gap-2.5">
+      <div className="grid gap-2.5 sm:grid-cols-2">
         <RegisterCarFor trip={trip} drivers={rides.filter((r) => r.vehicle_type === "Car" && trip.eventIds.includes(r.linked_event_id ?? "")).map((r) => r.driver)} />
         <button type="button" onClick={() => setCarCall(true)} className="btn-primary min-w-0 flex-1 gap-2 px-3">
           <Car size={16} className="shrink-0" /> <span className="truncate">Vraag in Discord</span>
@@ -164,12 +164,12 @@ export function AdminPlanningPage() {
                   <UserAvatar name={r.driver} className="h-8 w-8 shrink-0 text-sm" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-ink">{r.driver}</p>
-                    <p className="truncate text-xs text-ink-2">
+                    <p className="text-xs text-ink-2">
                       {countOf(r.passengers.length, "persoon", "personen")} van {r.total_seats} plekken · {isTimeOpen(r) ? "Tijd volgt" : formatTime(r.departure_time)}
                       {r.start_location ? ` · ${r.start_location}` : ""}{away !== null ? ` · ${away} km van het evenement` : ""}
                     </p>
                   </div>
-                  <button type="button" className="btn-secondary" onClick={() => (pin ? deletePin.mutate(r.id) : place(r.id))}>
+                  <button type="button" className="btn-secondary w-full sm:w-auto" onClick={() => (pin ? deletePin.mutate(r.id) : place(r.id))}>
                     <MapPin size={14} /> {pin ? "Van de kaart" : "Zet op kaart"}
                   </button>
                   {r.passengers.some((n) => n !== r.driver) && (
@@ -199,11 +199,13 @@ export function AdminPlanningPage() {
             {plan.withoutSeat.map((p) => (
               <li key={p.name} className="flex items-center gap-3 px-4 py-2.5">
                 <UserAvatar name={p.name} className="h-7 w-7 shrink-0 text-xs" />
-                <span className="text-sm text-ink">{p.name}</span>
-                {findUser(users, p.name)?.discord_username && <span className="tag">Discord</span>}
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                  <span className="max-w-full truncate text-sm text-ink">{p.name}</span>
+                  {findUser(users, p.name)?.discord_username && <span className="tag">Discord</span>}
+                </div>
                 <select
                   aria-label={`${p.name} in een auto zetten`}
-                  className="input-field ml-auto !w-auto !py-2 text-sm"
+                  className="input-field !w-32 shrink-0 !px-3 !py-2 text-sm"
                   value=""
                   disabled={carsWithRoom.length === 0}
                   onChange={(e) => e.target.value && putIn(e.target.value, p.name)}
@@ -226,8 +228,8 @@ export function AdminPlanningPage() {
             {visitors.map(({ person, note }) => (
               <li key={person.name} className="flex items-center gap-3 px-4 py-2.5">
                 <UserAvatar name={person.name} className="h-7 w-7 shrink-0 text-xs" />
-                <span className="text-sm text-ink">{person.name}</span>
-                <span className="ml-auto text-xs text-ink-2">{note}</span>
+                <span className="min-w-0 flex-1 truncate text-sm text-ink">{person.name}</span>
+                <span className="text-right text-xs text-ink-2">{note}</span>
               </li>
             ))}
           </ul>
