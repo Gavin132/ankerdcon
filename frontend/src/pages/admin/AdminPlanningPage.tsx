@@ -57,8 +57,9 @@ export function AdminPlanningPage() {
   const { tripId, dayIndex, direction } = view;
   const [carCall, setCarCall] = useState(false);
   const trip = trips.find((t) => t.id === (tripId ?? defaultTrip?.id)) ?? defaultTrip;
-  const setTripId = (id: string) => setView({ ...view, tripId: id, dayIndex: 0 });
-  const setDayIndex = (i: number) => setView({ ...view, dayIndex: i });
+  const setTripId = (id: string) => setView({ tripId: id, dayIndex: 0, direction: "Inbound" });
+  // The first day is for arriving; on the days after it the question is who goes home.
+  const setDayIndex = (i: number) => setView({ ...view, dayIndex: i, direction: i === 0 ? "Inbound" : "Outbound" });
   const setDirection = (d: PlanDirection) => setView({ ...view, direction: d });
 
   if (!trip) {
@@ -119,8 +120,12 @@ export function AdminPlanningPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <div className={tile}><span className="label-quiet">{direction === "Inbound" ? "Komen aan" : "Gaan weg"}</span><span className={number}>{plan.travellers.length}</span></div>
-        <div className={tile}><span className="label-quiet">Auto&apos;s</span><span className={number}>{plan.cars.length}</span></div>
+        <div className={tile}><span className="label-quiet">{direction === "Inbound" ? "Komen aan" : "Vertrekken"}</span><span className={number}>{plan.travellers.length}</span></div>
+        <div className={tile}>
+          <span className="label-quiet">Auto&apos;s</span>
+          <span className={number}>{plan.there}</span>
+          {plan.leaving > 0 && plan.leaving < plan.there && <span className="text-xs text-ink-2">{plan.leaving} naar huis vandaag</span>}
+        </div>
         <div className={tile}><span className="label-quiet">Plekken</span><span className={number}>{plan.seats}</span></div>
         <div className={tile}>
           <span className="label-quiet">{shortBy > 0 ? "Tekort" : "Over"}</span>
@@ -146,7 +151,7 @@ export function AdminPlanningPage() {
       </div>
 
       <section className="card-surface overflow-hidden">
-        <p className="section-label flex items-center gap-1.5 border-b-1.5 border-line px-4 py-3"><Car size={14} /> Auto&apos;s ({plan.cars.length})</p>
+        <p className="section-label flex items-center gap-1.5 border-b-1.5 border-line px-4 py-3"><Car size={14} /> Rijden {direction === "Inbound" ? "heen" : "terug"} ({plan.cars.length})</p>
         {plan.cars.length === 0 ? (
           <p className="px-4 py-6 text-sm text-ink-2">Nog geen auto&apos;s {direction === "Inbound" ? "heen" : "terug"} op deze dag.</p>
         ) : (

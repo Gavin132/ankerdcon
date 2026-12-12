@@ -6,8 +6,12 @@ export type PlanDirection = "Inbound" | "Outbound";
 
 /** Who has to be driven on one day: Heen is whoever arrives that day, Terug whoever leaves that day. */
 export interface DayPlan {
-  /** Cars (not trains) on that day in that direction. */
+  /** Cars (not trains) that drive that way on that day. */
   cars: Ride[];
+  /** Cars that are at the event that day: arrived, and not gone home yet. */
+  there: number;
+  /** Of those, the ones that go home that day. */
+  leaving: number;
   /** Seats in them, the driver's own included (as `total_seats` is stored). */
   seats: number;
   /** The people who travel this way on this day. */
@@ -31,14 +35,42 @@ export function stay(trip: Trip, person: Person): { first: number; last: number 
 }
 
 /**
+ * When each driver's car comes and goes, as day indexes. The ride says which day, but a driver who arrives later or
+ * goes home earlier than that (registering a car puts it on the first and last day) takes the car with them.
+ */
+function carDays(trip: Trip, rides: Ride[], users: User[]) {
+  const people = groupPeople(trip.participants, users);
+  const cars = new Map<string, { inbound?: number; outbound?: number; stay: { first: number; last: number } | null }>();
+  const dayOf = new Map<Ride, number>();
+  for (const ride of rides) {
+    const linked = trip.days.findIndex((d) => d.ev.id === ride.linked_event_id);
+    if (ride.vehicle_type !== "Car" || linked < 0) continue;
+    const name = ride.driver.toLowerCase();
+    const person = people.find((p) => p.identities.has(name));
+    const s = person ? stay(trip, person) : null;
+    const key = person?.name.toLowerCase() ?? name;
+    const car = cars.get(key) ?? { stay: s };
+    const day = ride.direction === "Inbound" ? Math.max(linked, s?.first ?? 0) : Math.min(linked, s?.last ?? linked);
+    dayOf.set(ride, day);
+    if (ride.direction === "Inbound") car.inbound = Math.min(day, car.inbound ?? day);
+    else car.outbound = Math.max(day, car.outbound ?? day);
+    cars.set(key, car);
+  }
+  const spans = [...cars.values()].map((c) => ({
+    from: c.inbound ?? c.stay?.first ?? c.outbound!,
+    to: c.outbound ?? c.stay?.last ?? c.inbound!,
+  }));
+  return { dayOf, spans };
+}
+
+/**
  * What a day needs and has in one direction. Somebody who comes a day late is a traveller of that later day, and
  * somebody who goes home early of the earlier one, which is why this is per day and not per trip.
  */
 export function planDay(trip: Trip, rides: Ride[], users: User[], dayIndex: number, direction: PlanDirection): DayPlan {
-  const day = trip.days[dayIndex];
-  const cars = rides.filter(
-    (r) => r.direction === direction && r.vehicle_type === "Car" && r.linked_event_id === day?.ev.id,
-  );
+  const { dayOf, spans } = carDays(trip, rides, users);
+  const cars = rides.filter((r) => r.direction === direction && dayOf.get(r) === dayIndex);
+  const present = spans.filter((s) => s.from <= dayIndex && dayIndex <= s.to);
   const inCar = new Set(cars.flatMap((r) => [r.driver, ...(r.passengers ?? [])]).map((n) => n.toLowerCase()));
   const travellers = groupPeople(trip.participants, users).filter((person) => {
     const s = stay(trip, person);
@@ -46,7 +78,15 @@ export function planDay(trip: Trip, rides: Ride[], users: User[], dayIndex: numb
   });
   const withoutSeat = travellers.filter((p) => !isIn(p, inCar));
   const seats = cars.reduce((sum, r) => sum + (r.total_seats ?? 0), 0);
-  return { cars, seats, travellers, withoutSeat, spare: seats - travellers.length };
+  return {
+    cars,
+    there: present.length,
+    leaving: present.filter((s) => s.to === dayIndex).length,
+    seats,
+    travellers,
+    withoutSeat,
+    spare: seats - travellers.length,
+  };
 }
 
 const weekday = (trip: Trip, index: number) =>

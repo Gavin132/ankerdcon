@@ -39,6 +39,30 @@ describe("planDay", () => {
   });
 });
 
+describe("cars that come and go", () => {
+  // Registering a car puts it on the first and the last day, whoever the driver is.
+  const rides = [
+    car("s1", "d1", "Inbound", "Sam", 4), car("s3", "d3", "Outbound", "Sam", 4),
+    car("l1", "d1", "Inbound", "Lou", 5), car("l3", "d3", "Outbound", "Lou", 5),
+    car("m1", "d1", "Inbound", "Max", 3), car("m3", "d3", "Outbound", "Max", 3),
+  ];
+
+  it("takes a car away from the day after its driver goes home", () => {
+    const at = (i: number) => planDay(trip, rides, users, i, "Outbound");
+    // Lou is only there on the first day, Max only from the second.
+    expect([at(0).there, at(0).leaving]).toEqual([2, 1]);
+    expect([at(1).there, at(1).leaving]).toEqual([2, 0]);
+    expect([at(2).there, at(2).leaving]).toEqual([2, 2]);
+  });
+
+  it("moves a ride to the day its driver really travels", () => {
+    expect(planDay(trip, rides, users, 0, "Outbound").cars.map((r) => r.id)).toEqual(["l3"]);
+    expect(planDay(trip, rides, users, 0, "Outbound").seats).toBe(5);
+    expect(planDay(trip, rides, users, 1, "Inbound").cars.map((r) => r.id)).toEqual(["m1"]);
+    expect(planDay(trip, rides, users, 2, "Outbound").cars.map((r) => r.id)).toEqual(["s3", "m3"]);
+  });
+});
+
 describe("stayNote", () => {
   it("tells who comes late or leaves early, and nothing about people there all trip", () => {
     const [sam, , lou, max] = ["Sam", "Kim", "Lou", "Max"].map((name) => ({ name, names: [name], identities: new Set([name.toLowerCase()]) }));

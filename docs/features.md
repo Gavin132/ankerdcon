@@ -160,8 +160,11 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
   to confirm and warns when others have joined. `DELETE /api/rides/{id}` is for the driver
   or an admin.
 - **Autoplanning** (Admin > Planning, `pages/admin/AdminPlanningPage.tsx`) is the admins' overview of a trip's cars. Per day and
-  direction it counts the people who travel (Heen: whoever arrives that day, Terug: whoever leaves that day, so a late arrival or
-  early departure lands on the right day, `utils/planning.ts`), the cars and their seats, and who is in no car. The map
+  direction it counts the people who travel (Heen, "Komen aan": whoever arrives that day; Terug, "Vertrekken": whoever leaves
+  that day, so a late arrival or early departure lands on the right day, `utils/planning.ts`), the cars at the event that day
+  (a car is gone from the day after its driver goes home), the seats in the cars that drive that way that day, and who is in no
+  car. A ride moves to the driver's own arrival or departure day when they are not there all trip. Picking the first day shows
+  Heen, a later day Terug. The map
   (`PlanningMap.tsx`) holds a pin per car that an admin puts and drags (`ride_plan_pins`); members never see it. From the same page an admin puts somebody without a seat into a car (a choice
   of the cars with room), takes passengers out again, and registers a car, there and back without a time, for any profile
   (`RegisterCarFor.tsx`), also a placeholder: admins may name someone else as driver, see [acting-for-others.md](acting-for-others.md).
