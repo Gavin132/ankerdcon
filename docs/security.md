@@ -116,7 +116,9 @@ authentication and keep the secret out of screenshots and chat.
 A **placeholder** is a profile nobody has ever logged in to: an admin made it (Admin > Gebruikers > Nieuwe gebruiker) so
 the person can already be put on rides, meals and expenses. There is deliberately **no self-claim**: a member who logs in
 for the first time gets a new profile (the one exception is the automatic claim of a stub whose name equals the Discord
-username, see [The whitelist](#the-whitelist)), and an admin merges the placeholder into it by hand. So that the admin
+username, see [The whitelist](#the-whitelist)), and an admin merges the placeholder into it by hand. An admin can also type the person's Discord ID on a placeholder, at creation or later
+(never on a profile somebody has logged in to, and never one another profile has): the first Discord login with that ID is
+then that profile, and nothing needs merging. So that the admin
 knows when there is a profile to merge, admins can switch on the "Nieuwe gebruiker" notification (off by default, admins
 only, see [Authorization](#authorization)): a profile *created* by a first login tells those admins once, from a background
 thread that can never fail the login. Claiming a stub and an admin adding a profile by hand do not.

@@ -368,6 +368,29 @@ def _revoke_whitelist(row: dict) -> None:
             logger.error("Failed to remove %s from the whitelist for %s: %s", column, row.get("name"), e)
 
 
+def _check_new_discord_id(row: dict, user_id: str, discord_id: str | None) -> None:
+    """The Discord ID decides whose login a profile is, so it is only typed in while nobody has logged in to it,
+    and never one that already belongs to another profile."""
+    if not profile_merge.is_placeholder(row):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{row['name']} is al ingelogd, dus het Discord ID ligt vast.",
+        )
+    if not discord_id:
+        return
+    try:
+        others = supabase.table(Tables.PROFILES).select("id, name").eq("discord_id", discord_id).execute().data or []
+    except Exception as e:
+        logger.error("Failed to look up Discord ID for user %s: %s", user_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    other = next((o for o in others if o["id"] != user_id), None)
+    if other:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Dit Discord ID hoort al bij {other['name']}. Voeg de profielen samen of haal het daar eerst weg.",
+        )
+
+
 @router.put(AdminRoutes.USER_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_update_user(
     user_id: str,
@@ -380,7 +403,12 @@ def admin_update_user(
         return
 
     try:
-        current = supabase.table(Tables.PROFILES).select("name, discord_id, is_active, allow_dm, aliases").eq("id", user_id).execute()
+        current = (
+            supabase.table(Tables.PROFILES)
+            .select("name, discord_id, discord_username, email, avatar_url, is_active, allow_dm, aliases")
+            .eq("id", user_id)
+            .execute()
+        )
     except Exception as e:
         logger.error("Failed to fetch user %s for update: %s", user_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -388,6 +416,11 @@ def admin_update_user(
     if not current.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gebruiker niet gevonden.")
     row = current.data[0]
+
+    if "discord_id" in updates:
+        updates["discord_id"] = updates["discord_id"] or None
+        if updates["discord_id"] != row.get("discord_id"):
+            _check_new_discord_id(row, user_id, updates["discord_id"])
 
     try:
         resp = supabase.table(Tables.PROFILES).update(updates).eq("id", user_id).execute()

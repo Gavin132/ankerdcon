@@ -155,6 +155,7 @@ function UserCreateDrawer({ open, onClose }: { open: boolean; onClose: () => voi
 // ── Edit drawer ───────────────────────────────────────────────────────────────
 
 const editSchema = z.object({
+  discord_id: z.string().trim().regex(/^(\d{15,22})?$/, "Een nummer van 17 tot 19 cijfers, geen gebruikersnaam").optional(),
   phone_number: z.string().optional(),
   pronouns: z.string().max(40, "Max 40 tekens").optional(),
   bio: z.string().max(200, "Max 200 tekens").optional(),
@@ -189,6 +190,7 @@ function UserEditDrawer({
   } = useForm<EditForm>({
     resolver: zodResolver(editSchema),
     defaultValues: {
+      discord_id: user?.discord_id ?? "",
       phone_number: user?.phone_number ?? "",
       pronouns: user?.pronouns ?? "",
       bio: user?.bio ?? "",
@@ -224,18 +226,19 @@ function UserEditDrawer({
     }
     try {
       // is_viewer only when it was changed: a database without the column yet must still save everything else.
-      const { is_viewer, is_active, ...rest } = values;
+      const { is_viewer, is_active, discord_id, ...rest } = values;
       await updateMutation.mutateAsync({
         id: user!.id!,
         ...rest,
         aliases,
+        ...((discord_id ?? "") !== (user?.discord_id ?? "") ? { discord_id } : {}),
         ...((is_viewer ?? false) !== (user?.is_viewer ?? false) ? { is_viewer } : {}),
         ...((is_active ?? true) !== (user?.is_active !== false) ? { is_active } : {}),
       });
       toast("success", `${user!.name} bijgewerkt.`);
       onClose();
-    } catch {
-      toast("error", "Kon gebruiker niet bijwerken.");
+    } catch (e) {
+      toast("error", e instanceof Error && e.message ? e.message : "Kon gebruiker niet bijwerken.");
     }
   }
 
@@ -283,6 +286,23 @@ function UserEditDrawer({
           </div>
 
           <div className={`${SECTION} space-y-4`}>
+          {user.is_placeholder && (
+            <div>
+              <label className={L} htmlFor="edit-discord-id">Discord ID <OptionalMark /></label>
+              <input
+                id="edit-discord-id"
+                inputMode="numeric"
+                className={`input-field font-mono ${errors.discord_id ? "input-invalid" : ""}`}
+                placeholder="123456789012345678"
+                {...register("discord_id")}
+              />
+              {errors.discord_id ? (
+                <p className="field-error">{errors.discord_id.message}</p>
+              ) : (
+                <p className="mt-1.5 text-xs text-ink-3">Logt deze persoon daarna met Discord in, dan komt die op dit profiel. Samenvoegen is dan niet nodig.</p>
+              )}
+            </div>
+          )}
           <div>
             <label className={L}>Telefoonnummer <OptionalMark /></label>
             <input

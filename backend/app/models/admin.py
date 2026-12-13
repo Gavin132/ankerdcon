@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 
 from pydantic import BaseModel, Field, field_validator
 from app.core.validation import ImageUrl, WebUrl
@@ -17,11 +18,23 @@ class SetPlanPinRequest(BaseModel):
     lng: float = Field(..., ge=-180, le=180)
 
 
+def _discord_id(value: str | None) -> str | None:
+    """A Discord ID is a long number; a username typed here would never match a login."""
+    if value is None:
+        return None
+    value = value.strip()
+    if value and not re.fullmatch(r"\d{15,22}", value):
+        raise ValueError("Een Discord ID is een nummer van 17 tot 19 cijfers, geen gebruikersnaam.")
+    return value
+
+
 class AdminCreateUserRequest(BaseModel):
     name: str
     discord_id: str | None = None
     is_admin: bool = False
     is_viewer: bool = False
+
+    _check_discord_id = field_validator("discord_id")(_discord_id)
 
 
 class MergeUserRequest(BaseModel):
@@ -44,6 +57,8 @@ class MergeUserResult(BaseModel):
 
 
 class AdminUpdateUserRequest(BaseModel):
+    # Only for a profile nobody has logged in to; "" takes it off again.
+    discord_id: str | None = None
     hotel_room: str | None = None
     phone_number: str | None = None
     pronouns: str | None = None
@@ -53,6 +68,8 @@ class AdminUpdateUserRequest(BaseModel):
     is_viewer: bool | None = None
     is_active: bool | None = None
     aliases: list[str] | None = None
+
+    _check_discord_id = field_validator("discord_id")(_discord_id)
 
 
 class AdminUpdateRideRequest(BaseModel):

@@ -93,6 +93,8 @@ export async function createAdminUser(payload: AdminCreateUserPayload): Promise<
 
 export interface AdminUpdateUserPayload {
   id: string;
+  /** Placeholders only; "" takes it off. */
+  discord_id?: string;
   hotel_room?: string;
   phone_number?: string;
   pronouns?: string;
