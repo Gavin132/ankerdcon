@@ -139,6 +139,7 @@ export const screens = [
   { name: "admin-badges-edit", path: "/admin/badges", role: "admin", steps: click(byLabel(/bewerken$/i)) },
   { name: "admin-betalingen", path: "/admin/betalingen", role: "admin" },
   { name: "admin-betalingen-open", path: "/admin/betalingen", role: "admin", steps: click(byText(/Hotel, 2 nachten/)) },
+  { name: "admin-betalingen-receipt", path: "/admin/betalingen", role: "admin", steps: click(byText(/Eten op de bon/)) },
   { name: "admin-betalingen-person-open", path: "/admin/betalingen", role: "admin", steps: click(byText(/66,40/)) },
   { name: "admin-announcements", path: "/admin/announcements", role: "admin" },
   { name: "admin-announcements-edit", path: "/admin/announcements", role: "admin", steps: click(byLabel(/bewerken$/i)) },

@@ -626,7 +626,7 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
 | Ritten, Activiteiten | fix or remove anything, remove single passengers |
 | Evenementen, Groepen | trips and their days, series labels, bulk RSVP; "Aankomend" / "Geschiedenis" switches the list. The eye on a row opens the event in the app. Admins also get a pencil on every event page that opens the same edit form |
 | Badges | badge images and who has them |
-| Betalingen | expenses and shares, including forcing a status. On a scanned receipt an admin picks who had each line (not once that share is paid or in a settlement). What nobody has chosen on a "Zelf" bill counts as open |
+| Betalingen | expenses and shares, including forcing a status. On a scanned receipt an admin searches who had each line, by name or nickname (not once that share is paid or in a settlement). What nobody has chosen on a "Zelf" bill counts as open |
 | Aankondigingen, Wijzigingslog | banners and release notes |
 | CDN | every file in the photo bucket, newest first (24 at a time, more as you scroll; videos load their first frame only near the screen), with its uploader; the "Uploaden" button puts an image or video there and gives a link to embed; the viewer's bin deletes a file after a question, whoever uploaded it; "Download … (zip)" saves the current selection (a feature, or one event for story photos) as one zip |
 | Inloggen als gebruiker | act as a member for two hours ([security.md](security.md#log-in-as)) |

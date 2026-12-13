@@ -227,6 +227,7 @@ export function NamePicker(props: NamePickerProps) {
           enterKeyHint="search"
           autoCorrect="off"
           placeholder={placeholder}
+          aria-label={props.multiple ? undefined : props.ariaLabel}
           value={open ? query : !isMulti && singleValue ? singleValue : query}
           onChange={(e) => {
             setQuery(e.target.value);

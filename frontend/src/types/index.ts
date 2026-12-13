@@ -618,6 +618,8 @@ export type BaseProps = {
 };
 
 export type SingleProps = BaseProps & {
+  /** For a field without a visible label. */
+  ariaLabel?: string;
   multiple?: false;
   value: string;
   onChange: (name: string) => void;
