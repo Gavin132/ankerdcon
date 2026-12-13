@@ -7,6 +7,7 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ## [2.3.2] - Not announced yet
+- **The description of an event is shown in full** on a tablet or computer.
 - **The event page is shorter once you are signed up:** the big card folds to one line, and the arrow opens it. You can
   turn that off under Instellingen.
 - **On the day itself** the event page starts with "Vandaag": your ride, the parked car, your room and what is planned.

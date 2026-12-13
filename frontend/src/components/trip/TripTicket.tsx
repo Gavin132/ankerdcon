@@ -13,7 +13,7 @@ import { safeHref } from "../../utils/validation";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import type { User } from "../../types";
 
-/** The trip's description: three lines, and "Meer" to read the rest when it is longer than that. */
+/** The trip's description: whole from `md` up, where there is room; on a phone three lines, with "Meer" for the rest. */
 function Description({ text }: { text: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [open, setOpen] = useState(false);
@@ -27,13 +27,13 @@ function Description({ text }: { text: string }) {
 
   return (
     <div className="mt-3 max-w-2xl">
-      <p ref={ref} className={`text-[13px] leading-relaxed text-ink-2 ${open ? "" : "line-clamp-3"}`}>{text}</p>
+      <p ref={ref} className={`text-[13px] leading-relaxed text-ink-2 ${open ? "" : "line-clamp-3 md:line-clamp-none"}`}>{text}</p>
       {(clamped || open) && (
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="hit-area mt-1 text-[12.5px] font-semibold text-brand-text hover:underline"
+          className="hit-area mt-1 text-[12.5px] font-semibold text-brand-text hover:underline md:hidden"
         >
           {open ? "Minder" : "Meer"}
         </button>
