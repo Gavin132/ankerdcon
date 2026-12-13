@@ -107,19 +107,10 @@ export function TripTicket({
   const stamp = phase === "past" ? (going ? "Geweest" : "Gemist") : phase === "live" ? "Erbij" : "Je gaat mee";
 
   return (
-    <article className="ticket-notch grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-hero border-2 border-outline bg-surface md:grid-cols-[200px_minmax(0,1fr)_168px] lg:grid-cols-[240px_minmax(0,1fr)_188px]">
+    <article className="ticket-notch relative grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-hero border-2 border-outline bg-surface md:grid-cols-[200px_minmax(0,1fr)_168px] lg:grid-cols-[240px_minmax(0,1fr)_188px]">
       {/* ── Cover ── */}
       <div className={`relative overflow-hidden bg-hero md:h-auto md:min-h-[280px] ${image ? "h-28 sm:h-52" : "h-16"}`}>
         {image && <img src={image} alt="" className={`absolute inset-0 h-full w-full object-cover ${phase === "past" ? "saturate-50" : ""}`} />}
-        <button
-          type="button"
-          onClick={onCollapse}
-          aria-expanded
-          aria-label="Kaart inklappen"
-          className="hit-area absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full border-1.5 border-line bg-surface text-ink"
-        >
-          <ChevronUp size={18} />
-        </button>
       </div>
 
       {/* ── Body ── */}
@@ -218,6 +209,17 @@ export function TripTicket({
           </div>
         )}
       </div>
+
+      {/* The corner of the whole card, where the folded bar has its arrow too; from `md` the picture is only the left column. */}
+      <button
+        type="button"
+        onClick={onCollapse}
+        aria-expanded
+        aria-label="Kaart inklappen"
+        className="hit-area absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full border-1.5 border-line bg-surface text-ink"
+      >
+        <ChevronUp size={18} />
+      </button>
     </article>
   );
 }
