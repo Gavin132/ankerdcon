@@ -285,8 +285,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     >
       <form id="create-expense-form" onSubmit={handleSubmit(onSubmit)}>
 
-        {/* ── What it was, how much, when, who paid: what is needed comes first ── */}
-        <SheetSection className="space-y-4">
+        {/* ── What it was and how it is split, then how much, who paid and when; the event comes last ── */}
+        <SheetSection>
           <div>
             <label className={SL} htmlFor="expense-description">Wat was het voor?</label>
             <input
@@ -295,83 +295,6 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               placeholder="Bijv. Parkeerkosten Jaarbeurs"
               maxLength={120} {...register("description")}
             />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className={SL} htmlFor="expense-amount">Bedrag</label>
-              <div className="flex gap-2">
-                <input
-                  id="expense-amount"
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min="0"
-                  className={`input-field flex-1 ${errors.amount ? "input-invalid" : ""}`}
-                  placeholder="0,00"
-                  {...register("amount")}
-                />
-                <select
-                  aria-label="Valuta"
-                  className="input-field w-20 shrink-0"
-                  {...register("currency")}
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div>
-              <label className={SL} htmlFor="expense-date">Datum</label>
-              <input id="expense-date" type="date" className={`input-field ${errors.date ? "input-invalid" : ""}`} {...register("date")} />
-            </div>
-          </div>
-
-          <div>
-            <p className={SL}>Betaald door</p>
-            <NamePicker
-              options={actable(userNames)}
-              value={watch("paid_by") ?? ""}
-              onChange={(name) => setValue("paid_by", name, { shouldValidate: true })}
-              color="sky"
-              placeholder="Zoek naam…"
-              invalid={!!errors.paid_by}
-            />
-          </div>
-        </SheetSection>
-
-        <SheetSection className="space-y-4">
-          <div>
-            <p className={SL}>Evenement <OptionalMark /></p>
-            <EventPicker
-              events={events}
-              value={watch("linked_event_id") || undefined}
-              onChange={(id) => setValue("linked_event_id", id ?? "", { shouldDirty: true })}
-              placeholder="Hoort bij een evenement? Zoek en koppel…"
-            />
-            <p className="mt-1.5 text-xs text-ink-3">
-              Dan staat de uitgave ook bij de uitgaven van die trip.
-            </p>
-          </div>
-
-          <div>
-          <label className={SL} htmlFor="expense-link">Betaallink <OptionalMark /></label>
-          <input
-            id="expense-link"
-            type="url"
-            inputMode="url"
-            className="input-field"
-            placeholder="https://…"
-            maxLength={500}
-            value={paymentUrl}
-            onChange={(e) => setPaymentUrl(e.target.value)}
-          />
-          {linkProblem ? (
-            <p className={ERR}>{linkProblem}</p>
-          ) : (
-            <p className="mt-1.5 text-xs text-ink-3">Bijv. een Tikkie. Wie meebetaalt ziet de link bij de uitgave.</p>
-          )}
           </div>
         </SheetSection>
 
@@ -560,6 +483,84 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               </div>
             </div>
           )}
+        </SheetSection>
+
+        <SheetSection className="space-y-4">
+          <div>
+            <label className={SL} htmlFor="expense-amount">Bedrag</label>
+            <div className="flex gap-2">
+              <input
+                id="expense-amount"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                className={`input-field flex-1 ${errors.amount ? "input-invalid" : ""}`}
+                placeholder="0,00"
+                {...register("amount")}
+              />
+              <select
+                aria-label="Valuta"
+                className="input-field w-20 shrink-0"
+                {...register("currency")}
+              >
+                {CURRENCIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <p className={SL}>Betaald door</p>
+            <NamePicker
+              options={actable(userNames)}
+              value={watch("paid_by") ?? ""}
+              onChange={(name) => setValue("paid_by", name, { shouldValidate: true })}
+              color="sky"
+              placeholder="Zoek naam…"
+              invalid={!!errors.paid_by}
+            />
+          </div>
+
+          <div>
+            <label className={SL} htmlFor="expense-date">Datum</label>
+            <input id="expense-date" type="date" className={`input-field ${errors.date ? "input-invalid" : ""}`} {...register("date")} />
+          </div>
+        </SheetSection>
+
+        <SheetSection className="space-y-4">
+          <div>
+          <label className={SL} htmlFor="expense-link">Betaallink <OptionalMark /></label>
+          <input
+            id="expense-link"
+            type="url"
+            inputMode="url"
+            className="input-field"
+            placeholder="https://…"
+            maxLength={500}
+            value={paymentUrl}
+            onChange={(e) => setPaymentUrl(e.target.value)}
+          />
+          {linkProblem ? (
+            <p className={ERR}>{linkProblem}</p>
+          ) : (
+            <p className="mt-1.5 text-xs text-ink-3">Bijv. een Tikkie. Wie meebetaalt ziet de link bij de uitgave.</p>
+          )}
+          </div>
+
+          <div>
+            <p className={SL}>Evenement <OptionalMark /></p>
+            <EventPicker
+              events={events}
+              value={watch("linked_event_id") || undefined}
+              onChange={(id) => setValue("linked_event_id", id ?? "", { shouldDirty: true })}
+              placeholder="Hoort bij een evenement? Zoek en koppel…"
+            />
+            <p className="mt-1.5 text-xs text-ink-3">
+              Dan staat de uitgave ook bij de uitgaven van die trip.
+            </p>
+          </div>
         </SheetSection>
       </form>
     </TripSheet>
