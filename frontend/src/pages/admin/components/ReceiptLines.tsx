@@ -4,9 +4,6 @@ import { toast } from "../../../store/toast.store";
 import { formatAmount } from "../../../utils/format";
 import type { Expense } from "../../../types";
 
-/** Lines of the receipt that are still nobody's. */
-export const unassignedCount = (expense: Expense) => (expense.receipt_items ?? []).filter((i) => !i.claimed_by).length;
-
 /** A scanned receipt in the admin panel: say for every line who it was for. */
 export function ReceiptLines({ expense }: { expense: Expense }) {
   const { data: users = [] } = useUsers();

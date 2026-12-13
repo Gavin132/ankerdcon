@@ -3,6 +3,7 @@ import { UserAvatar } from "../common/UserAvatar";
 import { formatAmount, formatDate } from "../../utils/format";
 import { listItem } from "../../utils/motion";
 import { isOwnName } from "../../utils/people";
+import { unclaimedAmount } from "../../utils/expenses";
 import type { Expense, User } from "../../types";
 
 interface Props {
@@ -31,7 +32,8 @@ const STATUS_PILL = {
 export function ExpenseCard({ expense, users, myNames, onClick, tripTitle }: Props) {
   const confirmedCount = expense.shares.filter((s) => s.status === "confirmed").length;
   const totalShares    = expense.shares.length;
-  const allConfirmed   = totalShares > 0 && confirmedCount === totalShares;
+  const unclaimed      = unclaimedAmount(expense);
+  const allConfirmed   = totalShares > 0 && confirmedCount === totalShares && unclaimed === 0;
 
   const myShare = expense.shares.find((s) => isOwnName(myNames, s.participant));
   const iAm    = isOwnName(myNames, expense.paid_by);
@@ -85,7 +87,12 @@ export function ExpenseCard({ expense, users, myNames, onClick, tripTitle }: Pro
           <p className="font-mono text-[15px] font-semibold leading-none tabular-nums text-ink">
             {formatAmount(expense.amount, expense.currency)}
           </p>
-          {totalShares > 0 && (
+          {unclaimed > 0 && (
+            <span className="mt-1.5 block whitespace-nowrap text-[12px] font-semibold text-warn">
+              {formatAmount(unclaimed, expense.currency)} open
+            </span>
+          )}
+          {totalShares > 0 && unclaimed === 0 && (
             allConfirmed ? (
               <span className={`mt-1.5 ${PILL} ${STATUS_PILL.confirmed}`}>Verrekend</span>
             ) : (

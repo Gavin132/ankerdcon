@@ -9,6 +9,10 @@ All notable changes to Ankerd Con are documented here.
 ## [2.3.2] - Not announced yet
 - **Tapping what was yours on a receipt shows at once**, and you can tap the next line without waiting.
 - **Admins can say who had what** on a scanned receipt, under Admin > Betalingen.
+- **Money nobody has chosen yet counts as open**, in Admin > Betalingen and on the expense in Financiën, instead of
+  "Alles is verrekend".
+- **Adding an expense** asks what it was for, then how it is split, then the amount, who paid and the date; the event
+  comes last.
 - **Autoplanning only lists events that are not over yet.**
 - **A white page that only a refresh fixed** should be gone: a part of the app that does not arrive is asked for again
   after a few seconds. While the app starts, the logo is shown.

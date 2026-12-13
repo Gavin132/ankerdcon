@@ -2,7 +2,8 @@ import { useState } from "react";
 import { CheckCircle2, Clock, AlertCircle, ChevronDown, ChevronUp, Trash2, History, Euro } from "lucide-react";
 import { useExpenses } from "../../hooks/useExpenses";
 import { useAdminUpdateExpense, useAdminDeleteExpense, useAdminSetShareStatus } from "../../hooks/useAdmin";
-import { ReceiptLines, unassignedCount } from "./components/ReceiptLines";
+import { ReceiptLines } from "./components/ReceiptLines";
+import { unclaimedAmount } from "../../utils/expenses";
 import { useCalendar } from "../../hooks/useCalendar";
 import { UserAvatar } from "../../components/common/UserAvatar";
 import { formatAmount, formatDateShort } from "../../utils/format";
@@ -208,7 +209,8 @@ function ExpenseCard({
     ? expense.shares
     : expense.shares.filter((s) => s.status === statusFilter);
 
-  if (filteredShares.length === 0 && statusFilter !== "all") return null;
+  // What nobody chose counts as open, so such a bill stays under "Openstaand".
+  if (filteredShares.length === 0 && statusFilter !== "all" && !(statusFilter === "pending" && unclaimedAmount(expense) > 0)) return null;
 
   const pendingCount   = expense.shares.filter((s) => s.status === "pending").length;
   const claimedCount   = expense.shares.filter((s) => s.status === "claimed").length;
@@ -237,8 +239,10 @@ function ExpenseCard({
             </span>
             <span className="text-xs text-ink-3">·</span>
             <span className="font-mono text-xs font-semibold tabular-nums text-ink">{formatAmount(expense.amount, expense.currency)}</span>
-            {unassignedCount(expense) > 0 && (
-              <span className="whitespace-nowrap text-xs font-semibold text-warn">{unassignedCount(expense)} niet gekozen</span>
+            {unclaimedAmount(expense) > 0 && (
+              <span className="whitespace-nowrap text-xs font-semibold text-warn">
+                {formatAmount(unclaimedAmount(expense), expense.currency)} niet gekozen
+              </span>
             )}
           </div>
         </div>
@@ -386,8 +390,8 @@ const STATUS_CHIPS: { key: StatusFilter; label: string }[] = [
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 function isSettled(expense: Expense): boolean {
-  // A receipt with lines nobody has yet is not done, however settled the other lines are.
-  return unassignedCount(expense) === 0 && expense.shares.length > 0 && expense.shares.every((s) => s.status === "confirmed");
+  // Money nobody has put their name on yet is still open, however settled the shares that exist are.
+  return unclaimedAmount(expense) === 0 && expense.shares.length > 0 && expense.shares.every((s) => s.status === "confirmed");
 }
 
 export function AdminBetalingenPage() {
@@ -439,6 +443,9 @@ export function AdminBetalingenPage() {
     { pending: 0, claimed: 0, confirmed: 0 },
   );
 
+  const unclaimed = expenses.reduce((sum, e) => sum + unclaimedAmount(e), 0);
+  totals.pending += unclaimed;
+
   const personData = buildPersonData(expenses);
   const selectedExpense = expenseFilter ? expenses.find((e) => e.id === expenseFilter) : null;
 
@@ -487,6 +494,12 @@ export function AdminBetalingenPage() {
           <p className="truncate font-display text-[22px] font-extrabold leading-none tabular-nums text-ink sm:text-[26px]">{formatAmount(totals.confirmed)}</p>
         </div>
       </div>
+
+      {unclaimed > 0 && (
+        <p className="text-[13px] text-ink-2">
+          In Openstaand zit {formatAmount(unclaimed)} die nog door niemand is gekozen.
+        </p>
+      )}
 
       {/* Filter bar */}
       <div className="space-y-3">
