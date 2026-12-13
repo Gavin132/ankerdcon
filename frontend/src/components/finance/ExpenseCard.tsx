@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { UserAvatar } from "../common/UserAvatar";
-import { formatAmount, formatDate } from "../../utils/format";
+import { formatAmount, formatDateInList } from "../../utils/format";
 import { listItem } from "../../utils/motion";
 import { isOwnName } from "../../utils/people";
 import { unclaimedAmount } from "../../utils/expenses";
@@ -58,9 +58,9 @@ export function ExpenseCard({ expense, users, myNames, onClick, tripTitle }: Pro
             {expense.description}
           </p>
           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-ink-3">
-            <span className="shrink-0 font-mono text-ink-2">{formatDate(expense.date)}</span>
+            <span className="shrink-0 font-mono text-ink-2">{formatDateInList(expense.date)}</span>
             <span aria-hidden>·</span>
-            <span className="truncate">{expense.paid_by}</span>
+            <span className="max-w-[50%] shrink-0 truncate">{expense.paid_by}</span>
             {tripTitle && (
               <>
                 <span aria-hidden>·</span>

@@ -7,6 +7,7 @@ import { TripSheet } from "../trip/TripSheet";
 import { SheetSection } from "../trip/SheetSection";
 import { OptionalMark } from "../common/OptionalMark";
 import { Button } from "../common/Button";
+import { CurrencySelect } from "../common/CurrencySelect";
 import { Segmented } from "../common/Segmented";
 import { NamePicker } from "../common/NamePicker";
 import { EventPicker } from "../common/EventPicker";
@@ -35,8 +36,6 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 const ERR = "field-error";
-
-const CURRENCIES = ["EUR", "USD", "GBP", "JPY"] as const;
 
 type SplitMode = "gelijk" | "vast" | "handmatig" | "zelf";
 
@@ -499,15 +498,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                 placeholder="0,00"
                 {...register("amount")}
               />
-              <select
-                aria-label="Valuta"
-                className="input-field w-20 shrink-0"
-                {...register("currency")}
-              >
-                {CURRENCIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
+              <CurrencySelect code={currency} {...register("currency")} />
             </div>
           </div>
 

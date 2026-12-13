@@ -23,7 +23,7 @@ function markSeen() {
 
 /**
  * A one-time nudge that swiping the event page moves between trips — shown
- * once ever, on the first trip page a device can actually swipe on (more
+ * once ever (under the top bar, so it covers no button), on the first trip page a device can actually swipe on (more
  * than one trip to go to), then never again. `dismissedBy` lets the page
  * cut it short the moment someone actually swipes for real: teaching a
  * gesture by getting in the way of using it would defeat the point.
@@ -48,13 +48,13 @@ export function SwipeHint({ enabled, dismissedBy }: { enabled: boolean; dismisse
   }, [dismissedBy]);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex justify-center px-4" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 84px)" }}>
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex justify-center px-4" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 96px)" }}>
       <AnimatePresence>
         {show && (
           <motion.div
-            initial={{ y: 16, opacity: 0 }}
+            initial={{ y: -16, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 16, opacity: 0 }}
+            exit={{ y: -16, opacity: 0 }}
             transition={{ type: "spring", damping: 24, stiffness: 300 }}
             className="flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-paper"
           >

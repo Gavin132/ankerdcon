@@ -1,3 +1,4 @@
+import { getNow } from "../store/time.store";
 import { format, parseISO, isValid } from "date-fns";
 import { nl } from "date-fns/locale";
 
@@ -59,6 +60,12 @@ export function formatDateShort(dateStr: string): string {
   } catch {
     return dateStr;
   }
+}
+
+/** A date in a narrow row: "17 nov.", with the year only when it is another one than now. */
+export function formatDateInList(dateStr: string): string {
+  const year = `${getNow().getFullYear()}`;
+  return formatDateShort(dateStr).replace(new RegExp(` ${year}$`), "");
 }
 
 /** A run of days for a list, the year once: "17 – 19 nov. 2026", "28 okt. – 2 nov. 2026", "17 nov. 2026". */
