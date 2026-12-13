@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Pager } from "./Pager";
 
 interface CarouselProps<T> {
@@ -26,8 +27,9 @@ const SETTLE_MS = 140;
  * Agenda's tickets, the trips on the event page). It is the browser's own scrolling — the finger drags the row, the next slide comes
  * in beside the one leaving, and a tap on a dot or arrow glides there — so every place that pages through events moves the same way.
  *
- * On a phone the row is as tall as the slide in view, not the tallest one: otherwise a short slide sits above an empty gap. It is measured
- * again when the slide changes size (a list of names opening). Slides out of view are `inert`: cut off by the row's height, so they are not for
+ * On a phone the row is as tall as the slide in view, not the tallest one: otherwise a short slide sits above an empty gap. It glides to
+ * that height when another slide comes into view, and follows frame by frame when the slide itself changes size (a list of names opening,
+ * the event card folding): a transition of its own would trail behind, and what is below the row would lag. Slides out of view are `inert`: cut off by the row's height, so they are not for
  * the keyboard or a screen reader either.
  */
 export function Carousel<T>({ items, itemKey, renderItem, index, onIndexChange, pager, equalHeightFromLg = false, gap = "gap-3" }: CarouselProps<T>) {
@@ -93,13 +95,26 @@ export function Carousel<T>({ items, itemKey, renderItem, index, onIndexChange, 
   }, [index, nearestIndex, scrollToIndex]);
 
   const [height, setHeight] = useState<number | undefined>(undefined);
+  /** The slide in view is changing size itself, so the row keeps up instead of gliding. */
+  const [following, setFollowing] = useState(false);
   useLayoutEffect(() => {
     const slide = slideRefs.current[shown];
     if (!slide) return;
-    const measure = () => setHeight(Math.ceil(slide.getBoundingClientRect().height));
-    measure();
+    const measure = () => Math.ceil(slide.getBoundingClientRect().height);
+    let last = measure();
+    setFollowing(false);
+    setHeight(last);
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => {
+      const next = measure();
+      if (next === last) return;
+      last = next;
+      // Before this frame is painted, or the row is a frame behind what is in it.
+      flushSync(() => {
+        setFollowing(true);
+        setHeight(next);
+      });
+    });
     observer.observe(slide);
     return () => observer.disconnect();
   }, [shown, items.length]);
@@ -112,7 +127,7 @@ export function Carousel<T>({ items, itemKey, renderItem, index, onIndexChange, 
         ref={rowRef}
         onScroll={onScroll}
         style={{ "--row-h": height === undefined ? undefined : `${height}px` } as CSSProperties}
-        className={`relative flex h-[var(--row-h)] items-start overflow-x-auto overflow-y-hidden snap-x snap-mandatory ${gap} scroll-smooth transition-[height] duration-200 ${
+        className={`relative flex h-[var(--row-h)] items-start overflow-x-auto overflow-y-hidden snap-x snap-mandatory ${gap} scroll-smooth ${following ? "" : "transition-[height] duration-200"} ${
           equalHeightFromLg ? "lg:h-auto lg:items-stretch" : ""
         } [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
       >
