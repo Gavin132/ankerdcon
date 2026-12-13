@@ -213,7 +213,7 @@ export function StepProfile({ state, onChange }: StepProfileProps) {
         {/* Nicknames: the one thing that is required */}
         <div>
           <label className="field-label" htmlFor="onboarding-alias">Je bijnamen (verplicht)</label>
-          <p className="mb-2 text-[13px] leading-relaxed text-ink-2">Vul een paar namen in waaraan mensen je herkennen.</p>
+          <p className="mb-2 text-[13px] leading-relaxed text-ink-2">Hoe noemen mensen je? Vul een paar namen in.</p>
           <AliasInput
             id="onboarding-alias"
             aliases={state.aliases}
