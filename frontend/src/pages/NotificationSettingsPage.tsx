@@ -10,7 +10,7 @@ import { useUnsavedChangesGuard } from "../hooks/useUnsavedChangesGuard";
 import { useCurrentUser, useUpdatePreferences } from "../hooks/useUsers";
 import { useSmartBack } from "../hooks/useSmartBack";
 import { routes } from "../config/routes";
-import { activePreset, applyPreset, categoriesFor, categoriesToSave, NOTIFICATION_GROUPS, type NotificationPreset } from "../constants/notifications";
+import { activePreset, applyPreset, categoriesFor, categoriesToSave, NOTIFICATION_GROUPS, PRESETS } from "../constants/notifications";
 import { NotificationChannelPicker } from "../components/notifications/NotificationChannelPicker";
 import { NoDiscordNotice } from "../components/notifications/NoDiscordNotice";
 import { toast } from "../store/toast.store";
@@ -19,12 +19,6 @@ import { Switch } from "../components/common/Switch";
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 interface QuietHours { on: boolean; start: number; end: number }
-
-const PRESETS: { id: NotificationPreset; label: string }[] = [
-  { id: "all", label: "Alles" },
-  { id: "important", label: "Alleen belangrijk" },
-  { id: "none", label: "Niets" },
-];
 
 export function NotificationSettingsPage() {
   const goBack = useSmartBack(routes.settings);

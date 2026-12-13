@@ -33,6 +33,7 @@ class AdminCreateUserRequest(BaseModel):
     discord_id: str | None = None
     is_admin: bool = False
     is_viewer: bool = False
+    aliases: list[str] | None = None
 
     _check_discord_id = field_validator("discord_id")(_discord_id)
 

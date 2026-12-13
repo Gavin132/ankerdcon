@@ -80,6 +80,7 @@ export async function getAdminUsers(): Promise<User[]> {
 }
 
 export interface AdminCreateUserPayload {
+  aliases?: string[];
   name: string;
   discord_id?: string;
   is_admin?: boolean;

@@ -468,8 +468,9 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   which stops the periodic resync below from overwriting it. Deleting either is a small trash
   icon next to its pencil, not a text link. The same upload flow (`StepProfile.tsx`'s
   `ProfilePhotos`) is available during onboarding, saving immediately rather than waiting for
-  onboarding to finish. The profile step of onboarding only asks pronouns, phone number, bio and name colour;
-  aliases and the banner colour are set on the profile page. On the profile page "Wijzigingen opslaan" appears as a bar at the bottom once something changed, "Zo zien anderen je profiel" is an eye button there, and the banner colour
+  onboarding to finish. The profile step of onboarding asks for at least one nickname (required, also enforced by the backend; an alias an admin
+  typed counts), and optionally pronouns, bio and name colour;
+  more aliases and the banner colour are set on the profile page. On the profile page "Wijzigingen opslaan" appears as a bar at the bottom once something changed, "Zo zien anderen je profiel" is an eye button there, and the banner colour
   is part of "Weergave". The colour dots (`components/profile/ColorSwatch.tsx`), the font stacks and the banner
   style (`utils/profile.ts`) are shared with onboarding and the profile popup.
 - **Avatars stay current on their own**: since a stored `avatar_url` was previously only ever
@@ -591,6 +592,8 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
   Share-menu steps on iPhone, where it is also the only way to get push messages. "Sluiten" on the Hub card
   hides it for 30 days. Not shown on a desktop, or once the app runs installed.
 
+- The phone number is not asked in onboarding (it is on the profile page). The notification step has the same quick
+  choices as Instellingen (Alles, Alleen belangrijk, Niets); "Sla over voor nu" skips only that step.
 - **Onboarding** (`pages/onboarding/`) runs on first login: a short dialogue with
   the mascot, profile, notifications and a feature tour. Admins can preview it.
 - **Instellingen** (`pages/SettingsPage.tsx`): notifications, Discord link, dark

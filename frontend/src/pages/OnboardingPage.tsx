@@ -28,21 +28,17 @@ export function OnboardingPage() {
 
   async function save(profile: ProfileState, skip: boolean) {
     finishing.current = true;
-    await completeMutation.mutateAsync(
-      skip
-        ? { allow_dm: true }
-        : {
-            pronouns: profile.pronouns || undefined,
-            bio: profile.bio || undefined,
-            phone_number: profile.phone || undefined,
-            color: profile.color || undefined,
-            banner_color: profile.bannerColor || undefined,
-            allow_dm: profile.allowDm,
-            aliases: profile.aliases.length > 0 ? profile.aliases : undefined,
-            notification_categories:
-              profile.notificationCategories.length > 0 ? profile.notificationCategories : undefined,
-          },
-    );
+    // "Sla over voor nu" leaves out the notification choices only: what was filled in about yourself is kept.
+    await completeMutation.mutateAsync({
+      pronouns: profile.pronouns || undefined,
+      bio: profile.bio || undefined,
+      color: profile.color || undefined,
+      banner_color: profile.bannerColor || undefined,
+      aliases: profile.aliases,
+      allow_dm: skip ? true : profile.allowDm,
+      notification_categories:
+        !skip && profile.notificationCategories.length > 0 ? profile.notificationCategories : undefined,
+    });
     qc.setQueryData(QUERY_KEYS.currentUser, (old: User | undefined) =>
       old ? { ...old, onboarding_completed: true } : old,
     );

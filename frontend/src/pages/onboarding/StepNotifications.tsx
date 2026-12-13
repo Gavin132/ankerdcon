@@ -1,4 +1,4 @@
-import { categoriesFor } from "../../constants/notifications";
+import { activePreset, applyPreset, categoriesFor, PRESETS } from "../../constants/notifications";
 import { NotificationChannelPicker } from "../../components/notifications/NotificationChannelPicker";
 import { NoDiscordNotice } from "../../components/notifications/NoDiscordNotice";
 import { NotificationCategoryRow } from "../../components/notifications/NotificationCategoryRow";
@@ -35,6 +35,20 @@ export function StepNotifications({ state, onChange, hasDiscord }: StepNotificat
         onAllowDmChange={(v) => onChange({ allowDm: v })}
         hasDiscord={hasDiscord}
       />
+
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Snelle keuze">
+        {PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            aria-pressed={activePreset(state.notificationCategories, false) === preset.id}
+            onClick={() => onChange({ notificationCategories: applyPreset(preset.id, state.notificationCategories, false) })}
+            className={`chip ${activePreset(state.notificationCategories, false) === preset.id ? "chip-on" : "chip-off"}`}
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
 
       <div className="card-surface divide-y divide-line overflow-hidden">
         {categoriesFor(false).map((cat) => (

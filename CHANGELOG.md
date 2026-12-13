@@ -7,6 +7,8 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ## [2.3.2] - Not announced yet
+- **New members are asked for their nicknames** (at least one), so search finds everybody. The phone number is no
+  longer asked, and notifications have quick choices. Admins can type nicknames while adding someone.
 - **Admins can add a Discord ID to a member who has not logged in yet**, also after making them, so nothing has to be
   merged afterwards.
 - **The description of an event is shown in full** on a tablet or computer.

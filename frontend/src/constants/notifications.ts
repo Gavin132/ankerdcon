@@ -76,6 +76,13 @@ function presetIds(preset: NotificationPreset, available: NotificationCategoryDe
  * A preset applied to the current choices. A category the member cannot see or change with the presets
  * (the admin ones) is left exactly as it was.
  */
+/** The quick choices, as shown in Instellingen and in onboarding. */
+export const PRESETS: { id: NotificationPreset; label: string }[] = [
+  { id: "all", label: "Alles" },
+  { id: "important", label: "Alleen belangrijk" },
+  { id: "none", label: "Niets" },
+];
+
 export function applyPreset(preset: NotificationPreset, current: string[], isAdmin: boolean): string[] {
   const regular = categoriesFor(isAdmin).filter((c) => !c.adminOnly);
   const kept = current.filter((id) => !regular.some((c) => c.id === id));

@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, ArrowLeft, Check } from "lucide-react";
 import { Button } from "../../components/common/Button";
-import { validatePhoneNumber } from "../../utils/validation";
+import { toast } from "../../store/toast.store";
+import { withTypedAlias } from "../../utils/aliases";
 import type { User } from "../../types";
 import { TOTAL_STEPS } from "./constants";
 import type { ProfileState } from "./types";
@@ -49,16 +50,24 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
   const [profile, setProfile] = useState<ProfileState>({
     pronouns: "",
     bio: "",
-    phone: "",
     color: "",
     bannerColor: "",
     allowDm: true,
     aliases: [],
+    aliasTyped: "",
     notificationCategories: [],
   });
 
-  const phoneError = profile.phone ? validatePhoneNumber(profile.phone) : null;
-  const canSave = !phoneError;
+  // Nicknames an admin already gave this member are shown, and count.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || !me?.aliases?.length) return;
+    prefilled.current = true;
+    setProfile((prev) => ({ ...prev, aliases: prev.aliases.length ? prev.aliases : me.aliases! }));
+  }, [me?.aliases]);
+
+  const aliases = withTypedAlias(profile.aliases, profile.aliasTyped);
+  const hasAlias = aliases.length > 0;
 
   function goTo(next: number) {
     setDirection(next > step ? 1 : -1);
@@ -68,9 +77,13 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
   async function handleFinish(skip = false) {
     setSubmitting(true);
     try {
-      await onFinish(profile, skip);
+      await onFinish({ ...profile, aliases }, skip);
       setDirection(1);
       setStep(4);
+    } catch (e) {
+      // Most likely a nickname somebody else already has: back to where it can be changed.
+      toast("error", e instanceof Error && e.message ? e.message : "Kon je profiel niet opslaan. Probeer het opnieuw.");
+      goTo(2);
     } finally {
       setSubmitting(false);
     }
@@ -173,7 +186,7 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
               ) : isLastInputStep ? (
                 <Button
                   type="button"
-                  disabled={!canSave}
+                  disabled={!hasAlias}
                   loading={submitting}
                   onClick={() => handleFinish(false)}
                   className="flex-1"
@@ -184,12 +197,15 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
                 <button
                   type="button"
                   onClick={() => goTo(step + 1)}
+                  disabled={step === 2 && !hasAlias}
                   className="btn-primary flex-1"
                 >
                   Volgende <ArrowRight size={16} />
                 </button>
               )}
             </div>
+
+            {step === 2 && !hasAlias && <p className="text-center text-xs text-ink-3">Vul minstens één bijnaam in om verder te gaan.</p>}
 
             {isLastInputStep && (
               <div className="flex justify-center">

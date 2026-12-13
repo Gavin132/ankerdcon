@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { AlertTriangle, Loader2, Pencil, Smartphone, Trash2 } from "lucide-react";
-import { validatePhoneNumber } from "../../utils/validation";
+import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { AliasInput } from "../../components/common/AliasInput";
 import { ColorSwatch } from "../../components/profile/ColorSwatch";
 import { NAME_COLORS, getBannerStyle } from "../../utils/profile";
 import type { ProfileState } from "./types";
@@ -162,15 +162,29 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
 }
 
 export function StepProfile({ state, onChange }: StepProfileProps) {
-  const phoneError = state.phone ? validatePhoneNumber(state.phone) : null;
-
   return (
     <div className="flex flex-col gap-5">
       <div>
         <h2 className="font-display text-[34px] font-extrabold uppercase leading-[0.95] tracking-[0.01em] text-ink">Stel je profiel in</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          Alle velden zijn optioneel. Aliassen en bannerkleur stel je later in op je profiel.
+          Vul in hoe de groep je noemt. De rest is optioneel en kun je later aanpassen.
         </p>
+      </div>
+
+      {/* The one thing that is asked for, so it comes first. */}
+      <div>
+        <label className="field-label" htmlFor="onboarding-alias">Je bijnamen (verplicht)</label>
+        <p className="mb-2 text-[13px] leading-relaxed text-ink-2">
+          Zet hier <span className="font-semibold text-ink">alle namen waaronder mensen je kennen</span>: bijnamen, je voornaam, je
+          Discord-naam. Daarmee vindt iedereen je terug met zoeken. Typ er een en druk op +.
+        </p>
+        <AliasInput
+          id="onboarding-alias"
+          aliases={state.aliases}
+          onChange={(aliases) => onChange({ aliases })}
+          typed={state.aliasTyped}
+          onTyped={(aliasTyped) => onChange({ aliasTyped })}
+        />
       </div>
 
       <ProfilePhotos bannerColor={state.bannerColor} />
@@ -189,33 +203,6 @@ export function StepProfile({ state, onChange }: StepProfileProps) {
             value={state.pronouns}
             onChange={(e) => onChange({ pronouns: e.target.value })}
           />
-        </div>
-
-        {/* Phone */}
-        <div>
-          <label className="field-label">
-            Telefoonnummer
-          </label>
-          <div className="relative">
-            <Smartphone size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-            <input
-              type="tel"
-              autoComplete="tel"
-              maxLength={20}
-              placeholder="+31 6 12345678"
-              className={`input-field pl-9 ${phoneError && state.phone ? "!border-bad-fill" : ""}`}
-              value={state.phone}
-              onChange={(e) => onChange({ phone: e.target.value })}
-            />
-          </div>
-          {phoneError && state.phone && (
-            <p className="field-error flex items-center gap-1">
-              <AlertTriangle size={12} /> {phoneError}
-            </p>
-          )}
-          <p className="mt-1.5 text-xs text-ink-3">
-            Zichtbaar voor andere deelnemers.
-          </p>
         </div>
 
         {/* Bio */}

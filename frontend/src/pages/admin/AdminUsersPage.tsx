@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Shield, Plus, X, UserPlus, Ban, Copy, Check, Eye, Users, GitMerge, Hourglass } from "lucide-react";
+import { Shield, UserPlus, Ban, Copy, Check, Eye, Users, GitMerge, Hourglass } from "lucide-react";
 import {
   useAdminUsers,
   useAdminCreateUser,
@@ -12,6 +12,8 @@ import {
   useAdminBulkDeactivateUsers,
 } from "../../hooks/useAdmin";
 import { UserAvatar } from "../../components/common/UserAvatar";
+import { AliasInput } from "../../components/common/AliasInput";
+import { withTypedAlias } from "../../utils/aliases";
 import { AdminDrawer } from "./AdminDrawer";
 import { toast } from "../../store/toast.store";
 import type { User } from "../../types";
@@ -62,22 +64,33 @@ function UserCreateDrawer({ open, onClose }: { open: boolean; onClose: () => voi
   });
   const isAdmin = watch("is_admin");
   const isViewer = watch("is_viewer");
-  const { requestClose, confirming, confirmDiscard, cancelDiscard } = useConfirmDiscard(isDirty, onClose);
+  const [aliases, setAliases] = useState<string[]>([]);
+  const [aliasInput, setAliasInput] = useState("");
+  const { requestClose, confirming, confirmDiscard, cancelDiscard } =
+    useConfirmDiscard(isDirty || aliases.length > 0 || !!aliasInput.trim(), () => {
+      reset();
+      setAliases([]);
+      setAliasInput("");
+      onClose();
+    });
 
   async function onSubmit(values: CreateForm) {
     try {
       await createMutation.mutateAsync({
         name: values.name,
         discord_id: values.discord_id || undefined,
+        aliases: withTypedAlias(aliases, aliasInput),
         is_admin: values.is_admin,
         // Only sent when it is on: a database without the column yet must still be able to add anyone.
         ...(values.is_viewer ? { is_viewer: true } : {}),
       });
       toast("success", `${values.name} toegevoegd.`);
       reset();
+      setAliases([]);
+      setAliasInput("");
       onClose();
-    } catch {
-      toast("error", "Kon gebruiker niet aanmaken.");
+    } catch (e) {
+      toast("error", e instanceof Error && e.message ? e.message : "Kon gebruiker niet aanmaken.");
     }
   }
 
@@ -125,6 +138,12 @@ function UserCreateDrawer({ open, onClose }: { open: boolean; onClose: () => voi
           <p className="mt-1.5 text-xs text-ink-3">
             Alleen nodig als deze persoon zelf met Discord gaat inloggen — voor een stabielere koppeling na naamwijzigingen. Laat dit leeg voor iemand zonder eigen account (bijv. iemand die niet mee wil doen aan de app); je kunt ze dan nog steeds overal aan toevoegen.
           </p>
+        </div>
+
+        <div>
+          <label className={L} htmlFor="create-alias">Aliassen <OptionalMark /></label>
+          <AliasInput id="create-alias" aliases={aliases} onChange={setAliases} typed={aliasInput} onTyped={setAliasInput} />
+          <p className="mt-1.5 text-xs text-ink-3">Bijnamen, zodat zoeken deze persoon ook daarop vindt.</p>
         </div>
         </div>
 
@@ -204,14 +223,6 @@ function UserEditDrawer({
   const isViewer = watch("is_viewer");
   const isActive = watch("is_active");
 
-  function addAlias() {
-    const trimmed = aliasInput.trim();
-    if (trimmed && !aliases.includes(trimmed) && aliases.length < 10) {
-      setAliases([...aliases, trimmed]);
-      setAliasInput("");
-    }
-  }
-
   async function onSubmit(values: EditForm) {
     // Deactivating takes the member off every event and sends a Discord message, so it asks first.
     if (user?.is_active !== false && values.is_active === false) {
@@ -230,7 +241,7 @@ function UserEditDrawer({
       await updateMutation.mutateAsync({
         id: user!.id!,
         ...rest,
-        aliases,
+        aliases: withTypedAlias(aliases, aliasInput),
         ...((discord_id ?? "") !== (user?.discord_id ?? "") ? { discord_id } : {}),
         ...((is_viewer ?? false) !== (user?.is_viewer ?? false) ? { is_viewer } : {}),
         ...((is_active ?? true) !== (user?.is_active !== false) ? { is_active } : {}),
@@ -244,7 +255,7 @@ function UserEditDrawer({
 
   const aliasesDirty = JSON.stringify(aliases) !== JSON.stringify(initialAliases.current);
   const { requestClose, confirming, confirmDiscard, cancelDiscard } =
-    useConfirmDiscard(isDirty || aliasesDirty, onClose);
+    useConfirmDiscard(isDirty || aliasesDirty || !!aliasInput.trim(), onClose);
 
   return (
     <>
@@ -355,56 +366,8 @@ function UserEditDrawer({
 
           {/* Aliases */}
           <div>
-            <label className={L}>Aliassen <OptionalMark /></label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                maxLength={30}
-                value={aliasInput}
-                onChange={(e) => setAliasInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addAlias();
-                  }
-                }}
-                className={F}
-                placeholder="Bijnaam toevoegen…"
-              />
-              <button
-                type="button"
-                onClick={addAlias}
-                disabled={
-                  !aliasInput.trim() ||
-                  aliases.includes(aliasInput.trim()) ||
-                  aliases.length >= 10
-                }
-                aria-label="Alias toevoegen"
-                className="btn-primary w-11 shrink-0 self-center lg:w-10"
-              >
-                <Plus size={16} />
-              </button>
-            </div>
-            {aliases.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {aliases.map((a) => (
-                  <span
-                    key={a}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-sunken px-2.5 py-1 text-xs font-semibold text-ink-2"
-                  >
-                    {a}
-                    <button
-                      type="button"
-                      onClick={() => setAliases(aliases.filter((x) => x !== a))}
-                      aria-label={`Alias ${a} verwijderen`}
-                      className="hit-area -mr-1 p-1 text-ink-3 hover:text-bad transition-colors"
-                    >
-                      <X size={14} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
+            <label className={L} htmlFor="edit-alias">Aliassen <OptionalMark /></label>
+            <AliasInput id="edit-alias" aliases={aliases} onChange={setAliases} typed={aliasInput} onTyped={setAliasInput} />
             <p className="mt-1.5 text-xs text-ink-3">
               Zoekopdrachten in aanmeldformulieren herkennen deze namen ook.
             </p>

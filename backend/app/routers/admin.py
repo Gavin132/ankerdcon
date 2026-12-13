@@ -163,6 +163,22 @@ def admin_list_users(_: str = Depends(get_admin_user)) -> list[User]:
     return users
 
 
+def _reject_taken_aliases(aliases: list[str]) -> None:
+    """A new member may not be given a name somebody else goes by: their sign-ups are stored under it."""
+    try:
+        rows = supabase.table(Tables.PROFILES).select("name, aliases").execute().data or []
+    except Exception as e:
+        logger.error("Failed to check aliases against other profiles: %s", e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    taken = {n.casefold() for r in rows for n in [r["name"], *(r.get("aliases") or [])] if n}
+    claimed = [a for a in aliases if a.casefold() in taken]
+    if claimed:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Deze naam hoort al bij een ander account: {', '.join(claimed)}.",
+        )
+
+
 @router.post(AdminRoutes.USERS, response_model=User, status_code=status.HTTP_201_CREATED)
 def admin_create_user(body: AdminCreateUserRequest, _: str = Depends(get_admin_user)) -> User:
     """Create a stub profile to allowlist a new user before they log in with Discord."""
@@ -176,6 +192,10 @@ def admin_create_user(body: AdminCreateUserRequest, _: str = Depends(get_admin_u
         data["is_viewer"] = True
     if body.discord_id:
         data["discord_id"] = body.discord_id
+    aliases = list(dict.fromkeys(a.strip() for a in body.aliases or [] if a.strip()))[:10]
+    if aliases:
+        _reject_taken_aliases(aliases)
+        data["aliases"] = aliases
     try:
         resp = supabase.table(Tables.PROFILES).insert(data).execute()
     except Exception as e:
