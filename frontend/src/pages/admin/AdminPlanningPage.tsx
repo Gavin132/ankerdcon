@@ -53,9 +53,9 @@ export function AdminPlanningPage() {
   const deletePin = useDeletePlanPin();
   const map = useRef<L.Map>(null);
 
-  const trips = useMemo(() => buildTrips(events), [events]);
-  // The next trip that is not over yet; the last one when they all are.
-  const defaultTrip = trips.find((t) => !isTripOver(t)) ?? trips[trips.length - 1];
+  // Only what is still to come: there is nothing to plan for a trip that is over.
+  const trips = useMemo(() => buildTrips(events).filter((t) => !isTripOver(t)), [events]);
+  const defaultTrip = trips[0];
   // The filters survive a reload of the tab; a trip that is gone falls back to the default one.
   const [view, setView] = useStoredState<PlanView>("ankerd:planning", { tripId: null, dayIndex: 0, direction: "Inbound" }, isPlanView);
   const { tripId, dayIndex, direction } = view;
@@ -69,7 +69,7 @@ export function AdminPlanningPage() {
   if (!trip) {
     return (
       <AdminPage>
-        <AdminPageHeader eyebrow="Planning" title="Autoplanning" subtitle="Er zijn nog geen evenementen." />
+        <AdminPageHeader eyebrow="Planning" title="Autoplanning" subtitle="Er zijn geen komende evenementen." />
       </AdminPage>
     );
   }
