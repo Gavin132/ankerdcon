@@ -665,23 +665,14 @@ export function ProfilePage() {
             >
               <Eye size={16} />
             </button>
-            {/* Always in reach, and only blue when there is something to save. */}
-            <Button
-              size="sm"
-              onClick={onSave}
-              disabled={!isDirty}
-              loading={updateMutation.isPending || renameMutation.isPending}
-            >
-              <Save size={14} />
-              Opslaan
-            </Button>
           </>
         }
       />
 
       <motion.div
         className="mx-auto max-w-3xl space-y-5 px-4 py-5 sm:py-8"
-        style={{ paddingBottom: "max(3rem, env(safe-area-inset-bottom, 0px))" }}
+        // Room for the save bar, so it never lies over the last field.
+        style={{ paddingBottom: isDirty ? "calc(6.5rem + env(safe-area-inset-bottom, 0px))" : "max(3rem, env(safe-area-inset-bottom, 0px))" }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.25 }}
@@ -721,7 +712,7 @@ export function ProfilePage() {
           onChange={onBannerFileChange}
         />
         <p className="-mt-2 px-1 text-xs text-ink-3">
-          Foto en banner worden meteen opgeslagen. De rest sla je op met Opslaan, bovenin.
+          Foto en banner worden meteen opgeslagen.
         </p>
 
         {/* ── Persoonlijke info ──────────────────────────────────────────── */}
@@ -932,6 +923,18 @@ export function ProfilePage() {
 
         <UserPhotos identifier={user.id ?? user.name} />
       </motion.div>
+
+      {/* Only there once something changed, within reach of a thumb. */}
+      {isDirty && (
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t-1.5 border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
+          <div className="mx-auto max-w-3xl">
+            <Button className="w-full" onClick={onSave} loading={updateMutation.isPending || renameMutation.isPending}>
+              <Save size={16} />
+              Wijzigingen opslaan
+            </Button>
+          </div>
+        </div>
+      )}
 
       <BannerCropModal
         open={cropOpen}
