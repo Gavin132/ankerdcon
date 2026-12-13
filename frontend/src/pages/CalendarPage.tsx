@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CalendarDays, CalendarPlus, Copy, Check } from "lucide-react";
-import { TicketStack } from "../components/calendar/TicketStack";
+import { UpcomingList } from "../components/calendar/UpcomingList";
 import { CollectedStubs } from "../components/calendar/CollectedStubs";
 import { RecapView } from "../components/calendar/recap/RecapView";
 import { TripRsvpModal } from "../components/calendar/TripRsvpModal";
@@ -14,21 +14,20 @@ import { useCalendar, useCalendarFeedPath } from "../hooks/useCalendar";
 import { useTripRsvp } from "../hooks/useTripRsvp";
 import { useTimeStore } from "../store/time.store";
 import { toDateKey, todayKey } from "../utils/date";
-import { buildTrips, type Trip, type TripDay } from "../utils/trips";
+import { buildTrips } from "../utils/trips";
 import { env } from "../config/env";
 
 /**
- * Agenda tab: upcoming trips as a stack of tickets with past trips collected
+ * Agenda tab: upcoming trips as a list by month with past trips collected
  * as stubs underneath, or Recap — a month grid for looking back at past
  * trips (and ahead). Sign-up and the .ics feed live here too.
  */
 export function CalendarPage() {
   useTimeStore((s) => s.override); // re-render when the time-travel override changes
-  const [calendarView, setCalendarView] = useState<"tickets" | "recap">("tickets");
+  const [calendarView, setCalendarView] = useState<"list" | "recap">("list");
   const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [manageTripId, setManageTripId] = useState<string | null>(null);
-  const [justJoinedId, setJustJoinedId] = useState<string | null>(null);
 
   const { data: users = [] } = useUsers();
   const { data: calendarEvents = [], isLoading } = useCalendar();
@@ -53,21 +52,6 @@ export function CalendarPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
-  }
-
-  function joinTrip(trip: Trip) {
-    setJustJoinedId(trip.id);
-    return tripRsvp.joinTrip(trip);
-  }
-
-  async function toggleDay(trip: Trip, day: TripDay) {
-    const joined = await tripRsvp.toggleDay(day);
-    if (joined) setJustJoinedId(trip.id);
-  }
-
-  function leaveTrip(trip: Trip) {
-    setJustJoinedId(null);
-    return tripRsvp.leaveTrip(trip);
   }
 
   if (isLoading) {
@@ -104,7 +88,7 @@ export function CalendarPage() {
         </button>
         <Segmented
           label="Weergave"
-          options={[{ value: "tickets", label: "Tickets" }, { value: "recap", label: "Recap" }]}
+          options={[{ value: "list", label: "Komend" }, { value: "recap", label: "Recap" }]}
           value={calendarView}
           onChange={setCalendarView}
         />
@@ -142,18 +126,15 @@ export function CalendarPage() {
       </AnimatePresence>
 
       <AnimatePresence mode="wait">
-        {calendarView === "tickets" ? (
-          <motion.div key="tickets" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="space-y-6">
+        {calendarView === "list" ? (
+          <motion.div key="list" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="space-y-6">
             {upcomingTrips.length > 0 ? (
-              <TicketStack
+              <UpcomingList
                 trips={upcomingTrips}
-                meals={meals}
                 users={users}
                 myNames={myNames}
-                justJoinedId={justJoinedId}
-                onJoin={joinTrip}
-                onLeave={leaveTrip}
-                onToggleDay={toggleDay}
+                onJoin={tripRsvp.joinTrip}
+                onToggleDay={(_, day) => tripRsvp.toggleDay(day)}
               />
             ) : (
               <div className="card-surface">
@@ -175,8 +156,8 @@ export function CalendarPage() {
               users={users}
               rides={rides}
               meals={meals}
-              onJoin={joinTrip}
-              onLeave={leaveTrip}
+              onJoin={tripRsvp.joinTrip}
+              onLeave={tripRsvp.leaveTrip}
               onManage={(trip) => setManageTripId(trip.id)}
             />
           </motion.div>

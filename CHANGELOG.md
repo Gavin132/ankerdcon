@@ -7,6 +7,10 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ## [2.3.2] - Not announced yet
+- **Agenda shows what is coming as a list by month**, several events on one screen, with "Ik ga mee" on the row.
+- **Saving your profile** is a button at the bottom that appears once you change something.
+- **The currency** of an expense shows as its symbol; the codes are in the list.
+- Expense rows show a shorter date, and the swipe hint on the event page no longer covers the day buttons.
 - **Tapping what was yours on a receipt shows at once**, and you can tap the next line without waiting.
 - **Admins can say who had what** on a scanned receipt, under Admin > Betalingen.
 - **Money nobody has chosen yet counts as open**, in Admin > Betalingen and on the expense in Financiën, instead of

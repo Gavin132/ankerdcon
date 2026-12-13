@@ -466,7 +466,7 @@
     @apply flex items-center justify-center rounded-full font-bold text-avatar-on;
   }
 
-  /* Agenda ticket: two punched notches where the stub tears off. On phones the
+  /* The event page's ticket: two punched notches where the stub tears off. On phones the
      stub is the bottom 118px (incl. the 2px outline); from md it's the right
      column, 170px wide and 190px from lg. */
   .ticket-notch {

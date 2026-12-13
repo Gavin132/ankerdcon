@@ -31,7 +31,7 @@ menu; a page can hand it an action with `HeaderAction` (the trip page's share
 button). Personal settings (notifications, Discord, theme, greeting) are under
 **Instellingen** in the account menu.
 
-**Going into an event must be seen.** The Agenda and Hub tickets and the event page's own ticket look alike, so two
+**Going into an event must be seen.** The Hub's card and the event page's own ticket look alike, so two
 things say the page changed. The top bar of an event page has a back arrow (`usePageHeader`, `store/pageHeader.store.ts`;
 it goes back like the back gesture, or to the Agenda when the link was the first page of the session) and, from `sm` up, the
 trip's name; a phone's bar is full of buttons, so there it only says "Event". And the page slides in from the right when you
@@ -52,7 +52,7 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
   once a day has photos or the trip is a day away; weeks before, it would be empty circles.
 - **Upcoming trip ticket** (`components/hub/UpcomingEventCard.tsx`): the nearest
   trip with a countdown, its days and who is going. More than one upcoming trip becomes a
-  carousel (`UpcomingEventsCarousel.tsx`, the shared `components/common/Carousel.tsx`: the browser's own scroll-snap, so the finger drags the row and a tap on a dot glides; the Agenda and the event page page the same way): swipe it or use the dots (`Pager`; the arrows show from `md`).
+  carousel (`UpcomingEventsCarousel.tsx`, the shared `components/common/Carousel.tsx`: the browser's own scroll-snap, so the finger drags the row and a tap on a dot glides; the event page pages the same way): swipe it or use the dots (`Pager`; the arrows show from `md`).
   It never moves by itself. On a phone the row is as tall as the card in view; from `lg` up all cards are as tall as the
   tallest one, so paging does not move the dots or anything below.
 - **Quick ride buttons** (`QuickRideTiles.tsx`, straight under the trip; **today's meals**, `MealTodayCard.tsx`, is the
@@ -83,12 +83,12 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
   everyone by name (`TripParticipants.tsx`); that list has the "Iemand aanmelden" button (it sits next to the text
   when nobody is on the trip yet). The tilted "Je gaat mee" stamp is only on a trip that is under way or over; before it,
   the checked day cards and "Jij en 3 anderen" say it. Under the title are flat chips (`InfoChip`, the same on the
-  Hub and the Agenda): the place (a Maps link), the hotel and, when the event has a website, a globe chip that says "Website"
+  Hub): the place (a Maps link), the hotel and, when the event has a website, a globe chip that says "Website"
   (short on purpose, so the chips fit on a phone; the address is the tooltip and the screen-reader label via `siteLabel`; only http(s) links, opens in a new tab). The date is the small line above the title on all three cards.
 - The line at the top of the ticket names what kind of trip it is: an admin can tag an event
   **Con**, **Gathering** or **Concert** (`events.event_type` — Admin → Evenementen); untagged
   falls back to "Con" when the trip has con programming (`has_con`) or "Reis" otherwise. Shown
-  the same way in the Agenda ticket and the Hub's upcoming-trip card.
+  the same way on the Hub's upcoming-trip card.
 - A calendar button in the top bar, and "Andere evenementen" under the tiles, open a list of every
   trip to jump to another one (`TripSwitcher.tsx`); on a phone you can also swipe sideways to the
   next or previous trip. The trips are the slides of one **`Carousel`** (`components/common/Carousel.tsx`, the same row as the Hub and the
@@ -403,8 +403,9 @@ lines (one person per line) and their share is the sum of them; what nobody tick
 
 `pages/CalendarPage.tsx`, `components/calendar/`.
 
-- **Upcoming trips** are tickets in a row to swipe through (`TicketStack.tsx`, the shared `Carousel`, dots and arrows from `md`
-  under it), with "Ik ga mee" (a sheet to pick the days on a trip of several days) and, once you are going, the "Je gaat mee" sticker to sign off.
+- **Komend** lists the trips that are not over, by month, one row each (`UpcomingList.tsx`): date, place, how many go.
+  A row opens the event page. "Ik ga mee" signs you up from the list (a sheet to pick the days on a trip of several days);
+  signing off is on the event page. The big card of a trip is on the Hub and the event page only.
 - **Recap** looks back: days of past trips show their photos (grey when you did not
   go), and a past trip opens a look-back with who went and the rides and dinners.
 - Past trips are collected as stubs per year.
@@ -462,8 +463,7 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   icon next to its pencil, not a text link. The same upload flow (`StepProfile.tsx`'s
   `ProfilePhotos`) is available during onboarding, saving immediately rather than waiting for
   onboarding to finish. The profile step of onboarding only asks pronouns, phone number, bio and name colour;
-  aliases and the banner colour are set on the profile page. On the profile page "Opslaan" sits in the top bar
-  (blue only when something changed), "Zo zien anderen je profiel" is an eye button there, and the banner colour
+  aliases and the banner colour are set on the profile page. On the profile page "Wijzigingen opslaan" appears as a bar at the bottom once something changed, "Zo zien anderen je profiel" is an eye button there, and the banner colour
   is part of "Weergave". The colour dots (`components/profile/ColorSwatch.tsx`), the font stacks and the banner
   style (`utils/profile.ts`) are shared with onboarding and the profile popup.
 - **Avatars stay current on their own**: since a stored `avatar_url` was previously only ever
