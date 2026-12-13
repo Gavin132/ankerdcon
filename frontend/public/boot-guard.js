@@ -38,7 +38,8 @@
 
   function appStarted() {
     var root = document.getElementById("root");
-    return !!root && root.childNodes.length > 0;
+    // index.html puts a placeholder in there; React replaces it.
+    return !!root && root.childNodes.length > 0 && !root.querySelector("[data-boot]");
   }
 
   // A copy of the app that will not start is often the phone's own stale one (an old shell asking for scripts that are gone,
