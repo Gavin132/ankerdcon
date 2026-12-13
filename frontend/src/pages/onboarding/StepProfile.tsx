@@ -111,7 +111,8 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
         </div>
       </div>
 
-      <div className="flex items-end gap-3 px-4 pb-3.5">
+      {/* Top-aligned: the avatar reaches up into the banner, the text keeps its distance from it. */}
+      <div className="flex items-start gap-3 px-4 pb-3.5">
         <div className="relative -mt-9 shrink-0">
           <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={onAvatarFileChange} />
           <div
@@ -137,7 +138,7 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
           </button>
         </div>
 
-        <div className="min-w-0 flex-1 pb-0.5">
+        <div className="min-w-0 flex-1 pt-3">
           <p className="text-[13px] font-semibold text-ink">Profielfoto &amp; banner</p>
           <p className="mt-0.5 text-xs text-ink-3">Optioneel — later aan te passen via je profiel.</p>
         </div>
@@ -149,7 +150,7 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
             disabled={deleteAvatarMutation.isPending}
             aria-label="Profielfoto verwijderen"
             title="Profielfoto verwijderen"
-            className="hit-area mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-sunken hover:text-ink disabled:opacity-60"
+            className="hit-area mt-3 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-sunken hover:text-ink disabled:opacity-60"
           >
             {deleteAvatarMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
           </button>
