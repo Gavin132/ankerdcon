@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useCalendar, useHotelRooms } from "../../hooks/useCalendar";
 import { useUsers } from "../../hooks/useUsers";
@@ -18,6 +19,7 @@ import { TodayBlock } from "../../components/trip/TodayBlock";
 import { useParkingSpots } from "../../hooks/useParking";
 import { useEventCardStore } from "../../store/eventCard.store";
 import { useIsWideScreen } from "../../hooks/useIsWideScreen";
+import { AnimatedHeight } from "../../components/common/AnimatedHeight";
 import { todayPlan } from "../../utils/today";
 import { HeaderAction } from "../../components/layout/HeaderAction";
 import { ShareButton } from "../../components/common/ShareButton";
@@ -143,32 +145,37 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
   return (
     <>
       <div className="space-y-4">
-        {!cardOpen ? (
-          <TripHeaderBar trip={trip} phase={phase} users={users} myNames={myNames} onExpand={() => setCardChoice(true)} />
-        ) : (
-          <TripTicket
-            onCollapse={() => setCardChoice(false)}
-            trip={trip}
-            phase={phase}
-            users={users}
-            myNames={myNames}
-            description={info.description}
-            hotel={info.hotel_location}
-            website={info.website ?? undefined}
-            justJoined={justJoined}
-            onToggleDay={onToggleDay}
-            onJoin={() => {
-              setCardChoice(true);
-              setJustJoined(true);
-              joinTrip(trip);
-            }}
-            onLeave={() => {
-              setJustJoined(false);
-              leaveTrip(trip);
-            }}
-            onManage={() => setManageOpen(true)}
-          />
-        )}
+        <AnimatedHeight>
+          {/* The one that takes over fades in while the height glides to it; on first sight nothing moves. */}
+          <motion.div key={cardOpen ? "card" : "bar"} initial={cardChoice === null ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
+            {!cardOpen ? (
+              <TripHeaderBar trip={trip} phase={phase} users={users} myNames={myNames} onExpand={() => setCardChoice(true)} />
+            ) : (
+              <TripTicket
+                onCollapse={() => setCardChoice(false)}
+                trip={trip}
+                phase={phase}
+                users={users}
+                myNames={myNames}
+                description={info.description}
+                hotel={info.hotel_location}
+                website={info.website ?? undefined}
+                justJoined={justJoined}
+                onToggleDay={onToggleDay}
+                onJoin={() => {
+                  setCardChoice(true);
+                  setJustJoined(true);
+                  joinTrip(trip);
+                }}
+                onLeave={() => {
+                  setJustJoined(false);
+                  leaveTrip(trip);
+                }}
+                onManage={() => setManageOpen(true)}
+              />
+            )}
+          </motion.div>
+        </AnimatedHeight>
 
         {today && <TodayBlock trip={trip} plan={today} myNames={myNames} onShowTicket={() => setTicketOpen("mine")} />}
 
