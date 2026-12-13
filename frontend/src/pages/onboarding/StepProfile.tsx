@@ -172,22 +172,6 @@ export function StepProfile({ state, onChange }: StepProfileProps) {
         </p>
       </div>
 
-      {/* The one thing that is asked for, so it comes first. */}
-      <div>
-        <label className="field-label" htmlFor="onboarding-alias">Je bijnamen (verplicht)</label>
-        <p className="mb-2 text-[13px] leading-relaxed text-ink-2">
-          Zet hier <span className="font-semibold text-ink">alle namen waaronder mensen je kennen</span>: bijnamen, je voornaam, je
-          Discord-naam. Daarmee vindt iedereen je terug met zoeken. Typ er een en druk op +.
-        </p>
-        <AliasInput
-          id="onboarding-alias"
-          aliases={state.aliases}
-          onChange={(aliases) => onChange({ aliases })}
-          typed={state.aliasTyped}
-          onTyped={(aliasTyped) => onChange({ aliasTyped })}
-        />
-      </div>
-
       <ProfilePhotos bannerColor={state.bannerColor} />
 
       <div className="space-y-5">
@@ -224,6 +208,19 @@ export function StepProfile({ state, onChange }: StepProfileProps) {
               {200 - state.bio.length}
             </span>
           </div>
+        </div>
+
+        {/* Nicknames: the one thing that is required */}
+        <div>
+          <label className="field-label" htmlFor="onboarding-alias">Je bijnamen (verplicht)</label>
+          <p className="mb-2 text-[13px] leading-relaxed text-ink-2">Zet hier alle namen waaronder mensen je kennen.</p>
+          <AliasInput
+            id="onboarding-alias"
+            aliases={state.aliases}
+            onChange={(aliases) => onChange({ aliases })}
+            typed={state.aliasTyped}
+            onTyped={(aliasTyped) => onChange({ aliasTyped })}
+          />
         </div>
 
         {/* Name color */}
