@@ -75,6 +75,7 @@ describe("the boot guard, when the app does not start", () => {
     };
     const document = {
       getElementById: () => ({ childNodes: [] }),
+      querySelectorAll: () => [],
       createElement: element,
       createTextNode: () => ({}),
       body: { appendChild: (box: unknown) => shown.push(box) },

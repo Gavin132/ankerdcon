@@ -27,6 +27,13 @@
     if (errors.length < 6 && text) errors.push(String(text).slice(0, 300));
   }
 
+  // A script or stylesheet of our own that fails to load says so only to the element itself, hence the capture.
+  window.addEventListener("error", function (e) {
+    var el = e.target;
+    var url = el && (el.tagName === "SCRIPT" ? el.src : el.tagName === "LINK" ? el.href : "");
+    if (url && url.indexOf(window.location.origin + "/") === 0) note("Niet geladen: " + url.split("/").pop());
+  }, true);
+
   window.addEventListener("error", function (e) {
     var where = e.filename ? " (" + String(e.filename).split("/").pop() + ":" + (e.lineno || 0) + ")" : "";
     note((e.message || "Fout") + where);
@@ -111,8 +118,35 @@
     }
   }
 
+  // A stylesheet that is still on its way keeps the browser from painting anything at all: a request that hangs is a
+  // plain white page, with the app, the logo and the message below all there but invisible.
+  function missingStyles() {
+    var links = document.querySelectorAll('link[rel="stylesheet"]');
+    var missing = [];
+    for (var i = 0; i < links.length; i++) {
+      if (!links[i].sheet && links[i].href.indexOf(window.location.origin + "/") === 0) missing.push(links[i]);
+    }
+    return missing;
+  }
+  function drop(link) {
+    if (link.parentNode) link.parentNode.removeChild(link);
+  }
+  // Asked for once more, under another address so the browser does not just wait on the first request again.
+  function retryStyles(link) {
+    var copy = document.createElement("link");
+    copy.rel = "stylesheet";
+    copy.href = link.href + "?retry=1";
+    copy.onload = function () {
+      drop(link);
+    };
+    document.head.appendChild(copy);
+  }
+  var retried = false;
+
   function show() {
     if (box) return;
+    var missing = missingStyles();
+    for (var i = 0; i < missing.length; i++) drop(missing[i]); // or this message stays invisible too
     var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     box = document.createElement("div");
     box.setAttribute("role", "alert");
@@ -153,6 +187,10 @@
 
   var timer = setInterval(function () {
     var seconds = (new Date().getTime() - startedAt) / 1000;
+    if (!retried && seconds >= 6) {
+      retried = true;
+      missingStyles().forEach(retryStyles);
+    }
     if (appStarted()) {
       hide();
       // Started: stop watching once it has had a moment to settle.

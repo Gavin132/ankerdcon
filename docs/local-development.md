@@ -338,6 +338,13 @@ installed it uses that. The exit code is 1 when there are errors. **Run it after
 `audit-screens.mjs` for a new page or sheet.** It finds what can be measured; it cannot tell that something looks
 odd, so also look at the screenshots.
 
+## White page
+
+`npm run white-page` builds the app against a small fake server, then reloads it in Chromium while single requests hang
+or fail (the stylesheet, a script, the login server, the API, the whole server, a held login lock) and prints what is
+on screen after 3, 10 and 45 seconds. `no-paint` or `BLANK` early on is a slow moment; still there at 45 seconds is a
+white page to fix. It takes about ten minutes; `npm run white-page -- css` runs the scenarios with "css" in their name.
+
 ## Testing in WebKit (iPhone)
 
 Without an iPhone, `npm run ios-check` (in `frontend/`) opens the running app in Playwright's

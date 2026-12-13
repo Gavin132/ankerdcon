@@ -174,6 +174,8 @@ normal case, not an error:
   page offers "Nieuwe versie". `boot-guard.js` is cached with the shell: `index.html` waits for it, so fetched from
   the network it left a phone with a dead connection on a white page. While the app starts, `index.html` shows the logo on the page
   colour (`data-boot`), which React replaces.
+  A stylesheet that is still on its way blocks all painting, so `boot-guard.js` asks for a missing one again after
+  6 seconds, and takes it out of the page before showing its "kan niet starten" message.
 - **Persisted query cache**: server data is kept in `localStorage` for a week
   (dropped when the app version changes, on logout and on impersonation), so the
   app opens on the last known data and refreshes behind it.

@@ -10,7 +10,8 @@ All notable changes to Ankerd Con are documented here.
 - **Tapping what was yours on a receipt shows at once**, and you can tap the next line without waiting.
 - **Admins can say who had what** on a scanned receipt, under Admin > Betalingen.
 - **Autoplanning only lists events that are not over yet.**
-- **A slow start shows the logo** instead of a white page.
+- **A white page that only a refresh fixed** should be gone: a part of the app that does not arrive is asked for again
+  after a few seconds. While the app starts, the logo is shown.
 
 ### Added
 - **Vote on tickets from Discord** with buttons under the poll (when set up). The message shows how many picked each ticket and follows votes cast in the app.
