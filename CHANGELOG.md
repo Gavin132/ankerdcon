@@ -7,6 +7,9 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ## [2.3.2] - Not announced yet
+- **The event page is shorter once you are signed up:** the big card folds to one line, and the arrow opens it. You can
+  turn that off under Instellingen.
+- **On the day itself** the event page starts with "Vandaag": your ride, the parked car, your room and what is planned.
 - **Agenda shows what is coming as a list by month**, several events on one screen, with "Ik ga mee" on the row.
 - **Saving your profile** is a button at the bottom that appears once you change something.
 - **The currency** of an expense shows as its symbol; the codes are in the list.

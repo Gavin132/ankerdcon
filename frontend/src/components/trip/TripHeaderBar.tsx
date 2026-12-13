@@ -1,0 +1,50 @@
+import { ChevronDown, Ticket } from "lucide-react";
+import { daysBetween, toDateKey, todayKey } from "../../utils/date";
+import { countOf } from "../../utils/format";
+import { tripImage, tripPeople, type Trip, type TripPhase } from "../../utils/trips";
+import type { User } from "../../types";
+
+interface Props {
+  trip: Trip;
+  phase: TripPhase;
+  users: User[];
+  myNames: string[];
+  onExpand: () => void;
+}
+
+/** The event page's card folded to one line: which trip, when, and how many go. Tapping it opens the card. */
+export function TripHeaderBar({ trip, phase, users, myNames, onExpand }: Props) {
+  const image = tripImage(trip);
+  const today = todayKey();
+  const until = daysBetween(today, toDateKey(trip.days[0].date));
+  const myDays = trip.days.filter((d) => d.ev.participants.some((p) => myNames.includes(p))).length;
+  const dayNumber = trip.days.findIndex((d) => toDateKey(d.date) === today) + 1;
+  const when =
+    phase === "past" ? "Geweest"
+    : phase === "live" ? (trip.days.length > 1 && dayNumber > 0 ? `Nu bezig, dag ${dayNumber} van ${trip.days.length}` : "Nu bezig")
+    : until === 1 ? "Morgen" : `Over ${until} dagen`;
+
+  return (
+    <button
+      type="button"
+      onClick={onExpand}
+      aria-expanded={false}
+      className="flex w-full items-center gap-3 rounded-2xl border-2 border-outline bg-surface p-2 text-left"
+    >
+      <span className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-hero text-hero-ink/40">
+        {image ? <img src={image} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <Ticket size={22} />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <h1 className="font-display text-[22px] font-black uppercase leading-[0.95] text-ink [text-wrap:balance]">{trip.title}</h1>
+        <span className="mt-1 block text-[12px] text-ink-2">
+          {phase === "live" ? when : `${trip.dateRange} · ${when}`}
+        </span>
+        <span className="block text-[12px] text-ink-3">
+          {countOf(tripPeople(trip, users).length, "gaat mee", "gaan mee")}
+          {myDays > 0 && myDays < trip.days.length && ` · jij ${myDays} van ${trip.days.length} dagen`}
+        </span>
+      </span>
+      <ChevronDown size={20} className="mr-1 shrink-0 text-ink-2" aria-label="Meer over dit evenement" />
+    </button>
+  );
+}

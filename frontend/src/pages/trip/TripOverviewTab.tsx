@@ -13,6 +13,11 @@ import { useTimeStore } from "../../store/time.store";
 import { toast } from "../../store/toast.store";
 import { routes } from "../../config/routes";
 import { TripTicket } from "../../components/trip/TripTicket";
+import { TripHeaderBar } from "../../components/trip/TripHeaderBar";
+import { TodayBlock } from "../../components/trip/TodayBlock";
+import { useParkingSpots } from "../../hooks/useParking";
+import { useEventCardStore } from "../../store/eventCard.store";
+import { todayPlan } from "../../utils/today";
 import { HeaderAction } from "../../components/layout/HeaderAction";
 import { ShareButton } from "../../components/common/ShareButton";
 import { TripEditButton } from "../../components/trip/TripEditButton";
@@ -63,7 +68,12 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
   const [manageOpen, setManageOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [practicalOpen, setPracticalOpen] = useState(false);
-  const [ticketOpen, setTicketOpen] = useState(false);
+  const [ticketOpen, setTicketOpen] = useState<false | "all" | "mine">(false);
+  // The card starts folded once you are signed up (a setting); what you do with the arrow or the sign-up wins over that.
+  const autoCollapse = useEventCardStore((s) => s.autoCollapse);
+  const [cardChoice, setCardChoice] = useState<boolean | null>(null);
+  const going = trip.days.some((d) => d.ev.participants.some((p) => myNames.includes(p)));
+  const cardOpen = cardChoice ?? !(autoCollapse && going);
   // ?openTicket=1 opens the ticket sheet once (the sheet itself isn't part of the
   // ?sheet= routing, since it's purely local/per-device — this is a one-shot flag,
   // not a real deep link anyone else could open). The Hub's shortcut no longer
@@ -71,7 +81,7 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
     if (!active || !searchParams.get("openTicket")) return;
-    setTicketOpen(true);
+    setTicketOpen("all");
     const next = new URLSearchParams(searchParams);
     next.delete("openTicket");
     setSearchParams(next, { replace: true });
@@ -83,8 +93,12 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
   const phase = tripPhase(trip);
   const info = tripInfo(trip);
   const uploadDay = tripUploadDay(trip);
+  const { data: parkingSpots = [] } = useParkingSpots(phase === "live" ? trip.id : undefined);
+  const today = phase === "live" ? todayPlan(trip, { rides, meals, rooms, spots: parkingSpots, myNames }) : undefined;
 
   async function onToggleDay(day: TripDay) {
+    // Never fold the card away under the finger that is choosing days.
+    setCardChoice(true);
     const joined = await toggleDay(day);
     if (joined) setJustJoined(true);
   }
@@ -121,32 +135,40 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
     photos: <PhotosTile trip={trip} phase={phase} summary={storySummary} onOpenDay={(dayId, takenOn = null) => setViewing({ dayId, takenOn })} uploadDayId={uploadDay?.ev.id} />,
     practical: shown.practical && <PracticalTile info={info} trip={trip} onOpen={() => setPracticalOpen(true)} wide={wideId === "practical"} />,
     expenses: <ExpensesTile trip={trip} phase={phase} expenses={expenses} myNames={myNames} wide={wideId === "expenses"} />,
-    tickets: shown.tickets && <TicketTile trip={trip} poll={ticketPoll} onOpen={() => setTicketOpen(true)} wide={wideId === "tickets"} />,
+    tickets: shown.tickets && <TicketTile trip={trip} poll={ticketPoll} onOpen={() => setTicketOpen("all")} wide={wideId === "tickets"} />,
   };
 
   return (
     <>
       <div className="space-y-4">
-        <TripTicket
-          trip={trip}
-          phase={phase}
-          users={users}
-          myNames={myNames}
-          description={info.description}
-          hotel={info.hotel_location}
-          website={info.website ?? undefined}
-          justJoined={justJoined}
-          onToggleDay={onToggleDay}
-          onJoin={() => {
-            setJustJoined(true);
-            joinTrip(trip);
-          }}
-          onLeave={() => {
-            setJustJoined(false);
-            leaveTrip(trip);
-          }}
-          onManage={() => setManageOpen(true)}
-        />
+        {!cardOpen ? (
+          <TripHeaderBar trip={trip} phase={phase} users={users} myNames={myNames} onExpand={() => setCardChoice(true)} />
+        ) : (
+          <TripTicket
+            onCollapse={() => setCardChoice(false)}
+            trip={trip}
+            phase={phase}
+            users={users}
+            myNames={myNames}
+            description={info.description}
+            hotel={info.hotel_location}
+            website={info.website ?? undefined}
+            justJoined={justJoined}
+            onToggleDay={onToggleDay}
+            onJoin={() => {
+              setCardChoice(true);
+              setJustJoined(true);
+              joinTrip(trip);
+            }}
+            onLeave={() => {
+              setJustJoined(false);
+              leaveTrip(trip);
+            }}
+            onManage={() => setManageOpen(true)}
+          />
+        )}
+
+        {today && <TodayBlock trip={trip} plan={today} myNames={myNames} onShowTicket={() => setTicketOpen("mine")} />}
 
         {/* Dense flow fills the gaps a missing tile (no hotel, no con) would leave. */}
         <div className="grid grid-flow-dense grid-cols-2 gap-3 lg:grid-cols-4">
@@ -165,7 +187,7 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
         <>
           {trip.location && <WeatherSheet open={weatherOpen} onClose={() => setWeatherOpen(false)} trip={trip} />}
           <PracticalSheet open={practicalOpen} onClose={() => setPracticalOpen(false)} info={info} trip={trip} />
-          <TicketSheet open={ticketOpen} onClose={() => setTicketOpen(false)} trip={trip} poll={ticketPoll} />
+          <TicketSheet open={!!ticketOpen} mineOnly={ticketOpen === "mine"} onClose={() => setTicketOpen(false)} trip={trip} poll={ticketPoll} />
           <StoryViewer eventDayId={viewing?.dayId ?? ""} takenOn={viewing?.takenOn} open={viewing !== null} onClose={() => setViewing(null)} />
         </>
       )}

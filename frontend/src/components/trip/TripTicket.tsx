@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { BedDouble, Globe, MapPin, Ticket } from "lucide-react";
+import { BedDouble, ChevronUp, Globe, MapPin, Ticket } from "lucide-react";
 import { AvatarStack } from "../common/AvatarStack";
 import { InfoChip } from "../common/InfoChip";
 import { TripDayPicker } from "./TripDayPicker";
@@ -58,6 +58,8 @@ interface TripTicketProps {
   onJoin: () => void;
   onLeave: () => void;
   onManage: () => void;
+  /** Folds the card to one line (`TripHeaderBar`). */
+  onCollapse: () => void;
 }
 
 /**
@@ -67,7 +69,7 @@ interface TripTicketProps {
  */
 export function TripTicket({
   trip, phase, users, myNames, description, hotel, website, justJoined,
-  onToggleDay, onJoin, onLeave, onManage,
+  onToggleDay, onJoin, onLeave, onManage, onCollapse,
 }: TripTicketProps) {
   const viewer = useIsViewer();
   const image = tripImage(trip);
@@ -109,6 +111,15 @@ export function TripTicket({
       {/* ── Cover ── */}
       <div className={`relative overflow-hidden bg-hero md:h-auto md:min-h-[280px] ${image ? "h-28 sm:h-52" : "h-16"}`}>
         {image && <img src={image} alt="" className={`absolute inset-0 h-full w-full object-cover ${phase === "past" ? "saturate-50" : ""}`} />}
+        <button
+          type="button"
+          onClick={onCollapse}
+          aria-expanded
+          aria-label="Kaart inklappen"
+          className="hit-area absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full border-1.5 border-line bg-surface text-ink"
+        >
+          <ChevronUp size={18} />
+        </button>
       </div>
 
       {/* ── Body ── */}

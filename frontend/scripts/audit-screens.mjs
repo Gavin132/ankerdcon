@@ -58,7 +58,10 @@ export const screens = [
   { name: "trip-cosplay-form", path: `${TRIP}?sheet=cosplay`, steps: click(byText(/^Toevoegen$/)) },
   { name: "trip-meal-form", path: TRIP, steps: click(byLabel(/Activiteit toevoegen/)) },
   { name: "trip-practical", path: TRIP, steps: click(byText(/^Info$/)) },
-  { name: "trip-participants", path: TRIP, steps: click((p) => p.locator("button[aria-haspopup=dialog]")) },
+  // Signed up, so the card starts folded: what is inside it needs the arrow first.
+  { name: "trip-card-open", path: TRIP, steps: click((p) => p.locator("button[aria-expanded=false]").filter({ has: p.locator("h1") })) },
+  { name: "trip-participants", path: TRIP, steps: async (page) => { await click((p) => p.locator("button[aria-expanded=false]").filter({ has: p.locator("h1") }))(page); await click((p) => p.locator("article button[aria-haspopup=dialog]"))(page); } },
+  { name: "trip-today", path: TRIP, scenario: "live" },
   { name: "trip-single-day", path: "/trips/d-gathering" },
   { name: "trip-past", path: "/trips/trip-hdcc25" },
   { name: "trip-travel-day", path: "/trips/trip-dokomi" },

@@ -1,0 +1,43 @@
+import { isOwnName } from "./people";
+import { toDateKey, todayKey } from "./date";
+import { tripMeals, tripRides, type Trip } from "./trips";
+import type { HotelRoom, Meal, ParkingSpot, Ride } from "../types";
+
+export interface TodayPlan {
+  /** The rides of today you drive or sit in, earliest first. */
+  rides: Ride[];
+  /** Where the cars you have been in on this trip are parked. */
+  spots: ParkingSpot[];
+  room: HotelRoom | undefined;
+  /** Today's activities you take part in, earliest first. */
+  meals: Meal[];
+}
+
+interface Input {
+  rides: Ride[];
+  meals: Meal[];
+  rooms: HotelRoom[];
+  spots: ParkingSpot[];
+  /** Every name the signed-in member is stored under. */
+  myNames: string[];
+}
+
+/** What you need today on a trip that is under way. Undefined when today is not a day you signed up for. */
+export function todayPlan(trip: Trip, { rides, meals, rooms, spots, myNames }: Input): TodayPlan | undefined {
+  const today = trip.days.find((d) => toDateKey(d.date) === todayKey());
+  if (!today || !today.ev.participants.some((p) => isOwnName(myNames, p))) return undefined;
+  const aboard = (r: Ride) => [r.driver, ...r.passengers].some((n) => isOwnName(myNames, n));
+  const myDrivers = tripRides(rides, meals, trip)
+    .filter((r) => r.direction !== "Restaurant" && !r.is_public_transport && aboard(r))
+    .map((r) => r.driver.toLowerCase());
+  return {
+    rides: tripRides(rides, meals, trip, today.ev.id)
+      .filter((r) => r.direction !== "Restaurant" && aboard(r))
+      .sort((a, b) => a.departure_time.localeCompare(b.departure_time)),
+    spots: spots.filter((s) => myDrivers.includes(s.driver.toLowerCase())),
+    room: rooms.find((r) => r.occupants.some((o) => isOwnName(myNames, o))),
+    meals: tripMeals(meals, trip, today.ev.id)
+      .filter((m) => m.participants.some((p) => isOwnName(myNames, p)))
+      .sort((a, b) => a.time.localeCompare(b.time)),
+  };
+}

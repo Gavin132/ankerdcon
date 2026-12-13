@@ -19,7 +19,7 @@ import {
   Check,
   Rows3,
   Sparkles,
-  Gauge,
+  ChevronsDownUp, Gauge,
   Download,
   UserX,
 } from "lucide-react";
@@ -29,6 +29,7 @@ import { useNavigate } from "react-router-dom";
 import { useCurrentUser, useUpdatePreferences } from "../hooks/useUsers";
 import { useSmartBack } from "../hooks/useSmartBack";
 import { ACCENTS, useThemeStore, type Density } from "../store/theme.store";
+import { useEventCardStore } from "../store/eventCard.store";
 import { useDataSaverStore } from "../store/dataSaver.store";
 import { startDiscordLink } from "../services/auth.service";
 import { routes } from "../config/routes";
@@ -79,6 +80,8 @@ export function SettingsPage() {
   const setDensity = useThemeStore((s) => s.setDensity);
   const dataSaver = useDataSaverStore((s) => s.on);
   const toggleDataSaver = useDataSaverStore((s) => s.toggle);
+  const autoCollapse = useEventCardStore((st) => st.autoCollapse);
+  const toggleAutoCollapse = useEventCardStore((st) => st.toggle);
 
   const DENSITY_OPTIONS: { id: Density; label: string }[] = [
     { id: "comfortable", label: "Comfortabel" },
@@ -323,6 +326,17 @@ export function SettingsPage() {
                 <p className="text-[12.5px] text-ink-3">Een story laadt niets vooruit en een video pas als je op afspelen tikt</p>
               </div>
               <Switch checked={dataSaver} onChange={toggleDataSaver} label="Databesparing" />
+            </div>
+
+            <div className="flex w-full items-center gap-3 px-4 py-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
+                <ChevronsDownUp size={16} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[14px] font-semibold text-ink">Evenementkaart inklappen</p>
+                <p className="text-[12.5px] text-ink-3">Ben je aangemeld, dan toont Event eerst alleen een smalle kop</p>
+              </div>
+              <Switch checked={autoCollapse} onChange={toggleAutoCollapse} label="Evenementkaart inklappen" />
             </div>
           </div>
         </motion.section>
