@@ -17,6 +17,7 @@ import { TripHeaderBar } from "../../components/trip/TripHeaderBar";
 import { TodayBlock } from "../../components/trip/TodayBlock";
 import { useParkingSpots } from "../../hooks/useParking";
 import { useEventCardStore } from "../../store/eventCard.store";
+import { useIsWideScreen } from "../../hooks/useIsWideScreen";
 import { todayPlan } from "../../utils/today";
 import { HeaderAction } from "../../components/layout/HeaderAction";
 import { ShareButton } from "../../components/common/ShareButton";
@@ -69,11 +70,12 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [practicalOpen, setPracticalOpen] = useState(false);
   const [ticketOpen, setTicketOpen] = useState<false | "all" | "mine">(false);
-  // The card starts folded once you are signed up (a setting); what you do with the arrow or the sign-up wins over that.
+  // On a phone the card starts folded once you are signed up (a setting); what you do with the arrow or the sign-up wins over that.
+  const wide = useIsWideScreen();
   const autoCollapse = useEventCardStore((s) => s.autoCollapse);
   const [cardChoice, setCardChoice] = useState<boolean | null>(null);
   const going = trip.days.some((d) => d.ev.participants.some((p) => myNames.includes(p)));
-  const cardOpen = cardChoice ?? !(autoCollapse && going);
+  const cardOpen = cardChoice ?? !(autoCollapse && going && !wide);
   // ?openTicket=1 opens the ticket sheet once (the sheet itself isn't part of the
   // ?sheet= routing, since it's purely local/per-device — this is a one-shot flag,
   // not a real deep link anyone else could open). The Hub's shortcut no longer

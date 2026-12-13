@@ -334,7 +334,7 @@ export function SettingsPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-semibold text-ink">Evenementkaart inklappen</p>
-                <p className="text-[12.5px] text-ink-3">Ben je aangemeld, dan toont Event eerst alleen een smalle kop</p>
+                <p className="text-[12.5px] text-ink-3">Op je telefoon: ben je aangemeld, dan toont Event eerst alleen een smalle kop</p>
               </div>
               <Switch checked={autoCollapse} onChange={toggleAutoCollapse} label="Evenementkaart inklappen" />
             </div>

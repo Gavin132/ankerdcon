@@ -78,9 +78,9 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
 `pages/trip/`. One page per trip at `/trips/:tripId`; `tripId` is the trip's
 `multi_day_id`, or the day id for a single-day event (`utils/trips.ts`).
 
-- **Once you are signed up the ticket starts folded** to one line (`TripHeaderBar.tsx`: picture, title, date, how many go);
+- **On a phone, once you are signed up the ticket starts folded** to one line (`TripHeaderBar.tsx`: picture, title, date, how many go);
   the arrow opens it in place, pushing the tiles down. **Instellingen › Weergave › Evenementkaart inklappen** (on by default,
-  kept on the device) turns that off. Signing up or choosing days never folds it under your finger.
+  kept on the device) turns that off; from tablet width up it always starts open. Signing up or choosing days never folds it under your finger.
 - **On the day itself** a "Vandaag" block sits under the card (`TodayBlock.tsx`, `utils/today.ts`), when today is a day you
   signed up for: your rides of today, where the cars you have been in are parked, your room, your activities of today, and
   "Ticket tonen" and "Locatie pingen".
