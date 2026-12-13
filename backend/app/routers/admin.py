@@ -20,6 +20,7 @@ from app.core.thumbnails import derivative_keys_by_name, derivative_urls, is_der
 from app.core.uploads import clean_image, read_capped, shrink_image, sniff_video
 from app.core.zip_stream import stream_zip
 from app.dependencies import _unique_profile_name, forget_viewer, get_admin_user
+from app.models.expense import AssignItemRequest
 from app.models.meal_category import CreateMealCategoryRequest, MealCategory, UpdateMealCategoryRequest
 from app.models.admin import (
     CdnListing,
@@ -58,7 +59,7 @@ from app.models.changelog import ChangelogEntry, CreateChangelogEntryRequest, Up
 from app.models.badge import Badge, BadgeOrderItem, CreateBadgeRequest, UpdateBadgeRequest
 from app.models.calendar import Event, EventDay, HotelRoom
 from app.routers.calendar import _hotel_group_key
-from app.routers.expenses import expense_in_open_settlement, share_in_open_settlement
+from app.routers.expenses import assign_receipt_item, expense_in_open_settlement, share_in_open_settlement
 from app.routers.rides import _notify_ride_created
 from app.routers.settlements import confirm_settlement_of_share
 from app.services.geocoding_service import resolve_location
@@ -783,6 +784,20 @@ def admin_update_expense(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Uitgave niet gevonden.")
+
+
+@router.put(AdminRoutes.EXPENSE_ITEM, status_code=status.HTTP_204_NO_CONTENT)
+def admin_assign_receipt_item(expense_id: str, item_id: str, body: AssignItemRequest, _: str = Depends(get_admin_user)) -> None:
+    """Who had this line of the receipt, chosen for them."""
+    if body.participant:
+        try:
+            known = supabase.table(Tables.PROFILES).select("name").eq("name", body.participant).execute().data
+        except Exception as e:
+            logger.error("Failed to look up %s: %s", body.participant, e)
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+        if not known:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gebruiker niet gevonden.")
+    assign_receipt_item(expense_id, item_id, body.participant)
 
 
 @router.delete(AdminRoutes.EXPENSE_DETAIL, status_code=status.HTTP_204_NO_CONTENT)

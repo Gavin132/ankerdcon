@@ -8,7 +8,7 @@ import {
   confirmShare,
 } from "../services/expenses.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
-import type { CreateExpenseRequest } from "../types";
+import type { CreateExpenseRequest, Expense } from "../types";
 
 export function useExpenses() {
   return useQuery({
@@ -43,12 +43,32 @@ export function useSetOwnShare() {
   });
 }
 
-export function useClaimReceiptItem() {
+const CLAIM_ITEM = ["claim-item"];
+
+/** Taking or giving back a line of a receipt. The tick shows at once; the saves of one bill go one after another,
+ * because the server adds your share up again after each and two at once could leave the older sum behind. */
+export function useClaimReceiptItem(expenseId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, itemId, claim }: { id: string; itemId: string; claim: boolean }) => claimReceiptItem(id, itemId, claim),
-    // Also on failure: someone else may have taken the line in the meantime.
-    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    mutationKey: CLAIM_ITEM,
+    scope: { id: `claim-item:${expenseId}` },
+    mutationFn: ({ itemId, claim }: { itemId: string; claim: boolean; me: string }) => claimReceiptItem(expenseId, itemId, claim),
+    onMutate: async ({ itemId, claim, me }) => {
+      // A refetch on its way would undo the tick with the old answer.
+      await qc.cancelQueries({ queryKey: QUERY_KEYS.expenses });
+      qc.setQueryData<Expense[]>(QUERY_KEYS.expenses, (list) =>
+        list?.map((e) =>
+          e.id !== expenseId
+            ? e
+            : { ...e, receipt_items: e.receipt_items?.map((i) => (i.id === itemId ? { ...i, claimed_by: claim ? me : null } : i)) },
+        ),
+      );
+    },
+    // Also on failure: someone else may have taken the line in the meantime. Only after the last tap, so a refetch
+    // never takes back ticks that are still waiting to be saved.
+    onSettled: () => {
+      if (qc.isMutating({ mutationKey: CLAIM_ITEM }) === 1) void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses });
+    },
   });
 }
 

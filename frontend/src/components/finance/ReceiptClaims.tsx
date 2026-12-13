@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import { useClaimReceiptItem } from "../../hooks/useExpenses";
+import { useMyNames } from "../../hooks/useUsers";
 import { formatAmount } from "../../utils/format";
 import { isOwnName } from "../../utils/people";
 import { toast } from "../../store/toast.store";
@@ -7,7 +8,8 @@ import type { Expense } from "../../types";
 
 /** The lines of a receipt: tap yours. What nobody takes stays with the payer, and is shown as open. */
 export function ReceiptClaims({ expense, myNames, readOnly }: { expense: Expense; myNames: string[]; readOnly: boolean }) {
-  const claim = useClaimReceiptItem();
+  const claim = useClaimReceiptItem(expense.id);
+  const { me } = useMyNames();
   const items = expense.receipt_items ?? [];
   const mine = expense.shares.find((s) => isOwnName(myNames, s.participant));
   // Paid, or part of a settle-up payment: your lines stand.
@@ -17,7 +19,7 @@ export function ReceiptClaims({ expense, myNames, readOnly }: { expense: Expense
 
   async function toggle(itemId: string, take: boolean) {
     try {
-      await claim.mutateAsync({ id: expense.id, itemId, claim: take });
+      await claim.mutateAsync({ itemId, claim: take, me: me?.name ?? myNames[0] ?? "" });
     } catch (e) {
       toast("error", e instanceof Error && e.message ? e.message : "Opslaan is niet gelukt. Probeer opnieuw.");
     }
@@ -35,7 +37,7 @@ export function ReceiptClaims({ expense, myNames, readOnly }: { expense: Expense
               key={item.id}
               type="button"
               aria-pressed={own}
-              disabled={readOnly || fixed || taken || claim.isPending}
+              disabled={readOnly || fixed || taken}
               onClick={() => toggle(item.id, !own)}
               className={`flex min-h-11 w-full items-center gap-3 px-3 py-2.5 text-left ${own ? "bg-brand-soft" : ""}`}
             >

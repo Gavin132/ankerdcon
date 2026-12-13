@@ -247,6 +247,7 @@ class AdminRoutes:
 
     # Expenses
     EXPENSE_DETAIL = "/expenses/{expense_id}"
+    EXPENSE_ITEM = "/expenses/{expense_id}/items/{item_id}"
     EXPENSE_SHARE_DETAIL = "/expense-shares/{share_id}"
 
     # Whitelist

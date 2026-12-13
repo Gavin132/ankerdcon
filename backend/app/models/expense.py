@@ -46,6 +46,10 @@ class ClaimItemRequest(BaseModel):
     claim: bool
 
 
+class AssignItemRequest(BaseModel):
+    participant: str | None  # None: nobody's line again
+
+
 class CreateExpenseShareInput(BaseModel):
     participant: str
     amount: float

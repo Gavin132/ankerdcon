@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CheckCircle2, Clock, AlertCircle, ChevronDown, ChevronUp, Trash2, History, Euro } from "lucide-react";
 import { useExpenses } from "../../hooks/useExpenses";
 import { useAdminUpdateExpense, useAdminDeleteExpense, useAdminSetShareStatus } from "../../hooks/useAdmin";
+import { ReceiptLines, unassignedCount } from "./components/ReceiptLines";
 import { useCalendar } from "../../hooks/useCalendar";
 import { UserAvatar } from "../../components/common/UserAvatar";
 import { formatAmount, formatDateShort } from "../../utils/format";
@@ -236,6 +237,9 @@ function ExpenseCard({
             </span>
             <span className="text-xs text-ink-3">·</span>
             <span className="font-mono text-xs font-semibold tabular-nums text-ink">{formatAmount(expense.amount, expense.currency)}</span>
+            {unassignedCount(expense) > 0 && (
+              <span className="whitespace-nowrap text-xs font-semibold text-warn">{unassignedCount(expense)} niet gekozen</span>
+            )}
           </div>
         </div>
 
@@ -294,8 +298,10 @@ function ExpenseCard({
             )}
           </div>
 
+          {!!expense.receipt_items?.length && <ReceiptLines expense={expense} />}
+
           {filteredShares.length === 0 ? (
-            <p className="px-4 py-3 text-sm text-ink-3">Geen aandelen voor dit filter.</p>
+            <p className="px-4 py-3 text-sm text-ink-3">{expense.shares.length === 0 ? "Nog geen aandelen." : "Geen aandelen voor dit filter."}</p>
           ) : (
             <>
               <div className="hidden items-center gap-3 px-4 py-2 sm:flex">
@@ -380,7 +386,8 @@ const STATUS_CHIPS: { key: StatusFilter; label: string }[] = [
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 function isSettled(expense: Expense): boolean {
-  return expense.shares.length > 0 && expense.shares.every((s) => s.status === "confirmed");
+  // A receipt with lines nobody has yet is not done, however settled the other lines are.
+  return unassignedCount(expense) === 0 && expense.shares.length > 0 && expense.shares.every((s) => s.status === "confirmed");
 }
 
 export function AdminBetalingenPage() {

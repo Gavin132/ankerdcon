@@ -332,6 +332,47 @@ async def scan_receipt(file: UploadFile = File(...), _: str = Depends(get_curren
 @router.put(ExpenseRoutes.ITEM, status_code=status.HTTP_204_NO_CONTENT)
 def claim_item(expense_id: str, item_id: str, body: ClaimItemRequest, current_user: str = Depends(get_current_user)):
     """Take a line of the receipt as yours, or give it back. Your share is the sum of your lines."""
+    expense, shares = _receipt_bill(expense_id)
+    _refuse_fixed_share(expense, shares, current_user, "Je hebt dit bedrag al betaald of het zit in een afrekening. Het staat nu vast.")
+
+    def change(items: list, _row: dict) -> list | None:
+        item = _line(items, item_id)
+        holder = item.get("claimed_by")
+        if holder and holder != current_user:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{holder} heeft dit al gekozen.")
+        item["claimed_by"] = current_user if body.claim else None
+        return items
+
+    _, items = update_list(Tables.EXPENSES, expense_id, "receipt_items", change, jsonb=True, not_found="Uitgave niet gevonden.")
+    _sum_share(expense, shares, items, current_user)
+
+
+def assign_receipt_item(expense_id: str, item_id: str, participant: str | None) -> None:
+    """The admin's version: hand a line to any member, or to nobody, whoever had it. Shares that are paid or in a
+    settlement stand for an admin too; setting such a share back to open comes first."""
+    expense, shares = _receipt_bill(expense_id)
+    holder = _line(expense["receipt_items"], item_id).get("claimed_by")
+    if holder == participant:
+        return
+    for person in (holder, participant):
+        if person:
+            _refuse_fixed_share(expense, shares, person,
+                                f"Het aandeel van {person} is al betaald of zit in een afrekening. Zet het eerst terug op openstaand.")
+
+    def change(items: list, _row: dict) -> list | None:
+        item = _line(items, item_id)
+        if item.get("claimed_by") != holder:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Iemand anders heeft dit net aangepast. Probeer opnieuw.")
+        item["claimed_by"] = participant
+        return items
+
+    _, items = update_list(Tables.EXPENSES, expense_id, "receipt_items", change, jsonb=True, not_found="Uitgave niet gevonden.")
+    for person in (holder, participant):
+        if person:
+            _sum_share(expense, shares, items, person)
+
+
+def _receipt_bill(expense_id: str) -> tuple[dict, list[dict]]:
     try:
         rows = supabase.table(Tables.EXPENSES).select("*").eq("id", expense_id).execute().data
         shares = supabase.table(Tables.EXPENSE_SHARES).select("*").eq("expense_id", expense_id).execute().data
@@ -340,38 +381,39 @@ def claim_item(expense_id: str, item_id: str, body: ClaimItemRequest, current_us
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not rows or not rows[0].get("receipt_items"):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Bon niet gevonden.")
-    expense = rows[0]
-    mine = next((s for s in shares if s["participant"] == current_user), None)
-    if mine and current_user != expense["paid_by"] and (mine["status"] != "pending" or mine.get("settlement_id")):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Je hebt dit bedrag al betaald of het zit in een afrekening. Het staat nu vast.",
-        )
+    return rows[0], shares
 
-    def change(items: list, _row: dict) -> list | None:
-        item = next((i for i in items if i["id"] == item_id), None)
-        if item is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Onderdeel niet gevonden.")
-        holder = item.get("claimed_by")
-        if holder and holder != current_user:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{holder} heeft dit al gekozen.")
-        item["claimed_by"] = current_user if body.claim else None
-        return items
 
-    _, items = update_list(Tables.EXPENSES, expense_id, "receipt_items", change, jsonb=True, not_found="Uitgave niet gevonden.")
-    cents = sum(round(i["amount"] * 100) for i in items if i.get("claimed_by") == current_user)
+def _line(items: list[dict], item_id: str) -> dict:
+    item = next((i for i in items if i["id"] == item_id), None)
+    if item is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Onderdeel niet gevonden.")
+    return item
+
+
+def _refuse_fixed_share(expense: dict, shares: list[dict], person: str, detail: str) -> None:
+    """The payer's own share counts as paid from the start, so it never stands in the way."""
+    share = next((s for s in shares if s["participant"] == person), None)
+    if share and person != expense["paid_by"] and (share["status"] != "pending" or share.get("settlement_id")):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+
+
+def _sum_share(expense: dict, shares: list[dict], items: list[dict], person: str) -> None:
+    """Sets this person's share to the sum of their lines, adding or removing the row as needed."""
+    share = next((s for s in shares if s["participant"] == person), None)
+    cents = sum(round(i["amount"] * 100) for i in items if i.get("claimed_by") == person)
     try:
         if cents == 0:
-            if mine:
-                supabase.table(Tables.EXPENSE_SHARES).delete().eq("id", mine["id"]).execute()
-        elif mine:
-            supabase.table(Tables.EXPENSE_SHARES).update({"amount": cents / 100}).eq("id", mine["id"]).execute()
+            if share:
+                supabase.table(Tables.EXPENSE_SHARES).delete().eq("id", share["id"]).execute()
+        elif share:
+            supabase.table(Tables.EXPENSE_SHARES).update({"amount": cents / 100}).eq("id", share["id"]).execute()
         else:
-            row = _share_rows(expense_id, expense["paid_by"], [CreateExpenseShareInput(participant=current_user, amount=cents / 100)])
+            row = _share_rows(expense["id"], expense["paid_by"], [CreateExpenseShareInput(participant=person, amount=cents / 100)])
             supabase.table(Tables.EXPENSE_SHARES).insert(row).execute()
     except Exception as e:
         # The line stays claimed; claiming or giving back any line adds the share up again.
-        logger.error("Failed to set the share of %s on expense %s: %s", current_user, expense_id, e)
+        logger.error("Failed to set the share of %s on expense %s: %s", person, expense["id"], e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
 

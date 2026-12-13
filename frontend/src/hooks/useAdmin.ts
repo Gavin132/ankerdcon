@@ -46,6 +46,7 @@ import {
   updateAdminUser,
   adminDeleteHotelRoom,
   updateAdminExpense,
+  assignAdminReceiptItem,
   deleteAdminExpense,
   setAdminShareStatus,
   impersonateAdminUser,
@@ -525,6 +526,15 @@ export function useAdminUpdateExpense() {
     mutationFn: ({ id, linkedEventId }: { id: string; linkedEventId: string | null }) =>
       updateAdminExpense(id, linkedEventId),
     onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+  });
+}
+
+export function useAdminAssignReceiptItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, itemId, participant }: { id: string; itemId: string; participant: string | null }) =>
+      assignAdminReceiptItem(id, itemId, participant),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }
 

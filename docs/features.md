@@ -159,7 +159,7 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
   drive that direction that day; the ride itself then offers **"Rit verwijderen"**. It asks
   to confirm and warns when others have joined. `DELETE /api/rides/{id}` is for the driver
   or an admin.
-- **Autoplanning** (Admin > Planning, `pages/admin/AdminPlanningPage.tsx`) is the admins' overview of a trip's cars. Per day and
+- **Autoplanning** (Admin > Planning, `pages/admin/AdminPlanningPage.tsx`) is the admins' overview of the cars of a trip that is not over yet. Per day and
   direction it counts the people who travel (Heen, "Komen aan": whoever arrives that day; Terug, "Vertrekken": whoever leaves
   that day, so a late arrival or early departure lands on the right day, `utils/planning.ts`), the cars at the event that day
   (a car is gone from the day after its driver goes home), the seats in the cars that drive that way that day, and who is in no
@@ -617,7 +617,7 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
 | Ritten, Activiteiten | fix or remove anything, remove single passengers |
 | Evenementen, Groepen | trips and their days, series labels, bulk RSVP; "Aankomend" / "Geschiedenis" switches the list. The eye on a row opens the event in the app. Admins also get a pencil on every event page that opens the same edit form |
 | Badges | badge images and who has them |
-| Betalingen | expenses and shares, including forcing a status |
+| Betalingen | expenses and shares, including forcing a status. On a scanned receipt an admin picks who had each line (not once that share is paid or in a settlement) |
 | Aankondigingen, Wijzigingslog | banners and release notes |
 | CDN | every file in the photo bucket, newest first (24 at a time, more as you scroll; videos load their first frame only near the screen), with its uploader; the "Uploaden" button puts an image or video there and gives a link to embed; the viewer's bin deletes a file after a question, whoever uploaded it; "Download … (zip)" saves the current selection (a feature, or one event for story photos) as one zip |
 | Inloggen als gebruiker | act as a member for two hours ([security.md](security.md#log-in-as)) |

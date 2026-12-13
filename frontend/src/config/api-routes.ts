@@ -233,6 +233,7 @@ export const apiRoutes = {
 
     expenses: {
       byId: (id: string) => `/api/admin/expenses/${id}`,
+      item: (id: string, itemId: string) => `/api/admin/expenses/${id}/items/${itemId}`,
     },
 
     expenseShares: {

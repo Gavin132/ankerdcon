@@ -429,6 +429,10 @@ export async function updateAdminExpense(id: string, linkedEventId: string | nul
   await apiClient.put(apiRoutes.admin.expenses.byId(id), { linked_event_id: linkedEventId });
 }
 
+export async function assignAdminReceiptItem(id: string, itemId: string, participant: string | null): Promise<void> {
+  await apiClient.put(apiRoutes.admin.expenses.item(id, itemId), { participant });
+}
+
 export async function deleteAdminExpense(id: string): Promise<void> {
   await apiClient.delete(apiRoutes.admin.expenses.byId(id));
 }
