@@ -25,6 +25,7 @@ const KIND_LABEL: Record<string, string> = {
   badge: "Badges",
   "event-cover": "Evenementcovers",
   upload: "Uploads",
+  receipt: "Bonnen",
   other: "Overig",
 };
 

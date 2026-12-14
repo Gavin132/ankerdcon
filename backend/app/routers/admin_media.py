@@ -140,7 +140,7 @@ async def admin_quick_upload(
 
 _CDN_FOLDER_KINDS = {
     "cosplay": "cosplay", "banners": "banner", "avatars": "avatar", "badges": "badge",
-    "event-covers": "event-cover", "uploads": "upload",
+    "event-covers": "event-cover", "uploads": "upload", "receipt": "receipt",
 }
 
 
@@ -179,6 +179,15 @@ def _cdn_owners(items: list[dict]) -> dict[str, str]:
                     owners[i["key"]] = names[parts[1]]
         except Exception as e:
             logger.error("CDN: banner/avatar owner lookup failed: %s", e)
+    receipt_urls = [i["url"] for i in items if i["kind"] == "receipt"]
+    if receipt_urls:
+        # A receipt is its payer's: whose money it was is what an admin looking at it wants to know.
+        try:
+            rows = supabase.table(Tables.EXPENSES).select("receipt_url, paid_by").in_("receipt_url", receipt_urls).execute().data or []
+            for r in rows:
+                owners[urls[r["receipt_url"]]] = r["paid_by"]
+        except Exception as e:
+            logger.error("CDN: receipt owner lookup failed: %s", e)
     cosplay_urls = [i["url"] for i in items if i["kind"] == "cosplay"]
     if cosplay_urls:
         try:
@@ -317,6 +326,7 @@ def _forget_file(key: str, url: str) -> list[str]:
         for u in derivative_urls(row)
     ]
     supabase.table(Tables.STORY_PHOTOS).delete().eq("image_url", url).execute()
+    supabase.table(Tables.EXPENSES).update({"receipt_url": None}).eq("receipt_url", url).execute()
     supabase.table(Tables.EVENTS).update({"image_url": None}).eq("image_url", url).execute()
     supabase.table(Tables.PROFILES).update({"banner_url": None, "banner_position": None}).eq("banner_url", url).execute()
     supabase.table(Tables.PROFILES).update({"avatar_url": None, "avatar_custom": False, "avatar_synced_at": None}).eq("avatar_url", url).execute()

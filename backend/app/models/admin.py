@@ -243,8 +243,8 @@ class CdnObject(BaseModel):
     size: int
     last_modified: str
     # Which part of the app put it there, from the folder it sits in.
-    kind: str  # story | cosplay | banner | badge | event-cover | upload | other
-    # Who, when the database still knows (story photos, banners, cosplay images).
+    kind: str  # story | cosplay | banner | badge | event-cover | upload | receipt | other
+    # Who, when the database still knows (story photos, banners, cosplay images, receipts).
     owner: str | None = None
 
 

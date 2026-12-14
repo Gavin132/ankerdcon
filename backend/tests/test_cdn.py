@@ -11,6 +11,7 @@ _UUID_B = "439ff250-2f3d-4f84-8f40-7498befa0b76"
     ("cosplay/c7138843fa284746838ce10a56eccdb9.jpg", "cosplay"),
     (f"banners/{_UUID_A}/abc.webp", "banner"),
     ("badges/x.png", "badge"),
+    ("receipt/c7138843fa284746838ce10a56eccdb9.webp", "receipt"),
     ("event-covers/x.jpg", "event-cover"),
     ("0000000000553E25.jpg", "other"),          # something we didn't put there
     ("some/other/folder/file.jpg", "other"),
