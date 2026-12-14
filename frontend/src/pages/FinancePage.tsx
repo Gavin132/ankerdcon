@@ -8,7 +8,7 @@ import { UserAvatar } from "../components/common/UserAvatar";
 import { ExpenseCard } from "../components/finance/ExpenseCard";
 import { CreateExpenseDrawer } from "../components/finance/CreateExpenseDrawer";
 import { clearExpenseDraft, loadExpenseDraft } from "../utils/expenseDraft";
-import { SharedLinkSheet, sharedPaymentLink } from "../components/finance/SharedLinkSheet";
+import { SharedLinkSheet, sharedPaymentDetails, sharedPaymentLink, type SharedDetails } from "../components/finance/SharedLinkSheet";
 import { ExpenseDetailDrawer } from "../components/finance/ExpenseDetailDrawer";
 import { SettleUpCard, type SettleTarget } from "../components/finance/SettleUpCard";
 import { SettlementDrawer } from "../components/finance/SettlementDrawer";
@@ -48,6 +48,9 @@ export function FinancePage() {
   const incomingLink = sharedPaymentLink(searchParams);
   /** The shared link on its way into one of the two forms. */
   const [linkToUse, setLinkToUse] = useState<string | undefined>();
+  const incomingDetails = sharedPaymentDetails(searchParams);
+  /** The amount and reason shared with that link, for a new expense. */
+  const [detailsToUse, setDetailsToUse] = useState<SharedDetails>();
 
   function dismissShared() {
     const params = new URLSearchParams(searchParams);
@@ -349,15 +352,17 @@ export function FinancePage() {
       {/* ── Drawers ───────────────────────────────────────────── */}
       <SharedLinkSheet
         link={viewer ? null : incomingLink}
+        details={incomingDetails}
         onClose={dismissShared}
         owesMe={settleUp?.items.filter((i) => i.direction === "owes_me" && !i.blocked_by_settlement) ?? []}
-        onNewExpense={() => { setLinkToUse(incomingLink!); dismissShared(); setCreateOpen(true); }}
+        onNewExpense={() => { setLinkToUse(incomingLink!); setDetailsToUse(incomingDetails); dismissShared(); setCreateOpen(true); }}
         onRequest={(item) => { setLinkToUse(incomingLink!); dismissShared(); setSettleTarget({ kind: "item", item }); }}
       />
       <CreateExpenseDrawer
         initialPaymentUrl={linkToUse}
+        initialDetails={detailsToUse}
         open={createOpen}
-        onClose={() => { setCreateOpen(false); setLinkToUse(undefined); }}
+        onClose={() => { setCreateOpen(false); setLinkToUse(undefined); setDetailsToUse(undefined); }}
         me={myName}
         defaultEventId={selectedTrip?.days[0].ev.id}
       />

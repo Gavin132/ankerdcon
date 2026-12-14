@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { SharedDetails } from "./SharedLinkSheet";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -60,9 +61,11 @@ interface Props {
   expense?: Expense;
   /** A payment link shared into the app, to start the new expense with. */
   initialPaymentUrl?: string;
+  /** The amount and reason that came with that link. */
+  initialDetails?: SharedDetails;
 }
 
-export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense, initialPaymentUrl }: Props) {
+export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense, initialPaymentUrl, initialDetails }: Props) {
   const { data: users = [] } = useUsers();
   const { actable } = useActingPermissions();
   const { data: events = [] } = useCalendar();
@@ -110,10 +113,6 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     if (open) setValue("linked_event_id", defaultEventId ?? closestEvent ?? "");
   }, [open, defaultEventId, closestEvent, setValue]);
 
-  useEffect(() => {
-    if (open && initialPaymentUrl) setPaymentUrl(initialPaymentUrl);
-  }, [open, initialPaymentUrl]);
-
   // A form that was open when the page was thrown away (the camera was in front) comes back as it was.
   const restored = useRef(false);
   useEffect(() => {
@@ -130,6 +129,17 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setReceiptUrl(draft.receiptUrl);
     setReceiptRows(draft.receiptRows.map((r) => ({ ...r, id: r.id ?? "" })) as ReceiptRow[]);
   }, [open, expense, reset]);
+
+  // After the draft, so what was just shared wins over what was left in the form.
+  useEffect(() => {
+    if (!open) return;
+    if (initialPaymentUrl) setPaymentUrl(initialPaymentUrl);
+    if (initialDetails?.amount) {
+      setValue("amount", initialDetails.amount);
+      setValue("currency", "EUR");
+    }
+    if (initialDetails?.description) setValue("description", initialDetails.description);
+  }, [open, initialPaymentUrl, initialDetails, setValue]);
 
   // Editing starts from the expense as it is; the split as typed amounts, which is what it is stored as.
   useEffect(() => {
@@ -500,6 +510,10 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               />
               <CurrencySelect code={currency} {...register("currency")} />
             </div>
+            {/* A payment request often asks for one person's part, and this field is the whole bill. */}
+            {!!initialDetails?.amount && totalAmount === initialDetails.amount && (
+              <p className="mt-1.5 text-xs text-ink-3">Uit de gedeelde link. Is dit het hele bedrag, en niet het deel van één persoon?</p>
+            )}
           </div>
 
           <div>

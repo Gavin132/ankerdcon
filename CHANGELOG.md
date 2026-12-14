@@ -32,7 +32,7 @@ All notable changes to Ankerd Con are documented here.
 ### Added
 - **Vote on tickets from Discord** with buttons under the poll (when set up). The message shows how many picked each ticket and follows votes cast in the app.
 - **Much more works without internet**: rides, activities, rooms, expenses and the crew are fetched ahead, also pages you have not opened. Changing something needs a connection, and the app says so.
-- **Share a Tikkie straight to Ankerd Con** (Android, installed app): the app asks what the link belongs to.
+- **Share a Tikkie straight to Ankerd Con** (Android, installed app): the app asks what the link belongs to. The amount and reason in the shared message are filled in.
 - **Expenses where everyone fills in their own amount** (verdeling "Zelf"): the payer enters the total.
 - **A payment link on an expense**, always shown with it.
 - **Motion photos**: an Android motion photo gets a play button in the story. Photos added before this, and iPhone Live Photos, stay still pictures.
