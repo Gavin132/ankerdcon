@@ -5,7 +5,8 @@ import { SeatPicker } from "../common/SeatPicker";
 import { useCreateRide } from "../../hooks/useRides";
 import { useUsualSeats } from "../../hooks/useUsualSeats";
 import { rememberSeats } from "../../utils/carSeats";
-import { carRegistrations } from "../../utils/bringCar";
+import { useUsers } from "../../hooks/useUsers";
+import { carRegistrations, driverDays } from "../../utils/bringCar";
 import { toast } from "../../store/toast.store";
 import type { Trip } from "../../utils/trips";
 
@@ -15,10 +16,13 @@ export function BringCar({ trip, driver }: { trip: Trip; driver: string }) {
   const usualSeats = useUsualSeats();
   const [seats, setSeats] = useState(usualSeats);
   const create = useCreateRide();
+  const { data: users = [] } = useUsers();
+  const { first, last } = driverDays(trip, driver, users);
+  const dayName = (i: number) => trip.days[i].date.toLocaleDateString("nl-NL", { weekday: "long" });
 
   async function register() {
     try {
-      for (const ride of carRegistrations(trip, driver, seats)) await create.mutateAsync(ride);
+      for (const ride of carRegistrations(trip, driver, seats, users)) await create.mutateAsync(ride);
       rememberSeats(seats);
       toast("success", "Je auto staat erbij. Vul later de vertrektijd in.");
       setOpen(false);
@@ -37,7 +41,10 @@ export function BringCar({ trip, driver }: { trip: Trip; driver: string }) {
 
   return (
     <div className="card-surface space-y-3 p-4">
-      <p className="text-[13px] text-ink-2">Heen en terug worden aangemaakt. Tijd en vertrekpunt vul je later in.</p>
+      <p className="text-[13px] text-ink-2">
+        {trip.days.length > 1 ? `Heen op ${dayName(first)} en terug op ${dayName(last)} worden aangemaakt.` : "Heen en terug worden aangemaakt."}
+        {" "}Tijd en vertrekpunt vul je later in.
+      </p>
       <SeatPicker value={seats} onChange={setSeats} />
       <div className="flex gap-2">
         <Button size="sm" variant="secondary" onClick={() => setOpen(false)}>Annuleren</Button>

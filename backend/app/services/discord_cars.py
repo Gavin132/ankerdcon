@@ -2,7 +2,8 @@
 "Who brings a car?" in Discord (issue 113): one message per trip with a button per number of seats (2 to 7).
 
 Pressing one registers the member's car like "Ik neem mijn auto mee" in the app: a Heen ride on the trip's first day
-and a Terug ride on its last, with the time and starting point still open. Pressing another number changes the seats;
+and a Terug ride on its last (the member's own first and last day when they are signed up for only part of it), with
+the time and starting point still open. Pressing another number changes the seats;
 "niet" takes the car back. The message shows how many cars and seats there are, never whose. Needs DISCORD_BOT_TOKEN,
 DISCORD_PUBLIC_KEY and DISCORD_POLL_CHANNEL_ID (the same channel as the ticket polls).
 
@@ -57,10 +58,10 @@ def _rides(day_ids: list[str]) -> list[dict[str, Any]]:
 
 def counts(event_id: str) -> dict[str, int]:
     days = trip_days(event_id)
-    first, last = days[0]["id"], days[-1]["id"]
-    rides = _rides([first, last])
-    heen = [r for r in rides if r["direction"] == "Inbound" and r["linked_event_id"] == first]
-    terug = [r for r in rides if r["direction"] == "Outbound" and r["linked_event_id"] == last]
+    rides = _rides([d["id"] for d in days])
+    # One car per driver each way, on whichever day they drive it.
+    heen = list({r["driver"]: r for r in rides if r["direction"] == "Inbound"}.values())
+    terug = list({r["driver"]: r for r in rides if r["direction"] == "Outbound"}.values())
     people = {name for d in days for name in (d.get("participants") or [])}
     return {
         "people": len(people),
@@ -133,43 +134,43 @@ def refresh_car_call(bot_token: str, event_id: str, channel_id: str | None, mess
         logger.warning("Could not update the Discord message of the car call of %s: %s", event_id, e)
 
 
+def _member_days(member: str, days: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The first and last day `member` is signed up for, under any of their names; the whole trip when on no day."""
+    rows = supabase.table(Tables.PROFILES).select("*").eq("name", member).execute().data or [{}]
+    names = [member, rows[0].get("discord_username"), *(rows[0].get("aliases") or [])]
+    identities = {n.lower() for n in names if n}
+    mine = [d for d in days if any(p.lower() in identities for p in (d.get("participants") or []))] or days
+    return mine[0], mine[-1]
+
+
 def set_car(member: str, event_id: str, seats: int | None) -> str:
     """Registers, changes or removes `member`'s car on the trip, and says what happened. `seats` None removes it."""
     days = trip_days(event_id)
-    first, last = days[0], days[-1]
-    legs = (("Inbound", first), ("Outbound", last))
-    mine = [r for r in _rides([first["id"], last["id"]]) if r["driver"] == member]
-    row_for = {direction: next((r for r in mine if r["direction"] == direction and r["linked_event_id"] == day["id"]), None)
-               for direction, day in legs}
+    mine = [r for r in _rides([d["id"] for d in days]) if r["driver"] == member]
 
     if seats is None:
-        if not any(row_for.values()):
+        if not mine:
             return "Je had geen auto opgegeven."
-        if any(len(r.get("passengers") or []) > 1 for r in row_for.values() if r):
+        if any(len(r.get("passengers") or []) > 1 for r in mine):
             return "Er zitten al mensen in je auto. Haal je rit weg in de app, dan weten zij het ook."
-        for r in row_for.values():
-            if r:
-                supabase.table(Tables.RIDES).delete().eq("id", r["id"]).execute()
+        for r in mine:
+            supabase.table(Tables.RIDES).delete().eq("id", r["id"]).execute()
         return "Je auto is weggehaald."
 
-    for r in row_for.values():
-        if r and len(r.get("passengers") or []) > seats:
+    for r in mine:
+        if len(r.get("passengers") or []) > seats:
             return f"Er zitten al {len(r['passengers'])} mensen in je auto. Kies minstens dat aantal."
-    for direction, day in legs:
-        existing = row_for[direction]
+    first, last = _member_days(member, days)
+    for direction, day in (("Inbound", first), ("Outbound", last)):
+        existing = [r for r in mine if r["direction"] == direction]
         if existing:
-            supabase.table(Tables.RIDES).update({"total_seats": seats}).eq("id", existing["id"]).execute()
+            for r in existing:
+                supabase.table(Tables.RIDES).update({"total_seats": seats}).eq("id", r["id"]).execute()
             continue
         event = supabase.table(Tables.EVENTS).select("*").eq("id", event_id).execute().data[0]
         venue = event.get("location") or ""
-        hotel = event.get("hotel_location") or ""
-        # Where the car goes, as far as the trip tells (utils/rideLocations.ts): the venue on the event's side.
-        index = days.index(day)
-        stay = bool(event.get("is_hotel")) and bool(hotel)
-        if direction == "Inbound":
-            start, end = (hotel if stay and index > 0 else ""), venue
-        else:
-            start, end = venue, (hotel if stay and index < len(days) - 1 else "")
+        # The venue on the event's side; the other end is the driver's home, which only they know.
+        start, end = ("", venue) if direction == "Inbound" else (venue, "")
         supabase.table(Tables.RIDES).insert({
             "direction": direction, "vehicle_type": "Car", "driver": member,
             "departure_time": f"{_date_key(day['date'])}T{_SOMETIME}", "time_known": False,

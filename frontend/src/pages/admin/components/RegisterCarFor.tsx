@@ -26,7 +26,7 @@ export function RegisterCarFor({ trip, drivers }: { trip: Trip; drivers: string[
       return;
     }
     try {
-      for (const ride of carRegistrations(trip, name, seats)) await create.mutateAsync(ride);
+      for (const ride of carRegistrations(trip, name, seats, users)) await create.mutateAsync(ride);
       toast("success", `De auto van ${name} staat erbij, heen en terug.`);
       setOpen(false);
       setName("");

@@ -114,3 +114,12 @@ def test_an_admin_posts_the_message_with_six_buttons_and_a_way_out(env):
     ids = [b["custom_id"] for row in body["components"] for b in row["components"]]
     assert ids == [f"cc:e1:{n}" for n in range(2, 8)] + ["cc:e1:none"]
     assert "**Heen:** 0 auto’s · 0 plekken" in body["content"] and "2 mensen gaan mee" in body["content"]
+
+
+def test_a_member_who_comes_one_day_drives_on_that_day(env):
+    fake, _, press, calls = env
+    fake.db["event_days"][0]["participants"] = ["Sam"]  # d2
+    fake.db["event_days"][1]["participants"] = ["Kim"]  # d1
+    press("4")
+    assert [r["linked_event_id"] for r in fake.db["rides"]] == ["d2", "d2"]
+    assert "**Heen:** 1 auto · 4 plekken" in calls["patch"][-1][1]["content"]
