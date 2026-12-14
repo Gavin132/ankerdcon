@@ -89,7 +89,6 @@ leaked signing secret. What to change:
 - [ ] Revoke the legacy JWT secret in Supabase (Project Settings → JWT Keys), so it can no longer forge anything.
       The app no longer needs it for logins or for "log in as". It still seeds the calendar link: before removing
       `SUPABASE_JWT_SECRET`, set `CALENDAR_FEED_TOKEN` (to keep the current links, to the token in an existing one).
-- [ ] Split the files that have grown large: `routers/admin.py` (1,700+ lines) by area, then `ProfilePage.tsx`,
-      `TripTiles.tsx`, `EventEditDrawer.tsx` and `types/index.ts`.
-- [ ] Narrow the broad `except Exception` blocks, starting with the ones that swallow the error.
-- [ ] Update old pins: httpx, pydantic-settings, ruff, pytest.
+- [ ] Split the files that have grown large: `ProfilePage.tsx`, `TripTiles.tsx`, `EventEditDrawer.tsx`,
+      `types/index.ts`, and what is left of `routers/admin.py` (events and users).
+- [ ] Narrow the broad `except Exception` blocks (about 300). None of them is silent any more.

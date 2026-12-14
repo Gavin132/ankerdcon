@@ -50,8 +50,8 @@ def _send_one(settings: Settings, sub: dict, payload: str) -> bool:
             logger.info("Push: subscription %s gone (%s), removing it", sub["endpoint"][:60], status_code)
             try:
                 supabase.table(Tables.PUSH_SUBSCRIPTIONS).delete().eq("id", sub["id"]).execute()
-            except Exception:
-                pass  # picked up again next time it 404s — non-fatal
+            except Exception as e:
+                logger.warning("Could not remove a dead push subscription, the next 404 tries again: %s", e)
         else:
             logger.warning("Push send to %s failed (%s): %s", sub["endpoint"][:60], status_code, e)
         return False

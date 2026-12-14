@@ -50,8 +50,8 @@ def _remove_banner_file(url: str | None) -> None:
         elif f"/public/{LEGACY_BANNER_BUCKET}/" in url:
             path = url.split(f"/public/{LEGACY_BANNER_BUCKET}/")[-1].split("?")[0]
             supabase.storage.from_(LEGACY_BANNER_BUCKET).remove([path])
-    except Exception:
-        pass  # non-fatal
+    except Exception as e:
+        logger.warning("Could not remove the old file %s: %s", url, e)
 
 
 def _names_claimed_by_others(names: list[str], current_user: str) -> list[str]:
@@ -584,8 +584,8 @@ def _store_banner(current_user: str, position: str | None, content: bytes) -> di
         logger.error("Failed to save banner URL for user %s: %s", current_user, e)
         try:
             minio_client.delete_object(key)
-        except Exception:
-            pass
+        except Exception as cleanup:
+            logger.warning("Could not remove the unsaved upload %s: %s", key, cleanup)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
     # Only now that the new banner is saved: remove the one it replaces.
@@ -644,8 +644,8 @@ def _store_avatar(current_user: str, content: bytes) -> dict:
         logger.error("Failed to save avatar URL for user %s: %s", current_user, e)
         try:
             minio_client.delete_object(key)
-        except Exception:
-            pass
+        except Exception as cleanup:
+            logger.warning("Could not remove the unsaved upload %s: %s", key, cleanup)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
     # Only now that the new avatar is saved: remove the one it replaces, but

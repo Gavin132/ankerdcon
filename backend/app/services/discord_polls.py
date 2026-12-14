@@ -74,7 +74,8 @@ def event_title(event_id: str) -> str:
     try:
         rows = supabase.table(Tables.EVENTS).select("event_name").eq("id", event_id).execute().data
         return (rows[0].get("event_name") if rows else "") or "het evenement"
-    except Exception:
+    except Exception as e:
+        logger.warning("Could not read the name of event %s: %s", event_id, e)
         return "het evenement"
 
 

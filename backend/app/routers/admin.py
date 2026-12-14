@@ -873,8 +873,8 @@ def admin_set_share_status(
             )
             if existing.data and not existing.data.get("claimed_at"):
                 updates["claimed_at"] = now
-        except Exception:
-            pass  # non-fatal — worst case claimed_at stays as it was
+        except Exception as e:
+            logger.warning("Could not read claimed_at, leaving it as it was: %s", e)
 
     try:
         resp = supabase.table(Tables.EXPENSE_SHARES).update(updates).eq("id", share_id).execute()

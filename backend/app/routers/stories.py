@@ -254,8 +254,8 @@ def _discard(keys: list[str]) -> None:
     for k in keys:
         try:
             minio_client.delete_object(k)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Could not remove %s of a failed upload: %s", k, e)
 
 
 def _convert_to_h264(photo_id: str, key: str) -> None:
@@ -398,8 +398,8 @@ def _store_story_photo(
                     stored.remove(extra_key)
                     try:
                         minio_client.delete_object(extra_key)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.warning("Could not remove the unused copy %s: %s", extra_key, e)
         if poster is not None and transcode.is_hevc(content):
             photo_id = resp.data[0]["id"]
             transcode.schedule(lambda: _convert_to_h264(photo_id, key))

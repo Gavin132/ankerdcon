@@ -221,6 +221,9 @@ In both stacks, roughly in order. Try each change on beta first.
    unnecessary (nothing in `requirements.txt` comes from git). Both are harmless; drop them when convenient.
 5. The backend runs as root here. Fine on a home server behind a proxy, but it is not the "runs as a normal
    user" the root `Dockerfile` has.
+6. **Voting in Discord** needs `DISCORD_PUBLIC_KEY: ${DISCORD_PUBLIC_KEY}` and
+   `DISCORD_POLL_CHANNEL_ID: ${DISCORD_POLL_CHANNEL_ID}` under the backend's `environment`, which the stacks above do not
+   have yet ([installation.md](installation.md#2e-voting-on-ticket-polls-in-discord-optional--discord_public_key-discord_poll_channel_id)).
 
 The `python:3.11-slim` image is older than the 3.12 the app is developed and tested on. Whichever you
 pick, keep the two stacks on the same version.

@@ -75,7 +75,7 @@ def _format_date(date_str: str | None) -> str | None:
     try:
         y, m, d = date_str.split("-")[:3]
         return f"{int(d)} {_MONTHS_NL[int(m) - 1]} {y}"
-    except Exception:
+    except (ValueError, IndexError):
         return None
 
 
@@ -86,7 +86,7 @@ def _format_date_range(first: str | None, last: str | None) -> str | None:
     try:
         fy, fm, fd = (int(x) for x in first.split("-")[:3])
         ly, lm, ld = (int(x) for x in last.split("-")[:3])
-    except Exception:
+    except (ValueError, IndexError):
         return _format_date(first)
     if (fy, fm) == (ly, lm):
         return f"{fd} – {ld} {_MONTHS_NL[lm - 1]} {ly}"

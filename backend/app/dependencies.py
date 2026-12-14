@@ -499,8 +499,8 @@ def _finalize_returning_user(profile_row: dict, user_id: str, settings: Settings
             sync["avatar_synced_at"] = datetime.now(UTC).isoformat()
         if sync:
             supabase.table("profiles").update(sync).eq("id", user_id).execute()
-    except Exception:
-        pass  # a transient DB error — non-fatal
+    except Exception as e:
+        logger.warning("Could not sync the profile, the next request tries again: %s", e)
 
     return profile_name
 
@@ -613,8 +613,8 @@ def _resolve_discord_user(identity: VerifiedIdentity, user_id: str, settings: Se
             sync["discord_username"] = identity.discord_username
         if sync:
             supabase.table("profiles").update(sync).eq("id", profile_row["id"]).execute()
-    except Exception:
-        pass  # non-fatal
+    except Exception as e:
+        logger.warning("Could not sync the Discord details of a profile: %s", e)
 
     return profile_name
 
@@ -768,8 +768,8 @@ def _resolve_email_user(identity: VerifiedIdentity, user_id: str, settings: Sett
             and profile_row.get("avatar_url") != identity.email_avatar
         ):
             supabase.table("profiles").update({"avatar_url": identity.email_avatar}).eq("id", profile_row["id"]).execute()
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("Could not store the login's avatar: %s", e)
 
     return profile_name
 

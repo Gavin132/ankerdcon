@@ -210,6 +210,7 @@ For a Docker install, every value and where to get it is in [installation.md](in
 | `CORS_ORIGINS` | no | Comma-separated. Defaults to `http://localhost:5173` |
 | `DISCORD_WEBHOOK_URL` | no | The group's Discord channel (shared posts) |
 | `DISCORD_BOT_TOKEN` | no | Personal DMs. Without it no DM is sent. |
+| `DISCORD_PUBLIC_KEY`, `DISCORD_POLL_CHANNEL_ID` | no | Voting and car sign-up from Discord ([installation.md](installation.md#2e-voting-on-ticket-polls-in-discord-optional--discord_public_key-discord_poll_channel_id)) |
 | `APP_URL` | no | The app's public URL, used for links in Discord messages |
 | `CALENDAR_FEED_TOKEN` | no | Secret in the `.ics` subscription link. Empty derives it from `SUPABASE_JWT_SECRET`; set a new value to invalidate every shared link. |
 | `API_DOCS_ENABLED` | no | `true` shows `/api/docs`. Keep `false` anywhere reachable from the internet. |

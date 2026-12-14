@@ -362,6 +362,6 @@ def admin_delete_cdn_file(
     for extra in extras:
         try:
             minio_client.delete_object(extra)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Could not delete the lighter copy %s: %s", extra, e)
     logger.warning("CDN: admin %s deleted %s", admin, key)
