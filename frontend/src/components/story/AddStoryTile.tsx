@@ -66,7 +66,7 @@ export function AddStoryTile({ eventDayId }: AddStoryTileProps) {
           ? `${Math.round(picker.progress.fraction * 100)}%`
           : picker.progress && picker.progress.total > 1
             ? `${picker.progress.done}/${picker.progress.total}`
-            : "Toevoegen"}
+            : "Voeg toe"}
       </span>
     </div>
   );

@@ -145,6 +145,7 @@ upload can never stall the API. See [minio-setup.md](minio-setup.md).
 | Job | When | Does |
 | --- | --- | --- |
 | `check_and_send_reminders` | daily at 08:00 | event reminders 7 days, 1 day and on the day |
+| `check_and_send_ride_reminders` | every 5 minutes | "your car leaves at 09:00 from …", within the hour before departure |
 | `check_and_send_ticket_reminders` | every 15 minutes | "ticket sale opens in 24 hours" and "is open now" |
 
 Notifications go three ways: a **shared webhook** post (an embed in the group's

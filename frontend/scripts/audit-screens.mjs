@@ -39,6 +39,8 @@ export const screens = [
   { name: "finance-expense", path: "/finance?expense=e-1" },
   { name: "finance-add-expense", path: "/finance", steps: click(byText(/Uitgave toevoegen/)) },
 
+  { name: "finance-add-expense-more", path: "/finance", steps: then(click(byText(/Uitgave toevoegen/)), click(byText(/Meer opties/))) },
+
   // ── A trip: the page and every sheet that opens over it ───────────────────
   { name: "trip", path: TRIP },
   { name: "trip-day2", path: `${TRIP}?day=d-hmia-2` },
@@ -71,13 +73,13 @@ export const screens = [
   { name: "meal-long-title", path: "/meals/m-escape" },
   { name: "meal-viewer", path: "/meals/m-escape", role: "viewer" },
   // m-game: you are not on the list, so the button is "Aanmelden". m-dinner: you are, so it is "Iemand aanmelden".
-  { name: "meal-rsvp-sheet", path: "/meals/m-game", steps: click(byText(/^\s*Aanmelden$/)) },
-  { name: "meal-rsvp-other-sheet", path: "/meals/m-dinner", steps: click(byText(/Iemand aanmelden/)) },
-  { name: "meal-cancel-sheet", path: "/meals/m-dinner", steps: click(byText(/^\s*Afmelden$/)) },
+  { name: "meal-rsvp-sheet", path: "/meals/m-game", steps: click(byText(/Iemand anders/)) },
+  { name: "meal-rsvp-other-sheet", path: "/meals/m-dinner", steps: click(byText(/Iemand anders/)) },
+  { name: "meal-undo-toast", path: "/meals/m-dinner", steps: click(byText(/^\s*Afmelden$/)) },
   { name: "ride", path: "/rides/r-1" },
   { name: "ride-restaurant", path: "/rides/r-7" },
   { name: "ride-viewer", path: "/rides/r-1", role: "viewer" },
-  { name: "ride-claim-sheet", path: "/rides/r-1", steps: click(byText(/Stap in/)) },
+  { name: "ride-claim-sheet", path: "/rides/r-1", steps: click(byText(/Iemand anders/)) },
   { name: "profile-me", path: "/profile/u-gavin" },
   { name: "profile-me-dirty", path: "/profile/u-gavin", steps: async (page) => { await page.locator("textarea").first().fill("Nieuwe tekst"); await page.waitForTimeout(400); } },
   { name: "profile-other", path: "/profile/u-sam" },
@@ -94,6 +96,8 @@ export const screens = [
   // ── Overlays on the hub ────────────────────────────────────────────────────
   { name: "hub-quick-offer", path: "/", steps: click(byText(/Rit aanbieden/)) },
   { name: "hub-ticket", path: "/", steps: click(byText(/ticket opgeslagen/i)) },
+  { name: "hub-meeting-form", path: "/", scenario: "live", steps: click(byText(/verzamelpunt/i)) },
+  { name: "hub-announcements", path: "/", steps: click(byText(/\+1/)) },
   { name: "hub-account-menu", path: "/", steps: click(byLabel(/account|menu|profiel/i)) },
   { name: "hub-search", path: "/", steps: click(byLabel(/zoeken/i)) },
   { name: "hub-story-viewer", path: "/", steps: click(byText(/^Vr|^Za|^Zo|^Do/)) },

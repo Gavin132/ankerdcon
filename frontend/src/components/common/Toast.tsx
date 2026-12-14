@@ -29,7 +29,8 @@ export function ToastContainer() {
             }`}
           >
             <div
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg overflow-hidden ${
+              /* The logo makes way on the narrowest phones, so "Ongedaan maken" and the close button stay on screen. */
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg overflow-hidden ${t.action ? "max-[359px]:hidden" : ""} ${
                 t.type === "success"
                   ? "bg-brand"
                   : t.type === "error"
@@ -44,7 +45,7 @@ export function ToastContainer() {
                 style={{ filter: "brightness(0) invert(1)" }}
               />
             </div>
-            <p className="flex-1 text-sm font-medium text-ink leading-tight">
+            <p className="min-w-0 flex-1 text-sm font-medium text-ink leading-tight">
               {t.message}
             </p>
             {t.action && (

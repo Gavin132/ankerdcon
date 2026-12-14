@@ -5,6 +5,19 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [Unreleased]
+- **Joining is one tap.** "Aanmelden" and "Stap in" sign you up straight away, with "Ongedaan maken". Signing up
+  somebody else is behind "Iemand anders".
+- **On the day itself the Hub starts with "Vandaag"**: your ride, the parked car, your room, what is planned and your
+  ticket.
+- **Meeting point:** set a time and place under "Vandaag"; the others get a message and answer "Ik kom" or
+  "Ik ben later".
+- **A message an hour before your car leaves**, with the time and the pickup place (Meldingen → Vertrek).
+- **Your ticket fills the whole screen** when you press "Ticket tonen", and the screen stays on.
+- **What you owe is shown once**, and "Afrekenen" is right under your balance.
+- **One form for offering a ride**, the same from the Hub and from Vervoer.
+- **Adding an expense** starts with the amount; date, payment link and event are under "Meer opties".
+- **Calmer screens:** one solid blue button per block, one announcement bar, smaller empty tiles, your own hotel room
+  and your own ticket vote first, weekdays next to times, and Dutch words where English ones were left.
 
 ## [2.3.2] - Not announced yet
 - **Change your departure:** a driver can change the time and place of a ride, and passengers get a message when it

@@ -83,7 +83,7 @@ export const CarCard = forwardRef<HTMLDivElement, CarCardProps>(function CarCard
       </div>
 
       {canAct && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {canJoinSelf && (
             <Button size="sm" className="flex-1" loading={cars.isPending} onClick={() => cars.joinSelf(driver.name)}>
               <Plus size={14} />

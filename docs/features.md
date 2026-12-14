@@ -45,8 +45,10 @@ working (`router.tsx`, `config/routes.ts` → `legacy`).
 
 ## Hub
 
-`pages/HubPage.tsx`. From the top (on a phone the two ride buttons come straight after the trip, then "Voor jou", then a meal today and the shortcuts; from `xl`
-the trip, the ride buttons and a meal today are the left column and "Voor jou" with the shortcuts the right one):
+`pages/HubPage.tsx`. While a trip you are on is under way, the "Vandaag" block of the event page comes first, under the
+greeting (`HubToday.tsx`), and the shortcuts card is left out. Otherwise from the top (on a phone "Voor jou" comes after
+the trip, then the two ride buttons, a meal today and the shortcuts; from `xl` the trip, the ride buttons and a meal
+today are the left column and "Voor jou" with the shortcuts the right one):
 
 - **Story row**: an "add" tile and a ring per day with photos, unseen ones highlighted. It only shows
   once a day has photos or the trip is a day away; weeks before, it would be empty circles.
@@ -87,6 +89,11 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
 - **On the day itself** a "Vandaag" block sits under the card (`TodayBlock.tsx`, `utils/today.ts`), when today is a day you
   signed up for: your rides of today, where the cars you have been in are parked, your room, your activities of today, and
   "Ticket tonen" and "Locatie pingen"; with a car ride and no saved spot also a "Parkeerplek opslaan" row.
+- **Meeting points** (`Meetings.tsx`, `app/routers/meetings.py`) sit in that block: a time and a place for today,
+  set by any member. The others signed up for that day get a "Verzamelpunt" message and answer "Ik kom" or "Ik ben
+  later". It stays until half an hour after its time; whoever set it, or an admin, can remove it.
+- **Ticket tonen** opens a saved ticket picture over the whole screen (`TicketViewer.tsx`) and keeps the screen on
+  (`hooks/useWakeLock.ts`). A PDF opens in the phone's own viewer. The ticket never leaves the device.
 - The **ticket** (`components/trip/TripTicket.tsx`) shows the trip, its days, who
   is going and a countdown. Tap a day to sign up or off. Tap the avatars to see
   everyone by name (`TripParticipants.tsx`); that list has the "Iemand aanmelden" button (it sits next to the text
@@ -136,7 +143,7 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
   Members ask around, so the sheet has a "Stem voor iemand anders" picker: choose a member and the choices and the withdraw button are theirs. While the vote is open the
   Ticket tile is a card of its own, full width and first, with a bar per ticket and a "Stem mee" pill for whoever has not
   voted; the sheet has the choices, who has not voted yet and, for admins, "Tickets zijn gekocht" (pick the buyer and the
-  ticket: one person buys for everyone) and "Poll verwijderen". After that the vote is gone from the page: the tile is
+  ticket: one person buys for everyone) and "Stemming verwijderen". After that the vote is gone from the page: the tile is
   a small "Gekocht door Sam" line and the sheet says so. Money is not kept here: the buyer adds an expense in Financiën.
   People are counted once even when they voted under two names (`utils/ticketPoll.ts`, `groupPeople`).
   The "Wie gaan er mee" list (`TripParticipants.tsx`) shows each person's ticket next to their days: the ticket they
@@ -437,10 +444,10 @@ lines (one person per line) and their share is the sum of them; what nobody tick
 - **Komend** lists the trips that are not over, by month, one row each (`UpcomingList.tsx`): date, place, how many go.
   A row opens the event page. "Ik ga mee" signs you up from the list (a sheet to pick the days on a trip of several days);
   signing off is on the event page. The big card of a trip is on the Hub and the event page only.
-- **Recap** looks back: days of past trips show their photos (grey when you did not
+- **Maand** looks back: days of past trips show their photos (grey when you did not
   go), and a past trip opens a look-back with who went and the rides and dinners.
 - Past trips are collected as stubs per year.
-- **Agenda-link** gives a private `.ics` link for a calendar app ("Link kopiëren" or open it in Google Calendar)
+- **Zet in je agenda** gives a private `.ics` link for a calendar app ("Link kopiëren" or open it in Google Calendar)
   (`GET /api/calendar/feed.ics?token=…`). Change `CALENDAR_FEED_TOKEN` to invalidate
   every shared link.
 
@@ -546,16 +553,20 @@ appear when the server cannot be reached, the member is not signed in, or the ap
   grey until something changed;
 - **Waarvoor** is grouped (Evenementen, Plannen, and for admins the feedback notification), with a
   quick choice on top: Alles, Alleen belangrijk (`IMPORTANT_CATEGORY_IDS`: new events, ticket sales, new expenses, the ticket poll and new
-  activities, not the reminders a day before or on the day itself), Niets. **Stille uren** (`profiles.quiet_hours_start/end`, migration v2.44; `in_quiet_hours` in `notification_service.py`): between two hours (Dutch time,
-  may run past midnight) a member gets no category DM or push; it is skipped, not sent later, and a payment request still arrives. **"Alleen mijn trips"**
+  activities, the departure and meeting point messages, not the reminders a day before or on the day itself),
+  Alleen betalingen. **Stille uren** (`profiles.quiet_hours_start/end`, migration v2.44; `in_quiet_hours` in `notification_service.py`): between two hours (Dutch time,
+  may run past midnight) a member gets no category DM or push; it is skipped, not sent later, and a payment request still arrives. **"Alleen mijn evenementen"**
   (`profiles.notify_own_trips_only`, on by default) limits new activities and new expenses to people who
   are going on that trip (everyone signed up for any of its days; for an expense also whoever shares in it);
   rides already only went to people on that day. Event and ticket-sale notifications stay for everyone
   who asked. **Testmelding** (`POST /users/me/test-notification`, 5 an hour) sends one message through the
   saved channel(s);
 - **payment requests and confirmations**, the same way;
-- **Ticket poll** (`ticket_vote`), when an admin opens a ticket vote and when the tickets are bought; limited to the
-  trip's people by "Alleen mijn trips";
+- **Vertrek** (`ride_reminder`): within the hour before a ride leaves, its driver and passengers get the time and
+  pickup place, once per ride and again when the time changes. Not for a car without a time;
+- **Verzamelpunt** (`meeting_point`), when somebody sets one, to the others on that day;
+- **Ticketstemming** (`ticket_vote`), when an admin opens a ticket vote and when the tickets are bought; limited to the
+  trip's people by "Alleen mijn evenementen";
 - **Nieuwe gebruiker**, for admins only, see below;
 - the in-app **announcement banner** (stacked urgent first, then warning, then info, newest first within each; `utils/announcements.ts`) and **changelog banner** (both admin-written).
 
@@ -618,7 +629,7 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
   hides it for 30 days. Not shown on a desktop, or once the app runs installed.
 
 - The phone number is not asked in onboarding (it is on the profile page). The notification step has the same quick
-  choices as Instellingen (Alles, Alleen belangrijk, Niets), with Alleen belangrijk chosen to start with; "Sla over voor
+  choices as Instellingen (Alles, Alleen belangrijk, Alleen betalingen), with Alleen belangrijk chosen to start with; "Sla over voor
   nu" skips only that step. The last button goes to the Agenda.
 - **Onboarding** (`pages/onboarding/`) runs on first login: a short dialogue with
   the mascot, profile, notifications and a feature tour. Admins can preview it.

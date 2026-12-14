@@ -245,6 +245,17 @@ the trip (an `events.id` for a multi-day trip, an `event_days.id` for a single-d
 driver's rides is "current" (for display and for the pin's own 2-hour-after-departure expiry) is
 resolved client-side in `CrewMap.tsx`, not stored here.
 
+### Meeting points — `/meetings`
+
+| Method and path | Who | What |
+| --- | --- | --- |
+| `GET /meetings/{trip_id}` | member | today's and later meeting points of the trip, with their answers |
+| `POST /meetings/{trip_id}` | member | set one: `{day_id, meet_at: "YYYY-MM-DDTHH:MM", place}`; notifies the others on that day |
+| `PUT /meetings/{trip_id}/{meeting_id}/answer` | member | your own answer: `{answer: "coming" | "late" | null}` |
+| `DELETE /meetings/{trip_id}/{meeting_id}` | member\* | remove it |
+
+\* Whoever set it, or an admin. A read-only member can only read.
+
 ### Ticket vote — `/ticket-polls`
 
 | Method and path | Who | What |
