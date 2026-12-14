@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { HandCoins } from "lucide-react";
 import { UserAvatar } from "../common/UserAvatar";
@@ -46,9 +47,11 @@ function resolveUser(id: string, users: User[]) {
  * every expense, plus the settlements under way. Hidden when nothing's open.
  */
 export function SettleUpCard({ overview, users, meId, onOpen, className = "" }: Props) {
+  const [showAll, setShowAll] = useState(false);
   if (!overview) return null;
   const open = overview.settlements.filter((s) => s.status !== "confirmed");
-  const done = overview.settlements.filter((s) => s.status === "confirmed").slice(0, 3);
+  const confirmed = overview.settlements.filter((s) => s.status === "confirmed");
+  const done = showAll ? confirmed : confirmed.slice(0, 3);
   if (open.length === 0 && overview.items.length === 0 && done.length === 0) return null;
 
   return (
@@ -125,6 +128,11 @@ export function SettleUpCard({ overview, users, meId, onOpen, className = "" }: 
               );
             })}
           </ul>
+          {confirmed.length > 3 && (
+            <button type="button" onClick={() => setShowAll(!showAll)} aria-expanded={showAll} className="min-h-11 w-full text-[12px] font-semibold text-ink-2 hover:text-ink">
+              {showAll ? "Minder tonen" : `Alle ${confirmed.length} tonen`}
+            </button>
+          )}
         </div>
       )}
     </motion.section>

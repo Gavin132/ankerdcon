@@ -7,6 +7,7 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ## [2.3.2] - Not announced yet
+- **Payment history:** "Recent verrekend" under Betalingen can now show your older payments too.
 - **Coming one day with your car?** "Ik neem mijn auto mee" now puts your ride there and back on the days you are signed up for.
 - **Not going?** The event page no longer says you have no ride or room.
 - **Past events**: only admins can still sign others up or off.
