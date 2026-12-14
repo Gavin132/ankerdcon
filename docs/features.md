@@ -122,6 +122,10 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
   saved, and once for tickets saved before that, a moment after the sheet has opened), never the original: a 44 px picture of a
   phone photo made the browser decode the whole file and the sheet stutter while it opened. Not the same "ticket" as an event's `ticket_url` (where
   to buy one) — that stays under Info.
+- **Tickets on the bill**: the new-expense form offers "Tickets <trip> invullen" for each priced ticket vote of a trip that is not
+  over (and of the linked one). Everyone who picked a ticket is filled in under "Handmatig" at that ticket's price, so it is
+  one bill with different amounts and stays editable; "Weet ik nog niet" is left out and named (`TicketImport.tsx`,
+  `utils/ticketShares.ts`). The buyer becomes "Betaald door" when you may pay in their name.
 - **Kaartverkoop (the ticket vote)** (`TicketVote.tsx`, `hooks/useTicketPoll.ts`, `app/routers/ticket_polls.py`): what
   used to be a Discord poll. An admin opens it in the Tickets sheet with the ticket options (the event's own ticket types
   are filled in and can be changed: "Vr + za + zo", "Za + zo", "Alleen zaterdag", each with a price). Members pick one,

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SharedDetails } from "./SharedLinkSheet";
 import { ShareTip } from "./ShareTip";
+import { TicketImport } from "./TicketImport";
+import type { TicketBill } from "../../utils/ticketShares";
+import type { Trip } from "../../utils/trips";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -228,6 +231,20 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setManualRows((prev) => prev.filter((_, idx) => idx !== i));
   }
 
+  /** The ticket vote as this bill: everyone their own ticket's price, typed in as amounts so they can be changed. */
+  function importTickets(trip: Trip, bill: TicketBill, buyer: string | null) {
+    setSplitMode("handmatig");
+    setManualRows(bill.shares);
+    setValue("amount", bill.total, { shouldValidate: true });
+    setValue("currency", "EUR");
+    setValue("linked_event_id", trip.days[0].ev.id);
+    // Not over a description somebody typed; one filled in for another trip's tickets does change.
+    const typed = watch("description");
+    if (!typed || typed.startsWith("Tickets ")) setValue("description", `Tickets ${trip.title}`, { shouldValidate: true });
+    if (buyer && actable(userNames).includes(buyer)) setValue("paid_by", buyer, { shouldValidate: true });
+    else if (buyer && buyer !== watch("paid_by")) toast("error", `${buyer} heeft de tickets gekocht. Alleen ${buyer} of een admin kan deze uitgave goed toevoegen.`);
+  }
+
   function handleClose() {
     clearExpenseDraft();
     restored.current = false;
@@ -311,6 +328,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
         {/* ── Verdeling ─────────────────────────────────────── */}
         <SheetSection className="space-y-3">
           <p className={ST}>Verdeling</p>
+
+          {!expense && <TicketImport events={events} users={users} eventId={watch("linked_event_id")} onImport={importTickets} />}
 
           {/* Mode tabs */}
           <Segmented
