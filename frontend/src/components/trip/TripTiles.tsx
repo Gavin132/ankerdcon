@@ -8,6 +8,7 @@ import { Segmented } from "../common/Segmented";
 import { StartTicketVote, TicketBars, TicketBoughtView, TicketVoteView, choiceLabel } from "./TicketVote";
 import { AvatarStack } from "../common/AvatarStack";
 import { OutlierRow } from "./Outliers";
+import { TicketViewer } from "./TicketViewer";
 import { Button } from "../common/Button";
 import { StoryUploadButton } from "../story/StoryUploadButton";
 import { DayChips } from "./DayChips";
@@ -677,7 +678,7 @@ export function TicketTile({ trip, poll, onOpen, wide }: { trip: Trip; poll?: Ti
 }
 
 /** One saved ticket: a thumbnail for an image, an icon for a PDF, tap to open full-screen. */
-function TicketRow({ ticket, onDelete, onThumb }: { ticket: LocalTicket; onDelete: () => void; onThumb: (thumb: Blob | null) => void }) {
+function TicketRow({ ticket, onView, onDelete, onThumb }: { ticket: LocalTicket; onView: () => void; onDelete: () => void; onThumb: (thumb: Blob | null) => void }) {
   const [confirming, setConfirming] = useState(false);
   // The link opens the file itself (a URL costs nothing until it is opened); the list only ever draws the small copy.
   // Made in an effect, with the clean-up beside it: a URL made while rendering is revoked by a remount (React's strict mode
@@ -715,30 +716,38 @@ function TicketRow({ ticket, onDelete, onThumb }: { ticket: LocalTicket; onDelet
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isImage, ticket.thumb, ticket.blob]);
 
+  const row = (
+    <>
+      {isImage && thumbUrl ? (
+        <img src={thumbUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+      ) : isImage ? (
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink-3">
+          <ImageIcon size={16} />
+        </span>
+      ) : (
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink-3">
+          <FileText size={16} />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13.5px] font-semibold text-ink">{ticket.fileName || "Ticket"}</span>
+        <span className="block text-[12px] text-ink-3">{formatBytes(ticket.size)} · tik om te bekijken</span>
+      </span>
+    </>
+  );
+
   return (
     <div className="flex items-center gap-3 rounded-xl border-1.5 border-line px-3 py-2.5">
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex min-w-0 flex-1 items-center gap-3"
-      >
-        {isImage && thumbUrl ? (
-          <img src={thumbUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
-        ) : isImage ? (
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink-3">
-            <ImageIcon size={16} />
-          </span>
-        ) : (
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink-3">
-            <FileText size={16} />
-          </span>
-        )}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13.5px] font-semibold text-ink">{ticket.fileName || "Ticket"}</span>
-          <span className="block text-[12px] text-ink-3">{formatBytes(ticket.size)} · tik om te bekijken</span>
-        </span>
-      </a>
+      {/* A picture opens over the whole screen; a PDF is left to the phone's own viewer. */}
+      {isImage ? (
+        <button type="button" onClick={onView} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+          {row}
+        </button>
+      ) : (
+        <a href={url} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-1 items-center gap-3">
+          {row}
+        </a>
+      )}
       {confirming ? (
         <span className="flex shrink-0 items-center gap-1.5">
           <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
@@ -781,6 +790,25 @@ export function TicketSheet({
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const mine = items.filter((t) => t.eventId === trip.id).sort((a, b) => b.createdAt - a.createdAt);
+  const pictures = mine.filter((t) => t.contentType.startsWith("image/"));
+  const hydrate = useLocalTicketsStore((s) => s.hydrate);
+  const hydrated = useLocalTicketsStore((s) => s.hydrated);
+  const [viewing, setViewing] = useState<string | null>(null);
+  // "Ticket tonen" is pressed at the entrance: with a picture saved it goes straight to full screen, once per opening.
+  const decided = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      decided.current = false;
+      setViewing(null);
+      return;
+    }
+    void hydrate();
+    if (!hydrated || decided.current) return;
+    decided.current = true;
+    if (mineOnly && pictures.length > 0) setViewing(pictures[0].id);
+    // Only on opening: a ticket added afterwards is not thrown over the screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, hydrated, mineOnly, hydrate]);
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -802,64 +830,67 @@ export function TicketSheet({
   }
 
   return (
-    <TripSheet
-      open={open}
-      onClose={onClose}
-      title={hasBuy ? "Tickets" : "Mijn ticket"}
-      subtitle={trip.title}
-      headerExtra={hasBuy ? (
-        <Segmented
-          label="Tickets"
-          fill
-          options={[{ value: "buy", label: poll?.status === "bought" ? "Gekocht" : "Kopen" }, { value: "mine", label: "Mijn ticket" }]}
-          value={shown}
-          onChange={setView}
-        />
-      ) : undefined}
-    >
-      {shown === "buy" && (
-        <>
-          {poll?.status === "open" && <TicketVoteView trip={trip} poll={poll} />}
-          {poll?.status === "bought" && <TicketBoughtView trip={trip} poll={poll} />}
-          {!poll && <StartTicketVote trip={trip} />}
-        </>
-      )}
-      {shown === "mine" && (
-        <>
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl border-1.5 border-line bg-sunken px-3.5 py-3 text-xs leading-relaxed text-ink-2">
-            <TicketIcon size={14} className="mt-0.5 shrink-0 text-ink-3" />
-            <p>Alleen op dit toestel opgeslagen — niet in de cloud, niet zichtbaar voor anderen (ook niet voor beheerders).</p>
-          </div>
-
-          <input
-            ref={fileInput}
-            id="ticket-file"
-            type="file"
-            accept={TICKET_ACCEPT}
-            className="sr-only"
-            onChange={(e) => void handleFile(e.target.files?.[0])}
+    <>
+      <TripSheet
+        open={open}
+        onClose={onClose}
+        title={hasBuy ? "Tickets" : "Mijn ticket"}
+        subtitle={trip.title}
+        headerExtra={hasBuy ? (
+          <Segmented
+            label="Tickets"
+            fill
+            options={[{ value: "buy", label: poll?.status === "bought" ? "Gekocht" : "Kopen" }, { value: "mine", label: "Mijn ticket" }]}
+            value={shown}
+            onChange={setView}
           />
-          <label
-            htmlFor="ticket-file"
-            className="mb-4 flex cursor-pointer items-center justify-center gap-2 rounded-xl border-1.5 border-dashed border-line px-4 py-4 text-sm font-semibold text-ink transition-colors hover:border-ink-3"
-          >
-            <Upload size={16} className="text-ink-3" />
-            Ticket toevoegen (foto of PDF)
-          </label>
-
-          {error && <p className="mb-4 text-sm text-bad" role="alert">{error}</p>}
-
-          {mine.length === 0 ? (
-            <EmptyState compact icon={<TicketIcon size={22} />} title="Nog geen ticket toegevoegd" />
-          ) : (
-            <div className="space-y-2">
-              {mine.map((t) => (
-                <TicketRow key={t.id} ticket={t} onDelete={() => remove(t.id)} onThumb={(thumb) => setThumb(t.id, thumb)} />
-              ))}
+        ) : undefined}
+      >
+        {shown === "buy" && (
+          <>
+            {poll?.status === "open" && <TicketVoteView trip={trip} poll={poll} />}
+            {poll?.status === "bought" && <TicketBoughtView trip={trip} poll={poll} />}
+            {!poll && <StartTicketVote trip={trip} />}
+          </>
+        )}
+        {shown === "mine" && (
+          <>
+            <div className="mb-4 flex items-start gap-2.5 rounded-xl border-1.5 border-line bg-sunken px-3.5 py-3 text-xs leading-relaxed text-ink-2">
+              <TicketIcon size={14} className="mt-0.5 shrink-0 text-ink-3" />
+              <p>Alleen op dit toestel opgeslagen — niet in de cloud, niet zichtbaar voor anderen (ook niet voor beheerders).</p>
             </div>
-          )}
-        </>
-      )}
-    </TripSheet>
+
+            <input
+              ref={fileInput}
+              id="ticket-file"
+              type="file"
+              accept={TICKET_ACCEPT}
+              className="sr-only"
+              onChange={(e) => void handleFile(e.target.files?.[0])}
+            />
+            <label
+              htmlFor="ticket-file"
+              className="mb-4 flex cursor-pointer items-center justify-center gap-2 rounded-xl border-1.5 border-dashed border-line px-4 py-4 text-sm font-semibold text-ink transition-colors hover:border-ink-3"
+            >
+              <Upload size={16} className="text-ink-3" />
+              Ticket toevoegen (foto of PDF)
+            </label>
+
+            {error && <p className="mb-4 text-sm text-bad" role="alert">{error}</p>}
+
+            {mine.length === 0 ? (
+              <EmptyState compact icon={<TicketIcon size={22} />} title="Nog geen ticket toegevoegd" />
+            ) : (
+              <div className="space-y-2">
+                {mine.map((t) => (
+                  <TicketRow key={t.id} ticket={t} onView={() => setViewing(t.id)} onDelete={() => remove(t.id)} onThumb={(thumb) => setThumb(t.id, thumb)} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </TripSheet>
+      {viewing && <TicketViewer tickets={pictures} startId={viewing} onClose={() => setViewing(null)} />}
+    </>
   );
 }
