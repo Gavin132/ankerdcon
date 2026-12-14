@@ -45,8 +45,9 @@ working (`router.tsx`, `config/routes.ts` → `legacy`).
 
 ## Hub
 
-`pages/HubPage.tsx`. While a trip you are on is under way, the "Vandaag" block of the event page comes first, under the
-greeting (`HubToday.tsx`), and the shortcuts card is left out. Otherwise from the top (on a phone "Voor jou" comes after
+`pages/HubPage.tsx`. While a trip you are on is under way, your day comes straight under the stories (`HubToday.tsx`,
+the event page's "Vandaag" block with its two buttons first), above the trip card and as wide as it, and the shortcuts
+card is left out. Otherwise from the top (on a phone "Voor jou" comes after
 the trip, then the two ride buttons, a meal today and the shortcuts; from `xl` the trip, the ride buttons and a meal
 today are the left column and "Voor jou" with the shortcuts the right one):
 
@@ -86,11 +87,11 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - **On a phone, once you are signed up the ticket starts folded** to one line (`TripHeaderBar.tsx`: picture, title, date, how many go);
   the arrow opens it in place, pushing the tiles down. **Instellingen › Weergave › Evenementkaart inklappen** (on by default,
   kept on the device) turns that off; from tablet width up it always starts open. Signing up or choosing days never folds it under your finger.
-- **On the day itself** a "Vandaag" block sits under the card (`TodayBlock.tsx`, `utils/today.ts`), when today is a day you
+- **On the day itself** a block without a heading sits under the card (`TodayBlock.tsx`, `utils/today.ts`), when today is a day you
   signed up for: your rides of today, where the cars you have been in are parked, your room, your activities of today, and
   "Ticket tonen" and "Locatie pingen"; with a car ride and no saved spot also a "Parkeerplek opslaan" row.
 - **Meeting points** (`Meetings.tsx`, `app/routers/meetings.py`) sit in that block: a time and a place for today,
-  set by any member. The others signed up for that day get a "Verzamelpunt" message and answer "Ik kom" or "Ik ben
+  and optionally what it is for ("Waarvoor"), set by any member. The others signed up for that day get a "Verzamelpunt" message and answer "Ik kom" or "Ik ben
   later". It stays until half an hour after its time; whoever set it, or an admin, can remove it.
 - **Ticket tonen** opens a saved ticket picture over the whole screen (`TicketViewer.tsx`) and keeps the screen on
   (`hooks/useWakeLock.ts`). A PDF opens in the phone's own viewer. The ticket never leaves the device.
@@ -135,7 +136,8 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - **Tickets on the bill**: the new-expense form offers "Tickets <trip> invullen" for each priced ticket vote of a trip that is not
   over (and of the linked one). Everyone who picked a ticket is filled in under "Handmatig" at that ticket's price, so it is
   one bill with different amounts and stays editable; "Weet ik nog niet" is left out and named (`TicketImport.tsx`,
-  `utils/ticketShares.ts`). The buyer becomes "Betaald door" when you may pay in their name.
+  `utils/ticketShares.ts`). The buyer becomes "Betaald door" when you may pay in their name. "Bestelkosten" takes the
+  fees of all the orders together and puts the same amount on everyone's ticket; cents that do not divide go to the payer.
 - **Kaartverkoop (the ticket vote)** (`TicketVote.tsx`, `hooks/useTicketPoll.ts`, `app/routers/ticket_polls.py`): what
   used to be a Discord poll. An admin opens it in the Tickets sheet with the ticket options (the event's own ticket types
   are filled in and can be changed: "Vr + za + zo", "Za + zo", "Alleen zaterdag", each with a price). Members pick one,
@@ -178,10 +180,11 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - **"Rit aanbieden"** (next to the day chips, Heen and Terug only) is gone once you already
   drive that direction that day; the ride itself then offers **"Rit verwijderen"**. It asks
   to confirm and warns when others have joined. `DELETE /api/rides/{id}` is for the driver
-  or an admin.
+  or an admin; an admin also has a bin at the top of any ride's own page.
 - **Autoplanning** (Admin > Planning, `pages/admin/AdminPlanningPage.tsx`) is the admins' overview of the cars of a trip that is not over yet. Per day and
   direction it counts the people who travel (Heen, "Komen aan": whoever arrives that day; Terug, "Vertrekken": whoever leaves
-  that day, so a late arrival or early departure lands on the right day, `utils/planning.ts`), the cars at the event that day
+  that day, so a late arrival or early departure lands on the right day; without a hotel everybody there that day, both
+  ways, `utils/planning.ts`), the cars at the event that day
   (a car is gone from the day after its driver goes home), the seats in the cars that drive that way that day, and who is in no
   car. A ride moves to the driver's own arrival or departure day when they are not there all trip. Picking the first day shows
   Heen, a later day Terug. The map
@@ -191,9 +194,10 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - **Admins can ask in Discord** (button above the rides, under Vervoer) who brings a car: a channel message with buttons for 2 to 7
   seats and one to take it back. A press registers or changes the clicker's car like the next item, nothing is stored about
   the message, and it counts the cars and seats per day, there and back, as of the last press in Discord.
-- **"Ik neem mijn auto mee"** (while you drive nothing on the trip) asks only the seats and creates a Heen ride on the first
-  day and a Terug ride on the last day the driver is signed up for, the whole trip's when on none (`utils/bringCar.ts`, and
-  `services/discord_cars.py` for the Discord buttons) with `time_known: false`: the time reads "--:--" / "Tijd volgt" and
+- **"Ik neem mijn auto mee"** (while you drive nothing on the trip) asks only the seats and creates the rides on the days
+  the driver is signed up for, all days when on none. With a hotel: Heen on the first of those days, Terug on the last.
+  Without one everybody drives home at night: Heen and Terug on each day (`utils/bringCar.ts`, and
+  `services/discord_cars.py` for the Discord buttons, where pressing again adds rides that are missing). The rides have `time_known: false`: the time reads "--:--" / "Tijd volgt" and
   no notification is sent. Such a car is listed as "Auto van …". The driver fills in time and starting point on the ride
   itself and can change them later ("Vertrek wijzigen", `PATCH /api/rides/{id}`). Passengers get a personal message when
   they change and when the ride is deleted (not a category, so it does not depend on the chosen notifications; nothing for
@@ -246,6 +250,9 @@ members who are not at any *meal* yet.
   just a time and a place.
 - No maximum number of spots and no sign-up deadline, on purpose.
 - The Vervoer sheet's third section is called Activiteiten and lists every activity with a car.
+
+**Who has no ride** (`tripGaps`, `utils/trips.ts`) follows the same rule: with a hotel a ride there on the first day and
+back on the last is enough, without one every day somebody goes needs both.
 
 ## Hotel rooms
 
@@ -665,7 +672,7 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
 | Badges | badge images and who has them |
 | Betalingen | expenses and shares, including forcing a status. On a scanned receipt an admin searches who had each line, by name or nickname (not once that share is paid or in a settlement). What nobody has chosen on a "Zelf" bill counts as open |
 | Aankondigingen, Wijzigingslog | banners and release notes |
-| CDN | every file in the photo bucket, newest first (24 at a time, more as you scroll; videos load their first frame only near the screen), with its uploader; the "Uploaden" button puts an image or video there and gives a link to embed; the viewer's bin deletes a file after a question, whoever uploaded it; "Download … (zip)" saves the current selection (a feature, or one event for story photos) as one zip |
+| CDN | every file in the photo bucket, newest first (24 at a time, more as you scroll; videos load their first frame only near the screen), with its uploader (a receipt, under "Bonnen", with its payer; deleting one takes it off the expense); the "Uploaden" button puts an image or video there and gives a link to embed; the viewer's bin deletes a file after a question, whoever uploaded it; "Download … (zip)" saves the current selection (a feature, or one event for story photos) as one zip |
 | Inloggen als gebruiker | act as a member for two hours ([security.md](security.md#log-in-as)) |
 | Tijdreis | set the app's clock to test live or finished trips |
 | Feedback | what members sent through Instellingen → Feedback geven, filtered by status (nieuw, gezien, opgelost); anonymous messages show "Anoniem" |

@@ -7,10 +7,17 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 - **Joining is one tap.** "Aanmelden" and "Stap in" sign you up straight away, with "Ongedaan maken". Signing up
   somebody else is behind "Iemand anders".
-- **On the day itself the Hub starts with "Vandaag"**: your ride, the parked car, your room, what is planned and your
-  ticket.
-- **Meeting point:** set a time and place under "Vandaag"; the others get a message and answer "Ik kom" or
+- **On the day itself the Hub shows your day**: under the stories your ticket and location ping, then your ride, the
+  parked car, your room and what is planned.
+- **Meeting point:** agree on a place and time, and what it is for; the others get a message and answer "Ik kom" or
   "Ik ben later".
+- **Cars on a trip without a hotel** are there and back on every day you go, both from the app and from Discord. Pressing
+  your number of seats in Discord again adds the days that were missing. "Who has no ride" counts per day too.
+- **Ticket costs:** after filling in an expense from the ticket vote you can add the order costs; everyone pays the same
+  share of them.
+- **Admins can remove any ride** with the bin at the top of the ride's page.
+- **Receipts have their own tab** ("Bonnen") in the CDN page.
+- **Tidier:** parking sits above the buttons on a ride, and "Alle dagen" is next to its question on a computer.
 - **A message an hour before your car leaves**, with the time and the pickup place (Meldingen → Vertrek).
 - **Your ticket fills the whole screen** when you press "Ticket tonen", and the screen stays on.
 - **What you owe is shown once**, and "Afrekenen" is right under your balance.

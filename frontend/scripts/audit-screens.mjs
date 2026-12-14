@@ -41,6 +41,8 @@ export const screens = [
 
   { name: "finance-add-expense-more", path: "/finance", steps: then(click(byText(/Uitgave toevoegen/)), click(byText(/Meer opties/))) },
 
+  { name: "finance-add-expense-tickets", path: "/finance", steps: then(click(byText(/Uitgave toevoegen/)), click(byText(/Tickets .* invullen/))) },
+
   // ── A trip: the page and every sheet that opens over it ───────────────────
   { name: "trip", path: TRIP },
   { name: "trip-day2", path: `${TRIP}?day=d-hmia-2` },
@@ -79,6 +81,7 @@ export const screens = [
   { name: "ride", path: "/rides/r-1" },
   { name: "ride-restaurant", path: "/rides/r-7" },
   { name: "ride-viewer", path: "/rides/r-1", role: "viewer" },
+  { name: "ride-admin", path: "/rides/r-1", role: "admin" },
   { name: "ride-claim-sheet", path: "/rides/r-1", steps: click(byText(/Iemand anders/)) },
   { name: "profile-me", path: "/profile/u-gavin" },
   { name: "profile-me-dirty", path: "/profile/u-gavin", steps: async (page) => { await page.locator("textarea").first().fill("Nieuwe tekst"); await page.waitForTimeout(400); } },
