@@ -268,9 +268,10 @@ export function TripOverviewTab() {
           index={at}
           onIndexChange={goToTrip}
           gap="gap-4"
-          // Only the trip in view and the ones beside it are drawn; the rest are empty slides, so a long list of trips
-          // does not load every trip's rides, rooms and photos at once.
-          renderItem={(t, i) => (Math.abs(i - at) <= 1 ? <TripOverviewPanel trip={t} active={t.id === trip.id} /> : <div aria-hidden className="h-24" />)}
+          // Only the trips at and beside the one in view are drawn; the rest are empty slides, so a long list of trips
+          // does not load every trip's rides, rooms and photos at once. "In view" counts both the URL and where the row
+          // is scrolled to: the URL lags a swipe, and a second swipe would otherwise land on an empty, short slide.
+          renderItem={(t, i, _, fromView) => (Math.abs(i - at) <= 1 || fromView <= 1 ? <TripOverviewPanel trip={t} active={t.id === trip.id} /> : <div aria-hidden className="h-24" />)}
         />
       ) : (
         <TripOverviewPanel trip={trip} active />

@@ -5,7 +5,8 @@ import { Pager } from "./Pager";
 interface CarouselProps<T> {
   items: T[];
   itemKey: (item: T) => string;
-  renderItem: (item: T, index: number, active: boolean) => ReactNode;
+  /** `fromView` is how many slides away from the one in view this one is, known while the finger is still moving: for drawing only what is near. */
+  renderItem: (item: T, index: number, active: boolean, fromView: number) => ReactNode;
   /** The item in view, when something else also decides it (the event page: the trip in the URL). The row scrolls there, smoothly,
    * whenever this changes and it is not already in view. Leave it out and the carousel keeps track by itself. */
   index?: number;
@@ -138,7 +139,7 @@ export function Carousel<T>({ items, itemKey, renderItem, index, onIndexChange, 
             className="w-full shrink-0 snap-center"
             {...(i !== selected ? ({ inert: "" } as object) : {})}
           >
-            {renderItem(item, i, i === selected)}
+            {renderItem(item, i, i === selected, Math.abs(i - selected))}
           </div>
         ))}
       </div>
