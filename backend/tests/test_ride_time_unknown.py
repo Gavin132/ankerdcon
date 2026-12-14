@@ -62,5 +62,17 @@ def test_an_admin_registers_a_car_for_a_placeholder_and_puts_people_in_it(monkey
 
         left = client.post(f"/api/rides/{ride['id']}/leave", json={"user_name": "Kim"}).json()
         assert left["passengers"] == ["Placeholder", "Lou"]
+
+        # Passengers hear about a new time and about the car going away; the one who changes it does not.
+        told = []
+        monkeypatch.setattr(
+            rides_router.notification_service, "send_personal_dm",
+            lambda _token, profile_id, content, title: told.append((profile_id, title)),
+        )
+        later = {"departure_time": "2099-12-30T10:30", "start_location": "Lelystad"}
+        assert client.patch(f"/api/rides/{ride['id']}", json=later).status_code == 200
+        assert client.patch(f"/api/rides/{ride['id']}", json=later).status_code == 200  # same again: no second message
+        assert client.delete(f"/api/rides/{ride['id']}").status_code == 204
+        assert told == [("r", "Rit aangepast"), ("r", "Rit verwijderd")]
     finally:
         main.app.dependency_overrides.clear()

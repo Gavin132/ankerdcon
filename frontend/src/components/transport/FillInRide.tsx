@@ -5,9 +5,9 @@ import { toast } from "../../store/toast.store";
 import { splitDateTime } from "../../utils/date";
 import type { Ride } from "../../types";
 
-/** The driver of a car registered without a time says when and from where it leaves. */
-export function FillInRide({ ride }: { ride: Ride }) {
-  const [time, setTime] = useState("");
+/** The driver says when and from where the car leaves: the first time for a car registered without one, later to change it. */
+export function FillInRide({ ride, onDone }: { ride: Ride; onDone?: () => void }) {
+  const [time, setTime] = useState(() => (ride.time_known === false ? "" : splitDateTime(ride.departure_time)[1].slice(0, 5)));
   const [start, setStart] = useState(ride.start_location);
   const update = useUpdateRide();
 
@@ -16,6 +16,7 @@ export function FillInRide({ ride }: { ride: Ride }) {
       const [day] = splitDateTime(ride.departure_time);
       await update.mutateAsync({ id: ride.id, payload: { departure_time: `${day}T${time}`, start_location: start.trim() } });
       toast("success", "Vertrek opgeslagen.");
+      onDone?.();
     } catch {
       toast("error", "Kon het vertrek niet opslaan. Probeer opnieuw.");
     }
@@ -36,9 +37,17 @@ export function FillInRide({ ride }: { ride: Ride }) {
           onChange={(e) => setStart(e.target.value)}
         />
       </div>
-      <Button size="sm" onClick={save} loading={update.isPending} disabled={!time || !start.trim()}>
-        Opslaan
-      </Button>
+      <p className="text-[12px] text-ink-3">Wie meerijdt krijgt hierover een bericht.</p>
+      <div className="flex gap-2">
+        {onDone && (
+          <Button size="sm" variant="secondary" onClick={onDone}>
+            Annuleren
+          </Button>
+        )}
+        <Button size="sm" onClick={save} loading={update.isPending} disabled={!time || !start.trim()}>
+          Opslaan
+        </Button>
+      </div>
     </div>
   );
 }

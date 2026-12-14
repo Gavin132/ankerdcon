@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
@@ -91,6 +92,26 @@ def _notify_ride_created(settings: Settings, body: CreateRideRequest, driver: st
     )
 
 
+def _is_over(departure_time: str) -> bool:
+    """A ride of an earlier day: changing or clearing it away is bookkeeping, nothing to message anyone about."""
+    return departure_time[:10] < date.today().isoformat()
+
+
+def _tell_passengers(settings: Settings, ride: dict, actor: str, content: str, title: str) -> None:
+    """A personal message to everyone who rides along, except the one who made the change. Not a category they could
+    have switched off: it is their own seat."""
+    names = [n for n in ride.get("passengers") or [] if n not in (actor, ride.get("driver"))]
+    if not names:
+        return
+    try:
+        rows = supabase.table(Tables.PROFILES).select("id, name").in_("name", names).execute().data or []
+    except Exception as e:
+        logger.error("Ride message: failed to look up passengers of %s: %s", ride.get("id"), e)
+        return
+    for row in rows:
+        notification_service.send_personal_dm(settings.discord_bot_token, row["id"], content, title)
+
+
 def _get_ride_or_404(ride_id: str, fields: str = "*") -> dict:
     """Fetch a ride by ID or raise 404. Wraps DB errors as 503."""
     try:
@@ -148,7 +169,13 @@ def create_ride(
 
 
 @router.patch(RideRoutes.DETAIL, response_model=Ride)
-def update_ride(ride_id: str, body: UpdateRideRequest, current_user: str = Depends(get_current_user)) -> Ride:
+def update_ride(
+    ride_id: str,
+    body: UpdateRideRequest,
+    background_tasks: BackgroundTasks,
+    current_user: str = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> Ride:
     """Lets a driver fill in or change when and where their car leaves. Admins may change anyone's."""
     row = _get_ride_or_404(ride_id)
     require_owner_or_admin(current_user, row.get("driver"), "Je kunt alleen je eigen rit aanpassen.")
@@ -160,21 +187,42 @@ def update_ride(ride_id: str, body: UpdateRideRequest, current_user: str = Depen
     except Exception as e:
         logger.error("Failed to update ride %s: %s", ride_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    changed = (
+        row.get("time_known") is False
+        or str(row.get("departure_time", "")).replace(" ", "T")[:16] != body.departure_time
+        or row.get("start_location") != body.start_location
+    )
+    if changed and not _is_over(body.departure_time):
+        content = M.DM_RIDE_CHANGED.format(
+            driver=escape_markdown(row.get("driver") or ""),
+            departure_time=body.departure_time.replace("T", " "),
+            start_location=escape_markdown(body.start_location),
+        )
+        background_tasks.add_task(_tell_passengers, settings, row, current_user, content, "Rit aangepast")
     return _get_ride_or_404(ride_id)
 
 
 @router.delete(RideRoutes.DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def delete_ride(ride_id: str, current_user: str = Depends(get_current_user)) -> None:
+def delete_ride(
+    ride_id: str,
+    background_tasks: BackgroundTasks,
+    current_user: str = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> None:
     """Lets a driver take back their own ride — e.g. the "Ik rijd" button on
     a direction that already has their ride now offers to remove it instead
     of letting them create a second one. Admins may remove anyone's."""
-    row = _get_ride_or_404(ride_id, "driver")
+    row = _get_ride_or_404(ride_id)
     require_owner_or_admin(current_user, row.get("driver"), "Je kunt alleen je eigen rit verwijderen.")
     try:
         supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute()
     except Exception as e:
         logger.error("Failed to delete ride %s: %s", ride_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    departure = str(row.get("departure_time") or "")
+    if departure and not _is_over(departure):
+        content = M.DM_RIDE_DELETED.format(driver=escape_markdown(row.get("driver") or ""), departure_day=departure[:10])
+        background_tasks.add_task(_tell_passengers, settings, row, current_user, content, "Rit verwijderd")
 
 
 @router.post(RideRoutes.CLAIM, response_model=Ride)

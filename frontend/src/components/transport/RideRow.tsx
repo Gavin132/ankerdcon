@@ -77,6 +77,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   const [claimNames, setClaimNames] = useState<string[]>([]);
   const [leaveNames, setLeaveNames] = useState<string[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [, tick] = useState(0);
 
   const claimMutation = useClaimSeat();
@@ -96,6 +97,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
     if (!expanded) {
       setAction(null);
       setConfirmDelete(false);
+      setEditing(false);
     }
   }, [expanded]);
 
@@ -261,6 +263,14 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
           </div>
 
           {timeOpen && isMyRide && !viewer && !isPast && <FillInRide ride={ride} />}
+          {!timeOpen && isMyRide && !viewer && canAct && !isPT &&
+            (editing ? (
+              <FillInRide ride={ride} onDone={() => setEditing(false)} />
+            ) : (
+              <button type="button" className="btn-tonal w-full" onClick={() => setEditing(true)}>
+                Vertrek wijzigen
+              </button>
+            ))}
 
           {ride.parking_info && (
             <div className="flex items-start gap-2">
@@ -312,7 +322,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                   {!ride.is_full && (
                     <Button className="col-span-2" onClick={() => openAction("claim")}>
                       <Plus size={16} />
-                      Stap in
+                      {isMyRide && !isPT ? "Iemand toevoegen" : "Stap in"}
                     </Button>
                   )}
                   {canLeave.length > 0 && (

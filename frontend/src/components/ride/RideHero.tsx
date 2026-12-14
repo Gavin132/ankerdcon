@@ -28,6 +28,8 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, o
   const viewer = useIsViewer();
   const { data: me } = useCurrentUser();
   const onRide = useIsOnList(ride.passengers);
+  // The driver is in the car already: for them the same button adds somebody else.
+  const isDriver = useIsOnList([ride.driver]);
   const { status, minutesUntil } = getRideStatus(ride.departure_time);
   const isPT = ride.is_public_transport;
   const isRecent = status === "recent";
@@ -174,7 +176,7 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, o
                 )}
                 {onClaimClick && !ride.is_full && (
                   <HeroButton onClick={onClaimClick}>
-                    <Plus size={14} /> Stap in
+                    <Plus size={14} /> {isDriver && !isPT ? "Iemand toevoegen" : "Stap in"}
                   </HeroButton>
                 )}
                 {ride.is_full && <p className="text-xs text-hero-ink/75">Deze rit zit vol</p>}
