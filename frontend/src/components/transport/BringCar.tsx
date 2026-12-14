@@ -33,9 +33,12 @@ export function BringCar({ trip, driver }: { trip: Trip; driver: string }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => { setSeats(usualSeats()); setOpen(true); }} className="btn-primary w-full">
-        <Car size={16} /> Ik neem mijn auto mee
-      </button>
+      <div>
+        <button type="button" onClick={() => { setSeats(usualSeats()); setOpen(true); }} className="btn-primary w-full">
+          <Car size={16} /> Ik neem mijn auto mee
+        </button>
+        <p className="mt-1.5 text-center text-[12px] text-ink-3">Heen en terug in één keer, de tijd vul je later in.</p>
+      </div>
     );
   }
 

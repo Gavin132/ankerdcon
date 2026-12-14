@@ -20,7 +20,7 @@ export function carRegistrations(trip: Trip, driver: string, seats: number, user
     const day = trip.days[direction === "Inbound" ? first : last];
     // Somebody's own first and last day are from and to home, not the hotel: the same ends as the trip's.
     const dayIndex = direction === "Inbound" ? 0 : trip.days.length - 1;
-    const ends = defaultRideEnds({ direction, dayIndex, dayCount: trip.days.length, venue: day.ev.location ?? "", hotel, isHotel: trip.isHotel });
+    const ends = defaultRideEnds({ direction, dayIndex, dayCount: trip.days.length, venue: day.ev.location ?? "", hotel, isHotel: trip.isHotel, hasCon: day.ev.has_con !== false });
     return {
       direction,
       vehicle_type: "Car",

@@ -100,6 +100,7 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
   const { data: users = [] } = useUsers();
   const tripRideList = tripRides(rides, meals, trip).filter((r) => r.direction !== "Restaurant");
   const gaps = tripGaps(trip, rides, meals, users).transport;
+  const cars = groupPeople(tripRideList.filter((r) => !r.is_public_transport).map((r) => r.driver), users).length;
   const isMine = sameName(myNames);
   const mine = (direction: Ride["direction"]) => tripRideList.find((r) => r.direction === direction && [r.driver, ...r.passengers].some(isMine));
   /** One line per direction: who you ride with and when, or that there is no ride yet. */
@@ -144,7 +145,12 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
         )
       }
     >
-      <TileValue>{tripRideList.length === 0 ? "Geen ritten" : `${tripRideList.length} ${tripRideList.length === 1 ? "rit" : "ritten"}`}</TileValue>
+      {/* Counted in cars: there and back with one car is one car, not two rides. */}
+      <TileValue>
+        {cars === 0
+          ? tripRideList.length === 0 ? "Geen ritten" : `${tripRideList.length} ${tripRideList.length === 1 ? "rit" : "ritten"}`
+          : `${cars} ${cars === 1 ? "auto" : "auto's"}`}
+      </TileValue>
       {phase !== "past" && myLegs.length > 0 && (
         <ul className="-mx-1.5 divide-y divide-line">
           {myLegs.map(({ label, ride }) => (

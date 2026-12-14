@@ -56,6 +56,7 @@ export function QuickRideModal({ open, onClose, event, initialDirection, initial
       venue: event.location || "",
       hotel: event.hotel_location || "",
       isHotel: !!event.is_hotel,
+      hasCon: days.find((x) => toDateKey(x.date) === departureDay)?.ev.has_con !== false,
     });
   }
   const usualSeats = useUsualSeats();

@@ -11,6 +11,8 @@ export interface RideEndsInput {
   /** The hotel's address; empty when the trip has none. */
   hotel: string;
   isHotel: boolean;
+  /** False on a travel day: nothing happens at the venue, so the ride goes to or from the hotel. */
+  hasCon?: boolean;
 }
 
 /**
@@ -24,8 +26,12 @@ export interface RideEndsInput {
  *
  * Only a starting point: the member can still change either end.
  */
-export function defaultRideEnds({ direction, dayIndex, dayCount, venue, hotel, isHotel }: RideEndsInput): { start: string; end: string } {
+export function defaultRideEnds({ direction, dayIndex, dayCount, venue, hotel, isHotel, hasCon = true }: RideEndsInput): { start: string; end: string } {
   const hotelHere = isHotel && !!hotel && dayIndex >= 0;
+  if (hotelHere && !hasCon) {
+    if (direction === "Inbound") return { start: "", end: hotel };
+    if (direction === "Outbound") return { start: hotel, end: "" };
+  }
   if (direction === "Inbound") {
     return { start: hotelHere && dayIndex > 0 ? hotel : "", end: venue };
   }

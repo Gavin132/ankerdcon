@@ -37,7 +37,7 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, o
 
   const isInbound = ride.direction === "Inbound";
   const isRestaurant = ride.direction === "Restaurant";
-  const fromLabel = rideLocationLabel(ride.start_location, linkedEvent, "Onbekende locatie");
+  const fromLabel = rideLocationLabel(ride.start_location, linkedEvent, "Nog niet bekend");
   // A restaurant ride's destination is always the linked meal's own location —
   // there's no separate "end_location" input for these, so derive it here
   // instead of falling back to a generic placeholder.

@@ -42,10 +42,10 @@ function LoadPill({ guidance: g }: { guidance: CarGuidance }) {
         : "bg-sunken text-ink-2";
   const text =
     g.status === "short"
-      ? `Nog ${g.low - g.load} nodig · doel ${rangeText(g)}`
+      ? `Nog ${g.low - g.load} erbij · liefst ${rangeText(g)} in de auto`
       : g.status === "ok"
-        ? `Op schema · doel ${rangeText(g)}`
-        : `Boven doel · ${rangeText(g)}`;
+        ? `Vol genoeg · liefst ${rangeText(g)} in de auto`
+        : `Voller dan nodig · liefst ${rangeText(g)}`;
   return (
     <span title="Zo vol moet deze auto vertrekken, zodat niemand achterblijft" className={`${PILL} ${tone}`}>
       <Users size={12} className="shrink-0" />
@@ -123,8 +123,13 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   const fromLabel = rideLocationLabel(ride.start_location, linkedEvent, "Onbekende locatie");
   const toLabel = rideLocationLabel(ride.end_location, linkedEvent, "Bestemming");
   const route = isInbound ? fromLabel : ride.end_location ? `Naar ${toLabel}` : `Vanaf ${fromLabel}`;
-  const routeText = ride.start_location && ride.end_location ? `${shortPlace(fromLabel)} → ${shortPlace(toLabel)}` : route;
-  const sub = `${timeOpen ? "Tijd volgt · " : ""}${resolveName(ride.driver)} rijdt`;
+  // A car registered without a time is known by whose it is; "Onbekende locatie" says nothing.
+  const routeText = timeOpen && !isPT
+    ? `Auto van ${resolveName(ride.driver)}`
+    : ride.start_location && ride.end_location ? `${shortPlace(fromLabel)} → ${shortPlace(toLabel)}` : route;
+  const sub = timeOpen
+    ? `Tijd volgt${ride.start_location ? ` · vanaf ${shortPlace(fromLabel)}` : ""}`
+    : `${resolveName(ride.driver)} rijdt`;
   const dotCount = isPT ? 0 : ride.total_seats;
   const dotsTaken = ride.total_seats - ride.seats_left;
 
@@ -137,7 +142,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   const seatsText = isPT ? `${ride.passengers.length} mee` : ride.is_full ? "Vol" : `${ride.seats_left} vrij`;
   // Collapsed, a row only says "2 vrij" / "Vol"; the goal shows when the car is short of it. "On course" is in the
   // expanded part (LoadPill).
-  const goalText = guidance && canAct && !isPT && guidance.status === "short" ? `doel ${rangeText(guidance)}` : null;
+  const goalText = guidance && canAct && !isPT && guidance.status === "short" ? `liefst ${rangeText(guidance)}` : null;
   const goalTone = "text-warn";
 
   const statusPill = status === "urgent" || status === "soon" || status === "recent";

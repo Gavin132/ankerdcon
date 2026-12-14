@@ -279,6 +279,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
       venue: defaultDay?.location ?? "",
       hotel: trip.days.find((d) => d.ev.hotel_location)?.ev.hotel_location ?? "",
       isHotel: trip.isHotel,
+      hasCon: defaultDay?.has_con !== false,
     });
     // Going back, the ride ends where this driver's ride there started (they can still change it).
     const cameFrom =
@@ -356,6 +357,10 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     );
   }
 
+  // A con day after the first of a hotel trip: everyone has to get from the hotel to the event again.
+  const activeIndex = trip.days.findIndex((d) => d.ev.id === activeDayId);
+  const shuttleDay = trip.isHotel && activeIndex > 0 && trip.days[activeIndex].ev.has_con !== false;
+
   function renderSection(direction: Direction) {
     const { active, past, plan, missingDrivers } = sectionOf(direction);
     const isEten = direction === "Restaurant";
@@ -392,7 +397,13 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
             </motion.div>
           )
         ) : active.length === 0 ? (
-          missingDrivers.length > 0 ? null : <p className="py-1 text-xs text-ink-3">Nog geen rit.</p>
+          missingDrivers.length > 0 ? null : (
+            <p className="py-1 text-xs text-ink-3">
+              {shuttleDay && direction === "Inbound"
+                ? "Nog geen rit van het hotel. Spreek een vertrektijd af met je chauffeur en laat die hier zetten."
+                : "Nog geen rit."}
+            </p>
+          )
         ) : (
           <div className="space-y-2.5">{active.map((ride) => renderRow(ride, plan))}</div>
         )}
@@ -434,12 +445,16 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     );
   }
 
+  const bringCarShown =
+    !viewer && !isLoading && !isTripOver(trip) && !!currentUser &&
+    !tripAllRides.some((r) => r.direction !== "Restaurant" && isMyName(r.driver));
+
   // One button for both ways; the form asks which one (Heen or Terug).
   const offerDirections = (["Inbound", "Outbound"] as Direction[]).filter((d) => sectionOf(d).canOffer);
   const listFooter =
     offerDirections.length > 0 ? (
       <Button className="w-full" onClick={() => openCreate(offerDirections.includes(startDirection) ? startDirection : offerDirections[0], activeDayId)}>
-        <Car size={16} /> Rit aanbieden
+        <Car size={16} /> {bringCarShown ? "Losse rit aanbieden" : "Rit aanbieden"}
       </Button>
     ) : undefined;
 
@@ -470,7 +485,15 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
           : `${trip.title} · ${trip.dateRange}`
       }
       headerExtra={view === "list" && trip.days.length > 1 ? (
-        <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
+        <>
+          <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
+          {trip.days.some((d) => dayNeedsAttention(d.ev.id)) && (
+            <p className="mt-2 flex items-center gap-1.5 text-[12px] text-ink-3">
+              <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-fill" /> Nog mensen zonder rit
+              {trip.isHotel && trip.days.some((d) => d.ev.has_con === false) && " · bed = reisdag"}
+            </p>
+          )}
+        </>
       ) : undefined}
       footer={view === "form" ? formFooter : listFooter}
     >
@@ -653,10 +676,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
       ) : (
         <div className="space-y-5">
           {/* Only while you drive nothing on this trip yet. */}
-          {!viewer && !isLoading && !isTripOver(trip) && currentUser &&
-            !tripAllRides.some((r) => r.direction !== "Restaurant" && isMyName(r.driver)) && (
-              <BringCar trip={trip} driver={currentUser.name} />
-            )}
+          {bringCarShown && <BringCar trip={trip} driver={currentUser!.name} />}
 
 
           <AnimatePresence mode="wait" initial={false}>
