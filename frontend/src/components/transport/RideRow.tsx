@@ -225,6 +225,13 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
             </span>
           </div>
 
+          {ride.parking_info && (
+            <div className="flex items-start gap-2">
+              <ParkingCircle size={16} className="mt-px shrink-0 text-ink-3" />
+              <span>{ride.parking_info}</span>
+            </div>
+          )}
+
           {timeOpen && isMyRide && !viewer && !isPast && <FillInRide ride={ride} />}
           {!timeOpen && isMyRide && !viewer && canAct && !isPT &&
             (editing ? (
@@ -234,13 +241,6 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                 Vertrek wijzigen
               </button>
             ))}
-
-          {ride.parking_info && (
-            <div className="flex items-start gap-2">
-              <ParkingCircle size={16} className="mt-px shrink-0 text-ink-3" />
-              <span>{ride.parking_info}</span>
-            </div>
-          )}
 
           {canAct && !viewer && (
             <div className="space-y-2.5 pt-1">

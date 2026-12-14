@@ -3,11 +3,12 @@ import { SomeoneElseSheet } from "../components/common/SomeoneElseSheet";
 import { useRideSignup } from "../hooks/useRideSignup";
 import { whoText } from "../utils/signup";
 import { useParams } from "react-router-dom";
-import { Car } from "lucide-react";
-import { useRides } from "../hooks/useRides";
+import { Car, Trash2 } from "lucide-react";
+import { useDeleteRide, useRides } from "../hooks/useRides";
+import { askConfirm } from "../store/confirm.store";
 import { useCalendar } from "../hooks/useCalendar";
 import { useMeals } from "../hooks/useMeals";
-import { useUsers } from "../hooks/useUsers";
+import { useCurrentUser, useUsers } from "../hooks/useUsers";
 import { useSmartBack } from "../hooks/useSmartBack";
 import { toast } from "../store/toast.store";
 import { routes } from "../config/routes";
@@ -31,6 +32,8 @@ export function RideDetailPage() {
 
   const ride = rides.find((r) => r.id === id);
   const signup = useRideSignup(ride);
+  const { data: me } = useCurrentUser();
+  const deleteRide = useDeleteRide();
   const [othersOpen, setOthersOpen] = useState(false);
   const linkedEvent = ride?.linked_event_id ? events.find((e) => e.id === ride.linked_event_id) : undefined;
   const linkedMeal = ride?.linked_meal_id ? meals.find((m) => m.id === ride.linked_meal_id) : undefined;
@@ -74,6 +77,29 @@ export function RideDetailPage() {
     }
   }
 
+  // Admins can take away anybody's ride here; a driver does that on the ride's row under Vervoer.
+  async function onDelete() {
+    if (!ride) return;
+    const riding = ride.direction === "Restaurant" ? (ride.restaurant_drivers ?? []).flatMap((d) => d.passengers) : ride.passengers;
+    const others = riding.filter((p) => p !== ride.driver).length;
+    const lose = others === 0 ? "" : others === 1 ? " 1 persoon verliest zijn plek." : ` ${others} mensen verliezen hun plek.`;
+    const ok = await askConfirm({
+      title: "Rit verwijderen?",
+      message: `${ride.direction === "Restaurant" ? "De hele rit met alle auto’s gaat weg." : `De rit van ${ride.driver} gaat weg.`}${lose}`,
+      confirmLabel: "Verwijderen",
+      cancelLabel: "Annuleren",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await deleteRide.mutateAsync(ride.id);
+      toast("success", "Rit verwijderd.");
+      goBack();
+    } catch {
+      toast("error", "Kon de rit niet verwijderen. Probeer het opnieuw.");
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="min-h-dvh bg-paper">
@@ -104,6 +130,11 @@ export function RideDetailPage() {
         plainTitle
         onBack={goBack}
         onShare={onShare}
+        actions={me?.is_admin && (
+          <button type="button" className="icon-btn text-bad" aria-label="Rit verwijderen" disabled={deleteRide.isPending} onClick={onDelete}>
+            <Trash2 size={16} />
+          </button>
+        )}
       />
       <div className="mx-auto max-w-3xl space-y-5 px-4 pb-10 pt-5 sm:pt-8">
         <RideHero
