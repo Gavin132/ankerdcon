@@ -14,6 +14,7 @@ import { OptionalMark } from "../common/OptionalMark";
 import { Button } from "../common/Button";
 import { CurrencySelect } from "../common/CurrencySelect";
 import { Segmented } from "../common/Segmented";
+import { MoreOptions } from "../common/MoreOptions";
 import { NamePicker } from "../common/NamePicker";
 import { EventPicker } from "../common/EventPicker";
 import { useCalendar } from "../../hooks/useCalendar";
@@ -22,7 +23,7 @@ import { UserAvatar } from "../common/UserAvatar";
 import { useCreateExpense, useUpdateExpense } from "../../hooks/useExpenses";
 import { useUsers, useActingPermissions } from "../../hooks/useUsers";
 import { todayKey } from "../../utils/date";
-import { formatAmount } from "../../utils/format";
+import { formatAmount, formatDayShort } from "../../utils/format";
 import { closestEventId } from "../../utils/closestEvent";
 import { toast } from "../../store/toast.store";
 import { paymentLinkProblem } from "../../utils/paymentLink";
@@ -94,6 +95,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const [paymentUrl, setPaymentUrl]           = useState("");
   const [receiptUrl, setReceiptUrl]           = useState("");
   const [receiptRows, setReceiptRows]         = useState<ReceiptRow[]>([]);
+  const [moreOpen, setMoreOpen]               = useState(false);
 
   const {
     register,
@@ -137,7 +139,10 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   // After the draft, so what was just shared wins over what was left in the form.
   useEffect(() => {
     if (!open) return;
-    if (initialPaymentUrl) setPaymentUrl(initialPaymentUrl);
+    if (initialPaymentUrl) {
+      setPaymentUrl(initialPaymentUrl);
+      setMoreOpen(true);
+    }
     if (initialDetails?.amount) {
       setValue("amount", initialDetails.amount);
       setValue("currency", "EUR");
@@ -218,6 +223,15 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     !splitMatches        ? `De verdeling (${formatAmount(sharesSum, currency)}) moet precies ${formatAmount(totalAmount, currency)} zijn.` :
     null;
 
+  // Opened by itself when something in there is wrong, or is one of the few things that can still change.
+  const moreShown = moreOpen || !!linkProblem || !!errors.date || moneyFixed;
+  const day = watch("date") ?? "";
+  const moreSummary = [
+    day === todayKey() ? "Vandaag" : formatDayShort(day),
+    events.find((e) => e.id === watch("linked_event_id"))?.event_name,
+    paymentUrl ? "met betaallink" : null,
+  ].filter(Boolean).join(" · ");
+
   // ── Actions ───────────────────────────────────────────────────
   function addManualRow() {
     const amt = parseFloat(manualAmountStr);
@@ -259,6 +273,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setPaymentUrl("");
     setReceiptUrl("");
     setReceiptRows([]);
+    setMoreOpen(false);
   }
 
   async function onSubmit(values: FormValues) {
@@ -312,8 +327,29 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     >
       <form id="create-expense-form" onSubmit={handleSubmit(onSubmit)}>
 
-        {/* ── What it was and how it is split, then how much, who paid and when; the event comes last ── */}
-        <SheetSection>
+        {/* ── What is needed, in the order you know it: how much, what for, who paid, who shares. ── */}
+        <SheetSection className="space-y-4">
+          <div>
+            <label className={SL} htmlFor="expense-amount">Bedrag</label>
+            <div className="flex gap-2">
+              <input
+                id="expense-amount"
+                type="number"
+                inputMode="decimal"
+                step="0.01"
+                min="0"
+                className={`input-field flex-1 ${errors.amount ? "input-invalid" : ""}`}
+                placeholder="0,00"
+                {...register("amount")}
+              />
+              <CurrencySelect code={currency} {...register("currency")} />
+            </div>
+            {/* A payment request often asks for one person's part, and this field is the whole bill. */}
+            {!!initialDetails?.amount && totalAmount === initialDetails.amount && (
+              <p className="mt-1.5 text-xs text-ink-3">Uit de gedeelde link. Is dit het hele bedrag, en niet het deel van één persoon?</p>
+            )}
+          </div>
+
           <div>
             <label className={SL} htmlFor="expense-description">Wat was het voor?</label>
             <input
@@ -323,13 +359,25 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               maxLength={120} {...register("description")}
             />
           </div>
+
+          <div>
+            <p className={SL}>Betaald door</p>
+            <NamePicker
+              options={actable(userNames)}
+              value={watch("paid_by") ?? ""}
+              onChange={(name) => setValue("paid_by", name, { shouldValidate: true })}
+              color="sky"
+              placeholder="Zoek naam…"
+              invalid={!!errors.paid_by}
+            />
+          </div>
+
+          {!expense && <TicketImport events={events} users={users} eventId={watch("linked_event_id")} onImport={importTickets} />}
         </SheetSection>
 
         {/* ── Verdeling ─────────────────────────────────────── */}
         <SheetSection className="space-y-3">
           <p className={ST}>Verdeling</p>
-
-          {!expense && <TicketImport events={events} users={users} eventId={watch("linked_event_id")} onImport={importTickets} />}
 
           {/* Mode tabs */}
           <Segmented
@@ -514,47 +562,12 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
           )}
         </SheetSection>
 
-        <SheetSection className="space-y-4">
-          <div>
-            <label className={SL} htmlFor="expense-amount">Bedrag</label>
-            <div className="flex gap-2">
-              <input
-                id="expense-amount"
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0"
-                className={`input-field flex-1 ${errors.amount ? "input-invalid" : ""}`}
-                placeholder="0,00"
-                {...register("amount")}
-              />
-              <CurrencySelect code={currency} {...register("currency")} />
-            </div>
-            {/* A payment request often asks for one person's part, and this field is the whole bill. */}
-            {!!initialDetails?.amount && totalAmount === initialDetails.amount && (
-              <p className="mt-1.5 text-xs text-ink-3">Uit de gedeelde link. Is dit het hele bedrag, en niet het deel van één persoon?</p>
-            )}
-          </div>
-
-          <div>
-            <p className={SL}>Betaald door</p>
-            <NamePicker
-              options={actable(userNames)}
-              value={watch("paid_by") ?? ""}
-              onChange={(name) => setValue("paid_by", name, { shouldValidate: true })}
-              color="sky"
-              placeholder="Zoek naam…"
-              invalid={!!errors.paid_by}
-            />
-          </div>
-
+        <SheetSection>
+          <MoreOptions open={moreShown} onToggle={() => setMoreOpen(!moreShown)} summary={moreSummary}>
           <div>
             <label className={SL} htmlFor="expense-date">Datum</label>
             <input id="expense-date" type="date" className={`input-field ${errors.date ? "input-invalid" : ""}`} {...register("date")} />
           </div>
-        </SheetSection>
-
-        <SheetSection className="space-y-4">
           <div>
           <label className={SL} htmlFor="expense-link">Betaallink <OptionalMark /></label>
           <input
@@ -581,12 +594,13 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               events={events}
               value={watch("linked_event_id") || undefined}
               onChange={(id) => setValue("linked_event_id", id ?? "", { shouldDirty: true })}
-              placeholder="Hoort bij een evenement? Zoek en koppel…"
+              placeholder="Zoek een evenement…"
             />
             <p className="mt-1.5 text-xs text-ink-3">
-              Dan staat de uitgave ook bij de uitgaven van die trip.
+              Dan staat de uitgave ook bij de uitgaven van dat evenement.
             </p>
           </div>
+          </MoreOptions>
         </SheetSection>
       </form>
     </TripSheet>

@@ -33,8 +33,8 @@ export function TicketImport({ events, users, eventId, onImport }: Props) {
     <div className="space-y-2">
       {bills.map(({ trip, bill, buyer }) => (
         <div key={trip.id}>
-          <button type="button" onClick={() => onImport(trip, bill, buyer)} className="btn-secondary w-full gap-2">
-            <Ticket size={16} className="shrink-0" />
+          <button type="button" onClick={() => onImport(trip, bill, buyer)} className="hit-area flex max-w-full items-center gap-1.5 text-[12.5px] font-semibold text-brand-text hover:underline">
+            <Ticket size={14} className="shrink-0" />
             <span className="truncate">Tickets {trip.title} invullen ({bill.shares.length})</span>
           </button>
           {bill.unsure.length > 0 && (

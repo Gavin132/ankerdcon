@@ -62,6 +62,12 @@ export function formatDateShort(dateStr: string): string {
   }
 }
 
+/** A day with its weekday, "zo 3 jan.", for a value the member picked themselves. */
+export function formatDayShort(dateStr: string): string {
+  const parsed = parseISO(dateStr);
+  return isValid(parsed) ? format(parsed, "EEE d MMM", { locale: nl }) : dateStr;
+}
+
 /** A date in a narrow row: "17 nov.", with the year only when it is another one than now. */
 export function formatDateInList(dateStr: string): string {
   const year = `${getNow().getFullYear()}`;
