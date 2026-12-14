@@ -99,14 +99,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   const tripMealIds = new Set(meals.filter((m) => m.linked_event_id && trip.eventIds.includes(m.linked_event_id)).map((m) => m.id));
   const tripMealOptions = meals.filter((m) => tripMealIds.has(m.id));
 
-  // A day the trip's gap list attributes a missing Heen applies to the
-  // trip's first day, missing Terug to its last — that's the only day each
-  // one is ever actually resolved on.
-  const firstDayId = trip.days[0]?.ev.id;
-  const lastDayId = trip.days[trip.days.length - 1]?.ev.id;
-  const dayNeedsAttention = (id: string) =>
-    (id === firstDayId && gaps.transport.some((g) => g.items.includes("Heen"))) ||
-    (id === lastDayId && gaps.transport.some((g) => g.items.includes("Terug")));
+  const dayNeedsAttention = (id: string) => gaps.transport.some((g) => g.dayIds.includes(id));
 
   // ── What the list shows: the three sections of one day ───────────────────
   const myCanon = currentUser ? canonicalName(currentUser.name) : null;

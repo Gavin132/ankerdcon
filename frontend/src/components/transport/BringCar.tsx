@@ -8,7 +8,7 @@ import { rememberSeats } from "../../utils/carSeats";
 import { useUsers } from "../../hooks/useUsers";
 import { carRegistrations, driverDays } from "../../utils/bringCar";
 import { toast } from "../../store/toast.store";
-import type { Trip } from "../../utils/trips";
+import { goesHomeDaily, type Trip } from "../../utils/trips";
 
 /** "I'm bringing my car": only the seats are asked; the ride there and back get their time later. */
 export function BringCar({ trip, driver }: { trip: Trip; driver: string }) {
@@ -17,8 +17,13 @@ export function BringCar({ trip, driver }: { trip: Trip; driver: string }) {
   const [seats, setSeats] = useState(usualSeats);
   const create = useCreateRide();
   const { data: users = [] } = useUsers();
-  const { first, last } = driverDays(trip, driver, users);
+  const going = driverDays(trip, driver, users);
   const dayName = (i: number) => trip.days[i].date.toLocaleDateString("nl-NL", { weekday: "long" });
+  const made = goesHomeDaily(trip)
+    ? `Heen en terug op ${going.map(dayName).join(" en ")} worden aangemaakt.`
+    : trip.days.length > 1
+      ? `Heen op ${dayName(going[0])} en terug op ${dayName(going[going.length - 1])} worden aangemaakt.`
+      : "Heen en terug worden aangemaakt.";
 
   async function register() {
     try {
@@ -45,7 +50,7 @@ export function BringCar({ trip, driver }: { trip: Trip; driver: string }) {
   return (
     <div className="card-surface space-y-3 p-4">
       <p className="text-[13px] text-ink-2">
-        {trip.days.length > 1 ? `Heen op ${dayName(first)} en terug op ${dayName(last)} worden aangemaakt.` : "Heen en terug worden aangemaakt."}
+        {made}
         {" "}Tijd en vertrekpunt vul je later in.
       </p>
       <SeatPicker value={seats} onChange={setSeats} />

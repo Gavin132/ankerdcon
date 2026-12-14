@@ -1,5 +1,5 @@
 import { EmptyState } from "../common/EmptyState";
-import { isTimeOpen } from "../../utils/rides";
+import { getRideStatus, isTimeOpen } from "../../utils/rides";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BedDouble, Camera, Car, ChevronRight, CloudSun, FileText, Image as ImageIcon, Info, Plus, Sparkles, Ticket as TicketIcon, Trash2, Upload, Utensils, Wallet } from "lucide-react";
@@ -104,7 +104,13 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
   const gaps = tripGaps(trip, rides, meals, users).transport;
   const cars = groupPeople(tripRideList.filter((r) => !r.is_public_transport).map((r) => r.driver), users).length;
   const isMine = sameName(myNames);
-  const mine = (direction: Ride["direction"]) => tripRideList.find((r) => r.direction === direction && [r.driver, ...r.passengers].some(isMine));
+  // Without a hotel there is a ride each way every day: show the one still to come.
+  const mine = (direction: Ride["direction"]) => {
+    const all = tripRideList
+      .filter((r) => r.direction === direction && [r.driver, ...r.passengers].some(isMine))
+      .sort((a, b) => a.departure_time.localeCompare(b.departure_time));
+    return all.find((r) => getRideStatus(r.departure_time).status !== "past") ?? all[all.length - 1];
+  };
   /** One line per direction: who you ride with and when, or that there is no ride yet. */
   const legs: { label: string; ride: Ride | undefined }[] = [
     ...(phase === "live" ? [] : [{ label: "Heen", ride: mine("Inbound") }]),

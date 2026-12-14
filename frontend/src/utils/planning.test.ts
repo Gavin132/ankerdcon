@@ -6,6 +6,7 @@ import type { Ride, User } from "../types";
 const day = (id: string, date: string, participants: string[]) =>
   ({ ev: { id, participants } as never, date: new Date(`${date}T12:00:00`) });
 const trip = {
+  isHotel: true,
   days: [day("d1", "2027-06-11", ["Sam", "Kim", "Lou"]), day("d2", "2027-06-12", ["Sam", "Kim", "Max"]), day("d3", "2027-06-13", ["Sam", "Max"])],
   participants: ["Sam", "Kim", "Lou", "Max"],
 } as unknown as Trip;
@@ -72,5 +73,13 @@ describe("stayNote", () => {
     // One day only reads as that, not as both late and early.
     const lone = { name: "Joe", names: ["Joe"], identities: new Set(["joe"]) };
     expect(stayNote({ ...trip, participants: ["Joe"], days: [day("d1", "2027-06-11", []), day("d2", "2027-06-12", ["Joe"]), day("d3", "2027-06-13", [])] } as unknown as Trip, lone)).toBe("Alleen zaterdag");
+  });
+});
+
+describe("planDay without a hotel", () => {
+  it("counts everybody who is there that day, both ways", () => {
+    const daily = { ...trip, isHotel: false } as Trip;
+    expect(planDay(daily, [], users, 1, "Inbound").travellers.map((p) => p.name)).toEqual(["Sam", "Kim", "Max"]);
+    expect(planDay(daily, [], users, 1, "Outbound").travellers.map((p) => p.name)).toEqual(["Sam", "Kim", "Max"]);
   });
 });

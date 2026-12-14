@@ -270,9 +270,14 @@ export function tripRides(rides: Ride[], meals: Meal[], trip: Trip, dayId?: stri
   });
 }
 
+/** No hotel on a trip of several days: everybody drives home every night, so each day needs its own ride there and back. */
+export function goesHomeDaily(trip: Trip): boolean {
+  return !trip.isHotel && trip.days.length > 1;
+}
+
 export interface TripGaps {
-  /** People signed up for the trip without an inbound and/or outbound ride. */
-  transport: { name: string; items: ("Heen" | "Terug")[] }[];
+  /** People signed up for the trip without an inbound and/or outbound ride, and the days that is about. */
+  transport: { name: string; items: ("Heen" | "Terug")[]; dayIds: string[] }[];
   /** People signed up for the trip who aren't on any of its meals (only when it has meals). */
   food: string[];
 }
@@ -283,16 +288,26 @@ export interface TripGaps {
  */
 export function tripGaps(trip: Trip, rides: Ride[], meals: Meal[], users: User[] = []): TripGaps {
   const thisTripRides = tripRides(rides, meals, trip);
-  const onRide = (direction: Ride["direction"]) =>
+  const onRide = (direction: Ride["direction"], dayId?: string) =>
     new Set(
       thisTripRides
-        .filter((r) => r.direction === direction)
+        .filter((r) => r.direction === direction && (!dayId || r.linked_event_id === dayId))
         .flatMap((r) => [r.driver, ...(r.passengers ?? [])])
         .filter(Boolean)
         .map((n) => n.toLowerCase()),
     );
-  const inbound = onRide("Inbound");
-  const outbound = onRide("Outbound");
+  const daily = goesHomeDaily(trip);
+  /** The days somebody has no ride that way: with a hotel only the first (Heen) or last (Terug) day of the trip counts. */
+  const missingDays = (person: Person, direction: "Inbound" | "Outbound"): string[] => {
+    if (!daily) {
+      const edge = trip.days[direction === "Inbound" ? 0 : trip.days.length - 1];
+      return isIn(person, onRide(direction)) ? [] : [edge.ev.id];
+    }
+    return trip.days
+      .filter((d) => isIn(person, new Set((d.ev.participants ?? []).map((n) => n.toLowerCase()))))
+      .filter((d) => !isIn(person, onRide(direction, d.ev.id)))
+      .map((d) => d.ev.id);
+  };
 
   // Only meals count here: being at the bowling alley or in the group photo is not having dinner.
   const thisTripMeals = tripMeals(meals, trip).filter(isMealItem);
@@ -301,10 +316,12 @@ export function tripGaps(trip: Trip, rides: Ride[], meals: Meal[], users: User[]
   const people = tripPeople(trip, users);
   const transport = people
     .map((person) => {
+      const heen = missingDays(person, "Inbound");
+      const terug = missingDays(person, "Outbound");
       const items: ("Heen" | "Terug")[] = [];
-      if (!isIn(person, inbound)) items.push("Heen");
-      if (!isIn(person, outbound)) items.push("Terug");
-      return { name: person.name, items };
+      if (heen.length > 0) items.push("Heen");
+      if (terug.length > 0) items.push("Terug");
+      return { name: person.name, items, dayIds: [...new Set([...heen, ...terug])] };
     })
     .filter((g) => g.items.length > 0);
 

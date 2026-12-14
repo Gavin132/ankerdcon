@@ -75,10 +75,7 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
 
   // A day with someone still without Heen or Terug gets the amber dot, as in the Vervoer sheet.
   const gaps = trip ? tripGaps(trip, rides, meals, users).transport : [];
-  const dayNeedsAttention = (id: string) =>
-    !!trip &&
-    ((id === days[0]?.ev.id && gaps.some((g) => g.items.includes("Heen"))) ||
-      (id === days[days.length - 1]?.ev.id && gaps.some((g) => g.items.includes("Terug"))));
+  const dayNeedsAttention = (id: string) => gaps.some((g) => g.dayIds.includes(id));
 
   // Still shown up to an hour after departure (dimmed), then dropped: no point offering a ride that's long gone.
   const dayRides = rides.filter((r) => {

@@ -1,9 +1,10 @@
 """
 "Who brings a car?" in Discord (issue 113): one message per trip with a button per number of seats (2 to 7).
 
-Pressing one registers the member's car like "Ik neem mijn auto mee" in the app: a Heen ride on the trip's first day
-and a Terug ride on its last (the member's own first and last day when they are signed up for only part of it), with
-the time and starting point still open. Pressing another number changes the seats;
+Pressing one registers the member's car like "Ik neem mijn auto mee" in the app, on the days they are signed up for
+(every day when on none). With a hotel: a Heen ride on the first of those days and a Terug ride on the last. Without
+one they go home every night: a Heen and a Terug ride on each day. Time and starting point stay open. Pressing another
+number changes the seats and adds rides that are missing;
 "niet" takes the car back. The message shows how many cars and seats there are (per day on a trip of more than one), never whose. Needs DISCORD_BOT_TOKEN,
 DISCORD_PUBLIC_KEY and DISCORD_POLL_CHANNEL_ID (the same channel as the ticket polls).
 
@@ -156,13 +157,12 @@ def refresh_car_call(bot_token: str, event_id: str, channel_id: str | None, mess
         logger.warning("Could not update the Discord message of the car call of %s: %s", event_id, e)
 
 
-def _member_days(member: str, days: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The first and last day `member` is signed up for, under any of their names; the whole trip when on no day."""
+def _member_days(member: str, days: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The days `member` is signed up for, under any of their names; the whole trip when on no day."""
     rows = supabase.table(Tables.PROFILES).select("*").eq("name", member).execute().data or [{}]
     names = [member, rows[0].get("discord_username"), *(rows[0].get("aliases") or [])]
     identities = {n.lower() for n in names if n}
-    mine = [d for d in days if any(p.lower() in identities for p in (d.get("participants") or []))] or days
-    return mine[0], mine[-1]
+    return [d for d in days if any(p.lower() in identities for p in (d.get("participants") or []))] or days
 
 
 def set_car(member: str, event_id: str, seats: int | None) -> str:
@@ -182,15 +182,21 @@ def set_car(member: str, event_id: str, seats: int | None) -> str:
     for r in mine:
         if len(r.get("passengers") or []) > seats:
             return f"Er zitten al {len(r['passengers'])} mensen in je auto. Kies minstens dat aantal."
-    first, last = _member_days(member, days)
-    for direction, day in (("Inbound", first), ("Outbound", last)):
-        existing = [r for r in mine if r["direction"] == direction]
-        if existing:
-            for r in existing:
-                supabase.table(Tables.RIDES).update({"total_seats": seats}).eq("id", r["id"]).execute()
+    for r in mine:
+        supabase.table(Tables.RIDES).update({"total_seats": seats}).eq("id", r["id"]).execute()
+
+    event = supabase.table(Tables.EVENTS).select("*").eq("id", event_id).execute().data[0]
+    venue = event.get("location") or ""
+    going = _member_days(member, days)
+    # No hotel on a trip of several days: everybody drives home every night.
+    daily = not event.get("is_hotel") and len(days) > 1
+    if daily:
+        legs = [(direction, day) for day in going for direction in ("Inbound", "Outbound")]
+    else:
+        legs = [("Inbound", going[0]), ("Outbound", going[-1])]
+    for direction, day in legs:
+        if any(r["direction"] == direction and (not daily or r["linked_event_id"] == day["id"]) for r in mine):
             continue
-        event = supabase.table(Tables.EVENTS).select("*").eq("id", event_id).execute().data[0]
-        venue = event.get("location") or ""
         # The venue on the event's side; the other end is the driver's home, which only they know.
         start, end = ("", venue) if direction == "Inbound" else (venue, "")
         supabase.table(Tables.RIDES).insert({
@@ -200,4 +206,5 @@ def set_car(member: str, event_id: str, seats: int | None) -> str:
             "total_seats": seats, "passengers": [member], "restaurant_drivers": [],
             "linked_event_id": day["id"],
         }).execute()
-    return f"✅ Je auto staat erbij met **{seats} plekken**, heen en terug. Pas de tijd aan in de app als je die weet."
+    on = f" op {' en '.join(_day_name(_date_key(d['date'])) for d in going)}" if daily else ""
+    return f"✅ Je auto staat erbij met **{seats} plekken**, heen en terug{on}. Pas de tijd aan in de app als je die weet."

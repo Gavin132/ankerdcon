@@ -1,23 +1,28 @@
 import { toDateKey } from "./date";
 import { groupPeople } from "./people";
 import { defaultRideEnds } from "./rideLocations";
-import type { Trip } from "./trips";
+import { goesHomeDaily, type Trip } from "./trips";
 import type { CreateRideRequest, User } from "../types";
 
-/** The first and last day (index) the driver is signed up for; the whole trip when they are on no day. */
-export function driverDays(trip: Trip, driver: string, users: User[]): { first: number; last: number } {
+/** The days (indexes) the driver is signed up for; the whole trip when they are on no day. */
+export function driverDays(trip: Trip, driver: string, users: User[]): number[] {
   const identities = groupPeople([driver], users)[0]?.identities;
-  const on = trip.days.map((d) => (d.ev.participants ?? []).some((n) => identities?.has(n.toLowerCase())));
-  const first = on.indexOf(true);
-  return first < 0 ? { first: 0, last: trip.days.length - 1 } : { first, last: on.lastIndexOf(true) };
+  const all = trip.days.map((_, i) => i);
+  const on = all.filter((i) => (trip.days[i].ev.participants ?? []).some((n) => identities?.has(n.toLowerCase())));
+  return on.length > 0 ? on : all;
 }
 
-/** The two rides that registering a car stands for: there on the driver's first day, back on their last, times still open. */
+/**
+ * The rides that registering a car stands for, times still open. With a hotel: there on the driver's first day and back
+ * on their last. Without one they go home every night: there and back on each of their days.
+ */
 export function carRegistrations(trip: Trip, driver: string, seats: number, users: User[]): CreateRideRequest[] {
   const hotel = trip.days.find((d) => d.ev.hotel_location)?.ev.hotel_location ?? "";
-  const { first, last } = driverDays(trip, driver, users);
-  return (["Inbound", "Outbound"] as const).map((direction) => {
-    const day = trip.days[direction === "Inbound" ? first : last];
+  const going = driverDays(trip, driver, users);
+  const legs = goesHomeDaily(trip)
+    ? going.flatMap((i) => [{ direction: "Inbound" as const, day: trip.days[i] }, { direction: "Outbound" as const, day: trip.days[i] }])
+    : [{ direction: "Inbound" as const, day: trip.days[going[0]] }, { direction: "Outbound" as const, day: trip.days[going[going.length - 1]] }];
+  return legs.map(({ direction, day }) => {
     // Somebody's own first and last day are from and to home, not the hotel: the same ends as the trip's.
     const dayIndex = direction === "Inbound" ? 0 : trip.days.length - 1;
     const ends = defaultRideEnds({ direction, dayIndex, dayCount: trip.days.length, venue: day.ev.location ?? "", hotel, isHotel: trip.isHotel, hasCon: day.ev.has_con !== false });

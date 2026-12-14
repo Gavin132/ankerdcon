@@ -126,3 +126,25 @@ def test_a_member_who_comes_one_day_drives_on_that_day(env):
     content = calls["patch"][-1][1]["content"]
     assert "**za 12 jun:** geen auto’s" in content
     assert "**zo 13 jun:** heen 1 auto · 4 plekken | terug 1 auto · 4 plekken" in content
+
+
+def test_without_a_hotel_the_car_goes_there_and_back_on_every_day(env):
+    fake, _, press, _ = env
+    fake.db["events"][0]["is_hotel"] = False
+    reply = press("4")
+    legs = sorted((r["linked_event_id"], r["direction"]) for r in fake.db["rides"])
+    assert legs == [("d1", "Inbound"), ("d1", "Outbound"), ("d2", "Inbound"), ("d2", "Outbound")]
+    assert "za 12 jun en zo 13 jun" in reply["data"]["content"]
+
+
+def test_pressing_again_adds_the_days_that_were_missing(env):
+    fake, _, press, _ = env
+    fake.db["events"][0]["is_hotel"] = False
+    # What an earlier press made: there on the first day, back on the second.
+    fake.db["rides"] = [
+        {"id": "a", "driver": "Sam", "vehicle_type": "Car", "direction": "Inbound", "linked_event_id": "d1", "total_seats": 4, "passengers": ["Sam"]},
+        {"id": "b", "driver": "Sam", "vehicle_type": "Car", "direction": "Outbound", "linked_event_id": "d2", "total_seats": 4, "passengers": ["Sam"]},
+    ]
+    press("5")
+    assert len(fake.db["rides"]) == 4
+    assert {r["total_seats"] for r in fake.db["rides"]} == {5}

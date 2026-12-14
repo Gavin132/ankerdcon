@@ -1,6 +1,6 @@
 import type { Ride, User } from "../types";
 import { groupPeople, isIn, type Person } from "./people";
-import type { Trip } from "./trips";
+import { goesHomeDaily, type Trip } from "./trips";
 
 export type PlanDirection = "Inbound" | "Outbound";
 
@@ -72,7 +72,10 @@ export function planDay(trip: Trip, rides: Ride[], users: User[], dayIndex: numb
   const cars = rides.filter((r) => r.direction === direction && dayOf.get(r) === dayIndex);
   const present = spans.filter((s) => s.from <= dayIndex && dayIndex <= s.to);
   const inCar = new Set(cars.flatMap((r) => [r.driver, ...(r.passengers ?? [])]).map((n) => n.toLowerCase()));
+  const daily = goesHomeDaily(trip);
   const travellers = groupPeople(trip.participants, users).filter((person) => {
+    // Without a hotel everybody who is there that day travels, both ways.
+    if (daily) return attendance(trip, person)[dayIndex];
     const s = stay(trip, person);
     return !!s && (direction === "Inbound" ? s.first : s.last) === dayIndex;
   });
@@ -81,7 +84,7 @@ export function planDay(trip: Trip, rides: Ride[], users: User[], dayIndex: numb
   return {
     cars,
     there: present.length,
-    leaving: present.filter((s) => s.to === dayIndex).length,
+    leaving: daily ? present.length : present.filter((s) => s.to === dayIndex).length,
     seats,
     travellers,
     withoutSeat,
