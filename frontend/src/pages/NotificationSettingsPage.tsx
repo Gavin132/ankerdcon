@@ -139,10 +139,12 @@ export function NotificationSettingsPage() {
         )}
 
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
-          <NotificationChannelPicker allowDm={draftAllowDm} onAllowDmChange={chooseChannel} hasDiscord={!!user.discord_id} />
-          <p className="mt-2 px-1 text-xs text-ink-3">
-            Het kanaal wordt meteen toegepast; de rest hieronder sla je op met Opslaan, bovenin.
-          </p>
+          <NotificationChannelPicker
+            allowDm={draftAllowDm}
+            onAllowDmChange={chooseChannel}
+            hasDiscord={!!user.discord_id}
+            note="Het kanaal wordt meteen toegepast; de rest hieronder sla je op met Opslaan, bovenin."
+          />
         </motion.div>
 
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="space-y-4">
@@ -177,9 +179,9 @@ export function NotificationSettingsPage() {
                 {group.id === "plans" && (
                   <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3">
                     <div className="min-w-0">
-                      <p id="own-trips-label" className="text-[14px] font-semibold text-ink">Alleen mijn trips</p>
+                      <p id="own-trips-label" className="text-[14px] font-semibold text-ink">Alleen mijn evenementen</p>
                       <p className="mt-0.5 text-[12.5px] text-ink-3">
-                        Nieuwe activiteiten en uitgaven alleen voor trips waar je naartoe gaat. Ritten gaan sowieso alleen
+                        Nieuwe activiteiten en uitgaven alleen voor evenementen waar je naartoe gaat. Ritten gaan sowieso alleen
                         naar wie die dag meegaat.
                       </p>
                     </div>

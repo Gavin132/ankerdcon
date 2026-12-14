@@ -6,7 +6,7 @@ export function formatDateTime(dateStr: string): string {
   try {
     const parsed = parseISO(dateStr.replace(" ", "T"));
     if (!isValid(parsed)) return dateStr;
-    return format(parsed, "d MMM HH:mm", { locale: nl });
+    return format(parsed, "EEE d MMM HH:mm", { locale: nl });
   } catch {
     return dateStr;
   }

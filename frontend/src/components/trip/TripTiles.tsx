@@ -131,6 +131,7 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
       to={routes.trip.view(trip.id, "transport")}
       sheet
       size={phase === "past" && !wide ? "small" : "wide"}
+      compact={tripRideList.length === 0}
       pill={
         phase !== "past" &&
         missing > 0 && (
@@ -147,11 +148,16 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
       }
     >
       {/* Counted in cars: there and back with one car is one car, not two rides. */}
-      <TileValue>
-        {cars === 0
-          ? tripRideList.length === 0 ? "Geen ritten" : `${tripRideList.length} ${tripRideList.length === 1 ? "rit" : "ritten"}`
-          : `${cars} ${cars === 1 ? "auto" : "auto's"}`}
-      </TileValue>
+      {tripRideList.length === 0 ? (
+        // Your own "Heen" and "Terug" lines below already say there is nothing.
+        (phase === "past" || myLegs.length === 0) && <TileText>Nog geen ritten</TileText>
+      ) : (
+        <TileValue>
+          {cars === 0
+            ? `${tripRideList.length} ${tripRideList.length === 1 ? "rit" : "ritten"}`
+            : `${cars} ${cars === 1 ? "auto" : "auto's"}`}
+        </TileValue>
+      )}
       {phase !== "past" && myLegs.length > 0 && (
         <ul className="-mx-1.5 divide-y divide-line">
           {myLegs.map(({ label, ride }) => (
@@ -232,6 +238,7 @@ export function FoodTile({ trip, phase, meals, myNames, wide }: { trip: Trip; ph
           </button>
         )
       }
+      compact={all.length === 0}
       action={
         phase !== "past" && !viewer && (
           <button
@@ -246,9 +253,11 @@ export function FoodTile({ trip, phase, meals, myNames, wide }: { trip: Trip; ph
         )
       }
     >
-      <TileValue>
-        {all.length === 0 ? "Niets gepland" : phase === "live" && ahead[0] ? nextMealText(ahead[0].time) : activityCount(all.length)}
-      </TileValue>
+      {all.length === 0 ? (
+        <TileText>Nog niets gepland</TileText>
+      ) : (
+        <TileValue>{phase === "live" && ahead[0] ? nextMealText(ahead[0].time) : activityCount(all.length)}</TileValue>
+      )}
       {phase !== "past" && shown.length > 0 && (
         <ul className="-mx-1.5 divide-y divide-line">
           {shown.map((m) => (
@@ -302,9 +311,12 @@ export function RoomsTile({ trip, phase, rooms, users, myNames, wide }: { trip: 
       sheet
       size={phase === "past" && !wide ? "small" : "wide"}
       pill={missing > 0 && <TilePill>{missing} zonder kamer</TilePill>}
+      compact={rooms.length === 0}
     >
-      {phase === "past" || rooms.length === 0 ? (
-        <TileValue>{rooms.length === 0 ? "Nog geen kamers" : `${rooms.length} ${rooms.length === 1 ? "kamer" : "kamers"}`}</TileValue>
+      {rooms.length === 0 ? (
+        <TileText>Nog geen kamers</TileText>
+      ) : phase === "past" ? (
+        <TileValue>{`${rooms.length} ${rooms.length === 1 ? "kamer" : "kamers"}`}</TileValue>
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {rooms.slice(0, 5).map((r) => (
@@ -322,11 +334,11 @@ export function RoomsTile({ trip, phase, rooms, users, myNames, wide }: { trip: 
       {phase !== "past" && tripInfo(trip).hotel_location && (
         <TileText><span className="line-clamp-1">{tripInfo(trip).hotel_location}</span></TileText>
       )}
-      {phase !== "past" && (myRoom || going || rooms.length === 0) && (
+      {phase !== "past" && rooms.length > 0 && (myRoom || going) && (
         <TileText>
           {myRoom
             ? `Jij slaapt in ${roomPhrase(myRoom)}${roommates.length ? ` met ${joinNames(roommates)}` : ""}.`
-            : rooms.length > 0 ? "Jij hebt nog geen kamer." : "Kamers verschijnen hier zodra ze zijn aangemaakt."}
+            : "Jij hebt nog geen kamer."}
         </TileText>
       )}
     </TripTile>
@@ -348,9 +360,15 @@ export function CosplayTile({ trip, cosplays, myNames, wide }: { trip: Trip; cos
   const moreCount = allImages.length - images.length;
 
   return (
-    <TripTile icon={Sparkles} label="Cosplay" to={routes.trip.view(trip.id, "cosplay")} sheet size={wide ? "wide" : "small"}>
-      <TileValue>{list.length}</TileValue>
-      <TileText>{list.length === 1 ? "cosplay" : "cosplays"}{mine ? `, jij als ${mine.character_name}` : ""}</TileText>
+    <TripTile icon={Sparkles} label="Cosplay" to={routes.trip.view(trip.id, "cosplay")} sheet size={wide ? "wide" : "small"} compact={list.length === 0}>
+      {list.length === 0 ? (
+        <TileText>Nog geen cosplays</TileText>
+      ) : (
+        <>
+          <TileValue>{list.length}</TileValue>
+          <TileText>{list.length === 1 ? "cosplay" : "cosplays"}{mine ? `, jij als ${mine.character_name}` : ""}</TileText>
+        </>
+      )}
       {images.length > 0 && (
         <span className="flex min-w-0 items-center gap-1 overflow-hidden">
           {images.map((src, i) => <img key={i} src={src} alt="" className="h-11 w-[34px] shrink-0 rounded-md object-cover" />)}
@@ -406,14 +424,10 @@ export function PhotosTile({ trip, phase, summary, onOpenDay, uploadDayId }: { t
       onOpen={total > 0 && primary ? () => onOpenDay(primary.dayId, primary.takenOn) : undefined}
       action={uploadDayId && !viewer && <StoryUploadButton eventDayId={uploadDayId} className={UPLOAD_BUTTON_CLASS} />}
       size={phase === "past" ? "full" : "wide"}
+      compact={total === 0}
     >
       {total === 0 ? (
-        <>
-          <TileValue>Nog leeg</TileValue>
-          <TileText>
-            {phase === "past" ? "Er zijn geen foto's toegevoegd." : "Voeg de eerste foto toe."}
-          </TileText>
-        </>
+        <TileText>{phase === "past" ? "Er zijn geen foto's toegevoegd." : "Voeg de eerste foto toe."}</TileText>
       ) : (
         <>
           <TileValue>{phase === "live" && todayCount > 0 ? `${todayCount} vandaag` : countOf(total, "foto", "foto's")}</TileValue>
@@ -465,13 +479,16 @@ export function ExpensesTile({ trip, phase, expenses, myNames, wide }: { trip: T
       to={routes.tripExpenses.view(trip.id)}
       size={wide || (phase === "past" && open > 0) ? "wide" : "small"}
       pill={open > 0 && <TilePill>Open</TilePill>}
+      compact={list.length === 0}
     >
-      <TileValue>{list.length === 0 ? "Geen kosten" : open > 0 && phase === "past" ? `${formatAmount(open)} open` : formatAmount(total)}</TileValue>
-      <TileText>
-        {list.length === 0
-          ? "Gedeelde kosten van dit evenement komen hier."
-          : open > 0 ? `Jouw deel ${formatAmount(myTotal)}, nog te betalen ${formatAmount(open)}` : `Jouw deel ${formatAmount(myTotal)}`}
-      </TileText>
+      {list.length === 0 ? (
+        <TileText>Nog geen kosten</TileText>
+      ) : (
+        <>
+          <TileValue>{open > 0 && phase === "past" ? `${formatAmount(open)} open` : formatAmount(total)}</TileValue>
+          <TileText>{open > 0 ? `Jouw deel ${formatAmount(myTotal)}, nog te betalen ${formatAmount(open)}` : `Jouw deel ${formatAmount(myTotal)}`}</TileText>
+        </>
+      )}
     </TripTile>
   );
 }
@@ -496,10 +513,8 @@ export function WeatherTile({ trip, onOpen, wide }: { trip: Trip; onOpen: () => 
   const { data } = useEventWeather(trip.location, toDateKey(first.date), trip.locationCoords);
 
   return (
-    <TripTile icon={CloudSun} label="Weer" onOpen={onOpen} size={wide ? "wide" : "small"}>
-      <TileValue>
-        {data ? `${Math.round(data.kind === "forecast" ? data.data.temp_max : data.data.temp_max_avg)}°` : "–"}
-      </TileValue>
+    <TripTile icon={CloudSun} label="Weer" onOpen={onOpen} size={wide ? "wide" : "small"} compact={!data}>
+      {data && <TileValue>{`${Math.round(data.kind === "forecast" ? data.data.temp_max : data.data.temp_max_avg)}°`}</TileValue>}
       <TileText>{data ? `${data.kind === "climate" ? "Gemiddeld, " : ""}${data.data.description.toLowerCase()}` : "Nog geen weer"}</TileText>
       {days.length > 1 && (
         <span className="grid grid-cols-4 gap-1">
@@ -582,8 +597,10 @@ export function PracticalSheet({ open, onClose, info, trip }: { open: boolean; o
   const hasLinks = !!(info.website || info.ticket_url || info.ticket_sale_start || (info.ticket_types?.length ?? 0) > 0);
   return (
     <TripSheet open={open} onClose={onClose} title="Info" subtitle={trip.title}>
+      {hasRows && <EventPractical event={info} bare />}
+      {hasRows && outliers.length > 0 && <div className="h-px bg-line" />}
       {outliers.length > 0 && (
-        <div className="pb-4">
+        <div className="py-3.5">
           <p className="section-label">Niet alle dagen erbij</p>
           <ul className="mt-1.5 space-y-1">
             {outliers.map((o) => (
@@ -592,9 +609,7 @@ export function PracticalSheet({ open, onClose, info, trip }: { open: boolean; o
           </ul>
         </div>
       )}
-      {outliers.length > 0 && (hasRows || hasLinks) && <div className="h-px bg-line" />}
-      {hasRows && <EventPractical event={info} bare />}
-      {hasRows && hasLinks && <div className="h-px bg-line" />}
+      {hasLinks && (hasRows || outliers.length > 0) && <div className="h-px bg-line" />}
       {hasLinks && <EventLinks event={info} bare />}
     </TripSheet>
   );

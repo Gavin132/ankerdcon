@@ -38,7 +38,7 @@ export function AliasInput({ id, aliases, onChange, typed, onTyped }: Props) {
           className="input-field"
           placeholder="Bijnaam toevoegen…"
         />
-        <button type="button" onClick={add} disabled={added === aliases} aria-label="Alias toevoegen" className="btn-primary w-11 shrink-0 self-center lg:w-10">
+        <button type="button" onClick={add} disabled={added === aliases} aria-label="Bijnaam toevoegen" className="btn-primary w-11 shrink-0 self-center lg:w-10">
           <Plus size={16} />
         </button>
       </div>
@@ -47,7 +47,7 @@ export function AliasInput({ id, aliases, onChange, typed, onTyped }: Props) {
           {aliases.map((a) => (
             <span key={a} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-sunken px-2.5 py-1 text-xs font-semibold text-ink-2">
               {a}
-              <button type="button" onClick={() => onChange(aliases.filter((x) => x !== a))} aria-label={`Alias ${a} verwijderen`} className="hit-area -mr-1 p-1 text-ink-3 transition-colors hover:text-bad">
+              <button type="button" onClick={() => onChange(aliases.filter((x) => x !== a))} aria-label={`Bijnaam ${a} verwijderen`} className="hit-area -mr-1 p-1 text-ink-3 transition-colors hover:text-bad">
                 <X size={14} />
               </button>
             </span>

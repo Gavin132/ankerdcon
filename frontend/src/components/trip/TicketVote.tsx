@@ -124,18 +124,6 @@ export function TicketVoteView({ trip, poll }: { trip: Trip; poll: TicketPoll })
         <p className="text-[13px] text-ink-2">Verkoop start {formatTicketSaleStart(info.ticket_sale_start)}.</p>
       )}
 
-      {canVote && (
-        <div>
-          <span className="field-label">Stem voor iemand anders</span>
-          <NamePicker
-            options={users.map((u) => u.name).filter((n) => !myNames.includes(n))}
-            value={forName}
-            onChange={setForName}
-            placeholder="Kies een lid, of laat leeg voor jezelf…"
-          />
-        </div>
-      )}
-
       <div className="space-y-2">
         <p className="section-label">{other ? `Welk ticket wil ${other.name}?` : "Welk ticket wil jij?"}</p>
         {tally.options.map(({ option, people }) => (
@@ -156,6 +144,18 @@ export function TicketVoteView({ trip, poll }: { trip: Trip; poll: TicketPoll })
           </button>
         )}
       </div>
+
+      {canVote && (
+        <div>
+          <span className="field-label">Stem voor iemand anders</span>
+          <NamePicker
+            options={users.map((u) => u.name).filter((n) => !myNames.includes(n))}
+            value={forName}
+            onChange={setForName}
+            placeholder="Kies een lid, of laat leeg voor jezelf…"
+          />
+        </div>
+      )}
 
       {missing.length > 0 && (
         <div>
@@ -228,7 +228,7 @@ function DeleteVote({ confirming, setConfirming, onDelete }: { confirming: boole
     </div>
   ) : (
     <button type="button" onClick={() => setConfirming(true)} className="btn-ghost btn-compact w-full px-3.5">
-      <Trash2 size={14} /> Poll verwijderen
+      <Trash2 size={14} /> Stemming verwijderen
     </button>
   );
 }

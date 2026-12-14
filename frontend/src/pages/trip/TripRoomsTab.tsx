@@ -23,7 +23,7 @@ import { Button } from "../../components/common/Button";
 import { ApiError } from "../../lib/api/client";
 import { toast } from "../../store/toast.store";
 import { askConfirm } from "../../store/confirm.store";
-import { HotelInfoCard, stayRange } from "../../components/event/HotelInfoCard";
+import { HotelAddress, HotelNotes, stayRange } from "../../components/event/HotelInfoCard";
 import { tripInfo, tripRoomGaps, tripRoomSummary } from "../../utils/trips";
 import { groupPeople } from "../../utils/people";
 import {
@@ -502,7 +502,7 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
       {canEdit && currentUserName && (isMine || !isFull) && (
         <div className="mt-auto pt-1">
           {isMine ? (
-            <button type="button" onClick={handleSelfLeave} disabled={isPending} className="btn-tonal w-full">
+            <button type="button" onClick={handleSelfLeave} disabled={isPending} className="btn-soft w-full">
               {isPending ? "Bezig…" : "Verlaat kamer"}
             </button>
           ) : (
@@ -605,12 +605,12 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
     <div className={`grid gap-2 ${isAdmin ? "grid-cols-2" : "grid-cols-1"}`}>
       {/* Many rooms at once is for whoever booked them. */}
       {isAdmin && (
-        <button type="button" onClick={() => setBulkModalOpen(true)} className="btn-tonal min-w-0 px-3">
+        <button type="button" onClick={() => setBulkModalOpen(true)} className="btn-soft min-w-0 px-3">
           <Layers size={16} className="shrink-0" />
           Meerdere
         </button>
       )}
-      <Button variant="tonal" onClick={() => setModalRoom("new")} className="min-w-0 px-3">
+      <Button onClick={() => setModalRoom("new")} className="min-w-0 px-3">
         <Plus size={16} className="shrink-0" />
         Nieuwe kamer
       </Button>
@@ -622,7 +622,7 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
 
       <div className="space-y-5">
 
-        <HotelInfoCard event={info} trip={trip} />
+        <HotelAddress event={info} />
 
         {/* The numbers first: how many rooms, how many people are in one. */}
         <p className="section-label">
@@ -669,7 +669,8 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
             animate="show"
           >
             <AnimatePresence mode="popLayout">
-              {rooms.map((room) => (
+              {/* Your own room first. */}
+              {[...rooms].sort((a, b) => Number(b.occupants.some((o) => myNames.includes(o))) - Number(a.occupants.some((o) => myNames.includes(o)))).map((room) => (
                 <RoomCard
                   key={room.id}
                   room={room}
@@ -728,6 +729,8 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
             )}
           </div>
         )}
+
+        <HotelNotes event={info} />
 
       </div>
 

@@ -139,7 +139,7 @@ export function CrewPage() {
               onClick={openParking}
               aria-disabled={!!parkingBlockedReason}
               title={parkingBlockedReason ?? undefined}
-              className="btn-soft px-3 aria-disabled:opacity-60"
+              className="btn-soft px-3 aria-disabled:!bg-sunken aria-disabled:!text-ink-3"
             >
               <Car size={14} />
               Parkeerplek
@@ -216,7 +216,7 @@ export function CrewPage() {
             autoCapitalize="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Zoek op naam of alias…"
+            placeholder="Zoek op naam of bijnaam…"
             aria-label="Zoek leden"
             className="input-field pl-10 pr-9"
             autoComplete="off"

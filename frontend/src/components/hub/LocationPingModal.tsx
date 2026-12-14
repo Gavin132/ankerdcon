@@ -8,7 +8,7 @@ import { NamePicker } from "../common/NamePicker";
 import { useCurrentUser, usePingLocation, useActingPermissions } from "../../hooks/useUsers";
 import { toast } from "../../store/toast.store";
 
-const ZONES = ["Op locatie", "Hotel", "Onderweg", "Off-site", "Thuis"] as const;
+const ZONES = ["Op locatie", "Hotel", "Onderweg", "Ergens anders", "Thuis"] as const;
 
 interface Coords {
   lat: number;

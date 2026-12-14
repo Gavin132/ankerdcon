@@ -21,6 +21,8 @@ interface TripTileProps {
   action?: ReactNode;
   /** Two columns wide; `full` takes the whole row. */
   size?: "small" | "wide" | "full";
+  /** Nothing in it yet: the tile is only as tall as its one line. */
+  compact?: boolean;
   children: ReactNode;
 }
 
@@ -36,26 +38,33 @@ const STRETCH = "after:absolute after:inset-0 after:content-['']";
  * One tile on Event › Overzicht. The tile answers the question (6 rides, 3
  * people without a ride back); editing happens on the page it links to.
  */
-export function TripTile({ icon: Icon, label, to, onToggle, expanded, onOpen, sheet, pill, action, size = "small", children }: TripTileProps) {
-  const className = `card-surface group flex min-h-[132px] min-w-0 flex-col gap-2 p-4 text-left transition-colors ${SPAN[size]} ${
+export function TripTile({ icon: Icon, label, to, onToggle, expanded, onOpen, sheet, pill, action, size = "small", compact = false, children }: TripTileProps) {
+  const className = `card-surface group flex ${compact ? "" : "min-h-[132px]"} min-w-0 flex-col gap-2 p-4 text-left transition-colors ${SPAN[size]} ${
     to || onToggle || onOpen ? "hover:border-ink-3" : ""
   }`;
 
+  // A half-width tile has no room for a pill beside its label (the label was cut to "K…"), so there it goes under it.
+  const pillBelow = size === "small" && !!pill;
+  const headerPill = pillBelow ? null : pill;
+
   const header = (labelEl: ReactNode) => (
+    <>
     <span className="flex w-full items-center gap-2">
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
         <Icon size={16} />
       </span>
       {labelEl}
       {/* A label that is no button lets the tap through to the tile, or it looks tappable and does nothing. */}
-      {(pill || action) && (
+      {(headerPill || action) && (
         <span className="pointer-events-none relative flex shrink-0 items-center gap-2 [&>a]:pointer-events-auto [&>button]:pointer-events-auto">
-          {pill}
+          {headerPill}
           {action}
         </span>
       )}
       {(to || onOpen) && !action && <ChevronRight size={16} className="shrink-0 text-ink-3 transition-colors group-hover:text-ink" />}
     </span>
+    {pillBelow && <span className="pointer-events-none relative self-start [&>button]:pointer-events-auto">{pill}</span>}
+    </>
   );
 
   if (to) {

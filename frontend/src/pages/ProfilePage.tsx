@@ -800,9 +800,9 @@ export function ProfilePage() {
               </div>
             </Field>
 
-            {/* Aliassen — full width */}
+            {/* Bijnamen — full width */}
             <Field
-              label="Aliassen"
+              label="Bijnamen"
               hint="Andere namen waaronder mensen jou kennen. Zoekopdrachten in aanmeldformulieren herkennen deze namen ook."
               className="sm:col-span-2"
             >
@@ -811,7 +811,7 @@ export function ProfilePage() {
                   type="text"
                   maxLength={30}
                   className="input-field flex-1"
-                  placeholder="Voeg een alias toe…"
+                  placeholder="Voeg een bijnaam toe…"
                   value={aliasInput}
                   onChange={(e) => setAliasInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -828,7 +828,7 @@ export function ProfilePage() {
                 <button
                   type="button"
                   disabled={!aliasInput.trim() || draftAliases.includes(aliasInput.trim()) || draftAliases.length >= 10}
-                  aria-label="Alias toevoegen"
+                  aria-label="Bijnaam toevoegen"
                   onClick={() => {
                     const trimmed = aliasInput.trim();
                     if (trimmed && !draftAliases.includes(trimmed) && draftAliases.length < 10) {
@@ -852,7 +852,7 @@ export function ProfilePage() {
                       <button
                         type="button"
                         onClick={() => setDraftAliases(draftAliases.filter((a) => a !== alias))}
-                        aria-label={`Alias ${alias} verwijderen`}
+                        aria-label={`Bijnaam ${alias} verwijderen`}
                         className="hit-area -mr-1 p-1 text-ink-3 transition-colors hover:text-bad"
                       >
                         <X size={12} />

@@ -289,7 +289,7 @@ export function RestaurantDetailActions({
           className="btn-soft w-full px-4"
         >
           <CalendarPlus size={14} />
-          Toevoegen aan kalender
+          Zet in je agenda
         </button>
       </div>
 

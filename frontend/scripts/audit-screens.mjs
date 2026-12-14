@@ -26,8 +26,8 @@ export const screens = [
   // ── The five tabs ──────────────────────────────────────────────────────────
   { name: "hub", path: "/" },
   { name: "agenda", path: "/calendar" },
-  { name: "agenda-link", path: "/calendar", steps: click(byText(/Agenda-link/)) },
-  { name: "agenda-recap", path: "/calendar", steps: click(byText(/^Recap$/)) },
+  { name: "agenda-link", path: "/calendar", steps: click(byText(/Zet in je agenda/)) },
+  { name: "agenda-recap", path: "/calendar", steps: click(byText(/^Maand$/)) },
   { name: "agenda-past", path: "/calendar", scenario: "past" },
   { name: "finance", path: "/finance" },
   { name: "crew", path: "/crew" },

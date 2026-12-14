@@ -84,11 +84,11 @@ export function CalendarPage() {
           className="btn-soft px-3"
         >
           <CalendarPlus size={16} />
-          Agenda-link
+          Zet in je agenda
         </button>
         <Segmented
           label="Weergave"
-          options={[{ value: "list", label: "Komend" }, { value: "recap", label: "Recap" }]}
+          options={[{ value: "list", label: "Komend" }, { value: "recap", label: "Maand" }]}
           value={calendarView}
           onChange={setCalendarView}
         />
