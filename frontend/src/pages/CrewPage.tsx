@@ -139,7 +139,7 @@ export function CrewPage() {
               onClick={openParking}
               aria-disabled={!!parkingBlockedReason}
               title={parkingBlockedReason ?? undefined}
-              className="btn-primary px-3 aria-disabled:opacity-60"
+              className="btn-soft px-3 aria-disabled:opacity-60"
             >
               <Car size={14} />
               Parkeerplek

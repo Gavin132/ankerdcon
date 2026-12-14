@@ -40,7 +40,7 @@ export function TripParticipants({ trip, users, myNames, phase, onManage, childr
       <>
         {children}
         {onManage && (
-          <button type="button" onClick={onManage} className="btn-primary btn-compact px-3.5">
+          <button type="button" onClick={onManage} className="btn-soft btn-compact px-3.5">
             <UserPlus size={14} className="shrink-0" />
             Iemand aanmelden
           </button>

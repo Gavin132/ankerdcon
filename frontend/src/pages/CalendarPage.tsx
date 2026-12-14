@@ -81,7 +81,7 @@ export function CalendarPage() {
           type="button"
           onClick={() => setSubscribeOpen((v) => !v)}
           aria-expanded={subscribeOpen}
-          className="btn-primary px-3"
+          className="btn-soft px-3"
         >
           <CalendarPlus size={16} />
           Agenda-link
@@ -106,7 +106,7 @@ export function CalendarPage() {
             <div className="card-surface space-y-3 p-4">
               <p className="text-sm text-ink-2">Zet alle evenementen in je eigen agenda. De link blijft bijgewerkt.</p>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={copyFeedUrl} disabled={!feedUrl} className="btn-primary px-3">
+                <button type="button" onClick={copyFeedUrl} disabled={!feedUrl} className="btn-soft px-3">
                   {copied ? <Check size={16} className="text-ok" /> : <Copy size={16} />}
                   {copied ? "Gekopieerd" : feedUrl ? "Link kopiëren" : "Link ophalen…"}
                 </button>
@@ -115,7 +115,7 @@ export function CalendarPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-disabled={!feedUrl}
-                  className="btn-primary px-3"
+                  className="btn-soft px-3"
                 >
                   Google Calendar
                 </a>

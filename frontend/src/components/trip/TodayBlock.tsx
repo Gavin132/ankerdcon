@@ -115,7 +115,7 @@ export function TodayBlock({
           Ticket tonen
         </button>
         {!viewer && (
-          <Link to={routes.crew} state={{ action: "ping" }} className="btn-tonal flex-1 px-3">
+          <Link to={routes.crew} state={{ action: "ping" }} className="btn-soft flex-1 px-3">
             <MapPin size={16} />
             Locatie pingen
           </Link>

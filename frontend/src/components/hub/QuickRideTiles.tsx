@@ -22,11 +22,11 @@ interface QuickRideTilesProps {
   rides?: Ride[];
 }
 
-/** One of the two shortcuts: a standard blue button, the icon beside a one-line label, so both are the same width and
- * height whatever the label says. */
-function QuickButton({ icon, title, onClick }: { icon: React.ReactNode; title: string; onClick: () => void }) {
+/** One of the two shortcuts: the icon beside a one-line label, so both are the same width and height whatever the
+ * label says. Getting a lift is what most people want, so that one is the solid one. */
+function QuickButton({ icon, title, onClick, soft = false }: { icon: React.ReactNode; title: string; onClick: () => void; soft?: boolean }) {
   return (
-    <button type="button" onClick={onClick} className="btn-primary gap-2 px-2">
+    <button type="button" onClick={onClick} className={`${soft ? "btn-soft" : "btn-primary"} gap-2 px-2`}>
       {icon}
       {title}
     </button>
@@ -77,7 +77,7 @@ export function QuickRideTiles({ event, restaurantMeal, rides = [] }: QuickRideT
     <>
       <p className="mb-2 text-xs text-ink-3">{hint}</p>
       <div className="grid grid-cols-2 gap-3">
-        <QuickButton icon={<Car size={16} />} title="Rit aanbieden" onClick={handleOfferClick} />
+        <QuickButton soft icon={<Car size={16} />} title="Rit aanbieden" onClick={handleOfferClick} />
         <QuickButton icon={<Users size={16} />} title="Meerijden" onClick={handleJoinClick} />
       </div>
 

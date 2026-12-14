@@ -230,7 +230,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
             (editing ? (
               <FillInRide ride={ride} onDone={() => setEditing(false)} />
             ) : (
-              <button type="button" className="btn-tonal w-full" onClick={() => setEditing(true)}>
+              <button type="button" className="btn-soft w-full" onClick={() => setEditing(true)}>
                 Vertrek wijzigen
               </button>
             ))}

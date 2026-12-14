@@ -46,7 +46,7 @@ export function MealPractical({ meal }: MealPracticalProps) {
                 href={mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-primary btn-compact shrink-0 px-3"
+                className="btn-soft btn-compact shrink-0 px-3"
               >
                 <Navigation size={12} />
                 Route
@@ -74,7 +74,7 @@ export function MealPractical({ meal }: MealPracticalProps) {
             href={mapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-primary px-3.5"
+            className="btn-soft px-3.5"
           >
             <Navigation size={14} />
             Route
