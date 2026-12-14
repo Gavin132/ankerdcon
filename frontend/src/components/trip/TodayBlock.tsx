@@ -30,7 +30,16 @@ function Body({ lead, title, sub }: { lead: ReactNode; title: string; sub?: stri
 }
 
 /** On the day itself, above the tiles: your ride, parked car, room and activities, and the two things done on the spot. */
-export function TodayBlock({ trip, plan, myNames, onShowTicket }: { trip: Trip; plan: TodayPlan; myNames: string[]; onShowTicket: () => void }) {
+export function TodayBlock({
+  trip, plan, myNames, onShowTicket, onOpenTrip,
+}: {
+  trip: Trip;
+  plan: TodayPlan;
+  myNames: string[];
+  onShowTicket: () => void;
+  /** On the Hub, away from the event's own page: a line that names the event and goes there. */
+  onOpenTrip?: () => void;
+}) {
   const viewer = useIsViewer();
   const isMine = (name: string) => isOwnName(myNames, name);
   const roommates = plan.room?.occupants.filter((o) => !isMine(o)) ?? [];
@@ -44,6 +53,12 @@ export function TodayBlock({ trip, plan, myNames, onShowTicket }: { trip: Trip; 
       <h2 className="font-display text-[22px] font-extrabold uppercase leading-none text-ink">
         Vandaag <span className="font-sans text-[12px] font-medium normal-case text-ink-3">{dayShort(now)} {now.getDate()}</span>
       </h2>
+      {onOpenTrip && (
+        <button type="button" onClick={onOpenTrip} className="hit-area flex max-w-full items-center gap-1 rounded-lg text-[13px] font-semibold text-brand-text">
+          <span className="truncate">{trip.title}</span>
+          <ChevronRight size={16} className="shrink-0" />
+        </button>
+      )}
 
       {rows > 0 && (
         <ul className="card-surface divide-y divide-line overflow-hidden">

@@ -21,6 +21,8 @@ import { InstallHint, useShowInstallHint } from "../components/common/InstallHin
 import { MealTodayCard } from "../components/hub/MealTodayCard";
 import { TicketShortcutCard } from "../components/hub/TicketShortcutCard";
 import { LocationPingModal } from "../components/hub/LocationPingModal";
+import { HubToday } from "../components/hub/HubToday";
+import { useTodayPlan } from "../hooks/useTodayPlan";
 import { StoryRing } from "../components/story/StoryRing";
 import { StoryViewer } from "../components/story/StoryViewer";
 import { AddStoryTile } from "../components/story/AddStoryTile";
@@ -55,6 +57,7 @@ export function HubPage() {
   const { data: me } = useCurrentUser();
   const { myNames } = useMyNames();
   useTimeStore((s) => s.override); // re-render when the time-travel override changes
+  const today = useTodayPlan();
 
   // `events` is available from useCalendar() regardless of its loading
   // state, so all of this (including the useStorySummary hook call) is safe
@@ -165,6 +168,13 @@ export function HubPage() {
         <h1 className="sr-only">Hub</h1>
       )}
 
+      {/* ── On the day itself your own plan comes first ──────────────────── */}
+      {today && (
+        <motion.div variants={listItem} className="xl:max-w-2xl">
+          <HubToday trip={today.trip} plan={today.plan} />
+        </motion.div>
+      )}
+
       {/* ── Story rings ───────────────────────────────────────────────────── */}
       {showStories && (
         <motion.div variants={listItem}>
@@ -204,7 +214,7 @@ export function HubPage() {
       )}
 
       {/* Two columns on wide screens: the trip on the left, what needs doing on the right. On a phone the two
-          columns dissolve (max-xl:contents): the trip, the two ride buttons, "Voor jou", a meal today, the shortcuts. */}
+          columns dissolve (max-xl:contents): the trip, "Voor jou", the two ride buttons, a meal today, the shortcuts. */}
       <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] xl:items-start xl:gap-8">
         <div className="min-w-0 space-y-5 max-xl:contents max-xl:space-y-0">
           {/* ── Upcoming events carousel ───────────────────────────────── */}
@@ -228,7 +238,7 @@ export function HubPage() {
                 itself in the evening when a meal still needs transport. ── */}
           {/* Offering or taking a ride is for who is going; signing up comes first (the card above and "Voor jou"). */}
           {event && !viewer && goingTo(event) && (
-            <motion.div variants={listItem} className="max-xl:order-2">
+            <motion.div variants={listItem} className="max-xl:order-3">
               <QuickRideTiles event={event} restaurantMeal={restaurantMeal} rides={rides ?? []} />
             </motion.div>
           )}
@@ -236,6 +246,7 @@ export function HubPage() {
           {/* ── A mealplan today: shortcut to it ── */}
           <MealTodayCard
             className="max-xl:order-4"
+            skipMine={!!today}
             meals={meals ?? []}
             myNames={[me?.name, ...(me?.aliases ?? [])].filter((n): n is string => !!n)}
           />
@@ -244,7 +255,7 @@ export function HubPage() {
         <div className="min-w-0 space-y-5 max-xl:contents max-xl:space-y-0">
           {/* ── Voor jou ─────────────────────────────────────────────────── */}
           <ForYouPanel
-            className="max-xl:order-3"
+            className="max-xl:order-2"
             events={events ?? []}
             rides={rides ?? []}
             meals={meals ?? []}
@@ -252,24 +263,27 @@ export function HubPage() {
             myName={me?.name}
           />
 
-          {/* ── Shortcuts: one card with a row each, not a card per shortcut ── */}
-          <motion.div variants={listItem} className="card-surface divide-y divide-line overflow-hidden max-xl:order-5">
-            <TicketShortcutCard events={events ?? []} />
-            <button
-              type="button"
-              onClick={() => setPingOpen(true)}
-              className="flex min-h-11 w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-sunken"
-            >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
-                <MapPin size={16} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-ink">Locatie pingen</span>
-                <span className="block text-xs text-ink-3">Laat de groep weten waar je bent</span>
-              </span>
-              <ChevronRight size={16} className="shrink-0 text-ink-3" />
-            </button>
-          </motion.div>
+          {/* ── Shortcuts: one card with a row each, not a card per shortcut. On the day itself "Vandaag" at
+                the top has both, so they are not listed twice. ── */}
+          {!today && (
+            <motion.div variants={listItem} className="card-surface divide-y divide-line overflow-hidden max-xl:order-5">
+              <TicketShortcutCard events={events ?? []} />
+              <button
+                type="button"
+                onClick={() => setPingOpen(true)}
+                className="flex min-h-11 w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-sunken"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
+                  <MapPin size={16} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-ink">Locatie pingen</span>
+                  <span className="block text-xs text-ink-3">Laat de groep weten waar je bent</span>
+                </span>
+                <ChevronRight size={16} className="shrink-0 text-ink-3" />
+              </button>
+            </motion.div>
+          )}
         </div>
       </div>
 
