@@ -47,7 +47,13 @@ export function TripTile({ icon: Icon, label, to, onToggle, expanded, onOpen, sh
         <Icon size={16} />
       </span>
       {labelEl}
-      {(pill || action) && <span className="relative flex shrink-0 items-center gap-2">{pill}{action}</span>}
+      {/* A label that is no button lets the tap through to the tile, or it looks tappable and does nothing. */}
+      {(pill || action) && (
+        <span className="pointer-events-none relative flex shrink-0 items-center gap-2 [&>a]:pointer-events-auto [&>button]:pointer-events-auto">
+          {pill}
+          {action}
+        </span>
+      )}
       {(to || onOpen) && !action && <ChevronRight size={16} className="shrink-0 text-ink-3 transition-colors group-hover:text-ink" />}
     </span>
   );

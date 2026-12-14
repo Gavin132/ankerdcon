@@ -35,7 +35,9 @@ export function TodayBlock({ trip, plan, myNames, onShowTicket }: { trip: Trip; 
   const isMine = (name: string) => isOwnName(myNames, name);
   const roommates = plan.room?.occupants.filter((o) => !isMine(o)) ?? [];
   const now = getNow();
-  const rows = plan.rides.length + plan.spots.length + (plan.room ? 1 : 0) + plan.meals.length;
+  // A car you are in today and nobody has said where it stands.
+  const canPark = !viewer && plan.rides.some((r) => !r.is_public_transport) && plan.spots.length === 0;
+  const rows = plan.rides.length + plan.spots.length + (plan.room ? 1 : 0) + plan.meals.length + (canPark ? 1 : 0);
 
   return (
     <section aria-label="Vandaag" className="space-y-2">
@@ -63,6 +65,13 @@ export function TodayBlock({ trip, plan, myNames, onShowTicket }: { trip: Trip; 
               </a>
             </li>
           ))}
+          {canPark && (
+            <li>
+              <Link to={routes.crew} state={{ action: "parking" }} className={ROW}>
+                <Body lead={<Car size={20} />} title="Parkeerplek opslaan" sub="Zet waar de auto staat, dan vindt iedereen hem terug" />
+              </Link>
+            </li>
+          )}
           {plan.room && (
             <li>
               <Link to={routes.trip.view(trip.id, "rooms")} className={ROW}>

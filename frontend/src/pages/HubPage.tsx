@@ -12,7 +12,7 @@ import { useCalendar } from "../hooks/useCalendar";
 import { useRides } from "../hooks/useRides";
 import { useMeals } from "../hooks/useMeals";
 import { useExpenses } from "../hooks/useExpenses";
-import { useCurrentUser, useUsers } from "../hooks/useUsers";
+import { useCurrentUser, useMyNames, useUsers } from "../hooks/useUsers";
 import { groupCalendarEntries, dayShort } from "../utils/multiDay";
 import { UpcomingEventsCarousel } from "../components/hub/UpcomingEventsCarousel";
 import { QuickRideTiles } from "../components/hub/QuickRideTiles";
@@ -53,6 +53,7 @@ export function HubPage() {
   const { data: expenses = [] } = useExpenses();
   const { data: users } = useUsers();
   const { data: me } = useCurrentUser();
+  const { myNames } = useMyNames();
   useTimeStore((s) => s.override); // re-render when the time-travel override changes
 
   // `events` is available from useCalendar() regardless of its loading
@@ -121,6 +122,11 @@ export function HubPage() {
   const event = upcomingItems[0]
     ? (upcomingItems[0].type === "single" ? upcomingItems[0].ev : upcomingItems[0].events[0].ev)
     : null;
+
+  const goingTo = (ev: CalendarEvent) =>
+    (events ?? [])
+      .filter((e) => (ev.multi_day_id ? e.multi_day_id === ev.multi_day_id : e.id === ev.id))
+      .some((e) => (e.participants ?? []).some((p) => myNames.includes(p)));
 
   // Nearest upcoming meal that needs transport organised, for the event's own
   // restaurant quick-ride tiles — only relevant when the event has no hotel
@@ -220,7 +226,8 @@ export function HubPage() {
 
           {/* ── Quick ride shortcuts, straight under the trip — switches to the shared restaurant ride
                 itself in the evening when a meal still needs transport. ── */}
-          {event && !viewer && (
+          {/* Offering or taking a ride is for who is going; signing up comes first (the card above and "Voor jou"). */}
+          {event && !viewer && goingTo(event) && (
             <motion.div variants={listItem} className="max-xl:order-2">
               <QuickRideTiles event={event} restaurantMeal={restaurantMeal} rides={rides ?? []} />
             </motion.div>

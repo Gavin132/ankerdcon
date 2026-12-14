@@ -169,7 +169,7 @@ export function tripIdForEvent(events: CalendarEvent[], eventId: string): string
  * yet (so a trip already underway stays the current one), or else the most
  * recent past trip. Null when there are no events at all.
  */
-export function currentTripId(events: CalendarEvent[]): string | null {
+export function currentTripId(events: CalendarEvent[], myNames: string[] = []): string | null {
   const today = todayKey();
   const entries = events
     .map((ev) => ({ ev, date: parseEventDate(ev.date) }))
@@ -180,7 +180,12 @@ export function currentTripId(events: CalendarEvent[]): string | null {
   const lastDayKey = (item: (typeof items)[number]) =>
     toDateKey(item.type === "single" ? item.date : item.events[item.events.length - 1].date);
 
-  const upcoming = items.find((item) => lastDayKey(item) >= today);
+  const ahead = items.filter((item) => lastDayKey(item) >= today);
+  const mine = (item: (typeof items)[number]) =>
+    (item.type === "single" ? [item] : item.events).some(({ ev }) => (ev.participants ?? []).some((p) => myNames.includes(p)));
+  const firstKey = (item: (typeof items)[number]) => toDateKey(item.type === "single" ? item.date : item.events[0].date);
+  // Under way comes first; else the next one you are signed up for, so a borrel you skip does not hide your con.
+  const upcoming = ahead.find((item) => firstKey(item) <= today) ?? ahead.find(mine) ?? ahead[0];
   const chosen = upcoming ?? items[items.length - 1];
   return chosen.type === "single" ? tripIdOf(chosen.ev) : chosen.multiDayId;
 }

@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Bus, CheckCheck, CheckCircle2, ChevronDown, ChevronRight, UtensilsCrossed, Wallet } from "lucide-react";
+import { Bus, CheckCheck, CalendarPlus, CheckCircle2, ChevronDown, ChevronRight, UtensilsCrossed, Wallet } from "lucide-react";
 import { listItem } from "../../utils/motion";
 import { routes } from "../../config/routes";
 import { computeAllActions } from "../../utils/actionItems";
 import { useSettleUp } from "../../hooks/useSettlements";
+import { useRideCosts } from "../../hooks/useRideCosts";
 import { useCurrentUser, useMyNames, useUsers } from "../../hooks/useUsers";
 import { buildTrip, currentTripId, isTripOver, tripGaps } from "../../utils/trips";
 import { formatAmount, formatTime } from "../../utils/format";
+import { toDateKey, todayKey } from "../../utils/date";
 import type { CalendarEvent, Expense, Meal, Ride } from "../../types";
 
 interface ForYouPanelProps {
@@ -56,12 +58,24 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
   const { data: me } = useCurrentUser();
   const { data: users = [] } = useUsers();
   const { myNames } = useMyNames();
+  const { data: rideCosts } = useRideCosts();
   const items: ForYouItem[] = [];
 
   // ── The current trip's sign-up gaps ────────────────────────────────────────
-  const tripId = currentTripId(events);
+  const tripId = currentTripId(events, myNames);
   const trip = tripId ? buildTrip(events, tripId) : null;
-  if (trip && !isTripOver(trip)) {
+  const going = !!trip && trip.participants.some((p) => myNames.includes(p));
+  if (trip && !isTripOver(trip) && !going) {
+    items.push({
+      key: "sign-up",
+      tone: "calm",
+      icon: <CalendarPlus size={16} />,
+      title: "Je bent nog niet aangemeld",
+      where: `${trip.title} · Event`,
+      go: () => navigate(routes.trip.view(trip.id)),
+    });
+  }
+  if (trip && !isTripOver(trip) && going) {
     const gaps = tripGaps(trip, rides, meals, users);
     const meMissing = gaps.transport.find((g) => g.name === myName);
     if (meMissing) {
@@ -75,7 +89,11 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
       });
     }
     const othersMissing = gaps.transport.filter((g) => g.name !== myName);
-    if (othersMissing.length > 0) {
+    // Somebody else without a ride is yours to fix when your car has room.
+    const haveRoom = rides.some(
+      (r) => trip.eventIds.includes(r.linked_event_id ?? "") && myNames.includes(r.driver) && !r.is_full && !r.is_public_transport,
+    );
+    if (haveRoom && othersMissing.length > 0) {
       items.push({
         key: "transport",
         tone: "calm",
@@ -85,19 +103,32 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
         go: () => navigate(routes.trip.view(trip.id, "transport")),
       });
     }
-    if (gaps.food.length > 0) {
-      const meHungry = !!myName && gaps.food.includes(myName);
+    if (myName && gaps.food.includes(myName)) {
       items.push({
         key: "food",
         tone: "calm",
         icon: <UtensilsCrossed size={16} />,
-        title: meHungry && gaps.food.length === 1
-          ? "Je eet nog nergens mee"
-          : `${gaps.food.length === 1 ? "1 persoon eet" : `${gaps.food.length} mensen eten`} nog niet mee`,
+        title: "Je eet nog nergens mee",
         where: `${trip.title} · Event › Eten`,
         go: () => navigate(routes.trip.view(trip.id)),
       });
     }
+  }
+
+  // ── Driving costs nobody can pay until you fill them in ───────────────────
+  for (const sheet of rideCosts?.as_driver ?? []) {
+    const driven = buildTrip(events, sheet.trip_id);
+    if (!driven || sheet.amount || sheet.group.length === 0) continue;
+    // From the last day on: before that the fuel is not bought yet.
+    if (toDateKey(driven.days[driven.days.length - 1].date) > todayKey()) continue;
+    items.push({
+      key: `ride-cost-${sheet.trip_id}`,
+      tone: "warn",
+      icon: <Wallet size={16} />,
+      title: "Vul in wat het rijden kostte",
+      where: `${driven.title} · Financiën`,
+      go: () => navigate(routes.finance),
+    });
   }
 
   // ── Restaurant rides and payments ─────────────────────────────────────────

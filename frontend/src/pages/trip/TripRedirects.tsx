@@ -1,6 +1,7 @@
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { CalendarDays } from "lucide-react";
 import { useCalendar } from "../../hooks/useCalendar";
+import { useMyNames } from "../../hooks/useUsers";
 import { routes } from "../../config/routes";
 import { currentTripId, isTripTabId, tripIdOf, type TripTabId } from "../../utils/trips";
 import { lastTripTab } from "./tripContext";
@@ -24,10 +25,11 @@ export function CurrentTripRedirect() {
   const { tab } = useParams<{ tab?: string }>();
   const location = useLocation();
   const { data: events = [], isLoading } = useCalendar();
+  const { myNames } = useMyNames();
 
   if (isLoading) return <Loading />;
 
-  const tripId = currentTripId(events);
+  const tripId = currentTripId(events, myNames);
   if (!tripId) {
     return (
       <EmptyState

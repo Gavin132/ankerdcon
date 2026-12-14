@@ -3,6 +3,7 @@ import { ChevronRight, Ticket as TicketIcon } from "lucide-react";
 import { TicketSheet } from "../trip/TripTiles";
 import { buildTrip, currentTripId, isTripOver } from "../../utils/trips";
 import { useLocalTicketsStore } from "../../store/localTickets.store";
+import { useMyNames } from "../../hooks/useUsers";
 import type { CalendarEvent } from "../../types";
 
 /**
@@ -21,12 +22,15 @@ export function TicketShortcutCard({ events }: { events: CalendarEvent[] }) {
     hydrate();
   }, [hydrate]);
 
-  const tripId = currentTripId(events);
+  const { myNames } = useMyNames();
+  const tripId = currentTripId(events, myNames);
   const trip = tripId ? buildTrip(events, tripId) : null;
   if (!trip || isTripOver(trip)) return null;
 
   const count = items.filter((t) => t.eventId === trip.id).length;
   const hasTicket = count > 0;
+  // No nagging about a ticket for something you are not going to.
+  if (!hasTicket && !trip.participants.some((p) => myNames.includes(p))) return null;
 
   return (
     <>
