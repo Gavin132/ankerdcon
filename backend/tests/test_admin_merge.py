@@ -75,6 +75,9 @@ class _Query:
         self.filters.append(same)
         return self
 
+    def limit(self, *_):
+        return self
+
     def order(self, *_, **__):
         return self
 

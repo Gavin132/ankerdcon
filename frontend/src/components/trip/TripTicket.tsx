@@ -11,6 +11,7 @@ import { getNow } from "../../store/time.store";
 import { mapsUrl, siteLabel } from "../../utils/format";
 import { safeHref } from "../../utils/validation";
 import { useIsViewer } from "../../hooks/useIsViewer";
+import { useCurrentUser } from "../../hooks/useUsers";
 import type { User } from "../../types";
 
 /** The trip's description: whole from `md` up, where there is room; on a phone three lines, with "Meer" for the rest. */
@@ -72,6 +73,7 @@ export function TripTicket({
   onToggleDay, onJoin, onLeave, onManage, onCollapse,
 }: TripTicketProps) {
   const viewer = useIsViewer();
+  const { data: me } = useCurrentUser();
   const image = tripImage(trip);
   const websiteUrl = safeHref(website);
   const today = todayKey();
@@ -155,7 +157,7 @@ export function TripTicket({
         )}
 
         <div className="mt-auto flex flex-wrap items-center gap-2.5">
-          <TripParticipants trip={trip} users={users} myNames={myNames} phase={phase} onManage={viewer ? undefined : onManage}>
+          <TripParticipants trip={trip} users={users} myNames={myNames} phase={phase} onManage={viewer || (phase === "past" && !me?.is_admin) ? undefined : onManage}>
           <AvatarStack names={participants} />
           <span className="min-w-0 flex-1 text-[13px] text-ink-2">
             {crewText}

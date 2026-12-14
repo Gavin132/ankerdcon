@@ -7,6 +7,7 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ## [2.3.2] - Not announced yet
+- **Past events**: only admins can still sign others up or off.
 - **Swiping twice quickly** between events no longer makes the page jump.
 - **Asking for money** starts with the payment link you already put on the bill; you can still replace it.
 - **Uitgaven shows yours first**: "Van mij" lists what you paid or take part in; "Iedereen" shows everything.

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, UTC
 from typing import Any
 from collections.abc import Callable
+from zoneinfo import ZoneInfo
 
 import httpx
 from gotrue.errors import AuthRetryableError
@@ -855,6 +856,28 @@ def act_for_anyone_bulk(current_user: str, requested: list[str], *, adding: bool
                     detail=f"Onbekend lid: {', '.join(missing)}. Kies een naam uit de lijst.",
                 )
     return names
+
+
+def require_admin_for_finished_trip(current_user: str, day_id: str, names: list[str]) -> None:
+    """Once every day of a trip is over, who was there is history: a member may still change their own sign-up
+    (under any of their names), somebody else's only an admin."""
+    if all(n == current_user for n in names):
+        return
+    mine = _own_names(current_user)
+    if all(n in mine for n in names) or _is_admin(current_user):
+        return
+    try:
+        day = supabase.table("event_days").select("event_id").eq("id", day_id).execute().data
+        days = supabase.table("event_days").select("date").eq("event_id", day[0]["event_id"]).execute().data if day else []
+    except Exception as e:
+        logger.error("Failed to look up the days of %s: %s", day_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Databasefout. Probeer het opnieuw.")
+    today = datetime.now(ZoneInfo("Europe/Amsterdam")).date().isoformat()
+    if days and max(str(d["date"])[:10] for d in days) < today:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Dit evenement is voorbij. Alleen een beheerder kan nog anderen aan- of afmelden.",
+        )
 
 
 def _own_names(current_user: str) -> set[str]:

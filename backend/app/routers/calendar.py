@@ -9,7 +9,7 @@ from app.config import Settings, get_settings
 from app.constants import API_PREFIX, Tables
 from app.core.atomic import update_list
 from app.core.logging import get_logger
-from app.dependencies import act_for_anyone, act_for_anyone_bulk, get_current_user
+from app.dependencies import act_for_anyone, act_for_anyone_bulk, get_current_user, require_admin_for_finished_trip
 from app.models.calendar import (
     BulkCreateHotelRoomsRequest,
     CalendarBulkRsvpRequest,
@@ -194,6 +194,7 @@ def rsvp_event(event_id: str, body: CalendarRsvpRequest, current_user: str = Dep
     """Add a user to the participants array for this specific day only.
     `event_id` is an event_days id (see _load_calendar_rows)."""
     user_name = act_for_anyone(current_user, body.user_name, adding=True)
+    require_admin_for_finished_trip(current_user, event_id, [user_name])
     update_list(
         Tables.EVENT_DAYS, event_id, "participants",
         lambda names, _row: None if user_name in names else names + [user_name],
@@ -205,6 +206,7 @@ def rsvp_event(event_id: str, body: CalendarRsvpRequest, current_user: str = Dep
 def leave_event(event_id: str, body: CalendarRsvpRequest, current_user: str = Depends(get_current_user)) -> None:
     """Remove a user from the participants array for this specific day only."""
     user_name = act_for_anyone(current_user, body.user_name)
+    require_admin_for_finished_trip(current_user, event_id, [user_name])
     update_list(
         Tables.EVENT_DAYS, event_id, "participants",
         lambda names, _row: [n for n in names if n != user_name] if user_name in names else None,
@@ -217,6 +219,7 @@ def rsvp_event_bulk(event_id: str, body: CalendarBulkRsvpRequest, current_user: 
     """Add several people to this day at once — one profile lookup and one
     write, instead of the per-name request signing a group up used to need."""
     names = act_for_anyone_bulk(current_user, body.user_names, adding=True)
+    require_admin_for_finished_trip(current_user, event_id, names)
 
     def add(existing: list, _row: dict) -> list | None:
         new = [n for n in names if n not in existing]
@@ -229,6 +232,7 @@ def rsvp_event_bulk(event_id: str, body: CalendarBulkRsvpRequest, current_user: 
 def leave_event_bulk(event_id: str, body: CalendarBulkRsvpRequest, current_user: str = Depends(get_current_user)) -> None:
     """Remove several people from this day at once."""
     names = act_for_anyone_bulk(current_user, body.user_names)
+    require_admin_for_finished_trip(current_user, event_id, names)
 
     def remove(existing: list, _row: dict) -> list | None:
         remaining = [n for n in existing if n not in names]

@@ -23,6 +23,7 @@ def captured(monkeypatch):
 
     monkeypatch.setattr(calendar, "update_list", fake_update_list)
     monkeypatch.setattr(calendar, "act_for_anyone_bulk", lambda _user, names, **kw: names)
+    monkeypatch.setattr(calendar, "require_admin_for_finished_trip", lambda *_: None)  # test_finished_trip_signups.py
     return calls
 
 
