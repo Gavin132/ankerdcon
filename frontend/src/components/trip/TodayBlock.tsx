@@ -6,9 +6,7 @@ import { useIsViewer } from "../../hooks/useIsViewer";
 import { mapsUrl } from "../../utils/format";
 import { isOwnName } from "../../utils/people";
 import { rideHow } from "../../utils/transportView";
-import { dayShort } from "../../utils/multiDay";
 import type { TodayPlan } from "../../utils/today";
-import { getNow } from "../../store/time.store";
 import { Meetings } from "./Meetings";
 import type { Trip } from "../../utils/trips";
 
@@ -30,36 +28,43 @@ function Body({ lead, title, sub }: { lead: ReactNode; title: string; sub?: stri
   );
 }
 
-/** On the day itself, above the tiles: your ride, parked car, room and activities, and the two things done on the spot. */
+/** On the day itself (Hub and event page): your ride, parked car, room and activities, and the two things done on the spot.
+ * No heading: what is in it says well enough that it is about today. */
 export function TodayBlock({
-  trip, plan, myNames, onShowTicket, onOpenTrip,
+  trip, plan, myNames, onShowTicket, actionsFirst = false,
 }: {
   trip: Trip;
   plan: TodayPlan;
   myNames: string[];
   onShowTicket: () => void;
-  /** On the Hub, away from the event's own page: a line that names the event and goes there. */
-  onOpenTrip?: () => void;
+  /** On the Hub the two buttons come first, straight under the stories. */
+  actionsFirst?: boolean;
 }) {
   const viewer = useIsViewer();
   const isMine = (name: string) => isOwnName(myNames, name);
   const roommates = plan.room?.occupants.filter((o) => !isMine(o)) ?? [];
-  const now = getNow();
   // A car you are in today and nobody has said where it stands.
   const canPark = !viewer && plan.rides.some((r) => !r.is_public_transport) && plan.spots.length === 0;
   const rows = plan.rides.length + plan.spots.length + (plan.room ? 1 : 0) + plan.meals.length + (canPark ? 1 : 0);
 
+  const actions = (
+    <div className="flex gap-2">
+      <button type="button" onClick={onShowTicket} className="btn-primary flex-1 px-3">
+        <Ticket size={16} />
+        Ticket tonen
+      </button>
+      {!viewer && (
+        <Link to={routes.crew} state={{ action: "ping" }} className="btn-soft flex-1 px-3">
+          <MapPin size={16} />
+          Locatie pingen
+        </Link>
+      )}
+    </div>
+  );
+
   return (
     <section aria-label="Vandaag" className="space-y-2">
-      <h2 className="font-display text-[22px] font-extrabold uppercase leading-none text-ink">
-        Vandaag <span className="font-sans text-[12px] font-medium normal-case text-ink-3">{dayShort(now)} {now.getDate()}</span>
-      </h2>
-      {onOpenTrip && (
-        <button type="button" onClick={onOpenTrip} className="hit-area flex max-w-full items-center gap-1 rounded-lg text-[13px] font-semibold text-brand-text">
-          <span className="truncate">{trip.title}</span>
-          <ChevronRight size={16} className="shrink-0" />
-        </button>
-      )}
+      {actionsFirst && actions}
 
       {rows > 0 && (
         <ul className="card-surface divide-y divide-line overflow-hidden">
@@ -112,18 +117,7 @@ export function TodayBlock({
 
       <Meetings trip={trip} />
 
-      <div className="flex gap-2">
-        <button type="button" onClick={onShowTicket} className="btn-primary flex-1 px-3">
-          <Ticket size={16} />
-          Ticket tonen
-        </button>
-        {!viewer && (
-          <Link to={routes.crew} state={{ action: "ping" }} className="btn-soft flex-1 px-3">
-            <MapPin size={16} />
-            Locatie pingen
-          </Link>
-        )}
-      </div>
+      {!actionsFirst && actions}
     </section>
   );
 }

@@ -168,13 +168,6 @@ export function HubPage() {
         <h1 className="sr-only">Hub</h1>
       )}
 
-      {/* ── On the day itself your own plan comes first ──────────────────── */}
-      {today && (
-        <motion.div variants={listItem} className="xl:max-w-2xl">
-          <HubToday trip={today.trip} plan={today.plan} />
-        </motion.div>
-      )}
-
       {/* ── Story rings ───────────────────────────────────────────────────── */}
       {showStories && (
         <motion.div variants={listItem}>
@@ -214,9 +207,17 @@ export function HubPage() {
       )}
 
       {/* Two columns on wide screens: the trip on the left, what needs doing on the right. On a phone the two
-          columns dissolve (max-xl:contents): the trip, "Voor jou", the two ride buttons, a meal today, the shortcuts. */}
+          columns dissolve (max-xl:contents): today's plan, the trip, "Voor jou", the two ride buttons, a meal today, the
+          shortcuts. */}
       <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] xl:items-start xl:gap-8">
         <div className="min-w-0 space-y-5 max-xl:contents max-xl:space-y-0">
+          {/* ── On the day itself: under the stories, as wide as the trip card below ── */}
+          {today && (
+            <motion.div variants={listItem}>
+              <HubToday trip={today.trip} plan={today.plan} />
+            </motion.div>
+          )}
+
           {/* ── Upcoming events carousel ───────────────────────────────── */}
           {upcomingItems.length > 0 && (
             <motion.div variants={listItem} className="max-xl:order-1">
