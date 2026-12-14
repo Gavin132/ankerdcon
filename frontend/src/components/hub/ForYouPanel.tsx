@@ -131,6 +131,19 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
     });
   }
 
+  // ── What I owe: one line per member, the same amount Afrekenen shows ──────
+  for (const item of settleUp?.items ?? []) {
+    if (item.direction !== "i_owe" || item.blocked_by_settlement) continue;
+    items.push({
+      key: `owe-${item.counterparty_id}-${item.currency}`,
+      tone: "warn",
+      icon: <Wallet size={16} />,
+      title: `Betaal ${formatAmount(item.amount, item.currency)} aan ${item.counterparty}`,
+      where: "Financiën › Afrekenen",
+      go: () => navigate(routes.settleWith.view(item.counterparty_id)),
+    });
+  }
+
   // ── Restaurant rides and payments ─────────────────────────────────────────
   for (const action of computeAllActions({ rides, meals, users, expenses, myNames })) {
     if (action.kind === "restaurant_gap") {
@@ -147,6 +160,8 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
             : navigate(routes.currentTrip.tab("transport"), { state: { tab: "Restaurant" } }),
       });
     } else if (action.kind === "payment_due") {
+      // Already in the per-member lines above; only listed per expense while those cannot be loaded.
+      if (settleUp) continue;
       items.push({
         key: `pay-${action.share.id}`,
         tone: "warn",
@@ -156,7 +171,9 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
         go: () => navigate(routes.expense.view(action.expense.id)),
       });
     } else {
-      const n = action.shares.length;
+      // Something to confirm only once somebody says they paid.
+      const n = action.shares.filter((s) => s.status === "claimed").length;
+      if (n === 0) continue;
       items.push({
         key: `confirm-${action.expense.id}`,
         tone: "info",

@@ -27,6 +27,11 @@ export const routes = {
     view: (id: string) => `/finance?settle=${encodeURIComponent(id)}`,
   },
 
+  /** Financiën with what you still owe one member (Afrekenen) already open. */
+  settleWith: {
+    view: (memberId: string) => `/finance?with=${encodeURIComponent(memberId)}`,
+  },
+
   /** Financiën showing only one trip's expenses. */
   tripExpenses: {
     view: (tripId: string) => `/finance?trip=${encodeURIComponent(tripId)}`,

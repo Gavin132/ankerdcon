@@ -114,14 +114,19 @@ export function FinancePage() {
   const { data: settleUp }                 = useSettleUp();
 
   const linkedSettlement = settleUp?.settlements.find((s) => s.id === linkedSettlementId);
+  // `?with=<memberId>` (from the Hub) opens what you still owe that member.
+  const linkedMemberId = searchParams.get("with");
+  const linkedItem = settleUp?.items.find((i) => i.counterparty_id === linkedMemberId && i.direction === "i_owe");
   const openSettleTarget: SettleTarget | null =
-    settleTarget ?? (linkedSettlement ? { kind: "settlement", settlement: linkedSettlement } : null);
+    settleTarget ??
+    (linkedSettlement ? { kind: "settlement", settlement: linkedSettlement } : linkedItem ? { kind: "item", item: linkedItem } : null);
 
   function closeSettlement() {
     setSettleTarget(null);
-    if (linkedSettlementId) {
+    if (linkedSettlementId || linkedMemberId) {
       const params = new URLSearchParams(searchParams);
       params.delete("settle");
+      params.delete("with");
       setSearchParams(params, { replace: true });
     }
   }
@@ -211,9 +216,8 @@ export function FinancePage() {
         )}
       </div>
 
-      {/* Below xl everything is one column, ordered so the list of expenses (and its "add" button) comes right after
-          what you owe, and the group's totals after it; on a phone Afrekenen closes the page. From xl the cards sit
-          under the balance, the list beside them. */}
+      {/* Below xl everything is one column: what you owe, then Afrekenen (the thing to do about it), the ride costs,
+          the expenses and last the group's totals. From xl the cards sit under the balance, the list beside them. */}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] xl:items-start xl:gap-[22px]">
         <div className="contents xl:block xl:space-y-5">
           {/* ── Personal balance ─────────────────────────────── */}
@@ -268,7 +272,7 @@ export function FinancePage() {
           </motion.section>
 
           {/* ── Settle up (across all trips) ─────────────────── */}
-          <SettleUpCard overview={settleUp} users={users} meId={me?.id} onOpen={setSettleTarget} className="order-6 md:order-2 xl:order-none" />
+          <SettleUpCard overview={settleUp} users={users} meId={me?.id} onOpen={setSettleTarget} className="order-2 xl:order-none" />
 
           {/* ── Ritkosten: what passengers owe the driver ────── */}
           <RideCostsCard tripFilter={tripFilter} className="order-3 xl:order-none" />

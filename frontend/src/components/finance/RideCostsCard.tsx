@@ -105,7 +105,7 @@ export function RideCostsCard({ tripFilter, className = "" }: { tripFilter: stri
           ))}
         </ul>
         <p className="border-t border-line bg-sunken px-4 py-2.5 text-[12px] leading-snug text-ink-3">
-          Een overzicht van wat het rijden kost, niet iets wat hier betaald wordt. Reken het af met een Tikkie.
+          Staat los van Afrekenen: betaal dit met een Tikkie. Hier wordt niets afgeboekt.
         </p>
       </motion.section>
 
