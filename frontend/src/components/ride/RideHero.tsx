@@ -1,11 +1,10 @@
 import { Link } from "react-router-dom";
+import type { useRideSignup } from "../../hooks/useRideSignup";
 import { Clock, Timer, CalendarDays, MapPin, Users, Utensils, Plus, UserMinus, AlertCircle } from "lucide-react";
 import { UserAvatar } from "../common/UserAvatar";
 import { HeroActions, HeroChip, HeroButton, heroChipClass } from "../common/HeroActions";
 import { HeroPeople } from "../common/HeroPeople";
-import { useCurrentUser } from "../../hooks/useUsers";
 import { useIsViewer } from "../../hooks/useIsViewer";
-import { useIsOnList } from "../../hooks/useIsOnList";
 import { findUser } from "../../utils/people";
 import { formatDateTime } from "../../utils/format";
 import { isTimeOpen, getRideStatus, formatCountdown, rideLocationLabel, rideVehicleIcon } from "../../utils/rides";
@@ -19,17 +18,13 @@ interface RideHeroProps {
   users: User[];
   /** Omit both on a Restaurant-direction ride — that one has its own
    * multi-driver sign-up flow instead of a simple claim/leave. */
-  onClaimClick?: () => void;
-  onLeaveClick?: () => void;
+  signup?: ReturnType<typeof useRideSignup>;
+  onOthersClick?: () => void;
 }
 
 /** Flat ink hero for a ride: chips, the route in the display face, the driver, and the sign-up row. */
-export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, onLeaveClick }: RideHeroProps) {
+export function RideHero({ ride, linkedEvent, linkedMeal, users, signup, onOthersClick }: RideHeroProps) {
   const viewer = useIsViewer();
-  const { data: me } = useCurrentUser();
-  const onRide = useIsOnList(ride.passengers);
-  // The driver is in the car already: for them the same button adds somebody else.
-  const isDriver = useIsOnList([ride.driver]);
   const { status, minutesUntil } = getRideStatus(ride.departure_time);
   const isPT = ride.is_public_transport;
   const isRecent = status === "recent";
@@ -53,9 +48,8 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, o
 
   // A viewer (read-only member) sees who is in the car, but gets no buttons.
   const canAct = status !== "recent" && status !== "past" && !viewer;
-  const showSignup = !isRestaurant && (onClaimClick || onLeaveClick) && (ride.passengers.length > 0 || canAct);
-  // "Uitstappen" is for someone on the ride (or an admin, who sorts out other people's rides).
-  const canLeave = !!onLeaveClick && ride.passengers.length > 0 && (onRide || !!me?.is_admin);
+  const showSignup = !isRestaurant && !!signup && (ride.passengers.length > 0 || canAct);
+  const hasOthers = !ride.is_full || ride.passengers.some((p) => p !== ride.driver);
 
   // One status chip at a time, the most pressing first: leaving now > leaving soon > gone > something to do.
   const statusChip: { tone: "neutral" | "warn" | "bad"; icon: React.ReactNode; text: string } | null =
@@ -169,14 +163,19 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, o
           <HeroPeople names={ride.passengers} singular="meerijder" plural="meerijders">
             {canAct && (
               <HeroActions>
-                {canLeave && (
-                  <HeroButton onClick={onLeaveClick}>
+                {hasOthers && (
+                  <HeroButton quiet onClick={onOthersClick}>
+                    <Users size={14} /> {signup.isDriver ? "Iemand toevoegen" : "Iemand anders"}
+                  </HeroButton>
+                )}
+                {signup.onRide && (
+                  <HeroButton quiet disabled={signup.leaving} onClick={signup.leaveSelf}>
                     <UserMinus size={14} /> Uitstappen
                   </HeroButton>
                 )}
-                {onClaimClick && !ride.is_full && (
-                  <HeroButton onClick={onClaimClick}>
-                    <Plus size={14} /> {isDriver && !isPT ? "Iemand toevoegen" : "Stap in"}
+                {signup.canJoinSelf && (
+                  <HeroButton disabled={signup.joining} onClick={signup.joinSelf}>
+                    <Plus size={14} /> Stap in
                   </HeroButton>
                 )}
                 {ride.is_full && <p className="text-xs text-hero-ink/75">Deze rit zit vol</p>}

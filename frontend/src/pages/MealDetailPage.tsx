@@ -1,7 +1,10 @@
 import { useState } from "react";
+import { SomeoneElseSheet } from "../components/common/SomeoneElseSheet";
+import { useMealSignup } from "../hooks/useMealSignup";
+import { whoText } from "../utils/signup";
 import { useParams } from "react-router-dom";
-import { Car, Pencil, UserCheck, UserMinus, UtensilsCrossed } from "lucide-react";
-import { useMeals, useRsvpMeal, useCancelRsvp } from "../hooks/useMeals";
+import { Car, Pencil, UtensilsCrossed } from "lucide-react";
+import { useMeals } from "../hooks/useMeals";
 import { useCalendar } from "../hooks/useCalendar";
 import { useRides } from "../hooks/useRides";
 import { useUsers, useCurrentUser, useMyNames } from "../hooks/useUsers";
@@ -17,10 +20,7 @@ import { MealPractical } from "../components/meal/MealPractical";
 import { MealEditSheet } from "../components/meal/MealEditSheet";
 import { RestaurantDetailActions } from "../components/ride/RestaurantDetailActions";
 import { RestaurantQuickDriverModal } from "../components/transport/RestaurantQuickDriverModal";
-import { Button } from "../components/common/Button";
-import { Modal } from "../components/common/Modal";
 import { mealCategory } from "../utils/mealCategory";
-import { NamePicker } from "../components/common/NamePicker";
 import { DetailSkeleton } from "../components/common/Skeleton";
 
 export function MealDetailPage() {
@@ -37,14 +37,10 @@ export function MealDetailPage() {
   const { isMine } = useMyNames();
   const viewer = useIsViewer();
 
-  const [rsvpOpen, setRsvpOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [rsvpNames, setRsvpNames] = useState<string[]>([]);
-  const [cancelNames, setCancelNames] = useState<string[]>([]);
-  const rsvpMutation = useRsvpMeal();
-  const cancelMutation = useCancelRsvp();
 
   const meal = meals.find((m) => m.id === id);
+  const signup = useMealSignup(meal);
+  const [othersOpen, setOthersOpen] = useState(false);
   const linkedEvent = meal?.linked_event_id
     ? events.find((e) => e.id === meal.linked_event_id)
     : undefined;
@@ -71,40 +67,6 @@ export function MealDetailPage() {
       toast("success", "Link gekopieerd!");
     } catch {
       toast("error", "Kon de link niet kopiëren.");
-    }
-  }
-
-  async function onRsvp() {
-    if (!meal || rsvpNames.length === 0) return;
-    try {
-      await rsvpMutation.mutateAsync({ id: meal.id, payload: { user_names: rsvpNames } });
-      setRsvpNames([]);
-      setRsvpOpen(false);
-      toast(
-        "success",
-        rsvpNames.length === 1
-          ? `${rsvpNames[0]} is aangemeld!`
-          : `${rsvpNames.length} personen aangemeld!`,
-      );
-    } catch {
-      toast("error", "Kon je niet aanmelden. Probeer opnieuw.");
-    }
-  }
-
-  async function onCancel() {
-    if (!meal || cancelNames.length === 0) return;
-    try {
-      await cancelMutation.mutateAsync({ id: meal.id, payload: { user_names: cancelNames } });
-      setCancelNames([]);
-      setCancelOpen(false);
-      toast(
-        "success",
-        cancelNames.length === 1
-          ? `${cancelNames[0]} afgemeld.`
-          : `${cancelNames.length} personen afgemeld.`,
-      );
-    } catch {
-      toast("error", "Kon aanmelding niet annuleren.");
     }
   }
 
@@ -157,8 +119,9 @@ export function MealDetailPage() {
         <MealHero
           meal={meal}
           linkedEvent={linkedEvent}
-          onRsvpClick={() => setRsvpOpen(true)}
-          onCancelClick={() => setCancelOpen(true)}
+          onRsvpClick={signup.joinSelf}
+          onCancelClick={signup.leaveSelf}
+          onOthersClick={() => setOthersOpen(true)}
         />
 
         {/* ── Transport for this meal — leads the page, same as the ride
@@ -198,68 +161,20 @@ export function MealDetailPage() {
         />
       )}
 
-      {/* Aanmelden modal */}
-      <Modal
-        open={rsvpOpen}
-        onClose={() => { setRsvpOpen(false); setRsvpNames([]); }}
-        title="Aanmelden"
-        description={meal.meal_name}
-        footer={
-          <Button
-            onClick={onRsvp}
-            loading={rsvpMutation.isPending}
-            className="w-full"
-            disabled={rsvpNames.length === 0}
-          >
-            <UserCheck size={16} />
-            {rsvpNames.length === 0
-              ? "Selecteer een naam"
-              : rsvpNames.length === 1
-                ? `${rsvpNames[0]} aanmelden`
-                : `${rsvpNames.length} personen aanmelden`}
-          </Button>
-        }
-      >
-        <NamePicker
-          multiple
-          options={userNames.filter((n) => !participants.includes(n))}
-          value={rsvpNames}
-          onChange={setRsvpNames}
-          color="sky"
-        />
-      </Modal>
-
-      {/* Afmelden modal */}
-      <Modal
-        open={cancelOpen}
-        onClose={() => { setCancelOpen(false); setCancelNames([]); }}
-        title="Afmelden"
-        description={meal.meal_name}
-        footer={
-          <Button
-            variant="danger"
-            onClick={onCancel}
-            loading={cancelMutation.isPending}
-            className="w-full"
-            disabled={cancelNames.length === 0}
-          >
-            <UserMinus size={16} />
-            {cancelNames.length === 0
-              ? "Selecteer een naam"
-              : cancelNames.length === 1
-                ? `${cancelNames[0]} afmelden`
-                : `${cancelNames.length} personen afmelden`}
-          </Button>
-        }
-      >
-        <NamePicker
-          multiple
-          options={participants}
-          value={cancelNames}
-          onChange={setCancelNames}
-          color="rose"
-        />
-      </Modal>
+      <SomeoneElseSheet
+        open={othersOpen}
+        onClose={() => setOthersOpen(false)}
+        title="Iemand anders"
+        subtitle={meal.meal_name}
+        pending={signup.pending}
+        add={{
+          title: "Aanmelden",
+          options: userNames.filter((n) => !participants.includes(n)),
+          run: signup.addOthers,
+          label: (n) => `${whoText(n)} aanmelden`,
+        }}
+        remove={{ title: "Afmelden", options: participants, run: signup.removeOthers, label: (n) => `${whoText(n)} afmelden` }}
+      />
 
       {canEdit && (
         <MealEditSheet

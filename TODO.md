@@ -66,6 +66,10 @@ leaked signing secret. What to change:
 
 ## Product ideas
 
+- [ ] **Con programme** (from the 2026-12 design review, put off for now): panels, photoshoots and cosplay plans per
+      event, and who is going with you to each.
+- [ ] **WhatsApp button** next to the call button on a profile (`wa.me/<number>`), so a driver is one tap away.
+- [ ] **Personal packing list** per event, useful for cosplayers. Today there is only the organiser's "Wat meenemen" text.
 - [ ] **Google Calendar sync.** Push events, rides and meals to a member's own
       calendar and keep them in step. Today there is a read-only `.ics`
       subscription feed (Agenda → Abonneren). Needs OAuth and a sync strategy.

@@ -87,6 +87,43 @@ function mergeAnswer(fx: Fixtures, sourceId: string, body: { target_id?: string;
   return { dry_run: body.dry_run !== false, source_name: name, target_name: target.name, counts, dropped, alias_names: [name] };
 }
 
+type SignupBody = { user_name?: string; user_names?: string[]; driver_name?: string; seats?: number };
+
+/** The sign-ups are remembered until the page is reloaded, so one-tap joining and undo can be tried out. */
+const MEAL_SIGNUP = /^\/api\/meals\/([^/]+)\/(rsvp|cancel-rsvp)$/;
+const RIDE_SIGNUP = /^\/api\/rides\/([^/]+)\/(claim|leave|restaurant-driver\/assign|restaurant-driver\/unassign)$/;
+
+function signUp(fx: Fixtures, path: string, body: SignupBody): void {
+  const names = body.user_names ?? (body.user_name ? [body.user_name] : []);
+  const meal = path.match(MEAL_SIGNUP);
+  if (meal) {
+    const [, id, action] = meal;
+    fx.meals = fx.meals.map((m) => {
+      if (m.id !== id) return m;
+      const participants = action === "rsvp" ? [...new Set([...m.participants, ...names])] : m.participants.filter((n) => !names.includes(n));
+      return { ...m, participants };
+    });
+    return;
+  }
+  const ride = path.match(RIDE_SIGNUP);
+  if (!ride) return;
+  const [, id, action] = ride;
+  fx.rides = fx.rides.map((r) => {
+    if (r.id !== id) return r;
+    if (action === "claim" || action === "leave") {
+      const passengers = action === "claim" ? [...new Set([...r.passengers, ...names])] : r.passengers.filter((n) => !names.includes(n));
+      const left = Math.max(0, r.total_seats - passengers.length);
+      return { ...r, passengers, seats_left: r.total_seats ? left : r.seats_left, is_full: r.total_seats ? left === 0 : r.is_full };
+    }
+    const target = action.endsWith("unassign") ? undefined : body.driver_name;
+    const restaurant_drivers = r.restaurant_drivers?.map((d) => {
+      const others = d.passengers.filter((n) => !names.includes(n));
+      return { ...d, passengers: d.name === target ? [...others, ...names] : others };
+    });
+    return { ...r, restaurant_drivers };
+  });
+}
+
 const SLEEP = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** What a request had no mock for. Read by the audit (`window.__mock.unhandled`), so a screen that looks empty
@@ -110,7 +147,8 @@ export function makeAdapter(fx: Fixtures, delayMs: number): AxiosAdapter {
       if (route) data = await route[1](path.match(route[0])!, query, fx);
       else if (!unhandled.includes(path)) unhandled.push(path);
     } else {
-      // A change is accepted and forgotten: the next read still shows the fixtures.
+      // A change is accepted and forgotten: the next read still shows the fixtures. Sign-ups are kept (signUp).
+      if (method === "post") signUp(fx, path, typeof config.data === "string" ? JSON.parse(config.data) : (config.data ?? {}));
       status = method === "delete" ? 204 : 200;
       const merge = method === "post" ? path.match(/^\/api\/admin\/users\/([^/]+)\/merge$/) : null;
       if (merge) {

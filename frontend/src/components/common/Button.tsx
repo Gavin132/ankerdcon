@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "primary" | "secondary" | "tonal" | "ghost" | "danger";
+  variant?: "primary" | "soft" | "secondary" | "tonal" | "ghost" | "danger";
   size?: "sm" | "md";
   loading?: boolean;
   children: ReactNode;
@@ -12,6 +12,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 // <Button> and a raw `<button className="btn-secondary">` are the same button.
 const variantClasses: Record<NonNullable<ButtonProps["variant"]>, string> = {
   primary: "btn-primary",
+  soft: "btn-soft",
   secondary: "btn-secondary",
   tonal: "btn-tonal",
   ghost: "btn-ghost",

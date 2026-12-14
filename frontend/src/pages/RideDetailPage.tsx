@@ -1,7 +1,10 @@
 import { useState } from "react";
+import { SomeoneElseSheet } from "../components/common/SomeoneElseSheet";
+import { useRideSignup } from "../hooks/useRideSignup";
+import { whoText } from "../utils/signup";
 import { useParams } from "react-router-dom";
-import { Car, Plus } from "lucide-react";
-import { useRides, useClaimSeat, useLeaveSeat } from "../hooks/useRides";
+import { Car } from "lucide-react";
+import { useRides } from "../hooks/useRides";
 import { useCalendar } from "../hooks/useCalendar";
 import { useMeals } from "../hooks/useMeals";
 import { useUsers } from "../hooks/useUsers";
@@ -14,9 +17,6 @@ import { LinkedMealCard } from "../components/detail/LinkedMealCard";
 import { RideHero } from "../components/ride/RideHero";
 import { RideActions } from "../components/ride/RideActions";
 import { RestaurantDetailActions } from "../components/ride/RestaurantDetailActions";
-import { Button } from "../components/common/Button";
-import { Modal } from "../components/common/Modal";
-import { NamePicker } from "../components/common/NamePicker";
 import { DetailSkeleton } from "../components/common/Skeleton";
 
 export function RideDetailPage() {
@@ -28,14 +28,10 @@ export function RideDetailPage() {
   const { data: meals = [] } = useMeals();
   const { data: users = [] } = useUsers();
 
-  const [claimOpen, setClaimOpen] = useState(false);
-  const [leaveOpen, setLeaveOpen] = useState(false);
-  const [claimNames, setClaimNames] = useState<string[]>([]);
-  const [leaveNames, setLeaveNames] = useState<string[]>([]);
-  const claimMutation = useClaimSeat();
-  const leaveMutation = useLeaveSeat();
 
   const ride = rides.find((r) => r.id === id);
+  const signup = useRideSignup(ride);
+  const [othersOpen, setOthersOpen] = useState(false);
   const linkedEvent = ride?.linked_event_id ? events.find((e) => e.id === ride.linked_event_id) : undefined;
   const linkedMeal = ride?.linked_meal_id ? meals.find((m) => m.id === ride.linked_meal_id) : undefined;
 
@@ -56,30 +52,6 @@ export function RideDetailPage() {
 
   const resolvedPassengers = ride ? new Set(ride.passengers.map((p) => resolveUser(p)?.name ?? p)) : new Set();
   const availableToJoin = userNames.filter((n) => !resolvedPassengers.has(n));
-
-  async function handleClaim() {
-    if (!ride || claimNames.length === 0) return;
-    try {
-      await claimMutation.mutateAsync({ id: ride.id, payload: { user_names: claimNames } });
-      setClaimNames([]);
-      setClaimOpen(false);
-      toast("success", claimNames.length === 1 ? `${claimNames[0]} staat in de rit!` : `${claimNames.length} personen staan in de rit!`);
-    } catch {
-      toast("error", "Kon plek niet claimen.");
-    }
-  }
-
-  async function handleLeave() {
-    if (!ride || leaveNames.length === 0) return;
-    try {
-      await leaveMutation.mutateAsync({ id: ride.id, payload: { user_names: leaveNames } });
-      setLeaveNames([]);
-      setLeaveOpen(false);
-      toast("success", leaveNames.length === 1 ? `${leaveNames[0]} is uitgestapt.` : `${leaveNames.length} personen uitgestapt.`);
-    } catch {
-      toast("error", "Kon je niet uitschrijven.");
-    }
-  }
 
   async function onShare() {
     const url = window.location.href;
@@ -139,8 +111,8 @@ export function RideDetailPage() {
           linkedEvent={linkedEvent}
           linkedMeal={linkedMeal}
           users={users}
-          onClaimClick={isRestaurant ? undefined : () => { setClaimNames([]); setClaimOpen(true); }}
-          onLeaveClick={isRestaurant ? undefined : () => { setLeaveNames([]); setLeaveOpen(true); }}
+          signup={isRestaurant ? undefined : signup}
+          onOthersClick={() => setOthersOpen(true)}
         />
 
         {isRestaurant ? (
@@ -158,70 +130,26 @@ export function RideDetailPage() {
       </div>
 
       {!isRestaurant && (
-        <>
-          {/* Stap in modal */}
-          <Modal
-            open={claimOpen}
-            onClose={() => { setClaimOpen(false); setClaimNames([]); }}
-            title="Stap in"
-            description={isPT ? undefined : `${ride.seats_left} ${ride.seats_left === 1 ? "plek" : "plekken"} vrij`}
-            footer={
-              <Button
-                onClick={handleClaim}
-                loading={claimMutation.isPending}
-                className="w-full"
-                disabled={claimNames.length === 0}
-              >
-                <Plus size={16} />
-                {claimNames.length === 0
-                  ? "Selecteer een naam"
-                  : claimNames.length === 1
-                    ? `${claimNames[0]} stapt in`
-                    : `${claimNames.length} personen stappen in`}
-              </Button>
-            }
-          >
-            <NamePicker
-              multiple
-              options={availableToJoin}
-              value={claimNames}
-              onChange={setClaimNames}
-              maxSelect={isPT ? undefined : ride.seats_left}
-              color="sky"
-            />
-          </Modal>
-
-          {/* Uitstappen modal */}
-          <Modal
-            open={leaveOpen}
-            onClose={() => { setLeaveOpen(false); setLeaveNames([]); }}
-            title="Uitstappen"
-            description="Wie stapt er uit?"
-            footer={
-              <Button
-                onClick={handleLeave}
-                variant="danger"
-                loading={leaveMutation.isPending}
-                className="w-full"
-                disabled={leaveNames.length === 0}
-              >
-                {leaveNames.length === 0
-                  ? "Selecteer een naam"
-                  : leaveNames.length === 1
-                    ? `${leaveNames[0]} uitstappen`
-                    : `${leaveNames.length} personen uitstappen`}
-              </Button>
-            }
-          >
-            <NamePicker
-              multiple
-              options={ride.passengers}
-              value={leaveNames}
-              onChange={setLeaveNames}
-              color="rose"
-            />
-          </Modal>
-        </>
+        <SomeoneElseSheet
+          open={othersOpen}
+          onClose={() => setOthersOpen(false)}
+          title="Iemand anders"
+          subtitle={isPT ? undefined : `${ride.seats_left} ${ride.seats_left === 1 ? "plek" : "plekken"} vrij`}
+          pending={signup.pending}
+          add={ride.is_full ? undefined : {
+            title: "Erbij",
+            options: availableToJoin,
+            max: isPT ? undefined : ride.seats_left,
+            run: signup.addOthers,
+            label: (n) => (n.length === 1 ? `${n[0]} stapt in` : `${n.length} personen stappen in`),
+          }}
+          remove={{
+            title: "Eraf",
+            options: isPT ? ride.passengers : ride.passengers.filter((p) => p !== ride.driver),
+            run: signup.removeOthers,
+            label: (n) => `${whoText(n)} uitstappen`,
+          }}
+        />
       )}
     </div>
   );

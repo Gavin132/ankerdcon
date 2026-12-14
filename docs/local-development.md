@@ -299,7 +299,7 @@ What is where:
   does. Dates are counted from today. `fixtures.test.ts` keeps it consistent (everyone named exists, links point at
   something, seat counts add up).
 - `src/dev/mock/adapter.ts`: answers requests (it replaces axios's network adapter). A read with no entry answers
-  `[]` and is listed in `window.__mock.unhandled`; a change is accepted and forgotten, the next read shows the fixtures
+  `[]` and is listed in `window.__mock.unhandled`; a change is accepted and forgotten, the next read shows the fixtures (ride and activity sign-ups are kept until a reload)
   again. Add a line to `GETS` when a new screen needs data. The one change with a made-up answer is the preview and the merge of a
   placeholder (`POST /api/admin/users/{id}/merge`), counted from the fixtures; the fixtures hold two placeholders (Tess and one with
   a long name), so Admin > Gebruikers can be checked.

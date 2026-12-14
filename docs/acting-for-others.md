@@ -29,7 +29,8 @@ is described at the bottom, in case it needs to come back.
   - Settle-up (`/api/settlements`) uses neither: a settlement is always started, paid and
     confirmed as the signed-in member, because it involves their bank details. An admin who
     needs to act there has to use "log in as" ([security.md](security.md#log-in-as)).
-- **Frontend:** the name pickers for the sign-ups offer every name. `useActingPermissions()`
+- **Frontend:** your own sign-up is one tap ("Stap in", "Aanmelden", with "Ongedaan maken"); other people are picked
+  behind "Iemand anders" (`SomeoneElseSheet`), whose pickers offer every name. `useActingPermissions()`
   in `frontend/src/hooks/useUsers.ts` mirrors `act_as` (with `useMyNames()`: every name of the signed-in member) and is still used by the pickers
   for the restricted things (`CreateExpenseDrawer`, `LocationPingModal`, `TripCosplayTab`,
   `CosplayDetailView`):

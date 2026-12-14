@@ -23,6 +23,9 @@ import {
   useUnassignFromDriver,
 } from "../../hooks/useRides";
 import { useRestaurantCars } from "../../hooks/useRestaurantCars";
+import { useCurrentUser, useMyNames } from "../../hooks/useUsers";
+import { useIsViewer } from "../../hooks/useIsViewer";
+import { ownEntries } from "../../utils/signup";
 import { exportRideToIcs } from "../../utils/ics";
 import { getRideStatus } from "../../utils/rides";
 import { restaurantCarGaps } from "../../utils/restaurantCars";
@@ -62,8 +65,11 @@ export function RestaurantDetailActions({
   const unassignMutation = useUnassignFromDriver();
   const cars = useRestaurantCars(ride, linkedMeal);
 
+  const viewer = useIsViewer();
+  const { myNames } = useMyNames();
+  const { data: me } = useCurrentUser();
   const { status } = getRideStatus(ride.departure_time);
-  const canAct = status !== "past" && status !== "recent";
+  const canAct = status !== "past" && status !== "recent" && !viewer;
 
   const drivers = ride.restaurant_drivers ?? [];
   const attendees = linkedMeal ? (linkedMeal.participants ?? []) : ride.passengers;
@@ -74,12 +80,12 @@ export function RestaurantDetailActions({
     new Set([...attendees, ...drivers.map((d) => d.name)]),
   );
 
-  const isMutating =
-    addDriverMutation.isPending ||
-    leaveDriverMutation.isPending ||
-    claimMutation.isPending ||
-    assignMutation.isPending ||
-    unassignMutation.isPending;
+  /** "Ik rijd" starts with you filled in; pick someone else if you are registering their car. */
+  function openDriver() {
+    setDriverName(me && !cars.drivingName ? me.name : "");
+    setDriverSeats(usualSeats);
+    setDriverOpen(true);
+  }
 
   async function handleAddDriver() {
     if (!driverName.trim()) return;
@@ -190,23 +196,16 @@ export function RestaurantDetailActions({
                   <button
                     type="button"
                     onClick={() => {
-                      setLeaveName("");
+                      setLeaveName(ownEntries(allParticipants, myNames)[0] ?? "");
                       setLeaveOpen(true);
                     }}
-                    className="btn-primary btn-compact px-3.5"
+                    className="btn-soft btn-compact px-3.5"
                   >
                     <UserMinus size={14} /> Afmelden
                   </button>
                 )}
-                {canAct && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDriverName("");
-                      setDriverOpen(true);
-                    }}
-                    className="btn-primary btn-compact px-3.5"
-                  >
+                {canAct && !cars.drivingName && drivers.length > 0 && (
+                  <button type="button" onClick={openDriver} className="btn-soft btn-compact px-3.5">
                     <Car size={14} /> Ik rijd
                   </button>
                 )}
@@ -222,12 +221,7 @@ export function RestaurantDetailActions({
                 description={`Wie rijdt er mee naar ${ride.start_location}?`}
                 action={
                   canAct && (
-                    <Button
-                      onClick={() => {
-                        setDriverName("");
-                        setDriverOpen(true);
-                      }}
-                    >
+                    <Button onClick={openDriver}>
                       <Car size={16} />
                       Eerste auto aanmelden
                     </Button>
@@ -243,9 +237,7 @@ export function RestaurantDetailActions({
                       driver={d}
                       canAct={canAct}
                       userNames={userNames}
-                      onJoin={cars.join}
-                      onUnassign={cars.unassign}
-                      isPending={isMutating}
+                      cars={cars}
                     />
                   ))}
                 </AnimatePresence>
@@ -280,7 +272,7 @@ export function RestaurantDetailActions({
                         setAssignPersonDriver("");
                         setAssignPersonOpen(true);
                       }}
-                      className="btn-primary shrink-0 px-3"
+                      className="btn-soft shrink-0 px-3"
                     >
                       Toewijzen
                     </button>
@@ -294,7 +286,7 @@ export function RestaurantDetailActions({
         {/* Calendar export */}
         <button
           onClick={() => exportRideToIcs(ride)}
-          className="btn-primary w-full px-4"
+          className="btn-soft w-full px-4"
         >
           <CalendarPlus size={14} />
           Toevoegen aan kalender

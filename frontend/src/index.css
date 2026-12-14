@@ -303,6 +303,7 @@
   .icon-btn,
   .segmented-item,
   .btn-primary,
+  .btn-soft,
   .btn-secondary,
   .btn-tonal,
   .btn-ghost,
@@ -316,6 +317,7 @@
   .icon-btn::after,
   .segmented-item::after,
   .btn-primary::after,
+  .btn-soft::after,
   .btn-secondary::after,
   .btn-tonal::after,
   .btn-ghost::after,
@@ -509,7 +511,9 @@
                   row, a tile header, an inline confirm pair); <Button size="sm"> is this one.
      A caller adds layout only (width, `flex-1`, `shrink-0`, margin, horizontal padding), never a height (`min-h-*`, `h-*`), vertical
      padding or text size. The 44 px a thumb needs is kept by the invisible box of `::after` above, so a 40 px button is still easy to hit.
-       .btn-primary      solid brand fill, white label: the standard action button, alone or in a row
+       .btn-primary      solid brand fill, white label: the main action of a block, one per block
+       .btn-soft         light brand tint, brand label: the other actions next to it (Iemand anders, Uitstappen,
+                         Details). Still filled, so it reads as a button
        .btn-secondary    transparent, 1px hairline: only the cancelling partner of a confirm (Annuleren) and a quiet extra
        .btn-tonal        lifted `bg-surface` fill with a hairline: a neutral action with a bit more body (sign in with Google)
        .btn-ghost        no fill, no border, quiet text: Annuleren, Terug
@@ -519,6 +523,7 @@
      tiers a darker border), pressed dims, keyboard focus is the brand ring with an offset, disabled is flat grey
      (`bg-sunken text-ink-3`, no outline, cursor-not-allowed). */
   .btn-primary,
+  .btn-soft,
   .btn-secondary,
   .btn-tonal,
   .btn-ghost,
@@ -533,12 +538,14 @@
     @apply min-h-10 text-[13px] lg:min-h-9;
   }
   .btn-primary { @apply bg-brand text-brand-on hover:enabled:opacity-90; }
+  .btn-soft { @apply bg-brand-soft text-brand-text hover:enabled:opacity-80; }
   .btn-secondary { @apply border border-line bg-transparent text-ink hover:enabled:border-ink-3 hover:enabled:bg-sunken/60; }
   .btn-tonal { @apply border border-line bg-surface text-ink hover:enabled:border-ink-3 hover:enabled:bg-sunken; }
   .btn-ghost { @apply bg-transparent text-ink-2 hover:enabled:bg-sunken hover:enabled:text-ink; }
   .btn-danger { @apply bg-bad-fill text-bad-on hover:enabled:opacity-90; }
   .btn-danger-soft { @apply bg-bad-soft text-bad hover:enabled:opacity-80; }
   .btn-primary:active:not(:disabled),
+  .btn-soft:active:not(:disabled),
   .btn-danger:active:not(:disabled) {
     opacity: 0.8;
   }
@@ -552,6 +559,7 @@
   /* Disabled reads as disabled, not as a pale button: flat grey, no outline, in every tier but the ghost,
      which has no fill to grey out and only loses its text colour. */
   .btn-primary:disabled,
+  .btn-soft:disabled,
   .btn-secondary:disabled,
   .btn-tonal:disabled,
   .btn-danger:disabled,

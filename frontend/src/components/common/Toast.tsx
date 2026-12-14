@@ -47,6 +47,15 @@ export function ToastContainer() {
             <p className="flex-1 text-sm font-medium text-ink leading-tight">
               {t.message}
             </p>
+            {t.action && (
+              <button
+                type="button"
+                onClick={() => { removeToast(t.id); t.action?.run(); }}
+                className="hit-area shrink-0 rounded-md px-2 py-1 text-[13px] font-bold text-brand-text hover:bg-sunken"
+              >
+                {t.action.label}
+              </button>
+            )}
             <button
               aria-label="Sluiten"
               onClick={() => removeToast(t.id)}

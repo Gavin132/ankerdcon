@@ -31,6 +31,9 @@ export function NamePicker(props: NamePickerProps) {
 
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  // Tapping the field lists everyone, so nobody has to type a name to find it. Picking one closes the list
+  // again (it would otherwise lie over the button under the field).
+  const [browsing, setBrowsing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -46,7 +49,7 @@ export function NamePicker(props: NamePickerProps) {
 
   // A single option (e.g. a member who can only act for themselves) is shown
   // straight away instead of waiting for a search that can only find one name.
-  const showAll = !query.trim() && options.length === 1;
+  const showAll = !query.trim() && (options.length === 1 || (browsing && options.length > 0));
 
   const filtered = showAll
     ? options
@@ -123,6 +126,7 @@ export function NamePicker(props: NamePickerProps) {
     (props as SingleProps).onChange(name);
     setQuery("");
     setOpen(false);
+    setBrowsing(false);
   }
 
   function handleMultiToggle(name: string) {
@@ -141,6 +145,8 @@ export function NamePicker(props: NamePickerProps) {
     setQuery("");
     setOpen(true);
     inputRef.current?.focus();
+    // After focus(), which would turn browsing on again.
+    setBrowsing(false);
   }
 
   function handleDeselect(name: string) {
@@ -235,10 +241,11 @@ export function NamePicker(props: NamePickerProps) {
           }}
           onFocus={(e) => {
             setOpen(true);
+            setBrowsing(true);
             e.target.select();
           }}
           // onClick handles the case where the input is already focused (onFocus won't re-fire)
-          onClick={() => setOpen(true)}
+          onClick={() => { setOpen(true); setBrowsing(true); }}
           onBlur={handleBlur}
           autoComplete="off"
         />

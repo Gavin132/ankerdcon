@@ -3,10 +3,12 @@ import { Link } from "react-router-dom";
 import { AlertCircle, ParkingCircle, Plus, Timer, Trash2, UserMinus, Users } from "lucide-react";
 import { Button } from "../common/Button";
 import { Collapse } from "../common/Collapse";
-import { NamePicker } from "../common/NamePicker";
-import { useClaimSeat, useDeleteRide, useLeaveSeat } from "../../hooks/useRides";
+import { SomeoneElseSheet } from "../common/SomeoneElseSheet";
+import { useDeleteRide } from "../../hooks/useRides";
+import { useRideSignup } from "../../hooks/useRideSignup";
+import { whoText } from "../../utils/signup";
 import { useCalendar } from "../../hooks/useCalendar";
-import { useCurrentUser, useMyNames, useUsers } from "../../hooks/useUsers";
+import { useMyNames, useUsers } from "../../hooks/useUsers";
 import { formatTime } from "../../utils/format";
 import { formatCountdown, getRideStatus, isTimeOpen, rideLocationLabel } from "../../utils/rides";
 import { toast } from "../../store/toast.store";
@@ -73,18 +75,14 @@ interface RideRowProps {
  */
 export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, canDelete = false }: RideRowProps) {
   const viewer = useIsViewer();
-  const [action, setAction] = useState<"claim" | "leave" | null>(null);
-  const [claimNames, setClaimNames] = useState<string[]>([]);
-  const [leaveNames, setLeaveNames] = useState<string[]>([]);
+  const [othersOpen, setOthersOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editing, setEditing] = useState(false);
   const [, tick] = useState(0);
 
-  const claimMutation = useClaimSeat();
-  const leaveMutation = useLeaveSeat();
+  const signup = useRideSignup(ride);
   const deleteMutation = useDeleteRide();
   const { data: users = [] } = useUsers();
-  const { data: me } = useCurrentUser();
   const { isMine } = useMyNames();
   const { data: events = [] } = useCalendar();
 
@@ -95,7 +93,6 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
 
   useEffect(() => {
     if (!expanded) {
-      setAction(null);
       setConfirmDelete(false);
       setEditing(false);
     }
@@ -153,38 +150,6 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
         ? "pill-warn"
         : "bg-sunken text-ink-2";
 
-  function openAction(next: "claim" | "leave") {
-    const myName = me?.name;
-    setAction(next);
-    setClaimNames(next === "claim" && myName && availableToJoin.includes(myName) ? [myName] : []);
-    const mineStored = myName ? ride.passengers.find((p) => resolveName(p) === myName) : undefined;
-    setLeaveNames(next === "leave" && mineStored ? [mineStored] : []);
-  }
-
-  async function handleClaim() {
-    if (claimNames.length === 0) return;
-    try {
-      await claimMutation.mutateAsync({ id: ride.id, payload: { user_names: claimNames } });
-      setClaimNames([]);
-      setAction(null);
-      toast("success", claimNames.length === 1 ? `${claimNames[0]} staat in de rit!` : `${claimNames.length} personen staan in de rit!`);
-    } catch {
-      toast("error", "Kon plek niet claimen. Probeer opnieuw.");
-    }
-  }
-
-  async function handleLeave() {
-    if (leaveNames.length === 0) return;
-    try {
-      await leaveMutation.mutateAsync({ id: ride.id, payload: { user_names: leaveNames } });
-      setLeaveNames([]);
-      setAction(null);
-      toast("success", leaveNames.length === 1 ? `${leaveNames[0]} is uitgestapt.` : `${leaveNames.length} personen uitgestapt.`);
-    } catch {
-      toast("error", "Kon je niet uitschrijven.");
-    }
-  }
-
   async function handleDelete() {
     try {
       await deleteMutation.mutateAsync(ride.id);
@@ -193,13 +158,6 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
       toast("error", "Kon de rit niet verwijderen. Probeer opnieuw.");
     }
   }
-
-  const names = action === "claim" ? claimNames : leaveNames;
-  const detailsLink = (
-    <Link to={routes.ride.view(ride.id)} className="btn-primary shrink-0 px-4">
-      Details
-    </Link>
-  );
 
   return (
     <div className={`card-surface overflow-hidden ${isRecent || isPast ? "opacity-70" : ""}`}>
@@ -286,63 +244,31 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
 
           {canAct && !viewer && (
             <div className="space-y-2.5 pt-1">
-              {action ? (
-                <>
-                  {action === "claim" ? (
-                    <NamePicker
-                      multiple
-                      options={availableToJoin}
-                      value={claimNames}
-                      onChange={setClaimNames}
-                      maxSelect={isPT ? undefined : ride.seats_left}
-                      color="sky"
-                    />
-                  ) : (
-                    <NamePicker multiple options={canLeave} value={leaveNames} onChange={setLeaveNames} color="rose" />
-                  )}
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => setAction(null)}>
-                      Annuleren
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={action === "leave" ? "danger" : "primary"}
-                      className="min-w-0 flex-1"
-                      loading={action === "claim" ? claimMutation.isPending : leaveMutation.isPending}
-                      disabled={names.length === 0}
-                      onClick={action === "claim" ? handleClaim : handleLeave}
-                    >
-                      {action === "claim" ? <Plus size={16} /> : <UserMinus size={16} />}
-                      {names.length === 0
-                        ? "Selecteer een naam"
-                        : action === "claim"
-                          ? names.length === 1 ? `${names[0]} stapt in` : `${names.length} personen stappen in`
-                          : names.length === 1 ? `${names[0]} uitstappen` : `${names.length} personen uitstappen`}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                // Getting in has the whole width; the quieter two share the row under it.
-                <div className="grid grid-cols-2 gap-2">
-                  {!ride.is_full && (
-                    <Button className="col-span-2" onClick={() => openAction("claim")}>
-                      <Plus size={16} />
-                      {isMyRide && !isPT ? "Iemand toevoegen" : "Stap in"}
-                    </Button>
-                  )}
-                  {canLeave.length > 0 && (
-                    <Button className="min-w-0 !px-2 [&>svg]:shrink-0" onClick={() => openAction("leave")}>
-                      <UserMinus size={16} />
-                      Uitstappen
-                    </Button>
-                  )}
-                  <Link to={routes.ride.view(ride.id)} className={`btn-primary px-4 ${canLeave.length > 0 ? "" : "col-span-2"}`}>
-                    Details
-                  </Link>
-                </div>
+              {signup.canJoinSelf && (
+                <Button className="w-full" loading={signup.joining} onClick={signup.joinSelf}>
+                  <Plus size={16} />
+                  Stap in
+                </Button>
               )}
+              {signup.onRide && (
+                <Button variant="soft" className="w-full" loading={signup.leaving} onClick={signup.leaveSelf}>
+                  <UserMinus size={16} />
+                  Uitstappen
+                </Button>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                {(!ride.is_full || canLeave.length > 0) && (
+                  <Button variant="soft" className="min-w-0 !px-2 [&>svg]:shrink-0" onClick={() => setOthersOpen(true)}>
+                    <Users size={16} />
+                    Iemand anders
+                  </Button>
+                )}
+                <Link to={routes.ride.view(ride.id)} className={`btn-soft px-4 ${!ride.is_full || canLeave.length > 0 ? "" : "col-span-2"}`}>
+                  Details
+                </Link>
+              </div>
 
-              {isMyRide && canDelete && !action && (
+              {isMyRide && canDelete && (
                 <div>
                   {confirmDelete ? (
                     <div className="space-y-1.5">
@@ -372,9 +298,36 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
             </div>
           )}
 
-          {!(canAct && !viewer) && <div className="flex">{detailsLink}</div>}
+          {!(canAct && !viewer) && (
+            <div className="flex">
+              <Link to={routes.ride.view(ride.id)} className="btn-soft shrink-0 px-4">
+                Details
+              </Link>
+            </div>
+          )}
         </div>
       </Collapse>
+
+      <SomeoneElseSheet
+        open={othersOpen}
+        onClose={() => setOthersOpen(false)}
+        title="Iemand anders"
+        subtitle={routeText}
+        pending={signup.pending}
+        add={ride.is_full ? undefined : {
+          title: "Erbij",
+          options: availableToJoin,
+          max: isPT ? undefined : ride.seats_left,
+          run: signup.addOthers,
+          label: (n) => (n.length === 1 ? `${n[0]} stapt in` : `${n.length} personen stappen in`),
+        }}
+        remove={{
+          title: "Eraf",
+          options: canLeave,
+          run: signup.removeOthers,
+          label: (n) => `${whoText(n)} uitstappen`,
+        }}
+      />
     </div>
   );
 }

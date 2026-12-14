@@ -4,12 +4,13 @@ import { motion } from "framer-motion";
 import { AlertCircle, CalendarClock, Car, ChevronDown, ChevronRight, Plus, UserMinus, Users } from "lucide-react";
 import { Button } from "../common/Button";
 import { Collapse } from "../common/Collapse";
-import { NamePicker } from "../common/NamePicker";
+import { SomeoneElseSheet } from "../common/SomeoneElseSheet";
 import { RestaurantQuickDriverModal } from "./RestaurantQuickDriverModal";
 import { useMeals } from "../../hooks/useMeals";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useCurrentUser, useUsers } from "../../hooks/useUsers";
 import { useRestaurantCars } from "../../hooks/useRestaurantCars";
+import { whoText } from "../../utils/signup";
 import { formatTime } from "../../utils/format";
 import { getRideStatus } from "../../utils/rides";
 import { restaurantCarGaps } from "../../utils/restaurantCars";
@@ -46,36 +47,22 @@ interface CarRowProps {
  */
 function CarRow({ driver, departure, canAct, userNames, mine, expanded, onToggle, cars }: CarRowProps) {
   const viewer = useIsViewer();
-  const [action, setAction] = useState<"join" | "leave" | null>(null);
-  const [joinNames, setJoinNames] = useState<string[]>([]);
-  const [leaveNames, setLeaveNames] = useState<string[]>([]);
+  const [othersOpen, setOthersOpen] = useState(false);
 
   const spotsLeft = Math.max(0, driver.seats - driver.passengers.length);
   const isFull = spotsLeft === 0;
   const available = userNames.filter((n) => n !== driver.name && !driver.passengers.includes(n));
+  const isMyCar = cars.drivingName === driver.name;
+  const inThisCar = cars.seatedIn === driver.name;
+  const canJoinSelf = cars.canActSelf && !cars.drivingName && !inThisCar && !isFull;
 
-  function open(next: "join" | "leave") {
-    setAction(next);
-    setJoinNames([]);
-    setLeaveNames([]);
-  }
-
-  async function submit() {
-    const ok = action === "join" ? await cars.join(driver.name, joinNames) : await cars.unassign(leaveNames);
-    if (ok) setAction(null);
-  }
-
-  const names = action === "join" ? joinNames : leaveNames;
   const sub = driver.passengers.length > 0 ? listNames(driver.passengers) : "Nog geen meerijders";
 
   return (
     <div>
       <button
         type="button"
-        onClick={() => {
-          if (expanded) setAction(null);
-          onToggle();
-        }}
+        onClick={onToggle}
         aria-expanded={expanded}
         className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors ${mine ? MINE_CLASS : "hover:bg-sunken"}`}
       >
@@ -113,55 +100,45 @@ function CarRow({ driver, departure, canAct, userNames, mine, expanded, onToggle
           </div>
 
           {canAct && !viewer && (
-            <div className="space-y-2.5 pt-1">
-              {action ? (
-                <>
-                  {action === "join" ? (
-                    <NamePicker multiple options={available} value={joinNames} onChange={setJoinNames} maxSelect={spotsLeft} color="sky" />
-                  ) : (
-                    <NamePicker multiple options={driver.passengers} value={leaveNames} onChange={setLeaveNames} color="rose" />
-                  )}
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => setAction(null)}>
-                      Annuleren
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={action === "leave" ? "danger" : "primary"}
-                      className="min-w-0 flex-1"
-                      loading={cars.isPending}
-                      disabled={names.length === 0}
-                      onClick={submit}
-                    >
-                      {action === "join" ? <Plus size={16} /> : <UserMinus size={16} />}
-                      {names.length === 0
-                        ? "Selecteer een naam"
-                        : action === "join"
-                          ? names.length === 1 ? `${names[0]} stapt in` : `${names.length} personen stappen in`
-                          : names.length === 1 ? `${names[0]} uitstappen` : `${names.length} personen uitstappen`}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {!isFull && (
-                    <Button size="sm" className="flex-1" onClick={() => open("join")}>
-                      <Plus size={14} />
-                      Stap in
-                    </Button>
-                  )}
-                  {driver.passengers.length > 0 && (
-                    <Button size="sm" onClick={() => open("leave")}>
-                      <UserMinus size={14} />
-                      Uitstappen
-                    </Button>
-                  )}
-                </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {canJoinSelf && (
+                <Button size="sm" className="flex-1" loading={cars.isPending} onClick={() => cars.joinSelf(driver.name)}>
+                  <Plus size={14} />
+                  Stap in
+                </Button>
+              )}
+              {inThisCar && (
+                <Button size="sm" variant="soft" className="flex-1" loading={cars.isPending} onClick={() => cars.leaveSelf(driver.name)}>
+                  <UserMinus size={14} />
+                  Uitstappen
+                </Button>
+              )}
+              {(!isFull || driver.passengers.length > 0) && (
+                <Button size="sm" variant="soft" className="flex-1" onClick={() => setOthersOpen(true)}>
+                  <Users size={14} />
+                  {isMyCar ? "Iemand toevoegen" : "Iemand anders"}
+                </Button>
               )}
             </div>
           )}
         </div>
       </Collapse>
+
+      <SomeoneElseSheet
+        open={othersOpen}
+        onClose={() => setOthersOpen(false)}
+        title="Iemand anders"
+        subtitle={`Auto van ${driver.name}`}
+        pending={cars.isPending}
+        add={isFull ? undefined : {
+          title: "Erbij",
+          options: available,
+          max: spotsLeft,
+          run: (n) => cars.join(driver.name, n),
+          label: (n) => (n.length === 1 ? `${n[0]} stapt in` : `${n.length} personen stappen in`),
+        }}
+        remove={{ title: "Eraf", options: driver.passengers, run: cars.unassign, label: (n) => `${whoText(n)} uitstappen` }}
+      />
     </div>
   );
 }
@@ -210,7 +187,7 @@ export function RestaurantRideGroup({ ride, userNames }: { ride: Ride; userNames
           <ChevronRight size={16} className="shrink-0 text-ink-3" />
         </Link>
         {canOfferRide && (
-          <button type="button" onClick={() => setDriverOpen(true)} className="btn-primary shrink-0 px-3">
+          <button type="button" onClick={() => setDriverOpen(true)} className="btn-soft shrink-0 px-3">
             <Car size={14} /> Ik rijd
           </button>
         )}

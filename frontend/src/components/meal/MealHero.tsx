@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Clock, MapPin, Banknote, UserCheck, UserMinus, UserPlus } from "lucide-react";
+import { Clock, MapPin, Banknote, UserCheck, UserMinus, Users } from "lucide-react";
 import { HeroActions, HeroButton } from "../common/HeroActions";
 import { HeroPeople } from "../common/HeroPeople";
 import { formatAmount, formatDateTime } from "../../utils/format";
@@ -14,10 +14,11 @@ interface MealHeroProps {
   linkedEvent?: CalendarEvent;
   onRsvpClick: () => void;
   onCancelClick: () => void;
+  onOthersClick: () => void;
 }
 
 /** Flat ink hero for an activity: kicker, name in the display face, the facts, and the sign-up row. */
-export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick }: MealHeroProps) {
+export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick, onOthersClick }: MealHeroProps) {
   const viewer = useIsViewer();
   const participants = meal.participants ?? [];
   const onList = useIsOnList(participants);
@@ -68,21 +69,19 @@ export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick }: Meal
         </ul>
 
         {/* Who is coming and the sign-up: only for kinds of activity people sign up for (not the group photo).
-            "Aanmelden" until you are on the list, then "Afmelden" and the way to sign up someone else
-            (members may act for anyone). All standard blue buttons. */}
+            "Aanmelden" (one tap, yourself) until you are on the list, then "Afmelden"; "Iemand anders" opens
+            the name picker (members may act for anyone). */}
         {category.has_signup && (participants.length > 0 || !viewer) && (
           <HeroPeople names={participants} singular="aanmelding" plural="aanmeldingen">
             {!viewer && (
               <HeroActions>
+                <HeroButton quiet onClick={onOthersClick}>
+                  <Users size={14} /> Iemand anders
+                </HeroButton>
                 {onList ? (
-                  <>
-                    <HeroButton onClick={onCancelClick}>
-                      <UserMinus size={14} /> Afmelden
-                    </HeroButton>
-                    <HeroButton onClick={onRsvpClick}>
-                      <UserPlus size={14} /> Iemand aanmelden
-                    </HeroButton>
-                  </>
+                  <HeroButton quiet onClick={onCancelClick}>
+                    <UserMinus size={14} /> Afmelden
+                  </HeroButton>
                 ) : (
                   <HeroButton onClick={onRsvpClick}>
                     <UserCheck size={14} /> Aanmelden
