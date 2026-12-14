@@ -7,7 +7,7 @@ import type { Direction } from "../types";
 export const NIGHT_START_HOUR = 20;
 /** From this hour you're presumably winding down and heading back. */
 const HEADING_BACK_HOUR = 13;
-/** "Morgenochtend" — matches the preset in `quickDepartureOptions`. */
+/** When "morgenochtend" is. */
 const MORNING_HOUR = 9;
 
 export interface QuickRidePlan {

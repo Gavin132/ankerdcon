@@ -6,7 +6,7 @@ import { useCalendar } from "../../hooks/useCalendar";
 import { parseEventDate, toDateKey } from "../../utils/date";
 import { planQuickRide } from "../../utils/quickRide";
 import { tripIdOf } from "../../utils/trips";
-import { QuickRideModal } from "../transport/QuickRideModal";
+import { RideFormSheet } from "../transport/RideFormSheet";
 import { JoinRideModal } from "../transport/JoinRideModal";
 import { RestaurantQuickDriverModal } from "../transport/RestaurantQuickDriverModal";
 import type { CalendarEvent, Meal, Ride } from "../../types";
@@ -91,7 +91,7 @@ export function QuickRideTiles({ event, restaurantMeal, rides = [] }: QuickRideT
         />
       ) : (
         <>
-          <QuickRideModal
+          <RideFormSheet
             open={offerOpen}
             onClose={() => setOfferOpen(false)}
             event={event}
