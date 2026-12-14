@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SharedDetails } from "./SharedLinkSheet";
+import { ShareTip } from "./ShareTip";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -552,6 +553,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
           ) : (
             <p className="mt-1.5 text-xs text-ink-3">Bijv. een Tikkie. Wie meebetaalt ziet de link bij de uitgave.</p>
           )}
+          {!expense && !paymentUrl && <ShareTip />}
           </div>
 
           <div>

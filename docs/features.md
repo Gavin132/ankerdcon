@@ -392,6 +392,9 @@ members settle everything open between them in one payment:
    confirms it arrived, which settles every covered share, or says it did not,
    which reopens them. Cash can be marked received straight away.
 
+Asking someone for money starts with the link already on the newest bill of yours they still owe on (`billLink` in
+`utils/finance.ts`; not a Tikkie older than 14 days, which has run out), and it can be replaced.
+
 A link can also be shared into the installed app from the phone's share menu (Android; `share_target` in the manifest).
 The app asks what it belongs to; a new expense gets the amount and reason from the shared sentence
 (`sharedPaymentDetails` in `components/finance/SharedLinkSheet.tsx`), with a note to check it is the whole bill.

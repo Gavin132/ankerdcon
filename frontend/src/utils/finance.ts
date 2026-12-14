@@ -29,3 +29,20 @@ export function paidPerPerson(expenses: Expense[], users: User[]): { name: strin
   }
   return [...totals.entries()].map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount);
 }
+
+/** How long a Tikkie can be paid: an older one is not worth filling in again. */
+const TIKKIE_DAYS = 14;
+
+/** The payment link already on one of my bills that they still owe me on, newest first, so asking them for the money
+ * does not need it pasted again. */
+export function billLink(expenses: Expense[], myNames: string[], theirNames: string[], currency: string, now: Date): Expense | undefined {
+  const made = (e: Expense) => new Date(e.created_at ?? e.date).getTime();
+  return expenses
+    .filter((e) =>
+      e.payment_url
+      && e.currency === currency
+      && isOwnName(myNames, e.paid_by)
+      && e.shares.some((s) => s.status !== "confirmed" && !s.settlement_id && isOwnName(theirNames, s.participant))
+      && !(new URL(e.payment_url).hostname.endsWith("tikkie.me") && now.getTime() - made(e) > TIKKIE_DAYS * 86_400_000))
+    .sort((a, b) => made(b) - made(a))[0];
+}

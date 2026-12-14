@@ -11,6 +11,12 @@ import {
   useWithdrawSettlement,
 } from "../../hooks/useSettlements";
 import { formatAmount, formatDate } from "../../utils/format";
+import { useExpenses } from "../../hooks/useExpenses";
+import { useMyNames } from "../../hooks/useUsers";
+import { billLink } from "../../utils/finance";
+import { ownNames } from "../../utils/people";
+import { getNow } from "../../store/time.store";
+import { ShareTip } from "./ShareTip";
 import { toast } from "../../store/toast.store";
 import { linkInfo, paymentLinkProblem } from "../../utils/paymentLink";
 import { describeSettlement, type SettleTarget } from "./SettleUpCard";
@@ -77,16 +83,20 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
   const withdraw = useWithdrawSettlement();
   const busy = create.isPending || paid.isPending || confirm.isPending || withdraw.isPending;
 
-  const [requestUrl, setRequestUrl]   = useState("");
+  // null until the field is touched: it then shows the link shared into the app, or the one already on the bill.
+  const [typedUrl, setTypedUrl]       = useState<string | null>(null);
   const [iban, setIban]               = useState("");
   const [accountName, setAccountName] = useState("");
 
   const targetKey = target?.kind === "item" ? `${target.item.counterparty_id}-${target.item.currency}` : target?.settlement.id;
   useEffect(() => {
-    setRequestUrl(initialRequestUrl ?? "");
+    setTypedUrl(null);
     setIban("");
     setAccountName("");
   }, [targetKey, initialRequestUrl]);
+
+  const { data: expenses = [] } = useExpenses();
+  const { myNames } = useMyNames();
 
   if (!target) return null;
 
@@ -108,7 +118,9 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
   const amount     = item ? item.amount : settlement!.amount;
   const currency   = item ? item.currency : settlement!.currency;
   const iPay       = item ? item.direction === "i_owe" : settlement!.from_user_id === meId;
-  const amountStr  = amount.toFixed(2).replace(".", ",");
+  const otherNames = ownNames(users.find((u) => u.id === otherId), users);
+  const bill       = billLink(expenses, myNames, otherNames.length ? otherNames : [otherName], currency, getNow());
+  const requestUrl = typedUrl ?? initialRequestUrl ?? bill?.payment_url ?? "";
 
   let title = "";
   let subtitle = "";
@@ -167,10 +179,6 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       const canSend = (requestUrl.trim() !== "" || iban.trim() !== "") && !linkProblem;
       body = (
         <div className="space-y-4">
-          <div className="card-surface divide-y divide-line overflow-hidden">
-            <CopyField label="Bedrag" value={amountStr} display={formatAmount(amount, currency)} />
-            <CopyField label="Omschrijving" value={`Ankerd afrekening ${otherName}`} />
-          </div>
           <div>
             <label className="field-label" htmlFor="settle-link">Betaallink</label>
             <input
@@ -180,13 +188,16 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
               className="input-field"
               placeholder="https://…"
               value={requestUrl}
-              onChange={(e) => setRequestUrl(e.target.value)}
+              onChange={(e) => setTypedUrl(e.target.value)}
             />
             {linkProblem ? (
               <p className="field-error font-medium">{linkProblem}</p>
+            ) : requestUrl && requestUrl === bill?.payment_url ? (
+              <p className="mt-1.5 text-xs text-ink-3">Overgenomen van “{bill.description}”. Vraagt die link een ander bedrag dan {formatAmount(amount, currency)}, plak dan een andere.</p>
             ) : (
               <p className="mt-1.5 text-xs text-ink-3">Maak in je bank-app een betaalverzoek van {formatAmount(amount, currency)} (Tikkie, bunq, PayPal, Revolut, Klarna, ING, Rabo, ABN AMRO, SNS, ASN, RegioBank, Knab) en plak de link hier.</p>
             )}
+            {!requestUrl && <ShareTip />}
           </div>
           <div className="flex items-center gap-3 text-xs font-semibold text-ink-3">
             <span className="h-px flex-1 bg-line" /> of <span className="h-px flex-1 bg-line" />
@@ -217,7 +228,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
           </Button>
           <Button variant="ghost" className="w-full" disabled={busy}
             onClick={() => run(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "received" }), "Verrekend.", "Kon niet bijwerken.")}>
-            Al ontvangen (contant)
+            Al ontvangen
           </Button>
         </div>
       );
