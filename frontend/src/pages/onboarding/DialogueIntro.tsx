@@ -28,7 +28,7 @@ export function DialogueIntro({ me, onDone }: { me: User | undefined; onDone: ()
   const introLines = useMemo(() => [
     `Hé${me?.name ? `, ${me.name}` : ""}! Welkom bij het Ankerd portaal! 👋`,
     "Hier vind je alles rondom evenementen, transport, eten en meer.",
-    "Maar eerst — twee snelle vragen!",
+    "Maar eerst twee snelle vragen. Alleen voor de grap, we bewaren ze niet!",
   ], [me?.name]);
 
   function getReaction(): string {

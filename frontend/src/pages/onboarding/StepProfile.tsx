@@ -168,8 +168,23 @@ export function StepProfile({ state, onChange }: StepProfileProps) {
       <div>
         <h2 className="font-display text-[34px] font-extrabold uppercase leading-[0.95] tracking-[0.01em] text-ink">Stel je profiel in</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          Vul in hoe de groep je noemt. De rest is optioneel en kun je later aanpassen.
+          Vul in hoe de groep je noemt. De rest is optioneel. Je naam in de app pas je later aan op je profiel.
         </p>
+      </div>
+
+      <div className="space-y-5">
+        {/* Nicknames: the one thing that is required */}
+        <div>
+          <label className="field-label" htmlFor="onboarding-alias">Je bijnamen (verplicht)</label>
+          <p className="mb-2 text-[13px] leading-relaxed text-ink-2">Hoe noemen mensen je? Vul een paar namen in, dan vinden anderen je als ze je naam typen.</p>
+          <AliasInput
+            id="onboarding-alias"
+            aliases={state.aliases}
+            onChange={(aliases) => onChange({ aliases })}
+            typed={state.aliasTyped}
+            onTyped={(aliasTyped) => onChange({ aliasTyped })}
+          />
+        </div>
       </div>
 
       <ProfilePhotos bannerColor={state.bannerColor} />
@@ -208,19 +223,6 @@ export function StepProfile({ state, onChange }: StepProfileProps) {
               {200 - state.bio.length}
             </span>
           </div>
-        </div>
-
-        {/* Nicknames: the one thing that is required */}
-        <div>
-          <label className="field-label" htmlFor="onboarding-alias">Je bijnamen (verplicht)</label>
-          <p className="mb-2 text-[13px] leading-relaxed text-ink-2">Hoe noemen mensen je? Vul een paar namen in.</p>
-          <AliasInput
-            id="onboarding-alias"
-            aliases={state.aliases}
-            onChange={(aliases) => onChange({ aliases })}
-            typed={state.aliasTyped}
-            onTyped={(aliasTyped) => onChange({ aliasTyped })}
-          />
         </div>
 
         {/* Name color */}

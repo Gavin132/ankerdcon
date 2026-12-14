@@ -24,7 +24,7 @@ export function StepNotifications({ state, onChange, hasDiscord }: StepNotificat
       <div>
         <h2 className="font-display text-[34px] font-extrabold uppercase leading-[0.95] tracking-[0.01em] text-ink">Kies je meldingen</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          Alles staat standaard uit — zet aan waar je bericht over wilt krijgen. Je kunt dit later altijd aanpassen.
+          De belangrijkste staan al aan. Zet uit wat je niet wilt, of zet meer aan. Je kunt dit later altijd aanpassen.
         </p>
       </div>
 

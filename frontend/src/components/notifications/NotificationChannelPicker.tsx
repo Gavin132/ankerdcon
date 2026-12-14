@@ -92,7 +92,7 @@ export function NotificationChannelPicker({ allowDm, onAllowDmChange, hasDiscord
     <div className="card-surface overflow-hidden">
       <div className="px-4 pb-3 pt-3.5">
         <p className="section-label">Meldingen via</p>
-        <p className="mt-1 text-[12.5px] text-ink-3">Kies één kanaal — de categorieën hieronder gelden voor allebei.</p>
+        <p className="mt-1 text-[12.5px] text-ink-3">Kies hoe je ze krijgt. Wat je hieronder aanzet, komt via die weg.</p>
       </div>
       <div className="divide-y divide-line border-t border-line" role="radiogroup" aria-label="Meldingen via">
         {hasDiscord && (

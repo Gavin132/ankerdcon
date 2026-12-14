@@ -4,6 +4,7 @@ import { ArrowRight, ArrowLeft, Check } from "lucide-react";
 import { Button } from "../../components/common/Button";
 import { toast } from "../../store/toast.store";
 import { withTypedAlias } from "../../utils/aliases";
+import { applyPreset } from "../../constants/notifications";
 import type { User } from "../../types";
 import { TOTAL_STEPS } from "./constants";
 import type { ProfileState } from "./types";
@@ -55,7 +56,8 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
     allowDm: true,
     aliases: [],
     aliasTyped: "",
-    notificationCategories: [],
+    // The important ones are on to start with: with everything off, finishing this meant no reminders at all.
+    notificationCategories: applyPreset("important", [], false),
   });
 
   // Nicknames an admin already gave this member are shown, and count.

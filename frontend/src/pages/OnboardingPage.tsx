@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { routes } from "../config/routes";
 import { useCurrentUser, useCompleteOnboarding } from "../hooks/useUsers";
+import { useChangelog } from "../hooks/useChangelog";
+import { markChangelogSeen } from "../utils/changelogSeen";
 import { QUERY_KEYS } from "../constants";
 import type { User } from "../types";
 import type { ProfileState } from "./onboarding/types";
@@ -17,6 +19,7 @@ export function OnboardingPage() {
   const qc = useQueryClient();
   const { data: me } = useCurrentUser();
   const completeMutation = useCompleteOnboarding();
+  const { data: changes } = useChangelog();
 
   // Someone who already finished (say, on another device) has no business here, so they are
   // sent on. Not while finishing it right here: that marks the member as done too, and must
@@ -48,8 +51,12 @@ export function OnboardingPage() {
     <OnboardingFlow
       me={me}
       onFinish={save}
-      doneLabel="Begin"
-      onDone={() => navigate(routes.hub, { replace: true })}
+      doneLabel="Naar de agenda"
+      onDone={() => {
+        // To somebody who just arrived nothing is new.
+        if (changes?.[0]) markChangelogSeen(changes[0].id);
+        navigate(routes.calendar, { replace: true });
+      }}
     />
   );
 }
