@@ -56,6 +56,7 @@ export const QUERY_KEYS = {
   adminHotelRooms: (eventId: string) => ["admin", "hotel-rooms", eventId] as const,
 
   parking: (tripId: string) => ["parking", tripId] as const,
+  meetings: (tripId: string) => ["meetings", tripId] as const,
   ticketPoll: (tripId: string) => ["ticket-poll", tripId] as const,
 };
 

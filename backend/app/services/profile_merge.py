@@ -322,6 +322,28 @@ def _plan_per_trip(ctx: _Ctx) -> None:
 
     plan.counts["parking_spots"] += len(pinned)  # placed by the placeholder, driven by someone else
 
+    # Meeting points are only kept for a day, so they are renamed without being counted.
+    if _select(Tables.MEETING_POINTS, "id", optional=True, where=lambda q: q.in_("created_by", ctx.old_list)):
+        plan.ops.append(lambda: _write("rename meeting_points.created_by", lambda: (
+            supabase.table(Tables.MEETING_POINTS).update({"created_by": new}).in_("created_by", ctx.old_list).execute()
+        )))
+    answers = _select(
+        Tables.MEETING_ANSWERS, "meeting_id, user_name", optional=True,
+        where=lambda q: q.in_("user_name", [*ctx.old_list, new]),
+    )
+    answered = {a["meeting_id"] for a in answers if a["user_name"] == new}
+    for row in (a for a in answers if a["user_name"] in old):
+        meeting, name = row["meeting_id"], row["user_name"]
+        if meeting in answered:
+            plan.ops.append(lambda m=meeting, n=name: _write("drop duplicate meeting_answers row", lambda: (
+                supabase.table(Tables.MEETING_ANSWERS).delete().eq("meeting_id", m).eq("user_name", n).execute()
+            )))
+        else:
+            answered.add(meeting)
+            plan.ops.append(lambda m=meeting, n=name: _write("rename meeting_answers.user_name", lambda: (
+                supabase.table(Tables.MEETING_ANSWERS).update({"user_name": new}).eq("meeting_id", m).eq("user_name", n).execute()
+            )))
+
     seen = _select(
         Tables.STORY_SEEN, "user_name, event_day_id, last_seen_seq", optional=True,
         where=lambda q: q.in_("user_name", [*ctx.old_list, new]),

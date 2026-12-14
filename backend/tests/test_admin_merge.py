@@ -173,6 +173,12 @@ def seed(db):
         {"id": "rc2", "trip_id": "T2", "driver": "Pip", "total_amount": 20},
         {"id": "rc3", "trip_id": "T2", "driver": "Timo", "total_amount": 30},
     ]
+    db["meeting_points"] = [{"id": "m1", "trip_id": "T1", "created_by": "Pip", "place": "Hal 3", "meet_at": "2027-01-03 15:00"}]
+    db["meeting_answers"] = [
+        {"meeting_id": "m1", "user_name": "Pip", "answer": "coming"},
+        {"meeting_id": "m2", "user_name": "Pip", "answer": "late"},
+        {"meeting_id": "m2", "user_name": "Timo", "answer": "coming"},
+    ]
     db["parking_spots"] = [
         {"id": "ps1", "trip_id": "T1", "driver": "Pip", "placed_by": "Zoe"},
         {"id": "ps2", "trip_id": "T3", "driver": "Zoe", "placed_by": "Pip"},
@@ -362,6 +368,11 @@ def test_a_merge_moves_everything_once(env):
     assert {(c["trip_id"], c["driver"], c["total_amount"]) for c in db["ride_costs"]} == {("T1", "Timo", 10), ("T2", "Timo", 30)}
     assert [(p["driver"], p["placed_by"]) for p in db["parking_spots"]] == [("Timo", "Zoe"), ("Zoe", "Timo")]
 
+    # meeting points are renamed; on the one Timo had answered too, Pip's answer goes
+    assert db["meeting_points"][0]["created_by"] == "Timo"
+    assert {(a["meeting_id"], a["user_name"]) for a in db["meeting_answers"]} == {("m1", "Timo"), ("m2", "Timo")}
+    assert len(db["meeting_answers"]) == 2
+
     # one vote per ticket vote: Pip's second vote is dropped, the other renamed; the buyer is renamed too
     assert {(v["poll_id"], v["voter"]) for v in db["ticket_votes"]} == {("tp1", "Timo"), ("tp2", "Timo")}
     assert [b["buyer"] for b in db["ticket_polls"]] == ["Timo", "Zoe"]
@@ -448,7 +459,7 @@ def test_the_placeholders_own_aliases_move_too(env):
 def test_tables_from_a_later_migration_may_be_missing(env):
     fake, client, _ = env
     seed(fake.db)
-    fake.missing = {"parking_spots", "ride_costs", "feedback", "push_subscriptions", "story_seen", "ticket_votes", "ticket_polls"}
+    fake.missing = {"parking_spots", "ride_costs", "feedback", "push_subscriptions", "story_seen", "ticket_votes", "ticket_polls", "meeting_points", "meeting_answers"}
 
     r = merge(client)
 

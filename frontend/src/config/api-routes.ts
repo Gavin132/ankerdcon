@@ -138,6 +138,13 @@ export const apiRoutes = {
     byTrip: (tripId: string) => `/api/parking/${encodeURIComponent(tripId)}`,
   },
 
+  // ── Meeting points (today block) ─────────────────────────────────
+  meetings: {
+    byTrip: (tripId: string) => `/api/meetings/${encodeURIComponent(tripId)}`,
+    byId: (tripId: string, id: string) => `/api/meetings/${encodeURIComponent(tripId)}/${encodeURIComponent(id)}`,
+    answer: (tripId: string, id: string) => `/api/meetings/${encodeURIComponent(tripId)}/${encodeURIComponent(id)}/answer`,
+  },
+
   changelog: {
     base: "/api/changelog/",
   },

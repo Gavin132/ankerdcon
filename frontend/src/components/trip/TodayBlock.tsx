@@ -9,6 +9,7 @@ import { rideHow } from "../../utils/transportView";
 import { dayShort } from "../../utils/multiDay";
 import type { TodayPlan } from "../../utils/today";
 import { getNow } from "../../store/time.store";
+import { Meetings } from "./Meetings";
 import type { Trip } from "../../utils/trips";
 
 /** "07:15" of "2027-01-02 07:15:00"; empty when the stored value has no time. */
@@ -108,6 +109,8 @@ export function TodayBlock({
           ))}
         </ul>
       )}
+
+      <Meetings trip={trip} />
 
       <div className="flex gap-2">
         <button type="button" onClick={onShowTicket} className="btn-primary flex-1 px-3">

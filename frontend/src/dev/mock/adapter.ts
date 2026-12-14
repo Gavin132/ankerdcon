@@ -29,6 +29,7 @@ const GETS: [RegExp, Handler][] = [
   [/^\/api\/announcements\/active$/, (_m, _q, fx) => fx.announcements],
   [/^\/api\/changelog$/, (_m, _q, fx) => fx.changelog],
   [/^\/api\/parking\/([^/]+)$/, (m, _q, fx) => fx.parking.filter((p) => p.trip_id === decodeURIComponent(m[1]))],
+  [/^\/api\/meetings\/([^/]+)$/, (m, _q, fx) => fx.meetings.filter((p) => p.trip_id === decodeURIComponent(m[1]))],
   [/^\/api\/ticket-polls\/([^/]+)$/, (m, _q, fx) => fx.ticketPolls.find((p) => p.trip_id === decodeURIComponent(m[1])) ?? null],
   [/^\/api\/stories\/summary$/, (_m, q, fx) => {
     const wanted = (q.get("event_day_ids") ?? "").split(",").filter(Boolean);
@@ -124,6 +125,25 @@ function signUp(fx: Fixtures, path: string, body: SignupBody): void {
   });
 }
 
+/** Meeting points are kept too: setting one, answering and removing it. */
+function meet(fx: Fixtures, method: string, path: string, body: { meet_at?: string; place?: string; answer?: "coming" | "late" | null }): void {
+  const found = path.match(/^\/api\/meetings\/([^/]+)(?:\/([^/]+))?(\/answer)?$/);
+  if (!found) return;
+  const [, trip, id, answering] = found;
+  if (method === "post") {
+    fx.meetings = [...fx.meetings, {
+      id: `meet-${fx.meetings.length + 1}`, trip_id: decodeURIComponent(trip), meet_at: (body.meet_at ?? "").replace("T", " "),
+      place: body.place ?? "", created_by: ME, answers: [{ user_name: ME, answer: "coming" }],
+    }];
+  } else if (method === "put" && answering) {
+    fx.meetings = fx.meetings.map((m) => (m.id !== id ? m : {
+      ...m, answers: [...m.answers.filter((a) => a.user_name !== ME), ...(body.answer ? [{ user_name: ME, answer: body.answer }] : [])],
+    }));
+  } else if (method === "delete") {
+    fx.meetings = fx.meetings.filter((m) => m.id !== id);
+  }
+}
+
 const SLEEP = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** What a request had no mock for. Read by the audit (`window.__mock.unhandled`), so a screen that looks empty
@@ -148,7 +168,9 @@ export function makeAdapter(fx: Fixtures, delayMs: number): AxiosAdapter {
       else if (!unhandled.includes(path)) unhandled.push(path);
     } else {
       // A change is accepted and forgotten: the next read still shows the fixtures. Sign-ups are kept (signUp).
-      if (method === "post") signUp(fx, path, typeof config.data === "string" ? JSON.parse(config.data) : (config.data ?? {}));
+      const sent = typeof config.data === "string" ? JSON.parse(config.data) : (config.data ?? {});
+      if (method === "post") signUp(fx, path, sent);
+      meet(fx, method, path, sent);
       status = method === "delete" ? 204 : 200;
       const merge = method === "post" ? path.match(/^\/api\/admin\/users\/([^/]+)\/merge$/) : null;
       if (merge) {

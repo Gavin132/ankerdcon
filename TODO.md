@@ -19,6 +19,7 @@ the order they must be run, with the Supabase SQL editor; see
 been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up to v2.50 are done.)
 
 - [ ] Run `db/migrations/migration_v2.51_ride_reminder.sql` **before** the deploy (no departure reminders without it).
+- [ ] Run `db/migrations/migration_v2.52_meeting_points.sql` **before** the deploy (meeting points cannot be saved without it).
 - [ ] For voting in Discord: set `DISCORD_PUBLIC_KEY` and `DISCORD_POLL_CHANNEL_ID`, deploy, then set the Interactions
       Endpoint URL in the Discord Developer Portal ([docs/installation.md](docs/installation.md)). On Portainer add
       both variables to the stack.

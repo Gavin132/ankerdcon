@@ -217,6 +217,30 @@ export interface ParkingSpot {
   created_at?: string;
 }
 
+/** "15:00 at the main entrance", with who is coming and who is later. */
+export interface Meeting {
+  id: string;
+  trip_id: string;
+  day_id?: string | null;
+  /** "YYYY-MM-DD HH:MM", Dutch time. */
+  meet_at: string;
+  place: string;
+  created_by: string;
+  answers: MeetingAnswer[];
+}
+
+export interface MeetingAnswer {
+  user_name: string;
+  answer: "coming" | "late";
+}
+
+export interface CreateMeetingRequest {
+  day_id: string;
+  /** "YYYY-MM-DDTHH:MM" */
+  meet_at: string;
+  place: string;
+}
+
 export interface SetParkingSpotRequest {
   driver: string;
   lat: number;

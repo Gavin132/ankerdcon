@@ -97,6 +97,13 @@ class ParkingRoutes:
     DETAIL = "/{trip_id}/{driver}"        # DELETE
 
 
+class MeetingRoutes:
+    PREFIX = "/meetings"
+    BY_TRIP = "/{trip_id}"                              # GET (today and later), POST
+    DETAIL = "/{trip_id}/{meeting_id}"                  # DELETE
+    ANSWER = "/{trip_id}/{meeting_id}/answer"           # PUT (coming, late or null)
+
+
 class WeatherRoutes:
     """A caching proxy in front of Open-Meteo for the member-facing weather
     card (WeatherCard.tsx / useEventWeather.ts) — every member's browser used
