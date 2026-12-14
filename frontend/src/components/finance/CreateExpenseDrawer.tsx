@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { SharedDetails } from "./SharedLinkSheet";
 import { ShareTip } from "./ShareTip";
 import { TicketImport } from "./TicketImport";
+import { addOrderCosts } from "../../utils/ticketShares";
 import type { TicketBill } from "../../utils/ticketShares";
 import type { Trip } from "../../utils/trips";
 import { useForm } from "react-hook-form";
@@ -92,6 +93,9 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const [manualRows, setManualRows]           = useState<{ participant: string; amount: number }[]>([]);
   const [manualName, setManualName]           = useState("");
   const [manualAmountStr, setManualAmountStr] = useState("");
+  // Set by the ticket import: the rows are then ticket prices, and the order costs come on top.
+  const [fromTickets, setFromTickets]         = useState(false);
+  const [orderCostsStr, setOrderCostsStr]     = useState("");
   const [paymentUrl, setPaymentUrl]           = useState("");
   const [receiptUrl, setReceiptUrl]           = useState("");
   const [receiptRows, setReceiptRows]         = useState<ReceiptRow[]>([]);
@@ -131,6 +135,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setSplitParticipants(draft.splitParticipants);
     setFixedAmountStr(draft.fixedAmountStr);
     setManualRows(draft.manualRows);
+    setFromTickets(!!draft.fromTickets);
+    setOrderCostsStr(draft.orderCostsStr ?? "");
     setPaymentUrl(draft.paymentUrl);
     setReceiptUrl(draft.receiptUrl);
     setReceiptRows(draft.receiptRows.map((r) => ({ ...r, id: r.id ?? "" })) as ReceiptRow[]);
@@ -180,11 +186,19 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   useEffect(() => {
     if (!open || expense) return;
     saveExpenseDraft({
-      form: formValues, splitMode, splitParticipants, fixedAmountStr, manualRows, paymentUrl, receiptUrl, receiptRows,
+      form: formValues, splitMode, splitParticipants, fixedAmountStr, manualRows, fromTickets, orderCostsStr, paymentUrl, receiptUrl,
+      receiptRows,
     });
   });
 
   // ── Computed shares ───────────────────────────────────────────
+  const orderCosts = fromTickets ? parseFloat(orderCostsStr) || 0 : 0;
+  // With ticket prices the total follows from them: a person taken off or added, or order costs typed, moves it.
+  const ticketTotal = Math.round((manualRows.reduce((s, r) => s + r.amount, 0) + orderCosts) * 100) / 100;
+  useEffect(() => {
+    if (open && fromTickets && splitMode === "handmatig") setValue("amount", ticketTotal, { shouldValidate: true });
+  }, [open, fromTickets, splitMode, ticketTotal, setValue]);
+
   function buildShares(): CreateExpenseShareInput[] {
     if (splitMode === "gelijk") {
       if (splitParticipants.length === 0) return [];
@@ -203,7 +217,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
       if (splitParticipants.length === 0 || isNaN(fixed) || fixed <= 0) return [];
       return splitParticipants.map((p) => ({ participant: p, amount: fixed }));
     }
-    return splitMode === "zelf" ? [] : manualRows;
+    return splitMode === "zelf" ? [] : addOrderCosts(manualRows, orderCosts, watch("paid_by"));
   }
 
   const shares     = buildShares();
@@ -248,6 +262,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   /** The ticket vote as this bill: everyone their own ticket's price, typed in as amounts so they can be changed. */
   function importTickets(trip: Trip, bill: TicketBill, buyer: string | null) {
     setSplitMode("handmatig");
+    setFromTickets(true);
+    setOrderCostsStr("");
     setManualRows(bill.shares);
     setValue("amount", bill.total, { shouldValidate: true });
     setValue("currency", "EUR");
@@ -270,6 +286,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setManualRows([]);
     setManualName("");
     setManualAmountStr("");
+    setFromTickets(false);
+    setOrderCostsStr("");
     setPaymentUrl("");
     setReceiptUrl("");
     setReceiptRows([]);
@@ -491,6 +509,27 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
           {/* ── Handmatig ── */}
           {splitMode === "handmatig" && (
             <div className="space-y-3">
+              {fromTickets && (
+                <div>
+                  <label className={SL} htmlFor="expense-order-costs">Bestelkosten, alle bestellingen samen</label>
+                  <input
+                    id="expense-order-costs"
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    className="input-field"
+                    placeholder="0,00"
+                    value={orderCostsStr}
+                    onChange={(e) => setOrderCostsStr(e.target.value)}
+                  />
+                  <p className="mt-1.5 text-xs text-ink-3">
+                    {orderCosts > 0 && manualRows.length > 0
+                      ? `${formatAmount(Math.floor(Math.round(orderCosts * 100) / manualRows.length) / 100, currency)} per persoon, al bij de bedragen hieronder opgeteld.`
+                      : "Servicekosten en dergelijke. Iedereen betaalt er evenveel van."}
+                  </p>
+                </div>
+              )}
               {/* Existing rows */}
               {manualRows.length > 0 && (
                 <div className="space-y-1.5">
@@ -505,7 +544,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                         {row.participant}
                       </span>
                       <span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-ink">
-                        {formatAmount(row.amount, currency)}
+                        {formatAmount(shares[i]?.amount ?? row.amount, currency)}
                       </span>
                       <button type="button" onClick={() => removeManualRow(i)} aria-label={`${row.participant} verwijderen`} className="hit-area ml-1 flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-bad-soft hover:text-bad">
                         <X size={14} />

@@ -13,6 +13,9 @@ export interface ExpenseDraft {
   splitParticipants: string[];
   fixedAmountStr: string;
   manualRows: { participant: string; amount: number }[];
+  /** Set while the rows are ticket prices filled in from the vote, with the order costs typed on top. */
+  fromTickets?: boolean;
+  orderCostsStr?: string;
   paymentUrl: string;
   receiptUrl: string;
   receiptRows: { id?: string; label: string; amount: string }[];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ticketBill } from "./ticketShares";
+import { addOrderCosts, ticketBill } from "./ticketShares";
 import type { TicketPoll, User } from "../types";
 
 const poll = (votes: [string, string][]) =>
@@ -19,5 +19,21 @@ describe("ticketBill", () => {
   it("counts somebody who voted under two names once", () => {
     const users = [{ name: "Sam", aliases: ["Sammie"] }] as unknown as User[];
     expect(ticketBill(poll([["Sam", "o1"], ["Sammie", "o1"]]), users).shares).toHaveLength(1);
+  });
+});
+
+describe("addOrderCosts", () => {
+  const rows = [{ participant: "Sam", amount: 45 }, { participant: "Kim", amount: 30 }, { participant: "Noor", amount: 45 }];
+
+  it("adds the same to everyone", () => {
+    expect(addOrderCosts(rows, 9, "Sam").map((r) => r.amount)).toEqual([48, 33, 48]);
+  });
+
+  it("leaves a cent that does not divide with the payer", () => {
+    expect(addOrderCosts(rows, 10, "Noor").map((r) => r.amount)).toEqual([48.33, 33.33, 48.34]);
+  });
+
+  it("changes nothing without costs", () => {
+    expect(addOrderCosts(rows, 0, "Sam")).toBe(rows);
   });
 });
