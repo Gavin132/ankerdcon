@@ -13,13 +13,13 @@ export const FEATURES = [
     icon: LayoutDashboard,
     color: "bg-sunken text-ink",
     title: "Hub",
-    desc: "Je volgende trip en alles wat jij nog moet regelen, op één plek.",
+    desc: "Je volgende evenement en alles wat jij nog moet regelen, op één plek.",
   },
   {
     icon: Ticket,
     color: "bg-sunken text-ink",
     title: "Event",
-    desc: "Alles voor één trip: vervoer, eten, hotelkamers, cosplays, foto's en je ticket.",
+    desc: "Alles voor één evenement: vervoer, eten, hotelkamers, cosplays, foto's en je ticket.",
   },
   {
     icon: CalendarDays,

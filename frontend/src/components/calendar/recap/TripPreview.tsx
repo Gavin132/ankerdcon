@@ -131,7 +131,7 @@ export function TripPreview({ trip, onClose, myNames, users, rides, meals, onJoi
           to={routes.trip.view(trip.id)}
           className="flex items-center justify-between rounded-xl border-1.5 border-line px-3 py-2.5 text-[13px] font-semibold text-ink transition-colors hover:border-ink-3"
         >
-          Naar de trip
+          Naar het evenement
           <ChevronRight size={16} className="text-ink-3" />
         </Link>
       </div>

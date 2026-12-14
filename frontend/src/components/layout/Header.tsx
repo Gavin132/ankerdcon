@@ -21,7 +21,7 @@ const TITLE_CLASS = "truncate font-display text-[22px] font-extrabold uppercase 
 
 function pageMeta(pathname: string) {
   if (pathname === "/trip" || pathname.startsWith("/trip/") || pathname.startsWith("/trips/")) {
-    return { title: "Event", subtitle: "Alles voor deze trip" };
+    return { title: "Event", subtitle: "Alles voor dit evenement" };
   }
   return PAGE_META[pathname] ?? { title: APP_NAME, subtitle: "" };
 }

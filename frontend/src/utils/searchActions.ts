@@ -72,7 +72,7 @@ export const SEARCH_ACTIONS: readonly SearchActionDef[] = [
   },
   {
     id: "photos",
-    label: "Foto's van de trip",
+    label: "Foto's van het evenement",
     hint: "Bekijk of voeg foto's toe",
     aliases: ["foto", "fotos", "story", "stories", "uploaden", "camera", "plaatjes", "photos"],
     needsTrip: true,

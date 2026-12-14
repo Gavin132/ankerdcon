@@ -183,7 +183,7 @@ export function FinancePage() {
         {(tripOptions.length > 0 || selectedTrip) && (
           <div
             role="group"
-            aria-label="Filter op trip"
+            aria-label="Filter op evenement"
             className="-mx-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {[

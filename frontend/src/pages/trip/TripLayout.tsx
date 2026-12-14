@@ -24,7 +24,7 @@ export function TripLayout() {
   const trip = isLoading ? null : buildTrip(events, tripId);
   // The bar gets a back arrow (and, where there is room, the trip's name), so the page does not look like the Agenda card
   // it was opened from. The name is the small line: a phone's bar is full of buttons and would cut a title to "A…".
-  usePageHeader({ title: "Event", subtitle: trip?.title ?? "Alles voor deze trip", backTo: routes.calendar });
+  usePageHeader({ title: "Event", subtitle: trip?.title ?? "Alles voor dit evenement", backTo: routes.calendar });
 
   const sheetParam = searchParams.get("sheet") ?? undefined;
   const activeTab: TripTabId = isTripTabId(sheetParam) ? sheetParam : "overview";

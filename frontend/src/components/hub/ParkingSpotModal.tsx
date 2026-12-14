@@ -109,7 +109,7 @@ export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers, own
         <p className="field-label">Wiens auto?</p>
         {manageableDrivers.length === 0 ? (
           <p className="text-sm text-ink-3">
-            Je rijdt met niemand mee op deze trip, dus er is geen auto om een plek voor in te stellen.
+            Je rijdt met niemand mee op dit evenement, dus er is geen auto om een plek voor in te stellen.
           </p>
         ) : (
           <div className="flex flex-wrap gap-1.5">

@@ -170,7 +170,7 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
       onClose={() => setMissingOpen(false)}
       trip={trip}
       title="Zonder rit"
-      intro={phase === "live" ? "Deze mensen hebben nog geen rit terug." : "Deze mensen doen aan de trip mee, maar hebben nog geen rit heen en/of terug."}
+      intro={phase === "live" ? "Deze mensen hebben nog geen rit terug." : "Deze mensen gaan mee, maar hebben nog geen rit heen en/of terug."}
       people={missingPeople}
     />
     </>
@@ -225,10 +225,10 @@ export function FoodTile({ trip, phase, meals, myNames, wide }: { trip: Trip; ph
           <button
             type="button"
             onClick={() => setMissingOpen(true)}
-            aria-label={`Bekijk wie nergens bij zit (${missing})`}
+            aria-label={`Bekijk wie nog bij geen etentje staat (${missing})`}
             className="hit-area shrink-0 rounded-full transition-opacity hover:opacity-80"
           >
-            <TilePill>{missing} nergens bij</TilePill>
+            <TilePill>{missing} zonder etentje</TilePill>
           </button>
         )
       }
@@ -278,7 +278,7 @@ export function FoodTile({ trip, phase, meals, myNames, wide }: { trip: Trip; ph
         onClose={() => setMissingOpen(false)}
         trip={trip}
         title="Nergens bij"
-        intro="Deze mensen doen aan de trip mee, maar staan bij geen enkel etentje. Meld ze aan bij een etentje, of plan er een."
+        intro="Deze mensen gaan mee, maar staan bij geen enkel etentje. Meld ze aan bij een etentje, of plan er een."
         people={missingNames.map((name) => ({ name }))}
       />
     </TripTile>
@@ -409,9 +409,9 @@ export function PhotosTile({ trip, phase, summary, onOpenDay, uploadDayId }: { t
     >
       {total === 0 ? (
         <>
-          <TileValue>Foto's</TileValue>
+          <TileValue>Nog leeg</TileValue>
           <TileText>
-            {phase === "past" ? "Er zijn geen foto's toegevoegd." : "Nog geen foto's. Voeg de eerste toe."}
+            {phase === "past" ? "Er zijn geen foto's toegevoegd." : "Voeg de eerste foto toe."}
           </TileText>
         </>
       ) : (
@@ -469,7 +469,7 @@ export function ExpensesTile({ trip, phase, expenses, myNames, wide }: { trip: T
       <TileValue>{list.length === 0 ? "Geen kosten" : open > 0 && phase === "past" ? `${formatAmount(open)} open` : formatAmount(total)}</TileValue>
       <TileText>
         {list.length === 0
-          ? "Gedeelde kosten van deze trip komen hier."
+          ? "Gedeelde kosten van dit evenement komen hier."
           : open > 0 ? `Jouw deel ${formatAmount(myTotal)}, nog te betalen ${formatAmount(open)}` : `Jouw deel ${formatAmount(myTotal)}`}
       </TileText>
     </TripTile>

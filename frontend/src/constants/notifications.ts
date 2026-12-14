@@ -21,7 +21,7 @@ export type NotificationGroupId = "events" | "plans" | "admin";
 
 export const NOTIFICATION_GROUPS: { id: NotificationGroupId; label: string; hint?: string }[] = [
   { id: "events", label: "Evenementen" },
-  { id: "plans", label: "Plannen", hint: "Rondom een trip waar je naartoe gaat." },
+  { id: "plans", label: "Plannen", hint: "Rondom een evenement waar je naartoe gaat." },
   { id: "admin", label: "Voor beheerders" },
 ];
 
