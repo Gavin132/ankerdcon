@@ -10,12 +10,44 @@
  */
 const closers: Array<() => void> = [];
 let attached = false;
+/** Entries of overlays that closed by themselves, still to be stepped over. */
+let dropping = 0;
+/** True while our own step back is on its way: its popstate is not the person asking to close anything. */
+let stepping = false;
 
 /** What `history.state` carries on an entry pushed here, to tell it apart from the router's own. */
 const MARK = "ankerdSheet";
 
 function onPopState() {
+  if (stepping) {
+    stepping = false;
+    detachIfIdle();
+    return;
+  }
   closers.pop()?.();
+}
+
+function detachIfIdle() {
+  if (closers.length === 0 && dropping === 0 && !stepping && attached) {
+    window.removeEventListener("popstate", onPopState);
+    attached = false;
+  }
+}
+
+/**
+ * Takes away the entries of overlays that closed by themselves, all in one step: several closing together (a form and
+ * the sheet under it) then give one popstate, which is recognisably ours.
+ */
+function stepBack() {
+  if (dropping === 0 || stepping) return;
+  const n = dropping;
+  dropping = 0;
+  // Only while the entry is still the current one: if the router has since replaced or moved past it (the URL held the
+  // overlay open and was rewritten, or a button in it navigated elsewhere), stepping back would undo that navigation.
+  if (window.history.state?.[MARK] === true) {
+    stepping = true;
+    window.history.go(-n);
+  } else detachIfIdle();
 }
 
 /**
@@ -33,8 +65,13 @@ export function openBackEntry(close: () => void, onOwnsEntry?: (owns: boolean) =
   // would call history.back(), whose popstate then lands on the second mount and closes the overlay as it opens.
   let cancelled = false;
   let pushed = false;
-  const timer = window.setTimeout(() => {
+  const push = () => {
     if (cancelled) return;
+    // A step back that is still on its way would swallow the entry pushed now: wait for it.
+    if (stepping || dropping > 0) {
+      timer = window.setTimeout(push, 10);
+      return;
+    }
     window.history.pushState({ [MARK]: true }, "");
     pushed = true;
     onOwnsEntry?.(true);
@@ -43,31 +80,30 @@ export function openBackEntry(close: () => void, onOwnsEntry?: (owns: boolean) =
       window.addEventListener("popstate", onPopState);
       attached = true;
     }
-  }, 0);
+  };
+  let timer = window.setTimeout(push, 0);
 
   return () => {
     cancelled = true;
     window.clearTimeout(timer);
     onOwnsEntry?.(false);
     if (!pushed) return;
-    // Still in the stack: the overlay closed by itself, not through a popstate. But only undo the entry while it is
-    // still the current one: if the router has since replaced or moved past it (the URL held the overlay open and
-    // was rewritten, or a button in it navigated elsewhere), stepping back would undo that navigation.
+    // Still in the stack: the overlay closed by itself, not through a popstate.
     const at = closers.lastIndexOf(close);
     if (at !== -1) {
       closers.splice(at, 1);
-      if (window.history.state?.[MARK] === true) window.history.back();
+      dropping++;
+      window.setTimeout(stepBack, 0);
     }
-    if (closers.length === 0 && attached) {
-      window.removeEventListener("popstate", onPopState);
-      attached = false;
-    }
+    detachIfIdle();
   };
 }
 
 /** For tests: forget every overlay and detach the listener. */
 export function resetBackStack() {
   closers.length = 0;
+  dropping = 0;
+  stepping = false;
   if (attached && typeof window !== "undefined") window.removeEventListener("popstate", onPopState);
   attached = false;
 }

@@ -26,6 +26,13 @@ function fakeWindow() {
           [...listeners].forEach((l) => l());
         }
       },
+      // Like a browser: the popstate comes later.
+      go: (delta: number) => {
+        globalThis.setTimeout(() => {
+          at = Math.max(0, at + delta);
+          [...listeners].forEach((l) => l());
+        }, 1);
+      },
       // The router moving on without going through us.
       replaceState: (state: unknown) => void (entries[at] = state),
     },
@@ -74,6 +81,7 @@ describe("openBackEntry", () => {
     expect(depth()).toBe(1);
 
     release(); // the X
+    vi.runAllTimers();
     expect(depth()).toBe(0);
     expect(close).not.toHaveBeenCalled(); // closing by hand is not the gesture
   });
@@ -120,6 +128,52 @@ describe("openBackEntry", () => {
     expect(listeners.size).toBe(1);
     a();
     b();
+    vi.runAllTimers();
     expect(listeners.size).toBe(0);
+  });
+
+  it("leaves the overlay underneath open when the one on top closes itself (a save)", () => {
+    const { depth } = fakeWindow();
+    const lower = vi.fn();
+    openBackEntry(lower);
+    vi.runAllTimers();
+    const releaseUpper = openBackEntry(() => {});
+    vi.runAllTimers();
+
+    releaseUpper();
+    vi.runAllTimers();
+    expect(lower).not.toHaveBeenCalled();
+    expect(depth()).toBe(1);
+  });
+
+  it("takes away both entries when two overlays close together", () => {
+    const { win, depth } = fakeWindow();
+    const lower = vi.fn();
+    openBackEntry(lower);
+    vi.runAllTimers();
+    const a = openBackEntry(() => {});
+    const b = openBackEntry(() => {});
+    vi.runAllTimers();
+    b();
+    a();
+    vi.runAllTimers();
+    expect(depth()).toBe(1);
+    expect(lower).not.toHaveBeenCalled();
+    win.history.back(); // the next real gesture still closes the one that is left
+    expect(lower).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the new entry when one overlay opens as another closes", () => {
+    const { win, depth } = fakeWindow();
+    const release = openBackEntry(() => {});
+    vi.runAllTimers();
+    release();
+    const close = vi.fn();
+    openBackEntry(close);
+    vi.runAllTimers();
+    expect(depth()).toBe(1);
+    expect(close).not.toHaveBeenCalled();
+    win.history.back();
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });
