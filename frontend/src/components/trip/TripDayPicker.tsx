@@ -32,7 +32,8 @@ export function TripDayPicker({ trip, myNames, readOnly = false, onToggleDay, on
   return (
     <div className="space-y-1.5 sm:max-w-[320px]">
       {!readOnly && (
-        <div className="flex items-center justify-between gap-3">
+        /* From tablet width up it sits next to the question: at the far edge it floated past a two-day row of boxes. */
+        <div className="flex items-center justify-between gap-3 sm:justify-start">
           <p className="text-[12.5px] font-semibold text-ink-2">Welke dagen ga je?</p>
           {onJoinAll && missing && (
             <button type="button" onClick={onJoinAll} className="hit-area shrink-0 text-[12.5px] font-semibold text-brand-text hover:underline">
