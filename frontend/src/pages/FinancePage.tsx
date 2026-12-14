@@ -18,6 +18,8 @@ import { useSettleUp } from "../hooks/useSettlements";
 import { useExpenses } from "../hooks/useExpenses";
 import { useMyNames, useUsers } from "../hooks/useUsers";
 import { useCalendar } from "../hooks/useCalendar";
+import { Segmented } from "../components/common/Segmented";
+import { concernsMember } from "../utils/expenses";
 import { buildTrip, tripIdOf, type Trip } from "../utils/trips";
 import { formatAmount } from "../utils/format";
 import { paidPerPerson, personalBalance } from "../utils/finance";
@@ -125,6 +127,20 @@ export function FinancePage() {
   }
 
   const myName = me?.name;
+
+  // ── Which expenses are listed ─────────────────────────────────
+  // The member's own unless they ask for everyone's. The balance is personal and the totals are the group's either way.
+  const onlyMine = !viewer && searchParams.get("who") !== "all";
+  const listed = useMemo(
+    () => (onlyMine ? expenses.filter((e) => concernsMember(e, myNames, tripOfExpense.get(e.id)?.participants)) : expenses),
+    [onlyMine, expenses, myNames, tripOfExpense],
+  );
+  function setWho(who: "mine" | "all") {
+    const params = new URLSearchParams(searchParams);
+    if (who === "all") params.set("who", "all");
+    else params.delete("who");
+    setSearchParams(params, { replace: true });
+  }
 
   // ── Personal balance ─────────────────────────────────────────
   // By any of the member's own names: after a rename their old expenses and shares still carry the old one.
@@ -306,7 +322,7 @@ export function FinancePage() {
         <div className="flex items-center justify-between gap-3">
           <p className="section-label flex items-center gap-2">
             Uitgaven
-            {expenses.length > 0 && <span className="font-mono text-[12px] tabular-nums text-ink-3">{expenses.length}</span>}
+            {listed.length > 0 && <span className="font-mono text-[12px] tabular-nums text-ink-3">{listed.length}</span>}
           </p>
           {!viewer && (
             <Button size="sm" onClick={() => setCreateOpen(true)}>
@@ -315,13 +331,24 @@ export function FinancePage() {
             </Button>
           )}
         </div>
-        {expenses.length === 0 ? (
+        {!viewer && expenses.length > 0 && (
+          <Segmented
+            label="Welke uitgaven"
+            fill
+            options={[{ value: "mine", label: "Van mij" }, { value: "all", label: "Iedereen" }]}
+            value={onlyMine ? "mine" : "all"}
+            onChange={setWho}
+          />
+        )}
+        {listed.length === 0 ? (
           <div className="card-surface">
             <EmptyState
               icon={<Wallet size={22} />}
-              title="Geen uitgaven"
+              title={expenses.length > 0 ? "Geen uitgaven van jou" : "Geen uitgaven"}
               description={
-                selectedTrip
+                expenses.length > 0
+                  ? "Kies Iedereen om de uitgaven van de groep te zien."
+                  : selectedTrip
                   ? `Nog geen uitgaven voor ${selectedTrip.title}.`
                   : viewer ? "Er zijn nog geen uitgaven." : "Voeg de eerste groepsuitgave toe."
               }
@@ -334,7 +361,7 @@ export function FinancePage() {
             initial="hidden"
             animate="show"
           >
-            {expenses.map((expense) => (
+            {listed.map((expense) => (
               <ExpenseCard
                 key={expense.id}
                 expense={expense}

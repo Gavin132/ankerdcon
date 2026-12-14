@@ -402,6 +402,10 @@ providers are refused, and the database allows one open settlement per pair.
 While a share is inside a settlement it cannot be claimed, confirmed or deleted
 by hand, by members or admins.
 
+**Whose expenses.** The list shows "Van mij" by default: paid by me, with a share of mine, or a "Zelf" bill with money
+still unclaimed (on an event, only if I am on it); "Iedereen" shows all (`?who=all`, `concernsMember` in
+`utils/expenses.ts`). It is a filter, not a permission: every member can still see every expense.
+
 **Receipts.** With verdeling "Zelf" the payer can add a photo of the bill. Its lines, total and date are read from it in
 the server (`services/receipt_scan.py`, RapidOCR: PaddleOCR's models run by onnxruntime, `POST /expenses/receipt/scan`) and
 turned into rows by `utils/receiptParse.ts`; the payer corrects them or types their own. The time is read but not stored, an
