@@ -140,7 +140,7 @@ function RoomModal({
             </label>
             <input
               className="input-field"
-              placeholder="101 (later invullen mag ook)"
+              placeholder="bijv. 101"
               maxLength={30} value={values.room_number}
               onChange={(e) => setValues((v) => ({ ...v, room_number: e.target.value }))}
               autoFocus

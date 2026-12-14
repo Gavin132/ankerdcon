@@ -6,7 +6,7 @@ import { useCalendar } from "../../hooks/useCalendar";
 import { useRides } from "../../hooks/useRides";
 import { useMeals } from "../../hooks/useMeals";
 import { useCosplays } from "../../hooks/useCosplays";
-import { useUsers } from "../../hooks/useUsers";
+import { useMyNames, useUsers } from "../../hooks/useUsers";
 import { UserAvatar } from "../common/UserAvatar";
 import { EmptyState } from "../common/EmptyState";
 import { routes } from "../../config/routes";
@@ -78,6 +78,7 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
   const { data: meals = [] } = useMeals();
   const { data: cosplays = [] } = useCosplays();
   const { data: users = [] } = useUsers();
+  const { myNames } = useMyNames();
 
   const groups = useMemo<ResultGroup[]>(() => {
     const q = query.trim().toLowerCase();
@@ -94,7 +95,7 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
 
     const out: ResultGroup[] = [];
 
-    const tripId = currentTripId(events);
+    const tripId = currentTripId(events, myNames);
     const currentTrip = tripId ? buildTrip(events, tripId) : null;
     const actions = matchSearchActions(q, {
       hasTrip: !!currentTrip,
@@ -201,7 +202,7 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
       });
     }
     return out.filter((g) => g.rows.length > 0);
-  }, [query, events, rides, meals, cosplays, users]);
+  }, [query, events, rides, meals, cosplays, users, myNames]);
 
   // Give focus back to what opened the search when it closes. The opener is read while rendering the opening:
   // by the time an effect runs, the search box has already taken the focus.

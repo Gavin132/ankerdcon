@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTrip, tripRoomGaps, tripRoomSummary } from "./trips";
+import { buildTrip, currentTripId, tripRoomGaps, tripRoomSummary } from "./trips";
 import type { CalendarEvent, HotelRoom, User } from "../types";
 
 const members = [
@@ -49,5 +49,14 @@ describe("tripRoomGaps", () => {
       ({ id, multi_day_id: "t", event_name: "Con", date, participants, is_hotel: true }) as unknown as CalendarEvent;
     const weekend = buildTrip([day("a", "2027-05-15", ["Sam"]), day("b", "2027-05-16", ["Sam", "Bram"])], "t")!;
     expect(tripRoomGaps(weekend, [], [])).toEqual(["Sam"]);
+  });
+});
+
+describe("currentTripId", () => {
+  it("skips an earlier event you are not signed up for, unless it is under way", () => {
+    const ev = (id: string, date: string, participants: string[]) => ({ id, event_name: id, date, participants }) as unknown as CalendarEvent;
+    const events = [ev("borrel", "2999-01-09", ["Gavin"]), ev("con", "2999-05-15", ["Robin"])];
+    expect(currentTripId(events, ["Robin"])).toBe("con");
+    expect(currentTripId(events)).toBe("borrel");
   });
 });

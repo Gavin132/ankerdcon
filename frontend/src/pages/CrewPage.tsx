@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { Search, Users, X, BedDouble, Car, MapPin } from "lucide-react";
 import { motion } from "framer-motion";
-import { useUsers } from "../hooks/useUsers";
+import { useMyNames, useUsers } from "../hooks/useUsers";
 import { useCalendar } from "../hooks/useCalendar";
 import { useMeals } from "../hooks/useMeals";
 import { useRides } from "../hooks/useRides";
@@ -54,7 +54,8 @@ export function CrewPage() {
   const currentUser = useAuthStore((s) => s.currentUser);
   const roomNumbers = useCurrentTripRoomNumbers();
 
-  const tripId = currentTripId(calendarEvents);
+  const { myNames } = useMyNames();
+  const tripId = currentTripId(calendarEvents, myNames);
   const currentTrip = tripId ? buildTrip(calendarEvents, tripId) : null;
   const currentTripRides = currentTrip ? tripRides(rides, meals, currentTrip) : [];
   // currentUser (from the auth store) is the Supabase auth id, but rides
