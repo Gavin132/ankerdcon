@@ -7,6 +7,18 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ## [2.3.2] - Not announced yet
+- **Change your departure:** a driver can change the time and place of a ride, and passengers get a message when it
+  changes or the ride is removed.
+- **Saving in a window** no longer also closes the window under it.
+- **Signing up:** an "Alle dagen" button, and the Agenda says so when you have not picked a day yet.
+- **Rides read easier:** a car without a time is "Auto van …", travel days start or end at the hotel, and the tile counts
+  cars.
+- **Hotel rooms can have a name** next to their number. Leaving a room asks first, and people who come for one day no
+  longer count as without a room.
+- **The Hub shows your own things**: nothing about events you are not going to, apart from the question to sign up, and a
+  reminder to fill in the driving costs.
+- **Easier first start:** the important notifications are chosen already, the nickname is asked first and the last step
+  takes you to the Agenda.
 - **Merging a member keeps their Discord:** a Discord ID you added before they logged in moves along, so the buttons in Discord keep working.
 - **Tickets in one go:** adding an expense can fill in everyone's ticket from the ticket vote, each at their own price.
 - **Payment history:** "Recent verrekend" under Betalingen can now show your older payments too.

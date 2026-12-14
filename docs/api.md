@@ -95,8 +95,8 @@ one place, `backend/app/routes.py`, and mirrored for the frontend in
 | --- | --- | --- |
 | `GET /rides/` (`?direction=`) | member | rides |
 | `POST /rides/` | member | offer a ride |
-| `PATCH /rides/{id}` | owner | fill in or change `departure_time` and `start_location` |
-| `DELETE /rides/{id}` | owner | remove a ride |
+| `PATCH /rides/{id}` | owner | fill in or change `departure_time` and `start_location`; passengers get a message |
+| `DELETE /rides/{id}` | owner | remove a ride; passengers get a message |
 | `POST /rides/{id}/claim`, `…/leave` | member | take or leave a seat |
 | `POST /rides/{id}/restaurant-driver`, `…/leave` | member | join or leave as a driver of a restaurant ride |
 | `POST /rides/{id}/restaurant-driver/assign`, `…/unassign` | member | put a passenger in or out of a car (400 "Deze auto is vol." when no seat is left) |

@@ -61,16 +61,19 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
   One grey line above the two buttons says what the sheets open on. "Meerijden" is the same day chips and Heen/Terug rows as the Vervoer sheet (`JoinRideModal.tsx` reuses
   `RideRow`). Where a new ride starts and ends is `defaultRideEnds` (`utils/rideLocations.ts`),
   shared with the Vervoer sheet: the venue on the event side and, on a hotel trip, the hotel on
-  the other side except for the first Heen and the last Terug (those are from and to home).
+  the other side except for the first Heen and the last Terug (those are from and to home). On a travel day (no con) the
+  hotel takes the venue's place: Heen goes to the hotel, Terug leaves from it. The two buttons only show for an event you
+  are signed up for.
 - **Mijn ticket shortcut** (`TicketShortcutCard.tsx`): one tap to the current trip's ticket
   in a sheet over the Hub (only the member's own ticket, not the ticket vote: `TicketSheet` with `mineOnly`), reading
   straight from the same on-device store as the event page's tile — its text changes depending on whether you've
-  saved one yet. `?openTicket=1` on a trip page still opens the sheet once, a one-shot flag that is stripped, not a
+  saved one yet. It stays away for an event you are not going to, unless a ticket was saved. `?openTicket=1` on a trip page still opens the sheet once, a one-shot flag that is stripped, not a
   real deep link — there is nothing server-side for it to point at.
-- **Voor jou** (`ForYouPanel.tsx`, `utils/actionItems.ts`): everything you still
-  have to arrange: a trip day without a ride, a restaurant without a car, expenses
-  to settle, payment requests and payments waiting for your confirmation. Each item
-  opens the place where you fix it.
+- **Voor jou** (`ForYouPanel.tsx`, `utils/actionItems.ts`): what is yours to
+  arrange for the next event you are signed up for: a missing ride, no dinner yet, driving costs to fill in (from the
+  last day), expenses to settle and payments to confirm; other people without a ride only when your car has room.
+  Not signed up: just "Je bent nog niet aangemeld". Each item opens the place where you fix it. The Event tab opens the
+  same event (one under way first), and reopens the sheet you used in the last hour.
 - **Location ping**: tell the group where you are (see [Crew](#crew-and-profiles)).
 
 ## The trip page
@@ -83,7 +86,7 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
   kept on the device) turns that off; from tablet width up it always starts open. Signing up or choosing days never folds it under your finger.
 - **On the day itself** a "Vandaag" block sits under the card (`TodayBlock.tsx`, `utils/today.ts`), when today is a day you
   signed up for: your rides of today, where the cars you have been in are parked, your room, your activities of today, and
-  "Ticket tonen" and "Locatie pingen".
+  "Ticket tonen" and "Locatie pingen"; with a car ride and no saved spot also a "Parkeerplek opslaan" row.
 - The **ticket** (`components/trip/TripTicket.tsx`) shows the trip, its days, who
   is going and a countdown. Tap a day to sign up or off. Tap the avatars to see
   everyone by name (`TripParticipants.tsx`); that list has the "Iemand aanmelden" button (it sits next to the text
@@ -184,7 +187,10 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
 - **"Ik neem mijn auto mee"** (while you drive nothing on the trip) asks only the seats and creates a Heen ride on the first
   day and a Terug ride on the last day the driver is signed up for, the whole trip's when on none (`utils/bringCar.ts`, and
   `services/discord_cars.py` for the Discord buttons) with `time_known: false`: the time reads "--:--" / "Tijd volgt" and
-  no notification is sent. The driver fills in time and starting point on the ride itself (`PATCH /api/rides/{id}`).
+  no notification is sent. Such a car is listed as "Auto van …". The driver fills in time and starting point on the ride
+  itself and can change them later ("Vertrek wijzigen", `PATCH /api/rides/{id}`). Passengers get a personal message when
+  they change and when the ride is deleted (not a category, so it does not depend on the chosen notifications; nothing for
+  a ride of an earlier day).
 - **Restaurant rides** are created from a meal that needs transport and can have
   several cars, each with its own seats (`RestaurantRideGroup.tsx`, `CarCard.tsx`). "Who has no car yet" is one
   function, `restaurantCarGaps` (`utils/restaurantCars.ts`), used by the Hub's Voor jou, the ride/meal page and the
@@ -195,9 +201,8 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
   left behind (`utils/carBalance.ts`). Cars go in departure order; whatever an early car
   leaves without, the later ones have to take. With 11 people and three 5-seaters the first
   should take 3–4; if it leaves with 2 the second needs 4–5; if that one leaves with 4 the
-  third has to be full. Each row shows the target ("doel 3–4", amber when the car is short,
-  green when it's on course) and the open ride the full pill ("Nog 1 nodig · doel 3–4", "Op
-  schema"), and the direction shows people, cars, seats and who has no car yet or how many
+  third has to be full. A short car shows "liefst 3–4" in its row and the open ride the full pill
+  ("Nog 1 erbij · liefst 3–4 in de auto", "Vol genoeg"), and the direction shows people, cars, seats and who has no car yet or how many
   seats are short.
   It is live advice from today's sign-ups and never blocks anyone: cars rarely leave on
   time, so nothing is locked in. Public transport and cars that left over two hours ago are
@@ -218,7 +223,7 @@ that name; the app calls it an **activiteit**. Anyone can plan one for a trip
 (`TripMealSheet.tsx`); only its creator or an admin can edit or delete it, both from the pencil on
 its page (`MealEditSheet.tsx`; deleting asks first and also removes the ride to its restaurant,
 which has no meaning without it). The
-**Activiteiten** tile lists the next ones, and its "nergens bij" pill opens the names of the
+**Activiteiten** tile lists the next ones, and its "zonder etentje" pill opens the names of the
 members who are not at any *meal* yet.
 
 - **Soort (category).** Each activity has a category (Eten, Activiteit, Groepsfoto, Spel,
@@ -229,7 +234,7 @@ members who are not at any *meal* yet.
   behaves as before (`FALLBACK_CATEGORY` in `utils/mealCategory.ts`).
 - **What a category has**, as four switches: *Aanmelden* (the Aanmelden/Afmelden buttons and the
   list of who is going), *Prijs* (a price per person), *Vervoer* (the "Vervoer regelen" switch,
-  and so a ride) and *Telt als eten* (dietary wishes, and "nergens bij"). The create and edit
+  and so a ride) and *Telt als eten* (dietary wishes, and "zonder etentje"). The create and edit
   sheets and the detail page show only what the category has. The group photo has none of them:
   just a time and a place.
 - No maximum number of spots and no sign-up deadline, on purpose.
@@ -243,8 +248,12 @@ numbers at check-in) and can have a capacity, so rooms can be created in bulk
 ("10 rooms of 2") and self-assignment stops when a room is full. "Kamer X" labels
 elsewhere come from these assignments (`hooks/useTripRooms.ts`).
 
-Who may do what: every member sees the rooms, creates them (one or in bulk), **edits any room**
-(number, floor, notes, capacity and who sleeps in it, so they can put other members in or take them out)
+A room has a number and, apart from it, an optional name (`hotel_rooms.name`, migration v2.50). Without a number it is
+headed by its name, or "Kamer van …". Leaving asks first. Only people who are there two days in a row count as without
+a room.
+
+Who may do what: every member sees the rooms, creates one (many at once is for admins), **edits any room**
+(name, number, floor, notes, capacity and who sleeps in it, so they can put other members in or take them out)
 and signs someone up or off ("Ik slaap hier", "Verlaat kamer"). Only an admin deletes a room. A read-only member
 (*kijker*) can do none of the writes. The names in a room have to be members, and a room cannot hold more people than
 its capacity. The rule is written down once, above the hotel routes in `backend/app/routers/calendar.py`
@@ -609,7 +618,8 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
   hides it for 30 days. Not shown on a desktop, or once the app runs installed.
 
 - The phone number is not asked in onboarding (it is on the profile page). The notification step has the same quick
-  choices as Instellingen (Alles, Alleen belangrijk, Niets); "Sla over voor nu" skips only that step.
+  choices as Instellingen (Alles, Alleen belangrijk, Niets), with Alleen belangrijk chosen to start with; "Sla over voor
+  nu" skips only that step. The last button goes to the Agenda.
 - **Onboarding** (`pages/onboarding/`) runs on first login: a short dialogue with
   the mascot, profile, notifications and a feature tour. Admins can preview it.
 - **Instellingen** (`pages/SettingsPage.tsx`): notifications, Discord link, dark
