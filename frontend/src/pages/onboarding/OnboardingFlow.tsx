@@ -114,7 +114,7 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
   const showProgress = step === 1 || step === 2 || step === 3;
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col bg-paper pt-[env(safe-area-inset-top,0px)]">
+    <div className="relative flex h-[100dvh] flex-col bg-paper pt-[env(safe-area-inset-top,0px)]">
       {overlay}
 
       {/* Progress bar */}

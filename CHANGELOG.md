@@ -18,7 +18,7 @@ All notable changes to Ankerd Con are documented here.
 - **The Hub shows your own things**: nothing about events you are not going to, apart from the question to sign up, and a
   reminder to fill in the driving costs.
 - **Easier first start:** the important notifications are chosen already, the nickname is asked first and the last step
-  takes you to the Agenda.
+  takes you to the Agenda. The buttons stay in view on a long step.
 - **Merging a member keeps their Discord:** a Discord ID you added before they logged in moves along, so the buttons in Discord keep working.
 - **Tickets in one go:** adding an expense can fill in everyone's ticket from the ticket vote, each at their own price.
 - **Payment history:** "Recent verrekend" under Betalingen can now show your older payments too.

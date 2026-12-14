@@ -112,7 +112,16 @@ export function TripTicket({
     <article className="ticket-notch relative grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-hero border-2 border-outline bg-surface md:grid-cols-[200px_minmax(0,1fr)_168px] lg:grid-cols-[240px_minmax(0,1fr)_188px]">
       {/* ── Cover ── */}
       <div className={`relative overflow-hidden bg-hero md:h-auto md:min-h-[280px] ${image ? "h-28 sm:h-52" : "h-16"}`}>
-        {image && <img src={image} alt="" className={`absolute inset-0 h-full w-full object-cover ${phase === "past" ? "saturate-50" : ""}`} />}
+        {image ? (
+          <img src={image} alt="" className={`absolute inset-0 h-full w-full object-cover ${phase === "past" ? "saturate-50" : ""}`} />
+        ) : (
+          // The Hub card's dots, so an event without a picture does not look like one that failed to load.
+          <span
+            aria-hidden
+            className="absolute inset-0"
+            style={{ backgroundImage: "radial-gradient(circle, rgb(var(--cyan) / .55) 1.5px, transparent 1.9px)", backgroundSize: "9px 9px" }}
+          />
+        )}
       </div>
 
       {/* ── Body ── */}
