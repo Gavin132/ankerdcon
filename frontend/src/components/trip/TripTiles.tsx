@@ -108,6 +108,9 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
     { label: "Terug", ride: mine("Outbound") },
   ];
   const how = (r: Ride) => rideHow(r, isMine);
+  // "Nog geen rit" is for somebody who is coming; who is not only sees a ride they are in anyway.
+  const going = trip.participants.some(isMine);
+  const myLegs = going ? legs : legs.filter((l) => l.ride);
 
   const missingBack = gaps.filter((g) => g.items.includes("Terug")).length;
   const missing = phase === "live" ? missingBack : gaps.length;
@@ -142,9 +145,9 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
       }
     >
       <TileValue>{tripRideList.length === 0 ? "Geen ritten" : `${tripRideList.length} ${tripRideList.length === 1 ? "rit" : "ritten"}`}</TileValue>
-      {phase !== "past" && (
+      {phase !== "past" && myLegs.length > 0 && (
         <ul className="-mx-1.5 divide-y divide-line">
-          {legs.map(({ label, ride }) => (
+          {myLegs.map(({ label, ride }) => (
             <li key={label} className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-2 px-1.5 py-1.5 text-[12.5px]">
               <span className="font-mono text-xs text-ink-3">{label}</span>
               <span className={`min-w-0 truncate font-semibold ${ride ? "text-ink" : "text-warn"}`}>{ride ? how(ride) : "Nog geen rit"}</span>
@@ -252,7 +255,7 @@ export function FoodTile({ trip, phase, meals, myNames, wide }: { trip: Trip; ph
                   <span className="block truncate font-semibold text-ink">{m.meal_name}</span>
                   <span className="block text-ink-3">
                     {mealCategory(m).has_signup
-                      ? `${groupPeople(m.participants, users).length} mee, ${m.participants.some(isMine) ? "jij ook" : "jij nog niet"}`
+                      ? `${groupPeople(m.participants, users).length} mee${m.participants.some(isMine) ? ", jij ook" : trip.participants.some(isMine) ? ", jij nog niet" : ""}`
                       : mealCategory(m).name}
                   </span>
                 </span>
@@ -282,6 +285,7 @@ export function RoomsTile({ trip, phase, rooms, users, myNames, wide }: { trip: 
   const myRoom = rooms.find((r) => r.occupants.some(isMine));
   const roommates = myRoom?.occupants.filter((o) => !isMine(o)) ?? [];
   const missing = phase === "upcoming" ? tripRoomGaps(trip, rooms, users).length : 0;
+  const going = trip.participants.some(isMine);
   const numbered = (r: HotelRoom) => (r.room_number ? `Kamer ${r.room_number}` : "een kamer");
 
   return (
@@ -312,7 +316,7 @@ export function RoomsTile({ trip, phase, rooms, users, myNames, wide }: { trip: 
       {phase !== "past" && tripInfo(trip).hotel_location && (
         <TileText><span className="line-clamp-1">{tripInfo(trip).hotel_location}</span></TileText>
       )}
-      {phase !== "past" && (
+      {phase !== "past" && (myRoom || going || rooms.length === 0) && (
         <TileText>
           {myRoom
             ? `Jij slaapt in ${numbered(myRoom).toLowerCase()}${roommates.length ? ` met ${joinNames(roommates)}` : ""}.`
