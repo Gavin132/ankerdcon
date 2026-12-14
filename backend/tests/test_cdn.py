@@ -1,6 +1,6 @@
 import pytest
 
-from app.routers.admin import _cdn_kind
+from app.routers.admin_media import _cdn_kind
 
 _UUID_A = "b2e6c0f4-c206-46ed-b14b-602bf3f8b785"
 _UUID_B = "439ff250-2f3d-4f84-8f40-7498befa0b76"

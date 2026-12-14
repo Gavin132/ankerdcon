@@ -642,7 +642,7 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
 
 ## Admin panel
 
-`pages/admin/`, `backend/app/routers/admin.py`, routes under `/admin` and
+`pages/admin/`, `backend/app/routers/admin.py` (uploads and the CDN page in `admin_media.py`; announcements, feedback and the changelog in `admin_content.py`), routes under `/admin` and
 `/api/admin`. Admin-only, from the account menu.
 
 | Page | For |

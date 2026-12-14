@@ -7,7 +7,7 @@ from PIL import Image
 
 from app.core.thumbnails import derivative_urls, is_derivative, make_derivatives
 from app.models.story import StoryPhoto
-from app.routers import admin, stories
+from app.routers import admin_media as admin, stories
 from app.services import story_previews
 
 DAY = "22222222-2222-2222-2222-222222222222"

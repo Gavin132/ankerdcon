@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from PIL import Image
 
 from app.core.uploads import sniff_video
-from app.routers import admin
+from app.routers import admin_media as admin
 
 
 def _mp4(brand: bytes = b"isom") -> bytes:

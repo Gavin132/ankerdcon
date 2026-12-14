@@ -6,7 +6,7 @@ import pytest
 from PIL import Image
 
 from app.core.uploads import shrink_image
-from app.routers import admin
+from app.routers import admin_media as admin
 from app.services import cover_shrink
 
 BUCKET = "story-photos"
