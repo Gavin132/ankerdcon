@@ -58,7 +58,8 @@ CREATE TABLE IF NOT EXISTS rides (
   car_available      BOOLEAN  NOT NULL DEFAULT false,
   action_required    BOOLEAN  NOT NULL DEFAULT false,
   restaurant_drivers JSONB    NOT NULL DEFAULT '[]',
-  linked_event_id    UUID     REFERENCES calendar(id) ON DELETE SET NULL
+  linked_event_id    UUID     REFERENCES calendar(id) ON DELETE SET NULL,
+  reminded_at        TIMESTAMPTZ
 );
 
 

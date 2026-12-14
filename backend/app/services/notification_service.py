@@ -60,6 +60,7 @@ class NotificationCategory:
     EVENT_REMINDER_1D = "event_reminder_1d"
     EVENT_REMINDER_DAY_OF = "event_reminder_day_of"
     RIDE_CREATED = "ride_created"
+    RIDE_REMINDER = "ride_reminder"
     EXPENSE_CREATED = "expense_created"
     MEAL_CREATED = "meal_created"
     FEEDBACK_SUBMITTED = "feedback_submitted"
@@ -76,6 +77,7 @@ ALL_CATEGORIES: list[str] = [
     NotificationCategory.EVENT_REMINDER_1D,
     NotificationCategory.EVENT_REMINDER_DAY_OF,
     NotificationCategory.RIDE_CREATED,
+    NotificationCategory.RIDE_REMINDER,
     NotificationCategory.EXPENSE_CREATED,
     NotificationCategory.MEAL_CREATED,
     NotificationCategory.FEEDBACK_SUBMITTED,
@@ -100,11 +102,12 @@ _PUSH_TITLES: dict[str, str] = {
     NotificationCategory.EVENT_REMINDER_1D: "Morgen",
     NotificationCategory.EVENT_REMINDER_DAY_OF: "Vandaag",
     NotificationCategory.RIDE_CREATED: "Nieuwe rit",
+    NotificationCategory.RIDE_REMINDER: "Bijna vertrek",
     NotificationCategory.EXPENSE_CREATED: "Nieuwe uitgave",
     NotificationCategory.MEAL_CREATED: "Nieuwe activiteit",
     NotificationCategory.FEEDBACK_SUBMITTED: "Nieuwe feedback",
     NotificationCategory.NEW_USER: "Nieuwe gebruiker",
-    NotificationCategory.TICKET_VOTE: "Ticket poll",
+    NotificationCategory.TICKET_VOTE: "Ticketstemming",
     NotificationCategory.ACCOUNT_DELETION: "Account verwijderen",
 }
 

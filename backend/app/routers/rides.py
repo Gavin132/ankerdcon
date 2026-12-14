@@ -182,6 +182,9 @@ def update_ride(
     changes = body.model_dump()
     if row.get("time_known") is False:
         changes["time_known"] = True
+    # A new departure time gets its own reminder.
+    if row.get("reminded_at") and str(row.get("departure_time", "")).replace(" ", "T")[:16] != body.departure_time:
+        changes["reminded_at"] = None
     try:
         supabase.table(Tables.RIDES).update(changes).eq("id", ride_id).execute()
     except Exception as e:

@@ -32,6 +32,7 @@ export const NOTIFICATION_CATEGORIES: NotificationCategoryDef[] = [
   { id: "event_reminder_1d", group: "events", label: "Herinnering — 1 dag van tevoren", description: "De dag voordat een evenement begint." },
   { id: "event_reminder_day_of", group: "events", label: "Herinnering — op de dag zelf", description: "Op de dag van het evenement zelf." },
   { id: "ride_created", group: "plans", label: "Nieuwe rit", description: "Wanneer iemand een rit aanmaakt." },
+  { id: "ride_reminder", group: "plans", label: "Vertrek", description: "Een uur voordat een auto waarin je zit vertrekt, met tijd en vertrekplek." },
   { id: "expense_created", group: "plans", label: "Nieuwe uitgave", description: "Wanneer iemand een groepsuitgave toevoegt." },
   { id: "ticket_vote", group: "plans", label: "Ticketstemming", description: "Wanneer een beheerder een stemming over de tickets opent en wanneer de tickets gekocht zijn." },
   { id: "meal_created", group: "plans", label: "Nieuwe activiteit", description: "Wanneer iemand een activiteit plant, zoals een etentje of bowlen." },
@@ -59,6 +60,7 @@ export function categoriesToSave(chosen: string[], isAdmin: boolean): string[] {
 export const IMPORTANT_CATEGORY_IDS: readonly string[] = [
   "event_created",
   "ticket_sale",
+  "ride_reminder",
   "expense_created",
   "ticket_vote",
   "meal_created",

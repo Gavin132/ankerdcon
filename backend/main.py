@@ -22,7 +22,11 @@ from app.core.database import supabase
 from app.core.logging import configure_logging, get_logger
 from app.core.security import add_security_headers, limit_body_size, rate_limit
 from app.routers import admin, admin_content, admin_media, announcements, badges, calendar, changelog, cosplays, discord_interactions, expenses, feedback, link_preview, meal_categories, meals, parking, push, ride_costs, rides, settlements, stories, ticket_polls, users, weather
-from app.services.reminder_scheduler import check_and_send_reminders, check_and_send_ticket_reminders
+from app.services.reminder_scheduler import (
+    check_and_send_reminders,
+    check_and_send_ride_reminders,
+    check_and_send_ticket_reminders,
+)
 
 configure_logging()
 logger = get_logger(__name__)
@@ -53,8 +57,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Ticket-sale timing needs finer granularity than a daily check — sale_start
     # carries an exact time, not just a date.
     _scheduler.add_job(check_and_send_ticket_reminders, "interval", minutes=15)
+    _scheduler.add_job(check_and_send_ride_reminders, "interval", minutes=5)
     _scheduler.start()
-    logger.info("Reminder scheduler started (daily 08:00 + ticket checks every 15 min, Europe/Amsterdam)")
+    logger.info("Reminder scheduler started (daily 08:00, rides every 5 min, ticket sales every 15 min, Europe/Amsterdam)")
 
     yield
 

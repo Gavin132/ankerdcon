@@ -642,6 +642,11 @@ def admin_update_ride(
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
         if current and current[0].get("time_known") is False:
             updates["time_known"] = True
+        # A new departure time gets its own reminder.
+        if current and current[0].get("reminded_at"):
+            old = str(current[0].get("departure_time") or "").replace(" ", "T")[:16]
+            if old != str(updates["departure_time"]).replace(" ", "T")[:16]:
+                updates["reminded_at"] = None
     try:
         resp = supabase.table(Tables.RIDES).update(updates).eq("id", ride_id).execute()
     except Exception as e:
