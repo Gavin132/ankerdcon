@@ -7,6 +7,7 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ## [2.3.2] - Not announced yet
+- **Merging a member keeps their Discord:** a Discord ID you added before they logged in moves along, so the buttons in Discord keep working.
 - **Tickets in one go:** adding an expense can fill in everyone's ticket from the ticket vote, each at their own price.
 - **Payment history:** "Recent verrekend" under Betalingen can now show your older payments too.
 - **Coming one day with your car?** "Ik neem mijn auto mee" now puts your ride there and back on the days you are signed up for.

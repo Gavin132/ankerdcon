@@ -75,7 +75,7 @@ def is_placeholder(profile: dict) -> bool:
 KINDS = (
     "rides", "meals", "trip_days", "hotel_rooms", "expenses", "expense_shares", "settlements",
     "cosplays", "photos", "stories_seen", "ride_costs", "parking_spots", "feedback",
-    "push_subscriptions", "badges", "ticket_votes",
+    "push_subscriptions", "badges", "ticket_votes", "discord_id",
 )
 # What was thrown away instead of moved, because it would have been a duplicate or a payment to oneself.
 DROPPED_KINDS = ("settlements", "ride_costs", "parking_spots", "restaurant_cars")
@@ -91,6 +91,7 @@ class MergePlan:
     ops: list[Callable[[], None]] = field(default_factory=list)
     alias_names: list[str] = field(default_factory=list)
     badge_ids: list[str] = field(default_factory=list)
+    discord_id: str | None = None          # the placeholder's, when the member has none
 
     def summary(self) -> dict:
         return {
@@ -492,8 +493,8 @@ def _plan_money(ctx: _Ctx, dropped_settlements: set[str]) -> None:
 
 
 def _plan_profile(ctx: _Ctx) -> None:
-    """The member keeps their own profile; they only gain the placeholder's badges, and the placeholder's
-    names as aliases (added after the placeholder is gone)."""
+    """The member keeps their own profile; they only gain the placeholder's badges, its Discord ID when they have
+    none, and its names as aliases (the last two after the placeholder is gone)."""
     plan, source, target = ctx.plan, ctx.plan.source, ctx.plan.target
     have = set(target.get("badge_ids") or [])
     plan.badge_ids = [b for b in dict.fromkeys(source.get("badge_ids") or []) if b not in have]
@@ -504,6 +505,11 @@ def _plan_profile(ctx: _Ctx) -> None:
             Tables.PROFILES, ctx.target_id, "badge_ids",
             lambda current, _row: [*current, *[b for b in add if b not in current]] or None,
         ))
+
+    # Typed in by an admin so the Discord buttons find this person; without it they stop working after a merge.
+    if source.get("discord_id") and not target.get("discord_id"):
+        plan.discord_id = source["discord_id"]
+        plan.counts["discord_id"] = 1
 
     taken = {n.casefold() for n in [target["name"], *(target.get("aliases") or [])] if n}
     plan.alias_names = [n for n in ctx.plan.names if n.casefold() not in taken]
@@ -530,13 +536,24 @@ def plan_merge(source: dict, target: dict) -> MergePlan:
 
 
 def execute(plan: MergePlan) -> None:
-    """Runs a plan: every move, then the placeholder is deleted, then its name becomes the member's alias."""
+    """Runs a plan: every move, then the placeholder is deleted, then the member gets its Discord ID and its name
+    as an alias. Both can only follow the delete: they have to be unique among profiles."""
     for op in plan.ops:
         op()
 
     _write("delete the placeholder profile", lambda: (
         supabase.table(Tables.PROFILES).delete().eq("id", plan.source["id"]).execute()
     ))
+
+    left: list[str] = []  # what could not be moved over after the placeholder was already gone
+    if plan.discord_id:
+        try:
+            _write("move the Discord ID", lambda: (
+                supabase.table(Tables.PROFILES).update({"discord_id": plan.discord_id}).eq("id", plan.target["id"]).execute()
+            ))
+        except HTTPException:
+            logger.error("Merge: %s could not get Discord ID %s", plan.target["name"], plan.discord_id)
+            left.append(f"Discord ID {plan.discord_id}")
 
     if plan.alias_names:
         names = plan.alias_names
@@ -549,12 +566,15 @@ def execute(plan: MergePlan) -> None:
         try:
             update_list(Tables.PROFILES, plan.target["id"], "aliases", add_aliases)
         except HTTPException:
-            # Everything else is done and the placeholder is gone, so a retry is not possible: say what is left.
             logger.error("Merge: %s was merged into %s but their names could not be added as aliases", names, plan.target["name"])
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=(
-                    f"Het samenvoegen is gelukt, maar de naam {', '.join(names)} kon niet als bijnaam bij "
-                    f"{plan.target['name']} worden gezet. Voeg die zelf toe onder Gebruikers."
-                ),
-            )
+            left.append(f"bijnaam {', '.join(names)}")
+
+    # The placeholder is gone, so a retry is not possible: say what is left to do by hand.
+    if left:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                f"Het samenvoegen is gelukt, maar dit kon niet bij {plan.target['name']} worden gezet: "
+                f"{' en '.join(left)}. Voeg dat zelf toe onder Gebruikers."
+            ),
+        )

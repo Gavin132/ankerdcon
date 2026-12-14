@@ -264,6 +264,19 @@ def test_the_user_lists_say_who_is_a_placeholder(env):
 
 # ── The preview ───────────────────────────────────────────────────────────────
 
+@pytest.mark.parametrize(("own", "expected", "moved"), [(None, "111", 1), ("222", "222", 0)])
+def test_the_discord_id_moves_to_a_member_without_one(env, own, expected, moved):
+    """An admin typed it on the placeholder; dropping it would stop the Discord buttons from finding the member."""
+    fake, client, _ = env
+    fake.db["profiles"] += [placeholder("o", "Otto", discord_id="111"), real("v", "Vic", discord_id=own)]
+
+    r = merge(client, source="o", target="v")
+
+    assert r.status_code == 200
+    assert r.json()["counts"]["discord_id"] == moved
+    assert next(p for p in fake.db["profiles"] if p["id"] == "v")["discord_id"] == expected
+
+
 def test_a_dry_run_changes_nothing_and_counts(env):
     fake, client, _ = env
     seed(fake.db)
@@ -294,6 +307,7 @@ def test_a_dry_run_changes_nothing_and_counts(env):
         "push_subscriptions": 0,
         "badges": 1,
         "ticket_votes": 2,
+        "discord_id": 0,
     }
     assert body["dropped"] == {"settlements": 1, "ride_costs": 1, "parking_spots": 0, "restaurant_cars": 1}
 

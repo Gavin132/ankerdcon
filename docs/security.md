@@ -136,7 +136,9 @@ thread that can never fail the login. Claiming a stub and an admin adding a prof
   `story_photos.uploaded_by`, `story_seen.user_name`, `ride_costs.driver`, `parking_spots` (`driver`, `placed_by`), `ticket_votes.voter` (one vote per ticket vote: the
   placeholder's is dropped when the member voted too), `ticket_polls.buyer`,
   `feedback.user_name`, `push_subscriptions.user_name`. On the member's profile: `badge_ids` gain the placeholder's, and
-  `aliases` gain its names. Tables from a later migration that has not been run are skipped.
+  `aliases` gain its names. A `discord_id` typed on the placeholder moves to a member who has none, so the Discord
+  buttons keep finding them; that Discord account can then log in as this member. Tables from a later migration that has
+  not been run are skipped.
 - **Never twice.** In a name list the placeholder's name is replaced by the member's, or just removed when the member is on it
   already (under their name or an alias). Two restaurant cars of the same person become one. One row per (trip, driver) in
   `ride_costs` and `parking_spots` and per day in `story_seen` is kept for the member; the placeholder's duplicate is
@@ -152,8 +154,8 @@ thread that can never fail the login. Claiming a stub and an admin adding a prof
   becomes an alias only after it is deleted (an alias another profile still has is rejected elsewhere). A failure halfway
   answers 503 and the placeholder is still there: run the merge again and it carries on.
 - **Not touched, on purpose:** `announcements.created_by` and `changelog_entries.created_by` (admin-written; a placeholder
-  never logged in so it cannot have written them), the `whitelist`, and the placeholder's own fields (phone, bio, colour,
-  a typed-in `discord_id`): the member keeps theirs. The placeholder's `discord_id`, if any, is dropped with the profile.
+  never logged in so it cannot have written them), the `whitelist`, and the placeholder's own fields (phone, bio, colour):
+  the member keeps theirs. The same goes for a `discord_id` the member already has.
 
 ## Requests and responses
 
