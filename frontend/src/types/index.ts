@@ -471,6 +471,7 @@ export interface TicketType {
 export interface HotelRoom {
   id: string;
   event_id: string;
+  name?: string | null;
   room_number: string | null;
   floor?: string;
   instructions?: string;
@@ -494,6 +495,7 @@ export interface HotelRoomMoves {
 export type HotelRoomCreated = HotelRoom & HotelRoomMoves;
 
 export interface CreateHotelRoomRequest {
+  name?: string;
   room_number?: string;
   floor?: string;
   instructions?: string;
@@ -503,6 +505,7 @@ export interface CreateHotelRoomRequest {
 
 /** Editing a room: `null` clears a field, leaving it out keeps it; `occupants` replaces the whole list. */
 export interface UpdateHotelRoomRequest {
+  name?: string | null;
   room_number?: string | null;
   floor?: string | null;
   instructions?: string | null;

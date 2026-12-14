@@ -8,8 +8,19 @@ import type { HotelRoom, RoomMove, User } from "../types";
  */
 
 /** "kamer 12", or "een kamer zonder nummer" when the hotel has not handed out numbers yet. */
-export const roomLabel = (room: { room_number?: string | null }): string =>
-  room.room_number ? `kamer ${room.room_number}` : "een kamer zonder nummer";
+export const roomLabel = (room: { name?: string | null; room_number?: string | null }): string =>
+  room.name || (room.room_number ? `kamer ${room.room_number}` : "een kamer zonder nummer");
+
+/** The room as a sentence names it: "Robins kamer (kamer 412)", "kamer 412", "een kamer". */
+export const roomPhrase = (room: { name?: string | null; room_number?: string | null }): string => {
+  const number = room.room_number ? `kamer ${room.room_number}` : "";
+  if (!room.name) return number || "een kamer";
+  return number ? `${room.name} (${number})` : room.name;
+};
+
+/** What heads a room: its number, else its name, else whose it is. So two rooms without a number do not look alike. */
+export const roomHeading = (room: { name?: string | null; room_number?: string | null; occupants: string[] }): string =>
+  room.room_number || room.name || (room.occupants.length > 0 ? `Kamer van ${room.occupants[0]}` : "Lege kamer");
 
 /** "Sam", "Sam en Alex", "Sam, Alex en Noor". */
 export function joinNames(names: string[]): string {
@@ -82,7 +93,7 @@ export function roomMoveMessage(moved: RoomMove[], toRoomNumber: string | null |
   return [...byRoom.values()]
     .map((moves) => {
       const names = [...new Set(moves.map((m) => m.name))];
-      return `${joinNames(names)} ${names.length === 1 ? "is" : "zijn"} verplaatst van ${roomLabel(moves[0])} naar ${roomLabel({ room_number: toRoomNumber })}.`;
+      return `${joinNames(names)} ${names.length === 1 ? "is" : "zijn"} verplaatst van ${roomLabel({ room_number: moves[0].room_number })} naar ${roomLabel({ room_number: toRoomNumber })}.`;
     })
     .join(" ");
 }

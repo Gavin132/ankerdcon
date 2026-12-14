@@ -308,11 +308,20 @@ export function tripGaps(trip: Trip, rides: Ride[], meals: Meal[], users: User[]
   return { transport, food };
 }
 
-/** People signed up for a hotel trip who aren't in any of its rooms yet. Names compare case-insensitively. */
+/** Who needs a bed: there two days in a row. Somebody who only comes over for a day sleeps at home. */
+function staysOver(trip: Trip, person: Person): boolean {
+  if (trip.days.length < 2) return true;
+  const there = trip.days.map((d) => isIn(person, new Set((d.ev.participants ?? []).map((n) => n.toLowerCase()))));
+  return there.some((on, i) => on && there[i + 1]);
+}
+
+/** People who sleep over on a hotel trip and aren't in any of its rooms yet. Names compare case-insensitively. */
 export function tripRoomGaps(trip: Trip, rooms: HotelRoom[], users: User[] = []): string[] {
   if (!trip.isHotel) return [];
   const assigned = new Set(rooms.flatMap((r) => r.occupants).map((n) => n.toLowerCase()));
-  return tripPeople(trip, users).filter((person) => !isIn(person, assigned)).map((person) => person.name);
+  return tripPeople(trip, users)
+    .filter((person) => !isIn(person, assigned) && staysOver(trip, person))
+    .map((person) => person.name);
 }
 
 /**
@@ -320,8 +329,9 @@ export function tripRoomGaps(trip: Trip, rooms: HotelRoom[], users: User[] = [])
  * people on the trip are in a room. People, not stored names: someone signed up under two names counts once.
  */
 export function tripRoomSummary(trip: Trip, rooms: HotelRoom[], users: User[] = []) {
-  const people = tripPeople(trip, users).length;
-  const withoutRoom = tripRoomGaps(trip, rooms, users).length;
+  const inARoom = new Set(rooms.flatMap((r) => r.occupants).map((n) => n.toLowerCase()));
+  const assigned = tripPeople(trip, users).filter((person) => isIn(person, inARoom)).length;
+  const people = assigned + tripRoomGaps(trip, rooms, users).length;
   const seats = rooms.length > 0 && rooms.every((r) => r.capacity != null) ? rooms.reduce((sum, r) => sum + (r.capacity ?? 0), 0) : null;
-  return { rooms: rooms.length, seats, people, assigned: people - withoutRoom };
+  return { rooms: rooms.length, seats, people, assigned };
 }

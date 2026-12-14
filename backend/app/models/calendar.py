@@ -108,6 +108,7 @@ class EventDay(BaseModel):
 class HotelRoom(BaseModel):
     id: str
     event_id: str
+    name: str | None = None
     room_number: str | None = None
     floor: str | None = None
     instructions: str | None = None
@@ -117,6 +118,7 @@ class HotelRoom(BaseModel):
 
 
 class CreateHotelRoomRequest(BaseModel):
+    name: str | None = Field(default=None, max_length=40)
     room_number: str | None = Field(default=None, max_length=30)
     floor: str | None = Field(default=None, max_length=30)
     instructions: str | None = Field(default=None, max_length=1000)
@@ -143,6 +145,7 @@ class HotelRoomCreated(HotelRoom):
 class UpdateHotelRoomRequest(BaseModel):
     """Editing a room. A field sent as null is cleared, a field left out is kept; `occupants` replaces the whole
     list (null or left out keeps it)."""
+    name: str | None = Field(default=None, max_length=40)
     room_number: str | None = Field(default=None, max_length=30)
     floor: str | None = Field(default=None, max_length=30)
     instructions: str | None = Field(default=None, max_length=1000)
@@ -180,7 +183,7 @@ class BulkCreateHotelRoomsRequest(BaseModel):
     def _require_batches(self) -> "BulkCreateHotelRoomsRequest":
         if not self.batches:
             raise ValueError("Geef minstens één groep kamers op.")
-        # Any member may call this, so the total is capped: an uncapped count
+        # The total is capped: an uncapped count
         # would let one request build millions of rows in memory.
         if sum(b.count for b in self.batches) > MAX_ROOMS_PER_REQUEST:
             raise ValueError(f"Maximaal {MAX_ROOMS_PER_REQUEST} kamers per keer.")

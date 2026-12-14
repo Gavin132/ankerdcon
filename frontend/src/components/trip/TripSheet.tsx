@@ -139,6 +139,8 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
               others is shorter by one strip each, so theirs stay in view. */}
           <motion.div
             ref={sheetRef}
+            role="dialog"
+            aria-label={title}
             className="flex w-full flex-col overflow-hidden rounded-t-sheet border-t-1.5 border-x-1.5 border-line bg-surface sm:border-x-1.5"
             style={{ maxHeight: `calc(85vh - ${Math.max(index, 0) * PEEK_PX}px)` }}
             initial={{ y: "100%" }}

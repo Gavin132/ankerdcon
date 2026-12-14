@@ -18,6 +18,7 @@ the order they must be run, with the Supabase SQL editor; see
 [docs/deployment.md](docs/deployment.md#database-migrations) for how to check what has already
 been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up to v2.44 are done.)
 
+- [ ] Run `db/migrations/migration_v2.50_hotel_room_name.sql` **before** deploying (names for hotel rooms).
 - [ ] Run `db/migrations/migration_v2.49_ride_plan_pins.sql` **before** deploying (the admin planning map). It now ends with `GRANT ALL … TO service_role`; if you ran the earlier version, run the file again (safe to repeat), otherwise pins answer "permission denied".
 - [ ] Run `db/migrations/migration_v2.48_receipts.sql` **before** deploying (receipts on expenses; after v2.45).
 - [ ] Run `db/migrations/migration_v2.47_ride_time_unknown.sql` **before** deploying (registering a car without a departure time).

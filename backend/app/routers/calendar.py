@@ -9,7 +9,7 @@ from app.config import Settings, get_settings
 from app.constants import API_PREFIX, Tables
 from app.core.atomic import update_list
 from app.core.logging import get_logger
-from app.dependencies import act_for_anyone, act_for_anyone_bulk, get_current_user, require_admin_for_finished_trip
+from app.dependencies import act_for_anyone, act_for_anyone_bulk, get_admin_user, get_current_user, require_admin_for_finished_trip
 from app.models.calendar import (
     BulkCreateHotelRoomsRequest,
     CalendarBulkRsvpRequest,
@@ -322,7 +322,7 @@ def create_hotel_room(
 def bulk_create_hotel_rooms(
     event_id: str,
     body: BulkCreateHotelRoomsRequest,
-    _: str = Depends(get_current_user),
+    _: str = Depends(get_admin_user),
 ) -> list[HotelRoom]:
     """Generate a batch of blank rooms at once (e.g. "10 rooms of 2, 2 rooms of
     3") instead of adding each one by hand — room numbers are left empty since

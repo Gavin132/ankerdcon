@@ -28,6 +28,7 @@ import { routes } from "../../config/routes";
 import { getNow } from "../../store/time.store";
 import { parseEventDate, splitDateTime, toDateKey, todayKey } from "../../utils/date";
 import { dayShort } from "../../utils/multiDay";
+import { roomPhrase } from "../../utils/rooms";
 import { rideHow } from "../../utils/transportView";
 import { practicalTopics } from "../../utils/practicalInfo";
 import { countOf, formatAmount, formatBytes, formatTicketSaleStart } from "../../utils/format";
@@ -292,7 +293,6 @@ export function RoomsTile({ trip, phase, rooms, users, myNames, wide }: { trip: 
   const roommates = myRoom?.occupants.filter((o) => !isMine(o)) ?? [];
   const missing = phase === "upcoming" ? tripRoomGaps(trip, rooms, users).length : 0;
   const going = trip.participants.some(isMine);
-  const numbered = (r: HotelRoom) => (r.room_number ? `Kamer ${r.room_number}` : "een kamer");
 
   return (
     <TripTile
@@ -312,7 +312,7 @@ export function RoomsTile({ trip, phase, rooms, users, myNames, wide }: { trip: 
               key={r.id}
               className={`flex flex-col gap-1 rounded-lg border-1.5 px-2 pb-1.5 pt-1 ${r === myRoom ? "border-brand-text" : "border-line"}`}
             >
-              <span className="font-display text-[17px] font-extrabold leading-none text-ink">{r.room_number || "–"}</span>
+              <span className="font-display text-[17px] font-extrabold leading-none text-ink">{r.room_number || r.name || "–"}</span>
               {r.occupants.length === 0 ? <span className="text-[12px] text-ink-3">leeg</span> : <AvatarStack names={r.occupants} size="xs" max={3} />}
             </span>
           ))}
@@ -325,7 +325,7 @@ export function RoomsTile({ trip, phase, rooms, users, myNames, wide }: { trip: 
       {phase !== "past" && (myRoom || going || rooms.length === 0) && (
         <TileText>
           {myRoom
-            ? `Jij slaapt in ${numbered(myRoom).toLowerCase()}${roommates.length ? ` met ${joinNames(roommates)}` : ""}.`
+            ? `Jij slaapt in ${roomPhrase(myRoom)}${roommates.length ? ` met ${joinNames(roommates)}` : ""}.`
             : rooms.length > 0 ? "Jij hebt nog geen kamer." : "Kamers verschijnen hier zodra ze zijn aangemaakt."}
         </TileText>
       )}

@@ -22,6 +22,7 @@ import { OptionalMark } from "../../components/common/OptionalMark";
 import { Button } from "../../components/common/Button";
 import { ApiError } from "../../lib/api/client";
 import { toast } from "../../store/toast.store";
+import { askConfirm } from "../../store/confirm.store";
 import { HotelInfoCard, stayRange } from "../../components/event/HotelInfoCard";
 import { tripInfo, tripRoomGaps, tripRoomSummary } from "../../utils/trips";
 import { groupPeople } from "../../utils/people";
@@ -32,6 +33,7 @@ import {
   otherRoomsOf,
   peopleInOtherRooms,
   peopleInSeveralRooms,
+  roomHeading,
   roomLabel,
   roomMoveMessage,
   type RoomDuplicate,
@@ -65,6 +67,7 @@ function RoomModal({
   const updateRoom = useUpdateHotelRoom();
 
   const [values, setValues] = useState<RoomFormValues>({
+    name: room?.name ?? "",
     room_number: room?.room_number ?? "",
     floor: room?.floor ?? "",
     instructions: room?.instructions ?? "",
@@ -78,11 +81,12 @@ function RoomModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const name = values.room_number.trim() || "Kamer";
+    const number = values.room_number.trim();
+    const name = values.name.trim() || (number ? `Kamer ${number}` : "Kamer");
     try {
       let moved;
       if (isEdit) {
-        ({ moved } = await updateRoom.mutateAsync({ eventId, roomId: room.id, payload: roomEditPayload(values) }));
+        ({ moved } = await updateRoom.mutateAsync({ eventId, roomId: room.id, payload: roomEditPayload(values, !!room.name) }));
         toast("success", `${name} bijgewerkt.`);
       } else {
         ({ moved } = await createRoom.mutateAsync({
@@ -105,7 +109,7 @@ function RoomModal({
       open={open}
       onClose={onClose}
       stacked
-      title={isEdit ? `${room?.room_number || "Kamer"} bewerken` : "Nieuwe kamer"}
+      title={isEdit ? `${room.name || (room.room_number ? `Kamer ${room.room_number}` : "Kamer")} bewerken` : "Nieuwe kamer"}
       subtitle={isEdit ? "Pas de kamerdetails aan" : "Niets is verplicht: je kunt alles later invullen"}
       footer={
         <Button type="submit" form="room-form" loading={isPending} className="w-full">
@@ -116,6 +120,19 @@ function RoomModal({
     >
       <form id="room-form" onSubmit={handleSubmit}>
         <SheetSection className="space-y-4">
+        <div>
+          <label className="field-label">
+            Naam van de kamer <OptionalMark />
+          </label>
+          <input
+            className="input-field"
+            placeholder="bijv. de knuffelkamer"
+            aria-label="Naam van de kamer"
+            maxLength={40} value={values.name}
+            onChange={(e) => setValues((v) => ({ ...v, name: e.target.value }))}
+          />
+        </div>
+
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="field-label">
@@ -363,7 +380,7 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
       // A person sleeps in one room: the backend moves me out of my other room and says so.
       const { moved } = await assignRoom.mutateAsync({ eventId, roomId: room.id, userNames: [currentUserName], alsoNames: myNames });
       const movedText = roomMoveMessage(moved, room.room_number);
-      if (movedText) toast("info", movedText);
+      toast(movedText ? "info" : "success", movedText || "Je slaapt in deze kamer.");
     } catch (err) {
       toast("error", err instanceof ApiError && err.status === 400 ? err.message : "Kon je niet aanmelden voor deze kamer — mogelijk zit hij al vol.");
     }
@@ -371,6 +388,8 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
 
   async function handleSelfLeave() {
     if (myStoredNames.length === 0) return;
+    const sure = await askConfirm({ title: "Kamer verlaten?", message: "Je staat daarna niet meer op deze kamer.", confirmLabel: "Verlaat kamer", cancelLabel: "Annuleren" });
+    if (!sure) return;
     try {
       for (const userName of myStoredNames) await leaveRoom.mutateAsync({ eventId, roomId: room.id, userName });
     } catch {
@@ -389,18 +408,16 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
       exit={{ opacity: 0 }}
       className={`flex min-w-0 flex-col gap-3 rounded-2xl bg-surface p-4 border-1.5 ${isMine ? "border-brand-text" : "border-line"}`}
     >
-      {/* Header row: the room number, big */}
+      {/* Header row: the room number, big; a room without one goes by its name or by who is in it */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          {room.room_number ? (
-            <span className="block break-words font-display text-[34px] font-extrabold uppercase leading-[0.95] text-ink">
-              {room.room_number}
-            </span>
-          ) : (
-            <span className="block font-display text-[22px] font-extrabold uppercase leading-[0.95] text-ink-3">
-              Nog geen nummer
-            </span>
-          )}
+          <span
+            className={`block break-words font-display font-extrabold uppercase leading-[0.95] text-ink ${room.room_number ? "text-[34px]" : "text-[22px]"}`}
+          >
+            {roomHeading(room)}
+          </span>
+          {room.room_number && room.name && <span className="mt-1 block break-words text-[13px] font-semibold text-ink-2">{room.name}</span>}
+          {!room.room_number && <span className="mt-1 block text-[12px] text-ink-3">Nog geen nummer</span>}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             {room.floor && <span className="tag">{room.floor}</span>}
             <span className="text-[12.5px] tabular-nums text-ink-3">
@@ -422,7 +439,7 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
               onClick={() => onEdit(room)}
               className="icon-btn"
               title="Bewerken"
-              aria-label={`Kamer ${room.room_number ?? ""} bewerken`.replace("  ", " ")}
+              aria-label={`${roomHeading(room)} bewerken`}
             >
               <Pencil size={16} />
             </button>
@@ -432,7 +449,7 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
                 onClick={() => onDelete(room)}
                 className="icon-btn"
                 title="Verwijderen"
-                aria-label={`Kamer ${room.room_number ?? ""} verwijderen`.replace("  ", " ")}
+                aria-label={`${roomHeading(room)} verwijderen`}
               >
                 <Trash2 size={16} />
               </button>
@@ -485,7 +502,7 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
       {canEdit && currentUserName && (isMine || !isFull) && (
         <div className="mt-auto pt-1">
           {isMine ? (
-            <button type="button" onClick={handleSelfLeave} disabled={isPending} className="btn-primary w-full">
+            <button type="button" onClick={handleSelfLeave} disabled={isPending} className="btn-tonal w-full">
               {isPending ? "Bezig…" : "Verlaat kamer"}
             </button>
           ) : (
@@ -555,7 +572,7 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
     }
     try {
       await deleteRoom.mutateAsync({ eventId: id!, roomId: room.id });
-      toast("success", `${room.room_number || "Kamer"} verwijderd.`);
+      toast("success", `${roomHeading(room)} verwijderd.`);
       setConfirmDeleteId(null);
     } catch {
       toast("error", "Kon kamer niet verwijderen.");
@@ -585,12 +602,15 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
       </Button>
     </div>
   ) : !canEdit ? undefined : (
-    <div className="grid grid-cols-2 gap-2">
-      <button type="button" onClick={() => setBulkModalOpen(true)} className="btn-primary min-w-0 px-3">
-        <Layers size={16} className="shrink-0" />
-        Meerdere
-      </button>
-      <Button onClick={() => setModalRoom("new")} className="min-w-0 px-3">
+    <div className={`grid gap-2 ${isAdmin ? "grid-cols-2" : "grid-cols-1"}`}>
+      {/* Many rooms at once is for whoever booked them. */}
+      {isAdmin && (
+        <button type="button" onClick={() => setBulkModalOpen(true)} className="btn-tonal min-w-0 px-3">
+          <Layers size={16} className="shrink-0" />
+          Meerdere
+        </button>
+      )}
+      <Button variant="tonal" onClick={() => setModalRoom("new")} className="min-w-0 px-3">
         <Plus size={16} className="shrink-0" />
         Nieuwe kamer
       </Button>

@@ -67,8 +67,9 @@ export function TodayBlock({ trip, plan, myNames, onShowTicket }: { trip: Trip; 
             <li>
               <Link to={routes.trip.view(trip.id, "rooms")} className={ROW}>
                 <Body
-                  lead={plan.room.room_number || <BedDouble size={20} />}
-                  title="Jouw kamer"
+                  // Only a short number fits in front; a name or a long one goes in the title.
+                  lead={(plan.room.room_number ?? "").length > 0 && (plan.room.room_number ?? "").length <= 4 ? plan.room.room_number : <BedDouble size={20} />}
+                  title={plan.room.name || (plan.room.room_number ?? "").length > 4 ? `Jouw kamer: ${plan.room.name || plan.room.room_number}` : "Jouw kamer"}
                   sub={roommates.length > 0 ? `Met ${roommates.join(", ")}` : undefined}
                 />
               </Link>
