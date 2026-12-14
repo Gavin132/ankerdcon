@@ -74,6 +74,7 @@ def create_meeting(
     place = body.place.strip()
     if not place:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Vul in waar jullie verzamelen.")
+    purpose = (body.purpose or "").strip()
     try:
         day = supabase.table(Tables.EVENT_DAYS).select("participants").eq("id", body.day_id).execute().data
         if not day:
@@ -81,6 +82,8 @@ def create_meeting(
         row = supabase.table(Tables.MEETING_POINTS).insert({
             "trip_id": trip_id, "day_id": body.day_id, "meet_at": body.meet_at.replace("T", " "),
             "place": place, "created_by": current_user,
+            # Left out when empty, so a meeting point without one still saves before migration v2.53.
+            **({"purpose": purpose} if purpose else {}),
         }).execute().data[0]
         # Whoever sets it is there.
         mine = {"meeting_id": row["id"], "user_name": current_user, "answer": "coming"}
@@ -94,6 +97,7 @@ def create_meeting(
     if others:
         content = M.DM_MEETING.format(
             time=body.meet_at[11:], place=discord_bot.escape_markdown(place),
+            purpose_line=f"\nWaarvoor: {discord_bot.escape_markdown(purpose)}" if purpose else "",
             creator=discord_bot.escape_markdown(current_user),
         )
         background_tasks.add_task(

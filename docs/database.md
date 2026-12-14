@@ -50,7 +50,7 @@ last refreshed from Discord/Google — see [security.md](security.md#authenticat
 | `whitelist` | Who may log in | `discord_id` and/or `email`; one of them is required. `viewer`: whoever gets in through this entry gets a read-only account. |
 | `push_subscriptions` | Web push, per device | `user_name`, `endpoint` (unique — a device's own push-service URL, upserted on resubscribe, deleted when a push comes back 404/410), `p256dh`, `auth`. See [deployment.md#web-push](deployment.md#web-push). |
 | `parking_spots` | Where a driver's car is parked, for the crew map | `trip_id` (plain text, not a foreign key — see the migration's own header for why), `driver`, `lat`/`lng`, `placed_by`. `UNIQUE (trip_id, driver)`: one row per driver per trip, upserted. |
-| `meeting_points` | A time and place to gather on a day of a trip | `trip_id` (plain text, like `parking_spots`), `day_id` (cascades), `meet_at` (text, Dutch time), `place`, `created_by`. |
+| `meeting_points` | A time and place to gather on a day of a trip | `trip_id` (plain text, like `parking_spots`), `day_id` (cascades), `meet_at` (text, Dutch time), `place`, `purpose` (nullable, v2.53), `created_by`. |
 | `meeting_answers` | Who is coming to a meeting point, and who is later | `meeting_id` (cascades) + `user_name` are the key, `answer` (`coming` or `late`). |
 | `ride_costs` | What a driver spent on a trip, for the ride-cost overview in Financiën | `trip_id` (plain text, like `parking_spots`), `driver`, `total_amount` (the one amount the trip cost the driver), `parking_amount` (unused since the amounts became one: always 0, an older value is added to `total_amount` when read), `updated_at`. `UNIQUE (trip_id, driver)`. `rides.distance_km` / `distance_source` are unused leftovers of an earlier by-distance version. |
 | `ride_plan_pins` | Where the admins put a car on the planning map (Admin > Planning), never shown to members | `ride_id` (primary key, cascades with the ride), `lat`, `lng`, `updated_at`. |
@@ -162,6 +162,7 @@ order, not the number in the title.
 | `migration_v2.48_receipts` | `expenses.receipt_url` and `receipt_items`. Run before the deploy, after v2.45: without it adding a receipt fails. |
 | `migration_v2.51_ride_reminder` | `rides.reminded_at`, and the "Vertrek" notification for members who already chose some. Run before the deploy: without it no departure message is sent. |
 | `migration_v2.52_meeting_points` | `meeting_points` and `meeting_answers` tables, and the "Verzamelpunt" notification. Run before the deploy: without it a meeting point cannot be saved. |
+| `migration_v2.53_meeting_purpose` | `meeting_points.purpose`. Run before the deploy: without it a meeting point with a "waarvoor" cannot be saved. |
 | `migration_v2.47_ride_time_unknown` | `rides.time_known`. Run before the deploy: without it registering a car without a time fails. |
 | `migration_v2.46_ticket_poll_message` | `ticket_polls.discord_channel_id` and `discord_message_id`. Run before the deploy: without them votes cast in the app do not update the Discord message. |
 | `migration_v2.45_open_expenses` | `expenses.open_split` and `expenses.payment_url`. Run before the deploy: without them those two options fail, ordinary expenses keep working. |
@@ -217,6 +218,7 @@ Run in the SQL editor:
 | v2.47 | `select 1 from information_schema.columns where table_name = 'rides' and column_name = 'time_known'` returns a row |
 | v2.51 | `select 1 from information_schema.columns where table_name = 'rides' and column_name = 'reminded_at'` returns a row |
 | v2.52 | `select to_regclass('public.meeting_points')` is not null |
+| v2.53 | `select 1 from information_schema.columns where table_name = 'meeting_points' and column_name = 'purpose'` returns a row |
 | v2.46 | `select 1 from information_schema.columns where table_name = 'ticket_polls' and column_name = 'discord_message_id'` returns a row |
 
 `db/check_schema.py` compares `db/schema.sql` with the live database, but

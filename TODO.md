@@ -16,10 +16,10 @@ ticked off — `CHANGELOG.md` and git history are the record.
 Open items before or around the next deploy. New migrations go here until they are run, in
 the order they must be run, with the Supabase SQL editor; see
 [docs/deployment.md](docs/deployment.md#database-migrations) for how to check what has already
-been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up to v2.50 are done.)
+been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up to v2.52 are done.)
 
-- [ ] Run `db/migrations/migration_v2.51_ride_reminder.sql` **before** the deploy (no departure reminders without it).
-- [ ] Run `db/migrations/migration_v2.52_meeting_points.sql` **before** the deploy (meeting points cannot be saved without it).
+- [ ] Run `db/migrations/migration_v2.53_meeting_purpose.sql` **before** the deploy (a meeting point with a "waarvoor"
+      cannot be saved without it).
 - [ ] For voting in Discord: set `DISCORD_PUBLIC_KEY` and `DISCORD_POLL_CHANNEL_ID`, deploy, then set the Interactions
       Endpoint URL in the Discord Developer Portal ([docs/installation.md](docs/installation.md)). On Portainer add
       both variables to the stack.

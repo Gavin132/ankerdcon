@@ -287,7 +287,7 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
   ];
 
   const meetings: Meeting[] = scenario === "live" ? [
-    { id: "meet-1", trip_id: A, meet_at: `${dateKey(0)} 23:00`, place: "Hoofdingang, bij de vlaggen", created_by: "Sam", answers: [{ user_name: "Sam", answer: "coming" }, { user_name: "Noor", answer: "late" }] },
+    { id: "meet-1", trip_id: A, meet_at: `${dateKey(0)} 23:00`, place: "Hoofdingang, bij de vlaggen", purpose: "Groepsfoto", created_by: "Sam", answers: [{ user_name: "Sam", answer: "coming" }, { user_name: "Noor", answer: "late" }] },
   ] : [];
 
   return { me, users, calendar: days, meals, rides, rooms, expenses, settle, rideCosts, cosplays, badges, announcements, changelog, parking, meetings, ticketPolls, storyDays, storySummary, whitelist, feedback, mainTripId: A, mainDayIds: dayIds };

@@ -126,14 +126,14 @@ function signUp(fx: Fixtures, path: string, body: SignupBody): void {
 }
 
 /** Meeting points are kept too: setting one, answering and removing it. */
-function meet(fx: Fixtures, method: string, path: string, body: { meet_at?: string; place?: string; answer?: "coming" | "late" | null }): void {
+function meet(fx: Fixtures, method: string, path: string, body: { meet_at?: string; place?: string; purpose?: string; answer?: "coming" | "late" | null }): void {
   const found = path.match(/^\/api\/meetings\/([^/]+)(?:\/([^/]+))?(\/answer)?$/);
   if (!found) return;
   const [, trip, id, answering] = found;
   if (method === "post") {
     fx.meetings = [...fx.meetings, {
       id: `meet-${fx.meetings.length + 1}`, trip_id: decodeURIComponent(trip), meet_at: (body.meet_at ?? "").replace("T", " "),
-      place: body.place ?? "", created_by: ME, answers: [{ user_name: ME, answer: "coming" }],
+      place: body.place ?? "", purpose: body.purpose, created_by: ME, answers: [{ user_name: ME, answer: "coming" }],
     }];
   } else if (method === "put" && answering) {
     fx.meetings = fx.meetings.map((m) => (m.id !== id ? m : {

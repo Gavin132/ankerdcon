@@ -225,6 +225,8 @@ export interface Meeting {
   /** "YYYY-MM-DD HH:MM", Dutch time. */
   meet_at: string;
   place: string;
+  /** What it is for ("groepsfoto"); empty when not said. */
+  purpose?: string | null;
   created_by: string;
   answers: MeetingAnswer[];
 }
@@ -239,6 +241,7 @@ export interface CreateMeetingRequest {
   /** "YYYY-MM-DDTHH:MM" */
   meet_at: string;
   place: string;
+  purpose?: string;
 }
 
 export interface SetParkingSpotRequest {

@@ -85,6 +85,7 @@ function MeetingRow({ trip, meeting }: { trip: Trip; meeting: Meeting }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="break-words text-[14px] font-semibold text-ink">Verzamelen: {meeting.place}</p>
+          {meeting.purpose && <p className="break-words text-[12px] font-semibold text-ink-2">Waarvoor: {meeting.purpose}</p>}
           {coming.length > 0 && <p className="break-words text-[12px] text-ink-3">Komt: {coming.join(", ")}</p>}
           {late.length > 0 && <p className="break-words text-[12px] text-warn">Later: {late.join(", ")}</p>}
         </div>
@@ -118,11 +119,13 @@ function NewMeetingSheet({ trip, dayId, open, onClose }: { trip: Trip; dayId: st
   const { create } = useMeetingActions(trip.id);
   const [time, setTime] = useState("");
   const [place, setPlace] = useState("");
+  const [purpose, setPurpose] = useState("");
   const [tried, setTried] = useState(false);
 
   function close() {
     setTime("");
     setPlace("");
+    setPurpose("");
     setTried(false);
     onClose();
   }
@@ -132,7 +135,7 @@ function NewMeetingSheet({ trip, dayId, open, onClose }: { trip: Trip; dayId: st
     setTried(true);
     if (!time || !place.trim()) return;
     try {
-      await create.mutateAsync({ day_id: dayId, meet_at: `${toDateTimeLocal(getNow()).slice(0, 10)}T${time}`, place: place.trim() });
+      await create.mutateAsync({ day_id: dayId, meet_at: `${toDateTimeLocal(getNow()).slice(0, 10)}T${time}`, place: place.trim(), purpose: purpose.trim() || undefined });
       toast("success", "Verzamelpunt gedeeld.");
       close();
     } catch (err) {
@@ -159,6 +162,17 @@ function NewMeetingSheet({ trip, dayId, open, onClose }: { trip: Trip; dayId: st
               maxLength={120}
               value={place}
               onChange={(e) => setPlace(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="meeting-purpose">Waarvoor? (mag leeg)</label>
+            <input
+              id="meeting-purpose"
+              className="input-field"
+              placeholder="Bijv. groepsfoto"
+              maxLength={80}
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value)}
             />
           </div>
           <div>

@@ -250,7 +250,7 @@ resolved client-side in `CrewMap.tsx`, not stored here.
 | Method and path | Who | What |
 | --- | --- | --- |
 | `GET /meetings/{trip_id}` | member | today's and later meeting points of the trip, with their answers |
-| `POST /meetings/{trip_id}` | member | set one: `{day_id, meet_at: "YYYY-MM-DDTHH:MM", place}`; notifies the others on that day |
+| `POST /meetings/{trip_id}` | member | set one: `{day_id, meet_at: "YYYY-MM-DDTHH:MM", place, purpose?}`; notifies the others on that day |
 | `PUT /meetings/{trip_id}/{meeting_id}/answer` | member | your own answer: `{answer: "coming" | "late" | null}` |
 | `DELETE /meetings/{trip_id}/{meeting_id}` | member\* | remove it |
 

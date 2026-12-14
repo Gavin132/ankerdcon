@@ -92,6 +92,15 @@ def test_creating_one_marks_the_creator_as_coming_and_tells_the_others(db):
     assert "Verzamelen om 15:00 bij Hoofdingang" in task.args[2]
 
 
+def test_what_it_is_for_is_kept_and_named_in_the_message(db):
+    tasks = BackgroundTasks()
+    body = CreateMeetingRequest(day_id="d1", meet_at="2099-01-03T15:00", place="Hoofdingang", purpose=" groepsfoto ")
+    settings = type("S", (), {"discord_bot_token": "t"})()
+    made = meetings.create_meeting("trip1", body, tasks, "Sam", settings)
+    assert made["purpose"] == "groepsfoto"
+    assert "Waarvoor: groepsfoto" in tasks.tasks[0].args[2]
+
+
 def test_answering_replaces_the_earlier_answer_and_can_be_taken_back(db):
     made = _create()
     for answer in ("coming", "late"):
