@@ -68,7 +68,8 @@ def test_a_button_registers_a_car_there_and_back(env):
     assert heen["end_location"] == "Expo" and terug["start_location"] == "Expo"
     # The message is edited with the counts, and never names anybody.
     content = calls["patch"][-1][1]["content"]
-    assert "**Heen:** 1 auto · 4 plekken" in content and "Sam" not in content
+    assert "**za 12 jun:** heen 1 auto · 4 plekken" in content and "Sam" not in content
+    assert "**zo 13 jun:** terug 1 auto · 4 plekken" in content
 
 
 def test_pressing_another_number_changes_the_seats(env):
@@ -113,7 +114,7 @@ def test_an_admin_posts_the_message_with_six_buttons_and_a_way_out(env):
     assert url.endswith("/channels/chan/messages")
     ids = [b["custom_id"] for row in body["components"] for b in row["components"]]
     assert ids == [f"cc:e1:{n}" for n in range(2, 8)] + ["cc:e1:none"]
-    assert "**Heen:** 0 auto’s · 0 plekken" in body["content"] and "2 mensen gaan mee" in body["content"]
+    assert "**za 12 jun:** geen auto’s" in body["content"] and "2 mensen gaan mee" in body["content"]
 
 
 def test_a_member_who_comes_one_day_drives_on_that_day(env):
@@ -122,4 +123,6 @@ def test_a_member_who_comes_one_day_drives_on_that_day(env):
     fake.db["event_days"][1]["participants"] = ["Kim"]  # d1
     press("4")
     assert [r["linked_event_id"] for r in fake.db["rides"]] == ["d2", "d2"]
-    assert "**Heen:** 1 auto · 4 plekken" in calls["patch"][-1][1]["content"]
+    content = calls["patch"][-1][1]["content"]
+    assert "**za 12 jun:** geen auto’s" in content
+    assert "**zo 13 jun:** heen 1 auto · 4 plekken | terug 1 auto · 4 plekken" in content

@@ -4,7 +4,7 @@
 Pressing one registers the member's car like "Ik neem mijn auto mee" in the app: a Heen ride on the trip's first day
 and a Terug ride on its last (the member's own first and last day when they are signed up for only part of it), with
 the time and starting point still open. Pressing another number changes the seats;
-"niet" takes the car back. The message shows how many cars and seats there are, never whose. Needs DISCORD_BOT_TOKEN,
+"niet" takes the car back. The message shows how many cars and seats there are (per day on a trip of more than one), never whose. Needs DISCORD_BOT_TOKEN,
 DISCORD_PUBLIC_KEY and DISCORD_POLL_CHANNEL_ID (the same channel as the ticket polls).
 
 Nothing about the post is stored: the id of the trip is in each button, and a click says which message it was on. So the
@@ -56,33 +56,55 @@ def _rides(day_ids: list[str]) -> list[dict[str, Any]]:
     return [r for r in rows if r.get("vehicle_type") == "Car" and r.get("direction") in ("Inbound", "Outbound")]
 
 
-def counts(event_id: str) -> dict[str, int]:
+def counts(event_id: str) -> dict[str, Any]:
+    """The people on the trip, and per day the cars that drive there and back that day."""
     days = trip_days(event_id)
     rides = _rides([d["id"] for d in days])
-    # One car per driver each way, on whichever day they drive it.
-    heen = list({r["driver"]: r for r in rides if r["direction"] == "Inbound"}.values())
-    terug = list({r["driver"]: r for r in rides if r["direction"] == "Outbound"}.values())
     people = {name for d in days for name in (d.get("participants") or [])}
-    return {
-        "people": len(people),
-        "heen_cars": len(heen), "heen_seats": sum(r.get("total_seats") or 0 for r in heen),
-        "terug_cars": len(terug), "terug_seats": sum(r.get("total_seats") or 0 for r in terug),
-    }
+    per_day = []
+    for day in days:
+        row: dict[str, Any] = {"date": _date_key(day["date"])}
+        for way, direction in (("heen", "Inbound"), ("terug", "Outbound")):
+            # One car per driver, also when they have two rides that way on one day.
+            cars = {r["driver"]: r for r in rides if r["direction"] == direction and r["linked_event_id"] == day["id"]}
+            row[f"{way}_cars"] = len(cars)
+            row[f"{way}_seats"] = sum(r.get("total_seats") or 0 for r in cars.values())
+        per_day.append(row)
+    return {"people": len(people), "days": per_day}
 
 
 def _cars(n: int, seats: int) -> str:
     return f"{n} {'auto' if n == 1 else 'auto’s'} · {seats} {'plek' if seats == 1 else 'plekken'}"
 
 
-def car_message(event_name: str, c: dict[str, int]) -> dict:
+_WEEKDAYS = ("ma", "di", "wo", "do", "vr", "za", "zo")
+_MONTHS = ("jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec")
+
+
+def _day_name(date_key: str) -> str:
+    day = datetime.strptime(date_key, "%Y-%m-%d")
+    return f"{_WEEKDAYS[day.weekday()]} {day.day} {_MONTHS[day.month - 1]}"
+
+
+def _car_lines(days: list[dict[str, Any]]) -> list[str]:
+    if len(days) == 1:
+        d = days[0]
+        return [f"**Heen:** {_cars(d['heen_cars'], d['heen_seats'])}", f"**Terug:** {_cars(d['terug_cars'], d['terug_seats'])}"]
+    lines = []
+    for d in days:
+        ways = [f"{way} {_cars(d[f'{way}_cars'], d[f'{way}_seats'])}" for way in ("heen", "terug") if d[f"{way}_cars"]]
+        lines.append(f"**{_day_name(d['date'])}:** {' | '.join(ways) or 'geen auto’s'}")
+    return lines
+
+
+def car_message(event_name: str, c: dict[str, Any]) -> dict:
     title = escape_markdown(event_name)
     people = "1 persoon gaat" if c["people"] == 1 else f"{c['people']} mensen gaan"
     lines = [
         f"## 🚗 {title}",
         "Neem je je auto mee? Kies hieronder hoeveel plekken je hebt, **jezelf meegeteld**.",
         "",
-        f"**Heen:** {_cars(c['heen_cars'], c['heen_seats'])}",
-        f"**Terug:** {_cars(c['terug_cars'], c['terug_seats'])}",
+        *_car_lines(c["days"]),
         "",
         f"-# {people} mee · tijd en vertrekpunt vul je later in de app in",
     ]

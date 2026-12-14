@@ -176,7 +176,7 @@ the trip, the ride buttons and a meal today are the left column and "Voor jou" w
   (`RegisterCarFor.tsx`), also a placeholder: admins may name someone else as driver, see [acting-for-others.md](acting-for-others.md).
 - **Admins can ask in Discord** (button above the rides, under Vervoer) who brings a car: a channel message with buttons for 2 to 7
   seats and one to take it back. A press registers or changes the clicker's car like the next item, nothing is stored about
-  the message, and it counts the cars and seats as of the last press in Discord.
+  the message, and it counts the cars and seats per day, there and back, as of the last press in Discord.
 - **"Ik neem mijn auto mee"** (while you drive nothing on the trip) asks only the seats and creates a Heen ride on the first
   day and a Terug ride on the last day the driver is signed up for, the whole trip's when on none (`utils/bringCar.ts`, and
   `services/discord_cars.py` for the Discord buttons) with `time_known: false`: the time reads "--:--" / "Tijd volgt" and
