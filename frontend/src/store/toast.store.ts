@@ -6,19 +6,21 @@ interface Toast {
   id: string;
   type: ToastType;
   message: string;
+  /** A toast with a key replaces the one with the same key, so ticking four days does not stack four messages. */
+  key?: string;
 }
 
 interface ToastStore {
   toasts: Toast[];
-  addToast: (type: ToastType, message: string) => void;
+  addToast: (type: ToastType, message: string, key?: string) => void;
   removeToast: (id: string) => void;
 }
 
 export const useToastStore = create<ToastStore>((set) => ({
   toasts: [],
-  addToast: (type, message) => {
+  addToast: (type, message, key) => {
     const id = Math.random().toString(36).slice(2);
-    set((s) => ({ toasts: [...s.toasts, { id, type, message }] }));
+    set((s) => ({ toasts: [...s.toasts.filter((t) => !key || t.key !== key), { id, type, message, key }] }));
     setTimeout(() => {
       set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
     }, 3500);
@@ -39,11 +41,11 @@ export function toastReadOnly(message: string): void {
 }
 
 /** Convenience function — call outside React components. */
-export function toast(type: ToastType, message: string): void {
+export function toast(type: ToastType, message: string, key?: string): void {
   if (type === "error" && Date.now() < quietErrorsUntil) return;
   // Whatever the screen thinks went wrong: without a connection that is the reason, and the thing to know.
   if (type === "error" && typeof navigator !== "undefined" && navigator.onLine === false) {
     message = "Geen internetverbinding. Dit kan weer als je online bent.";
   }
-  useToastStore.getState().addToast(type, message);
+  useToastStore.getState().addToast(type, message, key);
 }

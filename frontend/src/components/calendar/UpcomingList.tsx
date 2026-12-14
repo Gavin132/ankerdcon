@@ -42,6 +42,7 @@ export function UpcomingList({ trips, users, myNames, onJoin, onToggleDay }: Pro
   const [pickingId, setPickingId] = useState<string | null>(null);
   const picking = trips.find((t) => t.id === pickingId) ?? null;
   const isMine = (p: string) => myNames.includes(p);
+  const pickedAny = !!picking && picking.days.some((d) => d.ev.participants.some(isMine));
   const months = [...new Set(trips.map(monthOf))];
 
   return (
@@ -106,12 +107,24 @@ export function UpcomingList({ trips, users, myNames, onJoin, onToggleDay }: Pro
         title="Aanmelden"
         subtitle={picking?.title}
         footer={
-          <button type="button" onClick={() => setPickingId(null)} className="btn-primary w-full px-4">
-            Klaar
-          </button>
+          <>
+            {!pickedAny && (
+              <p className="mb-2 text-center text-xs text-ink-3">Je bent nog niet aangemeld. Tik de dagen aan waarop je gaat.</p>
+            )}
+            <button type="button" onClick={() => setPickingId(null)} className={`${pickedAny ? "btn-primary" : "btn-tonal"} w-full px-4`}>
+              {pickedAny ? "Klaar" : "Toch niet aanmelden"}
+            </button>
+          </>
         }
       >
-        {picking && <TripDayPicker trip={picking} myNames={myNames} onToggleDay={(day) => onToggleDay(picking, day)} />}
+        {picking && (
+          <TripDayPicker
+            trip={picking}
+            myNames={myNames}
+            onToggleDay={(day) => onToggleDay(picking, day)}
+            onJoinAll={() => onJoin(picking)}
+          />
+        )}
       </TripSheet>
     </div>
   );

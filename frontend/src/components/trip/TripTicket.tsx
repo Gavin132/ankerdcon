@@ -153,7 +153,7 @@ export function TripTicket({
 
         {/* Days: tap one to sign up for it or off it, until it has passed */}
         {trip.days.length > 1 && (
-          <TripDayPicker trip={trip} myNames={myNames} readOnly={phase === "past" || viewer} onToggleDay={onToggleDay} />
+          <TripDayPicker trip={trip} myNames={myNames} readOnly={phase === "past" || viewer} onToggleDay={onToggleDay} onJoinAll={onJoin} />
         )}
 
         <div className="mt-auto flex flex-wrap items-center gap-2.5">

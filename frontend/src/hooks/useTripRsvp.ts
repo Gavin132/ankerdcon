@@ -46,13 +46,13 @@ export function useTripRsvp() {
   async function joinTrip(trip: Trip) {
     if (!me) return;
     for (const d of trip.days.filter((day) => myNamesOn(day).length === 0)) await rsvp(d.ev.id, [me.name]);
-    toast("success", `Je gaat mee naar ${trip.title}`);
+    toast("success", `Je gaat mee naar ${trip.title}`, "rsvp");
   }
 
   /** Sign yourself off every day of the trip, under whichever name you're listed. */
   async function leaveTrip(trip: Trip) {
     for (const d of trip.days) await leave(d.ev.id, myNamesOn(d));
-    toast("success", `Afgemeld voor ${trip.title}`);
+    toast("success", `Afgemeld voor ${trip.title}`, "rsvp");
   }
 
   /** Sign yourself up for one day, or off it when you're already going. Returns true when you joined. */
@@ -62,11 +62,11 @@ export function useTripRsvp() {
     const listed = myNamesOn(day);
     if (listed.length > 0) {
       await leave(day.ev.id, listed);
-      toast("success", `Afgemeld voor ${label}`);
+      toast("success", `Afgemeld voor ${label}`, "rsvp");
       return false;
     }
     await rsvp(day.ev.id, [me.name]);
-    toast("success", `Aangemeld voor ${label}`);
+    toast("success", `Aangemeld voor ${label}`, "rsvp");
     return true;
   }
 

@@ -12,6 +12,8 @@ interface TripDayPickerProps {
   /** Shows who went without offering to change it (a trip that's over). */
   readOnly?: boolean;
   onToggleDay: (day: TripDay) => void;
+  /** Signs you up for every day you are not on yet; leaves out the button when not given. */
+  onJoinAll?: () => void;
 }
 
 /**
@@ -20,15 +22,27 @@ interface TripDayPickerProps {
  * reads as a toggle before you've ever tapped one; days that are over are the
  * only ones that fade.
  */
-export function TripDayPicker({ trip, myNames, readOnly = false, onToggleDay }: TripDayPickerProps) {
+export function TripDayPicker({ trip, myNames, readOnly = false, onToggleDay, onJoinAll }: TripDayPickerProps) {
   const { data: users = [] } = useUsers();
   const today = todayKey();
   const isMine = (p: string) => myNames.includes(p);
 
+  const missing = trip.days.some((d) => toDateKey(d.date) >= today && !d.ev.participants.some(isMine));
+
   return (
     <div className="space-y-1.5 sm:max-w-[320px]">
-      {!readOnly && <p className="text-[12.5px] font-semibold text-ink-2">Welke dagen ga je?</p>}
-      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Jouw dagen">
+      {!readOnly && (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[12.5px] font-semibold text-ink-2">Welke dagen ga je?</p>
+          {onJoinAll && missing && (
+            <button type="button" onClick={onJoinAll} className="hit-area shrink-0 text-[12.5px] font-semibold text-brand-text hover:underline">
+              Alle dagen
+            </button>
+          )}
+        </div>
+      )}
+      {/* Four days on one row, so the last one does not wrap on its own. */}
+      <div className={`grid gap-2 ${trip.days.length === 4 ? "grid-cols-4" : "grid-cols-3"}`} role="group" aria-label="Jouw dagen">
         {trip.days.map((day) => {
           const { ev, date } = day;
           const isTravelDay = ev.has_con === false;
@@ -55,8 +69,9 @@ export function TripDayPicker({ trip, myNames, readOnly = false, onToggleDay }: 
               <span className="block text-[12px] capitalize leading-none text-ink-3">{dayShort(date)}</span>
               <span className="block font-display text-[26px] font-extrabold leading-none text-ink">{date.getDate()}</span>
               <span className="mt-1 block truncate text-[12px] leading-none text-ink-2">
-                {isTravelDay ? "Reisdag" : `${groupPeople(ev.participants ?? [], users).length} mee`}
+                {groupPeople(ev.participants ?? [], users).length} mee
               </span>
+              {isTravelDay && <span className="mt-0.5 block truncate text-[11px] leading-none text-ink-3">reisdag</span>}
             </>
           );
 
