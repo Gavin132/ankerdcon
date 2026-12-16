@@ -152,8 +152,8 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
               </dl>
               <p className="text-xs leading-snug text-ink-3">
                 {formatAmount(sheet.amount)} gedeeld door {sheet.group.length + 1} personen ({formatAmount(share ?? 0)} per persoon).
-                Wie later in een andere auto zat, betaalt alleen de chauffeur van hun eerste heenrit. Vraag het via een Tikkie
-                of een betaalverzoek; hier wordt niets afgeboekt.
+                Wie later in een andere auto zat, betaalt alleen de bestuurder van de eerste heenrit. Vraag het zelf, bijvoorbeeld
+                met een Tikkie: het telt niet mee in Afrekenen.
               </p>
             </>
           )}

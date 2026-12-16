@@ -144,22 +144,22 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
 
   // ── Nothing started yet ─────────────────────────────────────────
   if (item) {
-    const covers = `${item.share_count} ${item.share_count === 1 ? "aandeel" : "aandelen"}`;
+    const covers = `${item.share_count} ${item.share_count === 1 ? "uitgave" : "uitgaven"}`;
     if (item.blocked_by_settlement) {
       title = `Afrekenen met ${otherName}`;
-      body = <Note>Er loopt al een afrekening met {otherName}. Rond die eerst af; daarna kun je dit bedrag verrekenen.</Note>;
+      body = <Note>Er loopt al een betaling met {otherName}. Rond die eerst af; dit bedrag komt bij de volgende.</Note>;
     } else if (item.direction === "even") {
-      title = `Quitte met ${otherName}`;
-      body = <Note>Wat jullie elkaar schuldig zijn valt precies tegen elkaar weg ({covers}). Streep het weg, dan staat het niet meer open.</Note>;
+      title = `${otherName} en jij staan gelijk`;
+      body = <Note>Wat jullie elkaar schuldig zijn valt precies tegen elkaar weg ({covers}). Sluit het af, dan staat het niet meer open.</Note>;
       footer = (
         <Button className="w-full" loading={busy}
-          onClick={() => run(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "received" }), "Weggestreept.", "Kon niet wegstrepen.")}>
-          Wegstrepen
+          onClick={() => run(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "received" }), "Afgesloten.", "Kon niet afsluiten. Probeer het opnieuw.")}>
+          Afsluiten
         </Button>
       );
     } else if (item.direction === "i_owe") {
       title = `Betalen aan ${otherName}`;
-      subtitle = `Verrekent ${covers} in één keer`;
+      subtitle = `${covers} in één betaling`;
       body = (
         <Note>
           {otherName} kan je een betaalverzoek sturen; dat komt dan hier te staan. Al betaald, via de bank of contant?
@@ -174,7 +174,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       );
     } else {
       title = `Geld vragen aan ${otherName}`;
-      subtitle = `Verrekent ${covers} in één keer`;
+      subtitle = `${covers} in één betaling`;
       const linkProblem = paymentLinkProblem(requestUrl);
       const canSend = (requestUrl.trim() !== "" || iban.trim() !== "") && !linkProblem;
       body = (
@@ -227,7 +227,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
             Verzoek sturen
           </Button>
           <Button variant="ghost" className="w-full" disabled={busy}
-            onClick={() => run(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "received" }), "Verrekend.", "Kon niet bijwerken.")}>
+            onClick={() => run(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "received" }), "Betaald.", "Kon niet bijwerken. Probeer het opnieuw.")}>
             Al ontvangen
           </Button>
         </div>
@@ -267,7 +267,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
     );
 
     if (s.status === "confirmed") {
-      body = <Note>Verrekend{s.confirmed_at ? ` op ${formatDate(s.confirmed_at)}` : ""}. Alle aandelen tussen jullie tot dat moment zijn verrekend.</Note>;
+      body = <Note>Betaald{s.confirmed_at ? ` op ${formatDate(s.confirmed_at)}` : ""}. Alles tussen jullie tot dat moment is daarmee betaald.</Note>;
     } else if (s.status === "requested" && iPay) {
       body = (
         <div className="space-y-4">
@@ -293,7 +293,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       footer = (
         <div className="space-y-2">
           <Button className="w-full" loading={busy}
-            onClick={() => run(() => confirm.mutateAsync(s.id), "Ontvangen — verrekend!", "Kon niet bevestigen.")}>
+            onClick={() => run(() => confirm.mutateAsync(s.id), "Ontvangen, staat als betaald.", "Kon niet bevestigen. Probeer het opnieuw.")}>
             Ontvangen
           </Button>
           <Button variant="ghost" className="w-full" disabled={busy}
@@ -311,7 +311,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       footer = (
         <div className="space-y-2">
           <Button className="w-full" loading={busy}
-            onClick={() => run(() => confirm.mutateAsync(s.id), "Ontvangen — verrekend!", "Kon niet bevestigen.")}>
+            onClick={() => run(() => confirm.mutateAsync(s.id), "Ontvangen, staat als betaald.", "Kon niet bevestigen. Probeer het opnieuw.")}>
             Ontvangen bevestigen
           </Button>
           <Button variant="ghost" className="w-full" disabled={busy}

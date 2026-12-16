@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findUser, isOwnName, ownNames } from "./people";
-import { paidPerPerson, personalBalance } from "./finance";
+import { personalBalance } from "./finance";
 import { computeAllActions } from "./actionItems";
 import type { Expense, User } from "../types";
 
@@ -62,13 +62,6 @@ describe("the money of a renamed member", () => {
     expect(personalBalance(expenses, mine)).toEqual({ iOwe: 10, othersOweMe: 20 });
     // Under the current name alone the old expense went missing.
     expect(personalBalance(expenses, ["Sam"])).toEqual({ iOwe: 10, othersOweMe: 0 });
-  });
-
-  it("shows someone who paid under two names as one row", () => {
-    expect(paidPerPerson(expenses, members)).toEqual([
-      { name: "Sam", amount: 30 },
-      { name: "Alex", amount: 20 },
-    ]);
   });
 
   it("lets the payer confirm and the debtor pay under the old name", () => {

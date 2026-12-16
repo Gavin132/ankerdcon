@@ -72,12 +72,13 @@ export function ExpenseCard({ expense, users, myNames, onClick, tripTitle }: Pro
             <span className={`mt-1.5 ${PILL} pill-neutral`}>Zelf invullen</span>
           )}
           {myShare && !iAm && totalShares > 0 && (
-            <span className={`mt-1.5 ${PILL} ${STATUS_PILL[myShare.status]}`}>
+            // Your open part is something to do, not an error: amber with words, not a red dot.
+            <span className={`mt-1.5 ${PILL} ${myShare.status === "pending" ? "pill-warn" : STATUS_PILL[myShare.status]}`}>
               {myShare.status === "confirmed"
                 ? "Betaald"
                 : myShare.status === "claimed"
-                ? "In afwachting"
-                : `Jij: ${formatAmount(myShare.amount, expense.currency)}`}
+                ? "Wacht op bevestiging"
+                : `Jij betaalt ${formatAmount(myShare.amount, expense.currency)}`}
             </span>
           )}
         </div>
@@ -94,7 +95,7 @@ export function ExpenseCard({ expense, users, myNames, onClick, tripTitle }: Pro
           )}
           {totalShares > 0 && unclaimed === 0 && (
             allConfirmed ? (
-              <span className={`mt-1.5 ${PILL} ${STATUS_PILL.confirmed}`}>Verrekend</span>
+              <span className={`mt-1.5 ${PILL} ${STATUS_PILL.confirmed}`}>Betaald</span>
             ) : (
               <span className="mt-1.5 flex items-center justify-end gap-2 whitespace-nowrap">
                 <span className="hidden h-1.5 w-12 overflow-hidden rounded-full sm:block bg-sunken shadow-[inset_0_0_0_1px_rgb(var(--line))]" aria-hidden>
@@ -103,7 +104,7 @@ export function ExpenseCard({ expense, users, myNames, onClick, tripTitle }: Pro
                     style={{ width: `${(confirmedCount / totalShares) * 100}%` }}
                   />
                 </span>
-                <span className="font-mono text-[12px] tabular-nums text-ink-3">{confirmedCount}/{totalShares} verrekend</span>
+                <span className="font-mono text-[12px] tabular-nums text-ink-3">{confirmedCount} van {totalShares} betaald</span>
               </span>
             )
           )}

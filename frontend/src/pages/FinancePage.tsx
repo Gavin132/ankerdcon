@@ -4,7 +4,6 @@ import { motion } from "framer-motion";
 import { Wallet, Plus, ArrowDownLeft, ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { Button } from "../components/common/Button";
 import { EmptyState } from "../components/common/EmptyState";
-import { UserAvatar } from "../components/common/UserAvatar";
 import { ExpenseCard } from "../components/finance/ExpenseCard";
 import { CreateExpenseDrawer } from "../components/finance/CreateExpenseDrawer";
 import { clearExpenseDraft, loadExpenseDraft } from "../utils/expenseDraft";
@@ -22,13 +21,9 @@ import { Segmented } from "../components/common/Segmented";
 import { concernsMember } from "../utils/expenses";
 import { buildTrip, tripIdOf, type Trip } from "../utils/trips";
 import { formatAmount } from "../utils/format";
-import { paidPerPerson, personalBalance } from "../utils/finance";
+import { personalBalance } from "../utils/finance";
 import { listContainer } from "../utils/motion";
-import type { Expense, User } from "../types";
-
-function resolveUser(name: string, users: User[]) {
-  return users.find((u) => u.name === name || u.discord_username === name || u.aliases?.includes(name));
-}
+import type { Expense } from "../types";
 
 export function FinancePage() {
   const viewer = useIsViewer();
@@ -153,14 +148,6 @@ export function FinancePage() {
 
   const allSettled = iOwe < 0.01 && othersOweMe < 0.01;
 
-  // ── Group summary ─────────────────────────────────────────────
-  const { totalGroup, topSpenders } = useMemo(() => {
-    const perPerson = paidPerPerson(expenses, users);
-    const totalGroup = perPerson.reduce((s, p) => s + p.amount, 0);
-    const topSpenders = perPerson.slice(0, 3).map((p) => [p.name, p.amount] as const);
-    return { totalGroup, topSpenders };
-  }, [expenses, users]);
-
   // ── Loading ───────────────────────────────────────────────────
   if (isLoading) {
     return (
@@ -236,7 +223,7 @@ export function FinancePage() {
                   <CheckCircle2 size={20} />
                 </span>
                 <div>
-                  <p className="font-display text-[24px] font-extrabold uppercase leading-none text-ink">Alles verrekend</p>
+                  <p className="font-display text-[24px] font-extrabold uppercase leading-none text-ink">Alles betaald</p>
                   <p className="mt-1 text-[13px] text-ink-2">Geen openstaande bedragen</p>
                 </div>
               </div>
@@ -246,7 +233,7 @@ export function FinancePage() {
                   {/* A plus for money you get, a minus for money you owe; nothing when it evens out. */}
                   {Math.abs(net) >= 0.01 && <span aria-hidden>{net > 0 ? "+" : "−"}</span>}
                   {formatAmount(Math.abs(net))}
-                  <span className="sr-only">{net >= 0 ? " netto te ontvangen" : " netto te betalen"}</span>
+                  <span className="sr-only">{net >= 0 ? " krijg je nog, alles bij elkaar" : " betaal je nog, alles bij elkaar"}</span>
                 </p>
 
                 <div className="mt-2 flex h-2.5 gap-[3px] overflow-hidden rounded-full bg-sunken" aria-hidden>
@@ -269,6 +256,15 @@ export function FinancePage() {
                 </div>
               </div>
             )}
+            {/* On a phone the list (and its button) comes after Afrekenen and Ritkosten: adding a cost is here too. */}
+            {!viewer && (
+              <div className="px-4 pb-4 xl:hidden">
+                <Button className="w-full" onClick={() => setCreateOpen(true)}>
+                  <Plus size={16} />
+                  Uitgave toevoegen
+                </Button>
+              </div>
+            )}
           </motion.section>
 
           {/* ── Settle up (across all trips) ─────────────────── */}
@@ -276,49 +272,6 @@ export function FinancePage() {
 
           {/* ── Ritkosten: what passengers owe the driver ────── */}
           <RideCostsCard tripFilter={tripFilter} className="order-3 xl:order-none" />
-
-          {/* ── Group overview ───────────────────────────────── */}
-          {expenses.length > 0 && (
-            <motion.section
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: { delay: 0.08 } }}
-              className="card-surface order-5 overflow-hidden xl:order-none"
-            >
-              <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-4">
-                <p className="section-label">Betaald per persoon</p>
-                <span className="font-mono text-[15px] font-semibold tabular-nums text-ink">
-                  {formatAmount(totalGroup)}
-                </span>
-              </div>
-
-              {/* Top spenders */}
-              {topSpenders.length > 0 && (
-                <ul className="px-2 pb-2">
-                  {topSpenders.map(([name, amount]) => {
-                    const pct = totalGroup > 0 ? (amount / totalGroup) * 100 : 0;
-                    const u   = resolveUser(name, users);
-                    return (
-                      <li key={name} className="flex items-center gap-2.5 border-t border-line px-2 py-2">
-                        <UserAvatar name={name} user={u} className="h-7 w-7 shrink-0 text-[12px]" />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-[13.5px] font-semibold text-ink">{name}</span>
-                            <span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-ink">{formatAmount(amount)}</span>
-                          </div>
-                          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-sunken border border-line">
-                            <div
-                              className="h-full rounded-full bg-ink-2 transition-all duration-500"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </motion.section>
-          )}
         </div>
 
         {/* ── Expense list ─────────────────────────────────────── */}
@@ -329,7 +282,7 @@ export function FinancePage() {
             {listed.length > 0 && <span className="font-mono text-[12px] tabular-nums text-ink-3">{listed.length}</span>}
           </p>
           {!viewer && (
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Button size="sm" className="max-xl:hidden" onClick={() => setCreateOpen(true)}>
               <Plus size={14} />
               Uitgave toevoegen
             </Button>

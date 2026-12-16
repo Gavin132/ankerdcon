@@ -34,7 +34,7 @@ export function FinanceRow({ lead, title, sub, amount, currency = "EUR", tone = 
       {lead}
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 break-words text-[13.5px] font-semibold text-ink">{title}</span>
-        {sub && <span className="block truncate text-xs text-ink-3">{sub}</span>}
+        {sub && <span className="line-clamp-2 block text-xs text-ink-3">{sub}</span>}
         {pill && <span className={`pill pill-${pill.tone} mt-1 inline-block`}>{pill.text}</span>}
       </span>
       {amount != null && (

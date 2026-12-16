@@ -31,9 +31,9 @@ function resolveUser(name: string, users: User[]) {
 }
 
 const STATUS_CONFIG = {
-  pending:   { label: "Te betalen",           pill: "pill-bad" },
-  claimed:   { label: "Wacht op bevestiging", pill: "pill-warn" },
-  confirmed: { label: "Verrekend",            pill: "pill-ok" },
+  pending:   { label: "Nog niet betaald",     pill: "pill-bad" },
+  claimed:   { label: "Zegt betaald te hebben", pill: "pill-warn" },
+  confirmed: { label: "Betaald",              pill: "pill-ok" },
 } as const;
 
 const OWN_PART_CONFIG = { label: "Eigen deel", pill: "pill-neutral" };
@@ -123,7 +123,7 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
               {formatAmount(expense.amount, expense.currency)}
             </p>
             {totalShares > 0 && (
-              <p className="mt-1 font-mono text-[12px] tabular-nums text-ink-3">{confirmedCount}/{totalShares} verrekend</p>
+              <p className="mt-1 font-mono text-[12px] tabular-nums text-ink-3">{confirmedCount} van {totalShares} betaald</p>
             )}
           </div>
         </div>
@@ -210,15 +210,17 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
                           Ik heb betaald
                         </button>
                       )}
+                      {/* Somebody who says they paid is waiting on you: that is the main button. Marking an unpaid
+                          share as received (cash handed over) is the exception, so it is the quiet one. */}
                       {canConfirm && (
                         <button
                           type="button"
                           onClick={() => handleConfirm(share.id)}
                           disabled={isLoading}
-                          className="btn-primary btn-compact ml-auto px-3"
+                          className={`${share.status === "claimed" ? "btn-primary" : "btn-soft"} btn-compact ml-auto px-3`}
                         >
                           <Check size={12} />
-                          Ontvangen
+                          {share.status === "claimed" ? "Ontvangen" : "Toch ontvangen?"}
                         </button>
                       )}
                       {inSettlement && share.settlement_id && settlementIds.includes(share.settlement_id) && (

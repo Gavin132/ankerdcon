@@ -340,7 +340,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
       onClose={handleClose}
       stacked={!!expense}
       title={expense ? "Uitgave aanpassen" : "Uitgave toevoegen"}
-      subtitle={moneyFixed ? "Er is al betaald: alleen omschrijving, datum en evenement" : expense ? undefined : "Registreer een groepsuitgave"}
+      subtitle={moneyFixed ? "Er is al betaald: alleen omschrijving, datum en evenement" : undefined}
       footer={footer}
     >
       <form id="create-expense-form" onSubmit={handleSubmit(onSubmit)}>

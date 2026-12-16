@@ -105,7 +105,7 @@ export function RideCostsCard({ tripFilter, className = "" }: { tripFilter: stri
           ))}
         </ul>
         <p className="border-t border-line bg-sunken px-4 py-2.5 text-[12px] leading-snug text-ink-3">
-          Staat los van Afrekenen: betaal dit met een Tikkie. Hier wordt niets afgeboekt.
+          Ritkosten tellen niet mee in Afrekenen: vraag of betaal ze zelf, bijvoorbeeld met een Tikkie.
         </p>
       </motion.section>
 
