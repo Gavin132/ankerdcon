@@ -125,7 +125,10 @@ async def check_and_send_reminders() -> None:
         for label, days_before in _INTERVALS.items():
             if label in already_sent:
                 continue
-            if today != event_date - timedelta(days=days_before):
+            # Due on its day, and still due the day after, so one missed 08:00 run (a restart) does
+            # not skip the notice for good. The sent mark stops a second one.
+            late = (today - (event_date - timedelta(days=days_before))).days
+            if late not in (0, 1) or today > event_date:
                 continue
 
             # Due — send notification and mark as sent

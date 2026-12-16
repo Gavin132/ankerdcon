@@ -428,10 +428,19 @@ def admin_update_user(
         _after_deactivation(row, settings)
 
 
+def _report_bulk_failures(failed: int, total: int) -> None:
+    """A bulk action that skips items on errors must not answer "done"; the admin sees how many did not go through."""
+    if failed:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"{failed} van {total} is niet gelukt. Ververs de pagina en probeer het opnieuw.",
+        )
+
+
 @router.delete(AdminRoutes.USER_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_delete_user(
     user_id: str,
-    _: str = Depends(get_admin_user),
+    admin_name: str = Depends(get_admin_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
     try:
@@ -443,6 +452,11 @@ def admin_delete_user(
     if not current.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gebruiker niet gevonden.")
     row = current.data[0]
+    if row.get("name") == admin_name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Je kunt je eigen account niet verwijderen. Vraag een andere beheerder.",
+        )
 
     if row.get("name"):
         _remove_user_from_all_events(row["name"], row.get("aliases"))
@@ -464,24 +478,30 @@ def admin_delete_user(
 @router.post(AdminRoutes.USERS_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_delete_users(
     body: BulkDeleteUsersRequest,
-    _: str = Depends(get_admin_user),
+    admin_name: str = Depends(get_admin_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
+    failed = 0
     for user_id in body.user_ids:
         try:
             current = supabase.table(Tables.PROFILES).select("name, discord_id, email, allow_dm, aliases").eq("id", user_id).execute()
         except Exception as e:
             logger.error("Failed to fetch user %s during bulk delete: %s", user_id, e)
+            failed += 1
             continue
         if not current.data:
             continue
         row = current.data[0]
+        if row.get("name") == admin_name:
+            failed += 1  # never your own account
+            continue
         if row.get("name"):
             _remove_user_from_all_events(row["name"], row.get("aliases"))
         try:
             supabase.table(Tables.PROFILES).delete().eq("id", user_id).execute()
         except Exception as e:
             logger.error("Failed to delete user %s during bulk delete: %s", user_id, e)
+            failed += 1
             continue
         _revoke_whitelist(row)
         if row.get("allow_dm", True) and row.get("discord_id"):
@@ -489,28 +509,35 @@ def admin_bulk_delete_users(
                 discord_bot.send_removed_dm(settings.discord_bot_token, row["discord_id"])
             except Exception as e:
                 logger.warning("Failed to send removal DM to %s: %s", row.get("discord_id"), e)
+    _report_bulk_failures(failed, len(body.user_ids))
 
 
 @router.post(AdminRoutes.USERS_BULK_DEACTIVATE, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_deactivate_users(
     body: BulkDeactivateUsersRequest,
-    _: str = Depends(get_admin_user),
+    admin_name: str = Depends(get_admin_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
     """The same as deactivating each member in their edit sheet: no more login, off every list, a message on Discord."""
+    failed = 0
     for user_id in body.user_ids:
         try:
             current = supabase.table(Tables.PROFILES).select("name, discord_id, is_active, allow_dm, aliases").eq("id", user_id).execute()
             if not current.data:
                 continue
             row = current.data[0]
+            if row.get("name") == admin_name:
+                failed += 1  # an admin who deactivates themselves locks themselves out
+                continue
             supabase.table(Tables.PROFILES).update({"is_active": False}).eq("id", user_id).execute()
         except Exception as e:
             logger.error("Failed to deactivate user %s: %s", user_id, e)
+            failed += 1
             continue
         forget_viewer(row["name"])
         if row.get("is_active") is not False:
             _after_deactivation(row, settings)
+    _report_bulk_failures(failed, len(body.user_ids))
 
 
 # ── Whitelist ──────────────────────────────────────────────────────────────────
@@ -705,11 +732,14 @@ def admin_delete_ride(ride_id: str, _: str = Depends(get_admin_user)) -> None:
 
 @router.post(AdminRoutes.RIDES_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_delete_rides(body: BulkDeleteRidesRequest, _: str = Depends(get_admin_user)) -> None:
+    failed = 0
     for ride_id in body.ride_ids:
         try:
             supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute()
         except Exception as e:
             logger.error("Failed to delete ride %s during bulk delete: %s", ride_id, e)
+            failed += 1
+    _report_bulk_failures(failed, len(body.ride_ids))
 
 
 @router.delete(AdminRoutes.RIDE_PASSENGER, status_code=status.HTTP_204_NO_CONTENT)
@@ -805,11 +835,14 @@ def admin_delete_meal(meal_id: str, _: str = Depends(get_admin_user)) -> None:
 
 @router.post(AdminRoutes.MEALS_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_delete_meals(body: BulkDeleteMealsRequest, _: str = Depends(get_admin_user)) -> None:
+    failed = 0
     for meal_id in body.meal_ids:
         try:
             _delete_meal(meal_id)
         except Exception as e:
             logger.error("Failed to delete meal %s during bulk delete: %s", meal_id, e)
+            failed += 1
+    _report_bulk_failures(failed, len(body.meal_ids))
 
 
 @router.delete(AdminRoutes.MEAL_PARTICIPANT, status_code=status.HTTP_204_NO_CONTENT)
@@ -956,21 +989,27 @@ def admin_list_event_days(_: str = Depends(get_admin_user)) -> list[EventDay]:
 @router.post(AdminRoutes.EVENTS_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_delete_events(body: BulkDeleteEventsRequest, _: str = Depends(get_admin_user)) -> None:
     """Deletes each event and, via ON DELETE CASCADE, every one of its days."""
+    failed = 0
     for event_id in body.event_ids:
         try:
             supabase.table(Tables.EVENTS).delete().eq("id", event_id).execute()
         except Exception as e:
             logger.error("Failed to delete event %s during bulk delete: %s", event_id, e)
+            failed += 1
+    _report_bulk_failures(failed, len(body.event_ids))
 
 
 @router.post(AdminRoutes.EVENTS_BULK_SET_GROUP, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_set_event_group(body: BulkSetEventGroupRequest, _: str = Depends(get_admin_user)) -> None:
     """Assign or clear the event_group_id filter label on multiple events."""
+    failed = 0
     for event_id in body.event_ids:
         try:
             supabase.table(Tables.EVENTS).update({"event_group_id": body.group_id}).eq("id", event_id).execute()
         except Exception as e:
             logger.error("Failed to set event_group_id for event %s: %s", event_id, e)
+            failed += 1
+    _report_bulk_failures(failed, len(body.event_ids))
 
 
 @router.post(AdminRoutes.EVENTS, response_model=Event, status_code=status.HTTP_201_CREATED)
@@ -1003,6 +1042,9 @@ async def admin_update_event(event_id: str, body: AdminUpdateEventRequest, _: st
     })
     if not updates:
         return
+    if "ticket_sale_start" in updates:
+        # A corrected sale time must be announced again; the old "already sent" marks no longer apply.
+        updates["ticket_reminders_sent"] = []
     await _resolve_update_coords(Tables.EVENTS, event_id, updates, "location", "location_maps_url")
     await _resolve_update_coords(Tables.EVENTS, event_id, updates, "hotel_location", "hotel_location_maps_url")
     try:
@@ -1052,6 +1094,7 @@ def admin_create_event_day(
         logger.error("Failed to create day for event %s: %s", event_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
+    _rearm_event_reminders(event_id)
     if not existing_days:
         # First day added to a brand-new event — this is the moment there's
         # actually a date to announce, so the "event created" DM fires here
@@ -1071,6 +1114,16 @@ def admin_create_event_day(
     return resp.data[0]
 
 
+def _rearm_event_reminders(event_id: str | None) -> None:
+    """The countdown notices are marked as sent per event; when its first day moves they are due again."""
+    if not event_id:
+        return
+    try:
+        supabase.table(Tables.EVENTS).update({"reminders_sent": []}).eq("id", event_id).execute()
+    except Exception as e:
+        logger.warning("Could not re-arm the reminders of event %s: %s", event_id, e)
+
+
 @router.put(AdminRoutes.EVENT_DAY_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_update_event_day(
     day_id: str,
@@ -1087,12 +1140,31 @@ def admin_update_event_day(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dag niet gevonden.")
+    if "date" in updates or "has_con" in updates:
+        _rearm_event_reminders(resp.data[0].get("event_id"))
 
 
 @router.delete(AdminRoutes.EVENT_DAY_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_delete_event_day(day_id: str, _: str = Depends(get_admin_user)) -> None:
     try:
+        linked = {
+            label: len(supabase.table(table).select("id").eq("linked_event_id", day_id).execute().data or [])
+            for label, table in (("ritten", Tables.RIDES), ("activiteiten", Tables.MEALS), ("uitgaven", Tables.EXPENSES))
+        }
+        linked = {label: n for label, n in linked.items() if n}
+        if linked:
+            # Deleting would silently unlink them, leaving rides and bills that belong to no day.
+            parts = ", ".join(f"{n} {label}" for label, n in linked.items())
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Deze dag heeft nog {parts}. Verplaats of verwijder die eerst.",
+            )
+        day = supabase.table(Tables.EVENT_DAYS).select("event_id").eq("id", day_id).execute().data
         supabase.table(Tables.EVENT_DAYS).delete().eq("id", day_id).execute()
+        if day:
+            _rearm_event_reminders(day[0]["event_id"])
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error("Failed to delete day %s: %s", day_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -1260,10 +1332,22 @@ def admin_create_event_group(body: CreateEventGroupRequest, _: str = Depends(get
     return resp.data[0]
 
 
+def _delete_event_group(group_id: str) -> None:
+    """Removes the group and clears it from the events that carried its name."""
+    named = supabase.table(Tables.EVENT_GROUPS).select("name").eq("id", group_id).execute().data
+    supabase.table(Tables.EVENT_GROUPS).delete().eq("id", group_id).execute()
+    if named:
+        supabase.table(Tables.EVENTS).update({"event_group_id": None}).eq("event_group_id", named[0]["name"]).execute()
+
+
 @router.put(AdminRoutes.EVENT_GROUP_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_update_event_group(group_id: str, body: UpdateEventGroupRequest, _: str = Depends(get_admin_user)) -> None:
     try:
+        old = supabase.table(Tables.EVENT_GROUPS).select("name").eq("id", group_id).execute().data
         resp = supabase.table(Tables.EVENT_GROUPS).update({"name": body.name}).eq("id", group_id).execute()
+        if resp.data and old and old[0]["name"] != body.name:
+            # Events store the group's name, not its id, so they follow the rename.
+            supabase.table(Tables.EVENTS).update({"event_group_id": body.name}).eq("event_group_id", old[0]["name"]).execute()
     except Exception as e:
         logger.error("Failed to update event group %s: %s", group_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -1274,7 +1358,7 @@ def admin_update_event_group(group_id: str, body: UpdateEventGroupRequest, _: st
 @router.delete(AdminRoutes.EVENT_GROUP_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_delete_event_group(group_id: str, _: str = Depends(get_admin_user)) -> None:
     try:
-        supabase.table(Tables.EVENT_GROUPS).delete().eq("id", group_id).execute()
+        _delete_event_group(group_id)
     except Exception as e:
         logger.error("Failed to delete event group %s: %s", group_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -1282,11 +1366,14 @@ def admin_delete_event_group(group_id: str, _: str = Depends(get_admin_user)) ->
 
 @router.post(AdminRoutes.EVENT_GROUPS_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_delete_event_groups(body: BulkDeleteEventGroupsRequest, _: str = Depends(get_admin_user)) -> None:
+    failed = 0
     for group_id in body.group_ids:
         try:
-            supabase.table(Tables.EVENT_GROUPS).delete().eq("id", group_id).execute()
+            _delete_event_group(group_id)
         except Exception as e:
             logger.error("Failed to delete event group %s during bulk delete: %s", group_id, e)
+            failed += 1
+    _report_bulk_failures(failed, len(body.group_ids))
 
 
 # ── Badges ─────────────────────────────────────────────────────────────────────

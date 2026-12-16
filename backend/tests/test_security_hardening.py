@@ -119,3 +119,4 @@ def test_fetch_all_reads_every_page(monkeypatch):
 
     assert paging.fetch_all(Q) == data
     assert paging.fetch_all(Q) == data  # a list that is an exact multiple of the page ends cleanly too
+
