@@ -71,7 +71,30 @@ def _names_claimed_by_others(names: list[str], current_user: str) -> list[str]:
         if row["name"] == current_user:
             continue
         taken.update(n.casefold() for n in [row["name"], *(row.get("aliases") or [])] if n)
+    # A deleted member's name stays on their expenses and rides. Handing it to a new member would
+    # let them request payment for the debts left under it, so those names are taken too, unless
+    # they are one of the caller's own (a former name of theirs is still theirs).
+    mine = {current_user.casefold()}
+    for row in rows:
+        if row["name"] == current_user:
+            mine.update(a.casefold() for a in (row.get("aliases") or []) if a)
+    taken.update(_names_left_on_records() - mine)
     return [original for key, original in wanted.items() if key in taken]
+
+
+def _names_left_on_records() -> set[str]:
+    """Casefolded names on expenses (payer, shares) and rides (driver); a failed lookup only skips this extra check."""
+    found: set[str] = set()
+    for table, column in (
+        (Tables.EXPENSES, "paid_by"), (Tables.EXPENSE_SHARES, "participant"), (Tables.RIDES, "driver"),
+    ):
+        try:
+            rows = supabase.table(table).select(column).execute().data or []
+        except Exception as e:
+            logger.warning("Could not read %s.%s to protect names: %s", table, column, e)
+            continue
+        found.update(str(r[column]).casefold() for r in rows if r.get(column))
+    return found
 
 
 def _reject_claimed_aliases(aliases: list[str] | None, current_user: str) -> None:

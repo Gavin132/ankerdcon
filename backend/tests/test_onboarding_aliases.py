@@ -35,3 +35,16 @@ def test_but_not_somebody_elses_name(env):  # noqa: F811
     refused = client.post("/api/admin/users", json={"name": "Bo", "aliases": ["tim"]})
     assert refused.status_code == 409
     assert all(p["name"] != "Bo" for p in fake.db["profiles"])
+
+
+def test_a_name_a_deleted_member_left_on_expenses_cannot_be_claimed(env):  # noqa: F811
+    """Dave was deleted but his expenses still say 'Dave'. A new member taking that name would
+    inherit what people owed him."""
+    fake, client, user = env
+    fake.db.setdefault("expenses", []).append({"id": "e1", "paid_by": "Dave"})
+    fake.db.setdefault("expense_shares", []).append({"id": "s1", "participant": "Karel"})
+    user["name"] = "Timo"
+    assert client.patch("/api/users/name", json={"new_name": "Dave"}).status_code == 409
+    assert client.patch("/api/users/name", json={"new_name": "karel"}).status_code == 409
+    # A name nobody left behind is still free
+    assert client.patch("/api/users/name", json={"new_name": "Timothy"}).status_code == 204
