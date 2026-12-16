@@ -77,6 +77,10 @@ class _Query:
     def order(self, *_, **__):
         return self
 
+    def range(self, start, end):
+        self.window = (start, end)
+        return self
+
     def single(self):
         self.one = True
         return self
@@ -108,6 +112,9 @@ class _Query:
             return _Result(match)
         if getattr(self, "one", False):
             return _Result(dict(match[0]) if match else None)
+        window = getattr(self, "window", None)
+        if window:
+            match = match[window[0]:window[1] + 1]
         return _Result([dict(r) for r in match])
 
 

@@ -23,6 +23,7 @@ from app.config import Settings, get_settings
 from app.constants import Tables
 from app.core.database import supabase
 from app.core.logging import get_logger
+from app.core.paging import fetch_all
 from app.dependencies import get_current_user
 from app.models.settlement import (
     CreateSettlementRequest,
@@ -77,16 +78,14 @@ def _me(profiles: list[dict], current_user: str) -> dict:
 
 def _expenses_with_open_shares() -> list[dict]:
     try:
-        expenses = supabase.table(Tables.EXPENSES).select("id, paid_by, currency").execute().data or []
-        shares = (
+        expenses = fetch_all(lambda: supabase.table(Tables.EXPENSES).select("id, paid_by, currency").order("id"))
+        shares = fetch_all(lambda: (
             supabase.table(Tables.EXPENSE_SHARES)
             .select("id, expense_id, participant, amount, status, settlement_id")
             .neq("status", "confirmed")
             .is_("settlement_id", "null")
-            .execute()
-            .data
-            or []
-        )
+            .order("id")
+        ))
     except Exception as e:
         raise _db_error("fetch expenses", e)
     by_expense: dict[str, list[dict]] = {}

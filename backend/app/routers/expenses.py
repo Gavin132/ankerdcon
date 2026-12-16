@@ -11,6 +11,7 @@ from app.constants import Tables
 from app.core import minio_client
 from app.core.atomic import update_list
 from app.core.logging import get_logger
+from app.core.paging import fetch_all
 from app.core.uploads import clean_image, read_capped
 from app.services import receipt_scan
 from app.routers.settlements import valid_payment_url
@@ -118,14 +119,13 @@ def share_in_open_settlement(share_id: str) -> bool:
 @router.get(ExpenseRoutes.LIST, response_model=list[Expense])
 def list_expenses(_: str = Depends(get_current_user)):
     try:
-        expenses = (
+        expenses = fetch_all(lambda: (
             supabase.table(Tables.EXPENSES)
             .select("*")
             .order("date", desc=True)
             .order("created_at", desc=True)
-            .execute()
-            .data
-        )
+            .order("id")
+        ))
     except Exception as e:
         logger.error("Failed to list expenses: %s", e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -133,15 +133,10 @@ def list_expenses(_: str = Depends(get_current_user)):
     if not expenses:
         return []
 
-    expense_ids = [e["id"] for e in expenses]
+    # Every share, not `in_(<every expense id>)`: that puts all the ids in the URL, which a proxy
+    # refuses once there are a few hundred expenses.
     try:
-        shares = (
-            supabase.table(Tables.EXPENSE_SHARES)
-            .select("*")
-            .in_("expense_id", expense_ids)
-            .execute()
-            .data
-        )
+        shares = fetch_all(lambda: supabase.table(Tables.EXPENSE_SHARES).select("*").order("id"))
     except Exception as e:
         logger.error("Failed to fetch expense shares: %s", e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)

@@ -13,3 +13,11 @@ def _no_remembered_saves():
     from app.core.dedupe import forget_saves
 
     forget_saves()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Every test client shares one address; the per-address limit must not add up across tests."""
+    from app.core import security
+
+    security._hits.clear()

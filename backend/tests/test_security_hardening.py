@@ -97,3 +97,25 @@ def test_ride_times_and_event_days_need_a_real_format():
     CreateEventDayRequest(date="2026-12-24")
     with pytest.raises(ValidationError):
         CreateEventDayRequest(date="24-12-2026")
+
+
+def test_fetch_all_reads_every_page(monkeypatch):
+    from app.core import paging
+
+    monkeypatch.setattr(paging, "PAGE", 3)
+    data = [{"id": i} for i in range(8)]
+
+    class Q:
+        def range(self, a, b):
+            self.w = (a, b)
+            return self
+
+        def execute(self):
+            class R:
+                pass
+            r = R()
+            r.data = data[self.w[0]:self.w[1] + 1]
+            return r
+
+    assert paging.fetch_all(Q) == data
+    assert paging.fetch_all(Q) == data  # a list that is an exact multiple of the page ends cleanly too
