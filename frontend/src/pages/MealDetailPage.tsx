@@ -14,8 +14,7 @@ import { toast } from "../store/toast.store";
 import { routes } from "../config/routes";
 import { DetailTopbar } from "../components/detail/DetailTopbar";
 import { MealHero } from "../components/meal/MealHero";
-import { MealLinks } from "../components/meal/MealLinks";
-import { MealPractical } from "../components/meal/MealPractical";
+import { MealDetails } from "../components/meal/MealDetails";
 import { MealEditSheet } from "../components/meal/MealEditSheet";
 import { RestaurantDetailActions } from "../components/ride/RestaurantDetailActions";
 import { RestaurantQuickDriverModal } from "../components/transport/RestaurantQuickDriverModal";
@@ -145,8 +144,7 @@ export function MealDetailPage() {
           )
         )}
 
-        <MealPractical meal={meal} />
-        <MealLinks website={meal.website} menuUrl={meal.menu_url} />
+        <MealDetails meal={meal} />
       </div>
 
       {linkedEvent && (
