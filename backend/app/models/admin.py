@@ -166,12 +166,12 @@ class AdminUpdateEventRequest(BaseModel):
 
 
 class CreateEventDayRequest(BaseModel):
-    date: str
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     has_con: bool = True
 
 
 class UpdateEventDayRequest(BaseModel):
-    date: str | None = None
+    date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     has_con: bool | None = None
 
 

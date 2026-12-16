@@ -119,13 +119,14 @@ def _load_calendar_rows() -> list[dict]:
 def calendar_feed(token: str = "", settings: Settings = Depends(get_settings)) -> PlainTextResponse:
     """ICS subscription feed for Google Calendar and the like. Calendar apps
     can't log in, so access is by the secret token in the link (see FEED_URL)."""
-    if not hmac.compare_digest(token, _feed_token(settings)):
+    if not hmac.compare_digest(token.encode(), _feed_token(settings).encode()):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Niet gevonden.")
     try:
         events = _load_calendar_rows()
     except Exception as e:
         logger.error("Failed to fetch calendar for ICS feed: %s", e)
-        return PlainTextResponse("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR", media_type="text/calendar; charset=utf-8")
+        # An empty calendar would make a subscribed phone delete every event on its next sync; an error keeps them.
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Agenda tijdelijk niet beschikbaar.")
 
     dtstamp = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
 

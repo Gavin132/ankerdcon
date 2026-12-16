@@ -3,6 +3,9 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
+_HEX_RE = re.compile(r"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
+
+
 class User(BaseModel):
     id: str
     name: str
@@ -114,7 +117,7 @@ class UpdatePreferencesRequest(BaseModel):
         if v is None:
             return v
         v = v.strip()
-        if v and not (v.startswith("#") and len(v) in (4, 7)):
+        if v and not _HEX_RE.fullmatch(v):
             raise ValueError("Kleur moet een geldig hex-formaat zijn (#rgb of #rrggbb)")
         return v
 
@@ -180,6 +183,6 @@ class CompleteOnboardingRequest(BaseModel):
         if v is None:
             return v
         v = v.strip()
-        if v and not (v.startswith("#") and len(v) in (4, 7)):
+        if v and not _HEX_RE.fullmatch(v):
             raise ValueError("Kleur moet een geldig hex-formaat zijn (#rgb of #rrggbb)")
         return v

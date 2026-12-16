@@ -66,3 +66,34 @@ def test_a_real_push_endpoint_is_accepted():
 def test_a_viewer_can_switch_push_off_everywhere():
     assert viewer_may_write("DELETE", "/api/push/subscriptions")
     assert not viewer_may_write("POST", "/api/push/subscriptions")
+
+
+# ── Validation found in the second review ────────────────────────────────────
+
+def test_colours_must_be_real_hex():
+    from app.models.user import UpdatePreferencesRequest
+    UpdatePreferencesRequest(color="#a1b")
+    for bad in ("#zzzzzz", "#a;}b", "#<img", "#12345"):
+        with pytest.raises(ValidationError):
+            UpdatePreferencesRequest(color=bad)
+
+
+def test_meal_price_accepts_comma_and_refuses_garbage():
+    from app.routers.meals import _parse_cost
+    assert _parse_cost("12,50") == 12.5
+    assert _parse_cost("") == 0.0
+    for bad in ("abc", "1.2.3", "nan", "-3", "99999"):
+        with pytest.raises(HTTPException):
+            _parse_cost(bad)
+
+
+def test_ride_times_and_event_days_need_a_real_format():
+    from app.models.admin import CreateEventDayRequest
+    from app.models.rides import CreateRideRequest
+    base = dict(direction="Inbound", vehicle_type="Car", driver="Sam", start_location="A", total_seats=3)
+    CreateRideRequest(departure_time="2026-12-24T09:30", **base)
+    with pytest.raises(ValidationError):
+        CreateRideRequest(departure_time="morgen", **base)
+    CreateEventDayRequest(date="2026-12-24")
+    with pytest.raises(ValidationError):
+        CreateEventDayRequest(date="24-12-2026")

@@ -60,7 +60,7 @@ class CreateRideRequest(BaseModel):
     direction: Literal["Inbound", "Outbound", "Restaurant"]
     vehicle_type: Literal["Car", "Public Transport"]
     driver: str = Field(min_length=1, max_length=100)
-    departure_time: str = Field(min_length=1, max_length=20)
+    departure_time: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}$")
     time_known: bool = True
     start_location: str = Field(max_length=200)
     total_seats: int = Field(ge=0, le=100)

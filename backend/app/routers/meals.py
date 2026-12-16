@@ -22,6 +22,20 @@ router = APIRouter(prefix=MealRoutes.PREFIX, tags=["meals"])
 _DB_ERROR = "Databasefout. Probeer het opnieuw."
 
 
+def _parse_cost(raw: str) -> float:
+    """The price typed in the form: "12,50" and "12.50" both work; anything else is a 422, not a 500."""
+    text = (raw or "").strip().replace("€", "").replace(",", ".").strip()
+    if not text:
+        return 0.0
+    try:
+        value = float(text)
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Vul een geldige prijs in, bijvoorbeeld 12,50.")
+    if not 0 <= value <= 10000:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Vul een prijs tussen 0 en 10.000 in.")
+    return round(value, 2)
+
+
 @router.get(MealRoutes.LIST, response_model=list[Meal])
 def list_meals(_: str = Depends(get_current_user)) -> list[Meal]:
     try:
@@ -48,7 +62,7 @@ async def create_meal(
         "time": body.time,
         "location": body.location,
         "maps_url": body.maps_url,
-        "cost": float(body.cost) if body.cost else 0.0,
+        "cost": _parse_cost(body.cost),
         "transport_needed": body.transport_needed,
         "participants": [],
         "linked_event_id": body.linked_event_id,
