@@ -1,3 +1,4 @@
+import { LoadFailed } from "../components/common/LoadFailed";
 import { useState } from "react";
 import { SomeoneElseSheet } from "../components/common/SomeoneElseSheet";
 import { useMealSignup } from "../hooks/useMealSignup";
@@ -27,7 +28,7 @@ export function MealDetailPage() {
   const [quickRideOpen, setQuickRideOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
 
-  const { data: meals = [], isLoading } = useMeals();
+  const { data: meals = [], isLoading, isError, refetch } = useMeals();
   const { data: events = [] } = useCalendar();
   const { data: rides = [] } = useRides();
   const { data: users = [] } = useUsers();
@@ -76,6 +77,8 @@ export function MealDetailPage() {
       </div>
     );
   }
+
+  if (!meal && isError && meals.length === 0) return <LoadFailed onRetry={() => void refetch()} />;
 
   if (!meal) {
     return (

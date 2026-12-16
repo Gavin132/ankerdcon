@@ -1,3 +1,4 @@
+import { LoadFailed } from "../components/common/LoadFailed";
 import { useState } from "react";
 import { SomeoneElseSheet } from "../components/common/SomeoneElseSheet";
 import { useRideSignup } from "../hooks/useRideSignup";
@@ -24,7 +25,7 @@ export function RideDetailPage() {
   const { id } = useParams<{ id: string }>();
   const goBack = useSmartBack(routes.currentTrip.tab("transport"));
 
-  const { data: rides = [], isLoading } = useRides();
+  const { data: rides = [], isLoading, isError, refetch } = useRides();
   const { data: events = [] } = useCalendar();
   const { data: meals = [] } = useMeals();
   const { data: users = [] } = useUsers();
@@ -105,6 +106,8 @@ export function RideDetailPage() {
       </div>
     );
   }
+
+  if (!ride && isError && rides.length === 0) return <LoadFailed onRetry={() => void refetch()} />;
 
   if (!ride) {
     return (

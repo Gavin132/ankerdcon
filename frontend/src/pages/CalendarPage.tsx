@@ -1,3 +1,4 @@
+import { LoadFailed } from "../components/common/LoadFailed";
 import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CalendarDays, CalendarPlus, Copy, Check } from "lucide-react";
@@ -30,7 +31,7 @@ export function CalendarPage() {
   const [manageTripId, setManageTripId] = useState<string | null>(null);
 
   const { data: users = [] } = useUsers();
-  const { data: calendarEvents = [], isLoading } = useCalendar();
+  const { data: calendarEvents = [], isLoading, isError, refetch } = useCalendar();
   const { data: meals = [] } = useMeals();
   const { data: rides = [] } = useRides();
   const tripRsvp = useTripRsvp();
@@ -53,6 +54,8 @@ export function CalendarPage() {
       setTimeout(() => setCopied(false), 2000);
     });
   }
+
+  if (isError && calendarEvents.length === 0) return <LoadFailed onRetry={() => void refetch()} />;
 
   if (isLoading) {
     return (

@@ -22,21 +22,25 @@ export function useTripRsvp() {
   /** Every name the signed-in user can appear under in `participants`. */
   const { myNames } = useMyNames();
 
-  async function rsvp(id: string, userNames: string[]) {
-    if (userNames.length === 0) return;
+  /** Whether it went through. The failure itself is already shown (a read-only account, no reception), so
+   * the caller's only job is not to follow it with "Aangemeld" and an Undo. */
+  async function rsvp(id: string, userNames: string[]): Promise<boolean> {
+    if (userNames.length === 0) return true;
     try {
       await rsvpMutation.mutateAsync({ id, userNames });
+      return true;
     } catch {
-      // silently ignore duplicate sign-ups
+      return false;
     }
   }
 
-  async function leave(id: string, userNames: string[]) {
-    if (userNames.length === 0) return;
+  async function leave(id: string, userNames: string[]): Promise<boolean> {
+    if (userNames.length === 0) return true;
     try {
       await leaveMutation.mutateAsync({ id, userNames });
+      return true;
     } catch {
-      // silently ignore if not found
+      return false;
     }
   }
 
@@ -46,7 +50,7 @@ export function useTripRsvp() {
   async function joinTrip(trip: Trip) {
     if (!me) return;
     const added = trip.days.filter((day) => myNamesOn(day).length === 0);
-    for (const d of added) await rsvp(d.ev.id, [me.name]);
+    for (const d of added) if (!(await rsvp(d.ev.id, [me.name]))) return;
     // One tap signs you up, so a tap "to look" has a way back.
     toastUndo(`Je gaat mee naar ${trip.title}`, () => {
       void (async () => { for (const d of added) await leave(d.ev.id, [me.name]); })();
@@ -56,7 +60,7 @@ export function useTripRsvp() {
   /** Sign yourself off every day of the trip, under whichever name you're listed. */
   async function leaveTrip(trip: Trip) {
     const removed = trip.days.map((d) => ({ id: d.ev.id, names: myNamesOn(d) })).filter((d) => d.names.length > 0);
-    for (const d of removed) await leave(d.id, d.names);
+    for (const d of removed) if (!(await leave(d.id, d.names))) return;
     toastUndo(`Afgemeld voor ${trip.title}`, () => {
       void (async () => { for (const d of removed) await rsvp(d.id, d.names); })();
     });
@@ -68,11 +72,11 @@ export function useTripRsvp() {
     const label = `${dayShort(day.date)} ${day.date.getDate()}`;
     const listed = myNamesOn(day);
     if (listed.length > 0) {
-      await leave(day.ev.id, listed);
+      if (!(await leave(day.ev.id, listed))) return true;
       toastUndo(`Afgemeld voor ${label}`, () => void rsvp(day.ev.id, listed));
       return false;
     }
-    await rsvp(day.ev.id, [me.name]);
+    if (!(await rsvp(day.ev.id, [me.name]))) return false;
     toastUndo(`Aangemeld voor ${label}`, () => void leave(day.ev.id, [me.name]));
     return true;
   }

@@ -1,3 +1,4 @@
+import { LoadFailed } from "../../components/common/LoadFailed";
 import { useEffect } from "react";
 import { Link, Navigate, Outlet, useParams, useSearchParams } from "react-router-dom";
 import { CalendarDays } from "lucide-react";
@@ -19,7 +20,7 @@ export function TripLayout() {
   const { tripId = "" } = useParams<{ tripId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data: events = [], isLoading } = useCalendar();
+  const { data: events = [], isLoading, isError, refetch } = useCalendar();
 
   const trip = isLoading ? null : buildTrip(events, tripId);
   // The bar gets a back arrow (and, where there is room, the trip's name), so the page does not look like the Agenda card
@@ -45,6 +46,8 @@ export function TripLayout() {
       </div>
     );
   }
+
+  if (!trip && isError && events.length === 0) return <LoadFailed onRetry={() => void refetch()} />;
 
   if (!trip) {
     // A day id of a multi-day event: send it to the whole trip, keeping the day.

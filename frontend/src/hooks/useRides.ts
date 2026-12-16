@@ -54,10 +54,12 @@ export function useClaimSeat() {
       );
       return { previous };
     },
-    onError: (_err, _vars, ctx) => {
-      ctx?.previous?.forEach(([queryKey, data]) =>
-        qc.setQueryData(queryKey, data),
-      );
+    // Put back this ride only, not every list as it was: another change still in flight would be undone too.
+    onError: (_err, { id }, ctx) => {
+      ctx?.previous?.forEach(([queryKey, data]) => {
+        const before = data?.find((r) => r.id === id);
+        if (before) qc.setQueryData<Ride[]>(queryKey, (old) => old?.map((r) => (r.id === id ? before : r)));
+      });
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
   });
@@ -80,10 +82,12 @@ export function useLeaveSeat() {
       );
       return { previous };
     },
-    onError: (_err, _vars, ctx) => {
-      ctx?.previous?.forEach(([queryKey, data]) =>
-        qc.setQueryData(queryKey, data),
-      );
+    // Put back this ride only, not every list as it was: another change still in flight would be undone too.
+    onError: (_err, { id }, ctx) => {
+      ctx?.previous?.forEach(([queryKey, data]) => {
+        const before = data?.find((r) => r.id === id);
+        if (before) qc.setQueryData<Ride[]>(queryKey, (old) => old?.map((r) => (r.id === id ? before : r)));
+      });
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
   });

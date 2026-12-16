@@ -1,3 +1,4 @@
+import { LoadFailed } from "../components/common/LoadFailed";
 import { motion } from "framer-motion";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -43,7 +44,7 @@ export function HubPage() {
   const [popupAnchorRect, setPopupAnchorRect] = useState<AnchorRect>({ top: 0, left: 0, right: 0, height: 0 });
   const [storyViewerDayId, setStoryViewerDayId] = useState<string | null>(null);
 
-  const { data: events, isLoading: evLoading } = useCalendar();
+  const { data: events, isLoading: evLoading, isError: evError, refetch: refetchEvents } = useCalendar();
   const { data: rides } = useRides();
   const { data: meals } = useMeals();
   const { data: expenses = [] } = useExpenses();
@@ -109,6 +110,7 @@ export function HubPage() {
     null;
 
   if (evLoading) return <HubSkeleton />;
+  if (evError && !events?.length) return <LoadFailed onRetry={() => void refetchEvents()} />;
 
   const now = getNow();
   const hour = now.getHours();

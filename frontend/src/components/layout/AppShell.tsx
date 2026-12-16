@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from "react";
+import { Fragment, Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Header } from "./Header";
@@ -11,6 +11,7 @@ import { ChangelogBanner } from "./ChangelogBanner";
 import { ScrollToTop } from "../common/ScrollToTop";
 import { PullToRefresh } from "../common/PullToRefresh";
 import { LoadingSpinner } from "../common/LoadingSpinner";
+import { useTodayKey } from "../../hooks/useTodayKey";
 
 // A lightweight in-place loader for switching between lazy-loaded tabs — no
 // background of its own, so it never flashes a different color than the
@@ -37,6 +38,7 @@ const sectionOf = (pathname: string) => (pathname.startsWith("/trips/") || pathn
 export function AppShell() {
   const { pathname } = useLocation();
   const section = sectionOf(pathname);
+  const today = useTodayKey();
   const previous = useRef(section);
   // Going into an event (from the Agenda, the Hub, a search) pushes it in from the right; coming out of one slides back
   // in from the left; the tabs just fade. That is what says "you moved to another page", also when the first card on it
@@ -70,7 +72,10 @@ export function AppShell() {
           transition={{ duration: 0.22, ease: "easeOut" }}
         >
           <Suspense fallback={<TabFallback />}>
-            <Outlet />
+            {/* A new key at midnight remounts the page, so everything that depends on "today" is worked out again */}
+            <Fragment key={today}>
+              <Outlet />
+            </Fragment>
           </Suspense>
         </motion.div>
       </motion.main>

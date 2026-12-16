@@ -42,7 +42,7 @@ export function useRsvpCalendarEventBulk() {
       rsvpCalendarEventBulk(id, userNames),
     onMutate: async ({ id, userNames }) => {
       await qc.cancelQueries({ queryKey: QUERY_KEYS.calendar });
-      const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar);
+      const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar)?.find((ev) => ev.id === id);
       qc.setQueryData<CalendarEvent[]>(QUERY_KEYS.calendar, (old) =>
         old?.map((ev) =>
           ev.id === id
@@ -52,8 +52,11 @@ export function useRsvpCalendarEventBulk() {
       );
       return { previous };
     },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.previous) qc.setQueryData(QUERY_KEYS.calendar, ctx.previous);
+    // Put back this event only: restoring the whole list would also undo a change to another event
+    // that was still in flight.
+    onError: (_err, { id }, ctx) => {
+      const before = ctx?.previous;
+      if (before) qc.setQueryData<CalendarEvent[]>(QUERY_KEYS.calendar, (old) => old?.map((ev) => (ev.id === id ? before : ev)));
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
   });
@@ -66,7 +69,7 @@ export function useLeaveCalendarEventBulk() {
       leaveCalendarEventBulk(id, userNames),
     onMutate: async ({ id, userNames }) => {
       await qc.cancelQueries({ queryKey: QUERY_KEYS.calendar });
-      const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar);
+      const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar)?.find((ev) => ev.id === id);
       qc.setQueryData<CalendarEvent[]>(QUERY_KEYS.calendar, (old) =>
         old?.map((ev) =>
           ev.id === id
@@ -76,8 +79,11 @@ export function useLeaveCalendarEventBulk() {
       );
       return { previous };
     },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.previous) qc.setQueryData(QUERY_KEYS.calendar, ctx.previous);
+    // Put back this event only: restoring the whole list would also undo a change to another event
+    // that was still in flight.
+    onError: (_err, { id }, ctx) => {
+      const before = ctx?.previous;
+      if (before) qc.setQueryData<CalendarEvent[]>(QUERY_KEYS.calendar, (old) => old?.map((ev) => (ev.id === id ? before : ev)));
     },
     onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
   });

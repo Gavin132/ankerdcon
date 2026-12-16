@@ -1,3 +1,4 @@
+import { LoadFailed } from "../components/common/LoadFailed";
 import { useEffect, useState, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -54,7 +55,7 @@ export function FinancePage() {
     setSearchParams(params, { replace: true });
   }
 
-  const { data: allExpenses = [], isLoading } = useExpenses();
+  const { data: allExpenses = [], isLoading, isError, refetch } = useExpenses();
   const { data: events = [] } = useCalendar();
 
   // Trips that have at least one expense, newest trip first.
@@ -149,6 +150,7 @@ export function FinancePage() {
   const allSettled = iOwe < 0.01 && othersOweMe < 0.01;
 
   // ── Loading ───────────────────────────────────────────────────
+  if (isError && allExpenses.length === 0) return <LoadFailed onRetry={() => void refetch()} />;
   if (isLoading) {
     return (
       <div className="space-y-3">
