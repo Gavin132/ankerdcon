@@ -211,6 +211,7 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
 
   return {
     open,
+    restaurant,
     title: restaurant ? "Route toevoegen" : "Rit aanbieden",
     subtitle: restaurant ? "Voor deze activiteit" : "Alleen de vertrekplek en de tijd zijn nodig",
     footer: (

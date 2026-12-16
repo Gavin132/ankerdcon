@@ -10,7 +10,7 @@ All notable changes to Ankerd Con are documented here.
   Vervoer sheet everybody but the driver sees that parking spot instead of the driver's parking note.
 - **Parking:** the pin on the Crew map is a blue **P**, and you only see the spots of the cars you drive or ride in. Admins have a "Parkeerplekken" page with all of them on one map, to move or clear.
 - **Your day on the Hub** drops a ride two hours after it left. **Uitstappen** still works on a car that has already left.
-- **"Rit aanbieden"** is the button's name again, also when you can bring your car on a trip.
+- **One button, "Rit aanbieden":** the separate "Ik neem mijn auto mee" is gone. While you drive nothing on the trip, the form opens on "Snel aanmelden" (only the seats, there and back, time later) with "Eén rit plannen" next to it.
 - **Joining is one tap.** "Aanmelden" and "Stap in" sign you up straight away, with "Ongedaan maken". Signing up
   somebody else is behind "Iemand anders".
 - **On the day itself the Hub shows your day**: under the stories your ticket and location ping, then your ride, the

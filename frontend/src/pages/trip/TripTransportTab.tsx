@@ -5,7 +5,8 @@ import { useLocation } from "react-router-dom";
 import { Button } from "../../components/common/Button";
 import { TripSheet } from "../../components/trip/TripSheet";
 import { DayChips } from "../../components/trip/DayChips";
-import { BringCar } from "../../components/transport/BringCar";
+import { BringCarFields, useBringCar } from "../../components/transport/BringCar";
+import { Segmented } from "../../components/common/Segmented";
 import { RideRow } from "../../components/transport/RideRow";
 import { RestaurantMealPrompt, RestaurantRideGroup } from "../../components/transport/RestaurantRideGroup";
 import { useRides } from "../../hooks/useRides";
@@ -147,6 +148,11 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     setHistoryOpen([]);
   }
 
+  const [way, setWay] = useState<"quick" | "single">("quick");
+  const bringCar = useBringCar(trip, currentUser?.name ?? "", () => {
+    setView("list");
+    scrollToSection("Inbound", 250);
+  });
   const form = useRideForm(trip, (direction, dayId) => {
     // Back on the list, looking at the ride that was just added.
     if (dayId) setActiveDayId(dayId);
@@ -157,6 +163,9 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
 
   function openCreate(direction: Direction = "Inbound", dayId: string = activeDayId) {
     form.open(direction, dayId);
+    // Somebody who drives nothing on this trip yet starts on the quick way: just the seats, there and back.
+    setWay("quick");
+    bringCar.resetSeats();
     setView("form");
   }
 
@@ -277,6 +286,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   const bringCarShown =
     !viewer && !isLoading && !isTripOver(trip) && !!currentUser &&
     !tripAllRides.some((r) => r.direction !== "Restaurant" && isMyName(r.driver));
+  const quick = view === "form" && bringCarShown && !form.restaurant && way === "quick";
 
   // One button for both ways; the form asks which one (Heen or Terug).
   const offerDirections = (["Inbound", "Outbound"] as Direction[]).filter((d) => sectionOf(d).canOffer);
@@ -294,7 +304,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
       viewKey={view}
       onBack={view === "form" ? () => setView("list") : undefined}
       title={view === "form" ? form.title : "Vervoer"}
-      subtitle={view === "form" ? form.subtitle : `${trip.title} · ${trip.dateRange}`}
+      subtitle={view === "form" ? (quick ? "Alleen het aantal plekken is nodig" : form.subtitle) : `${trip.title} · ${trip.dateRange}`}
       headerExtra={view === "list" && trip.days.length > 1 ? (
         <>
           <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
@@ -306,16 +316,26 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
           )}
         </>
       ) : undefined}
-      footer={view === "form" ? form.footer : listFooter}
+      footer={view === "form" ? (quick ? (
+        <Button className="w-full" loading={bringCar.pending} onClick={bringCar.register}>Aanmelden</Button>
+      ) : form.footer) : listFooter}
     >
       {view === "form" ? (
-        form.body
+        <div className="space-y-4">
+          {/* Only while you drive nothing on this trip yet: two ways into the same "Rit aanbieden". */}
+          {bringCarShown && !form.restaurant && (
+            <Segmented
+              fill
+              label="Hoe wil je je rit aanbieden?"
+              value={way}
+              onChange={setWay}
+              options={[{ value: "quick", label: "Snel aanmelden" }, { value: "single", label: "Eén rit plannen" }]}
+            />
+          )}
+          {quick ? <BringCarFields made={bringCar.made} seats={bringCar.seats} onSeats={bringCar.setSeats} /> : form.body}
+        </div>
       ) : (
         <div className="space-y-5">
-          {/* Only while you drive nothing on this trip yet. */}
-          {bringCarShown && <BringCar trip={trip} driver={currentUser!.name} />}
-
-
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeDayId}
