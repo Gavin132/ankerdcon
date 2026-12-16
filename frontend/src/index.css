@@ -514,12 +514,6 @@
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom, 0);
   }
-
-  /* Diagonal stripes, used for travel days. */
-  .bg-hatch-surface {
-    background-color: rgb(var(--surface));
-    background-image: repeating-linear-gradient(135deg, rgb(var(--ink) / 0.07) 0 6px, transparent 6px 12px);
-  }
 }
 
 /* ─── Dark mode (class-based, toggled via .dark on <html>) ───────────────── */

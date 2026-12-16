@@ -126,9 +126,6 @@ const config: Config = {
         xl: "0 12px 32px rgb(15 21 25 / 0.14)",
         "2xl": "0 16px 48px rgb(15 21 25 / 0.18)",
       },
-      backgroundImage: {
-        hatch: "repeating-linear-gradient(135deg, rgb(var(--ink) / 0.07) 0 6px, transparent 6px 12px)",
-      },
       animation: {
         "fade-up": "fadeUp 0.4s ease-out",
         "shimmer": "shimmer 2s linear infinite",

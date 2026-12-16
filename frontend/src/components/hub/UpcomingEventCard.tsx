@@ -192,7 +192,7 @@ export function UpcomingEventCard({
             )}
           </div>
 
-          {/* Days of a multi-day trip — travel-only days are hatched */}
+          {/* Days of a multi-day trip; a travel-only day says "Reisdag" */}
           {isGroupEvent && (
             <div className="grid grid-cols-3 gap-2">
               {groupEvents!.map(({ ev: dayEv, date }) => {
@@ -203,9 +203,7 @@ export function UpcomingEventCard({
                     type="button"
                     onClick={() => onNavigate(dayEv.id)}
                     title={dayEv.event_name}
-                    className={`relative z-10 min-w-0 rounded-xl border-1.5 border-line px-1.5 py-2 text-center transition-colors hover:border-ink-3 ${
-                      isTravelDay ? "bg-hatch-surface" : "bg-surface"
-                    }`}
+                    className="relative z-10 min-w-0 rounded-xl border-1.5 border-line bg-surface px-1.5 py-2 text-center transition-colors hover:border-ink-3"
                   >
                     <span className="block text-[12px] capitalize leading-none text-ink-3" aria-label={formatDate(dayEv.date)}>
                       {dayShort(date)}

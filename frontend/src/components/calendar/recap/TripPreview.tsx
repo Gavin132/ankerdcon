@@ -79,9 +79,7 @@ export function TripPreview({ trip, onClose, myNames, users, rides, meals, onJoi
               <Link
                 key={ev.id}
                 to={routes.trip.view(trip.id, "overview", ev.id)}
-                className={`min-w-0 rounded-lg border-1.5 border-line px-1 py-1.5 text-center transition-colors hover:border-ink-3 ${
-                  ev.has_con === false ? "bg-hatch-surface" : "bg-surface"
-                }`}
+                className="min-w-0 rounded-lg border-1.5 border-line bg-surface px-1 py-1.5 text-center transition-colors hover:border-ink-3"
               >
                 <span className="block font-mono text-xs leading-none text-ink-3">
                   {dayShort(date)} {monthShort(date)}
@@ -104,20 +102,21 @@ export function TripPreview({ trip, onClose, myNames, users, rides, meals, onJoi
               : names.length === 0 ? "Nog niemand aangemeld" : `${names.length} gaan mee`}
           </span>
           </TripParticipants>
+          {going && (
+            <button type="button" onClick={onLeave} className="hit-area shrink-0 text-[13px] font-semibold text-ink-2 hover:text-ink hover:underline">
+              Toch niet? Afmelden
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {going ? (
-            <button type="button" onClick={onLeave} className="hit-area text-[13px] font-semibold text-ink-3 hover:text-ink hover:underline">
-              Toch niet? Afmelden
-            </button>
-          ) : (
+          {!going && (
             <button type="button" onClick={onJoin} className="btn-primary px-4">
               <Ticket size={16} />
               Ik ga mee
             </button>
           )}
-          <button type="button" onClick={onManage} className="btn-primary btn-compact px-3.5">
+          <button type="button" onClick={onManage} className="btn-secondary btn-compact px-3.5">
             Anderen aanmelden
           </button>
         </div>

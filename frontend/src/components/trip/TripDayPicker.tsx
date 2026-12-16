@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { TravelDayTag } from "./TravelDayTag";
 import { toDateKey, todayKey } from "../../utils/date";
 import { dayShort, monthShort } from "../../utils/multiDay";
 import { groupPeople } from "../../utils/people";
@@ -51,8 +52,8 @@ export function TripDayPicker({ trip, myNames, readOnly = false, onToggleDay, on
           const canToggle = !readOnly && toDateKey(date) >= today;
           const label = `${dayShort(date)} ${date.getDate()} ${monthShort(date)}`;
 
-          const className = `relative min-w-0 rounded-xl border-1.5 px-1.5 pb-2 pt-5 text-center transition-colors ${
-            imGoing ? "border-outline bg-brand-soft" : `border-line ${isTravelDay ? "bg-hatch-surface" : "bg-surface"}`
+          const className = `relative flex min-w-0 flex-col rounded-xl border-1.5 px-1.5 pb-2 pt-5 text-center transition-colors ${
+            imGoing ? "border-outline bg-brand-soft" : "border-line bg-surface"
           } ${canToggle ? "hover:border-ink-3" : imGoing ? "" : "opacity-60"}`;
 
           const content = (
@@ -72,7 +73,7 @@ export function TripDayPicker({ trip, myNames, readOnly = false, onToggleDay, on
               <span className="mt-1 block truncate text-[12px] leading-none text-ink-2">
                 {groupPeople(ev.participants ?? [], users).length} mee
               </span>
-              {isTravelDay && <span className="mt-0.5 block truncate text-[11px] leading-none text-ink-3">reisdag</span>}
+              {isTravelDay && <TravelDayTag />}
             </>
           );
 

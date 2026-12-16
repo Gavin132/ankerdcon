@@ -8,7 +8,7 @@ import { TripParticipants } from "./TripParticipants";
 import { daysBetween, toDateKey, todayKey } from "../../utils/date";
 import { tripImage, tripPeople, type Trip, type TripDay, type TripPhase } from "../../utils/trips";
 import { getNow } from "../../store/time.store";
-import { mapsUrl, siteLabel } from "../../utils/format";
+import { mapsUrl, siteLabel, titleCaseClass } from "../../utils/format";
 import { safeHref } from "../../utils/validation";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import { useCurrentUser } from "../../hooks/useUsers";
@@ -131,7 +131,7 @@ export function TripTicket({
         </p>
 
         <div>
-          <h1 className="font-display text-[32px] font-black uppercase leading-[0.92] tracking-[0.01em] text-ink [text-wrap:balance] sm:text-[40px] md:text-[30px] lg:text-[38px]">
+          <h1 className={`font-display text-[32px] font-black ${titleCaseClass(trip.title)} leading-[0.92] tracking-[0.01em] text-ink [text-wrap:balance] sm:text-[40px] md:text-[30px] lg:text-[38px]`}>
             {trip.title}
           </h1>
           {/* Where and how to find it: chips, so they read as separate things to tap and not as the first line of the description. */}
@@ -162,7 +162,17 @@ export function TripTicket({
 
         {/* Days: tap one to sign up for it or off it, until it has passed */}
         {trip.days.length > 1 && (
-          <TripDayPicker trip={trip} myNames={myNames} readOnly={phase === "past" || viewer} onToggleDay={onToggleDay} onJoinAll={onJoin} />
+          <TripDayPicker trip={trip} myNames={myNames} readOnly={phase === "past" || viewer} onToggleDay={onToggleDay} onJoinAll={going ? onJoin : undefined} />
+        )}
+        {/* Not on it yet: one clear button under the days (every day; untick the ones you skip), not only the boxes. */}
+        {trip.days.length > 1 && !going && phase !== "past" && !viewer && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <button type="button" onClick={onJoin} className="btn-primary px-4">
+              <Ticket size={16} />
+              Ik ga mee
+            </button>
+            <span className="text-[13px] text-ink-2">Voor alle dagen; tik daarna een dag om die weg te halen.</span>
+          </div>
         )}
 
         <div className="mt-auto flex flex-wrap items-center gap-2.5">
@@ -175,13 +185,24 @@ export function TripTicket({
             )}
           </span>
           </TripParticipants>
+          {/* Quiet and next to "Jij en 3 anderen", where it is about you; not in the stub with the countdown. */}
+          {going && phase !== "past" && trip.days.length === 1 && !viewer && (
+            <button
+              type="button"
+              onClick={onLeave}
+              className="hit-area shrink-0 text-[12.5px] font-semibold text-ink-2 transition-colors hover:text-ink hover:underline"
+            >
+              Toch niet? Afmelden
+            </button>
+          )}
         </div>
       </div>
 
       {/* ── Stub ── */}
       <div className="relative flex min-h-[118px] flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t-2 border-dashed border-line px-5 py-3 md:h-auto md:flex-col md:flex-nowrap md:items-stretch md:border-l-2 md:border-t-0 md:py-5">
         <div className="flex items-end gap-2.5 md:flex-col md:items-start md:gap-1">
-          <span className="font-display text-[60px] font-black leading-[0.8] text-ink md:text-[96px]">{count.big}</span>
+          {/* Until you have answered, the question is what matters: the number is smaller then. */}
+          <span className={`font-display font-black leading-[0.8] text-ink ${!going && phase === "upcoming" ? "text-[40px] md:text-[64px]" : "text-[60px] md:text-[96px]"}`}>{count.big}</span>
           <span className="pb-0.5 text-[13px] leading-tight text-ink-2">{count.small}</span>
         </div>
 
@@ -200,23 +221,13 @@ export function TripTicket({
           </motion.span>
         )}
 
-        {/* Multi-day trips sign up per day (see the day boxes); only a single day needs a button. */}
-        {phase !== "past" && trip.days.length === 1 && !viewer && (
+        {/* A multi-day trip has its button under the day boxes; a single day has it here. */}
+        {phase !== "past" && trip.days.length === 1 && !viewer && !going && (
           <div className="flex flex-col items-end gap-2 md:items-stretch">
-            {going ? (
-              <button
-                type="button"
-                onClick={onLeave}
-                className="hit-area text-[12.5px] font-semibold text-ink-3 transition-colors hover:text-ink hover:underline md:text-left"
-              >
-                Toch niet? Afmelden
-              </button>
-            ) : (
-              <button type="button" onClick={onJoin} className="btn-primary px-4">
-                <Ticket size={16} />
-                Ik ga mee
-              </button>
-            )}
+            <button type="button" onClick={onJoin} className="btn-primary px-4">
+              <Ticket size={16} />
+              Ik ga mee
+            </button>
           </div>
         )}
       </div>
