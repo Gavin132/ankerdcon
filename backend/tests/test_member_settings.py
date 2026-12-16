@@ -61,6 +61,16 @@ def test_the_quiet_hours_end_when_the_window_does(monkeypatch, sent):
     assert sent["push"] == ["Sam"]
 
 
+def test_the_ride_departure_reminder_ignores_quiet_hours(monkeypatch, sent):
+    """It is sent once, an hour before leaving; holding it back would mean never sending it."""
+    monkeypatch.setattr(svc, "_local_hour", lambda: 6)
+    monkeypatch.setattr(svc, "_fetch_profiles", lambda category: [
+        _profile("Sleeping", quiet_hours_start=23, quiet_hours_end=8, notification_categories=["ride_reminder"]),
+    ])
+    svc.broadcast_category_dm("tok", "ride_reminder", "Je rit vertrekt om 07:30")
+    assert sent["push"] == ["Sleeping"]
+
+
 class TestPreferencesRequest:
     def test_a_window_needs_both_hours(self):
         with pytest.raises(ValidationError):

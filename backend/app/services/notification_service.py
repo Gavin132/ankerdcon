@@ -157,6 +157,9 @@ def _fetch_profiles(category: str) -> list[dict]:
     return supabase.table(Tables.PROFILES).select(columns).execute().data
 
 
+_IGNORES_QUIET_HOURS = frozenset({NotificationCategory.RIDE_REMINDER})
+
+
 def broadcast_category_dm(
     bot_token: str,
     category: str,
@@ -198,7 +201,10 @@ def broadcast_category_dm(
     for profile in profiles:
         if not profile.get("is_active", True):
             continue
-        if in_quiet_hours(profile.get("quiet_hours_start"), profile.get("quiet_hours_end"), hour):
+        # "Your ride leaves in an hour" is sent once and not repeated, so quiet hours would lose it for good.
+        if category not in _IGNORES_QUIET_HOURS and in_quiet_hours(
+            profile.get("quiet_hours_start"), profile.get("quiet_hours_end"), hour
+        ):
             continue
         if admins_always:
             if not profile.get("is_admin"):
