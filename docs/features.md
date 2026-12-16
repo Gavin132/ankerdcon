@@ -165,7 +165,8 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   rides and, for Heen and Terug, its own "Rit aanbieden"; the people without a ride are named in those sections, not in a list of their own). On a multi-day trip day chips pick the
   day (an amber dot marks a day that still has people without transport). Each ride is a
   single row (time, driver, where from or to, seats free and the car's target); tap it for
-  who rides along, the parking info, **Stap in** / **Uitstappen** and a link to the ride's
+  who rides along, the parking info, **Stap in** / **Uitstappen** (once the car has left, **Uitstappen** and taking
+  others off stay possible, joining does not; the ride's page the same) and a link to the ride's
   own page. The parking info is what the driver typed; once the driver's car has a saved spot (the pin on the crew
   map) everybody except the driver sees "Geparkeerd op de kaart" (a link to the map) instead (`useParkedCar`,
   `utils/parkedCar.ts`; the spot drops away 2 hours after the way home leaves, like the pin). The ride's own page
@@ -481,7 +482,7 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   pin when neither resolves. A dinnerplan can carry its own Maps link (`maps_url`, set when
   planning it); the con location and hotel (Admin → Evenementen) can too — useful for a venue
   whose name geocodes unreliably or not at all (e.g. a hotel chain resolving to the wrong city).
-- **Parkeerplek**: where a driver's car is parked, as its own 🚗 pin — set from Crew ("Parkeerplek",
+- **Parkeerplek**: where a driver's car is parked, as its own blue **P** pin — set from Crew ("Parkeerplek",
   next to "Locatie pingen", only offered once there's a car you can set: yourself as a driver, or
   anyone you share a ride with, either direction). Keyed by the driver's name, not a specific ride
   (`app/routers/parking.py`; one row per trip+driver, `UNIQUE (trip_id, driver)` — correcting it
@@ -489,7 +490,13 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   matter who actually taps the pin down. The popup resolves live, client-side, to whichever of
   that driver's Outbound rides is current (`CrewMap.tsx`): a departure time and a link to the ride
   once one's been planned, otherwise "Nog geen terugrit gepland." The pin itself lingers for 2
-  hours after that ride's departure time, then drops off the map on its own — no explicit cleanup.
+  hours after that ride's departure time, then drops off the map on its own. Nothing is deleted when that happens:
+  the row stays (one per trip and driver) until somebody clears or replaces it, or an admin does under
+  **Admin > Parkeerplekken**. Who sees a spot is decided by the backend: the driver, everyone on one of that driver's
+  rides for the trip, and admins (`GET /parking/{trip_id}` filters), not the whole crew.
+- **Admin > Parkeerplekken** (`pages/admin/AdminParkingPage.tsx`) shows every saved spot of every trip on one map and
+  as a list (who placed it and when; faded when the car has already left), to check and fix them: drag a pin to move
+  it, open it or use the bin to clear it; the select picks one event.
 - A **profile** has an avatar (from Discord/Google, or a member's own upload — see below),
   banner (colour or image), name font and colour,
   pronouns, bio, badges, aliases (former names), phone number, a **car** (a description of at most 40 characters

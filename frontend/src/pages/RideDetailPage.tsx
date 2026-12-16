@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { SomeoneElseSheet } from "../components/common/SomeoneElseSheet";
 import { useRideSignup } from "../hooks/useRideSignup";
+import { getRideStatus } from "../utils/rides";
 import { whoText } from "../utils/signup";
 import { useParams } from "react-router-dom";
 import { Car, Trash2 } from "lucide-react";
@@ -167,7 +168,7 @@ export function RideDetailPage() {
           title="Iemand anders"
           subtitle={isPT ? undefined : `${ride.seats_left} ${ride.seats_left === 1 ? "plek" : "plekken"} vrij`}
           pending={signup.pending}
-          add={ride.is_full ? undefined : {
+          add={ride.is_full || ["recent", "past"].includes(getRideStatus(ride.departure_time).status) ? undefined : {
             title: "Erbij",
             options: availableToJoin,
             max: isPT ? undefined : ride.seats_left,

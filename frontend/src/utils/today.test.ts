@@ -30,6 +30,14 @@ describe("todayPlan", () => {
     expect(plan.meals.map((m) => m.id)).toEqual(["m1"]);
   });
 
+  it("drops a ride two hours after it left, and keeps one without a time", () => {
+    const late = { ...data, rides: [ride("heen", "Inbound", "d1", "Sam", ["Gavin"]), { ...ride("open", "Inbound", "d1", "Sam", ["Gavin"]), time_known: false } as Ride] };
+    vi.setSystemTime(new Date(2027, 0, 2, 9, 14));
+    expect(todayPlan(trip, late)!.rides.map((r) => r.id)).toEqual(["heen", "open"]);
+    vi.setSystemTime(new Date(2027, 0, 2, 9, 16));
+    expect(todayPlan(trip, late)!.rides.map((r) => r.id)).toEqual(["open"]);
+  });
+
   it("is nothing on a day you are not signed up for", () => {
     vi.setSystemTime(new Date(2027, 0, 3, 9));
     expect(todayPlan(trip, data)).toBeUndefined();

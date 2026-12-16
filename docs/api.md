@@ -158,6 +158,7 @@ Best-effort throughout; neither resolving means no pin.
 | `PUT /expenses/{id}` | payer (or admin) | change it. Text, date and event always; amount, currency, payer and split only while nobody else has paid or reported paying (409), and not at all while in an open settlement |
 | `DELETE /expenses/{id}` | owner | remove (refused with 409 while a share is in an open settlement) |
 | `POST /expenses/receipt` | member | upload the photo of a receipt, returns its `url` |
+| `GET /admin/parking`, `PUT` / `DELETE /admin/parking/{spot_id}` | admin | every saved parking spot of every trip; `PUT {lat, lng}` moves one (and sets `placed_by` to the admin), `DELETE` clears it (Admin > Parkeerplekken) |
 | `GET /admin/planning/pins`, `PUT` / `DELETE /admin/planning/pins/{ride_id}` | admin | where each car stands on the planning map (`ride_plan_pins`) |
 | `POST /discord/car-call/{trip_id}` | admin | post "who brings a car?" with a button per number of seats (2 to 7) in `DISCORD_POLL_CHANNEL_ID`; a press registers the clicker's car (`cc:<event id>:<seats\|none>` through `/discord/interactions`) |
 | `POST /expenses/receipt/scan` | member | read the text of a receipt photo (one line per row); the app turns it into lines, total and date |
@@ -232,7 +233,7 @@ again too soon" — see [architecture.md](architecture.md#working-on-bad-recepti
 
 | Method and path | Who | What |
 | --- | --- | --- |
-| `GET /parking/{trip_id}` | member | every parking spot set for that trip |
+| `GET /parking/{trip_id}` | member | the parking spots of that trip that you may see: those of the cars you drive or ride in (either direction, under any name you are stored under); an admin sees them all |
 | `POST /parking/{trip_id}` | member\* | set (or correct) a driver's spot — `{driver, lat, lng}` |
 | `DELETE /parking/{trip_id}/{driver}` | member\* | clear a spot |
 

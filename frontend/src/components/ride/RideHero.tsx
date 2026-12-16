@@ -48,6 +48,8 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, signup, onOther
 
   // A viewer (read-only member) sees who is in the car, but gets no buttons.
   const canAct = status !== "recent" && status !== "past" && !viewer;
+  // After departure nobody can get in any more, but a passenger can still be taken off the car.
+  const canLeaveNow = !viewer && !!signup && (signup.onRide || ride.passengers.some((p) => p !== ride.driver));
   const showSignup = !isRestaurant && !!signup && (ride.passengers.length > 0 || canAct);
   const hasOthers = !ride.is_full || ride.passengers.some((p) => p !== ride.driver);
 
@@ -161,11 +163,16 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, signup, onOther
         {/* Passengers + sign-up */}
         {showSignup && (
           <HeroPeople names={ride.passengers} singular="meerijder" plural="meerijders">
-            {canAct && (
+            {(canAct || canLeaveNow) && (
               <HeroActions>
-                {hasOthers && (
+                {canAct && hasOthers && (
                   <HeroButton quiet onClick={onOthersClick}>
                     <Users size={14} /> {signup.isDriver ? "Iemand toevoegen" : "Iemand anders"}
+                  </HeroButton>
+                )}
+                {!canAct && canLeaveNow && (
+                  <HeroButton quiet onClick={onOthersClick}>
+                    <Users size={14} /> Iemand anders
                   </HeroButton>
                 )}
                 {signup.onRide && (
@@ -173,12 +180,12 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, signup, onOther
                     <UserMinus size={14} /> Uitstappen
                   </HeroButton>
                 )}
-                {signup.canJoinSelf && (
+                {canAct && signup.canJoinSelf && (
                   <HeroButton disabled={signup.joining} onClick={signup.joinSelf}>
                     <Plus size={14} /> Stap in
                   </HeroButton>
                 )}
-                {ride.is_full && <p className="text-xs text-hero-ink/75">Deze rit zit vol</p>}
+                {canAct && ride.is_full && <p className="text-xs text-hero-ink/75">Deze rit zit vol</p>}
               </HeroActions>
             )}
           </HeroPeople>

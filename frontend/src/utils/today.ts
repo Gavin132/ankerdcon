@@ -1,4 +1,5 @@
 import { isOwnName } from "./people";
+import { getRideStatus } from "./rides";
 import { toDateKey, todayKey } from "./date";
 import { tripMeals, tripRides, type Trip } from "./trips";
 import type { HotelRoom, Meal, ParkingSpot, Ride } from "../types";
@@ -31,8 +32,9 @@ export function todayPlan(trip: Trip, { rides, meals, rooms, spots, myNames }: I
     .filter((r) => r.direction !== "Restaurant" && !r.is_public_transport && aboard(r))
     .map((r) => r.driver.toLowerCase());
   return {
+    // A car that left more than two hours ago is no longer "today's ride"; one without a time yet stays.
     rides: tripRides(rides, meals, trip, today.ev.id)
-      .filter((r) => r.direction !== "Restaurant" && aboard(r))
+      .filter((r) => r.direction !== "Restaurant" && aboard(r) && (r.time_known === false || getRideStatus(r.departure_time).status !== "past"))
       .sort((a, b) => a.departure_time.localeCompare(b.departure_time)),
     spots: spots.filter((s) => myDrivers.includes(s.driver.toLowerCase())),
     room: rooms.find((r) => r.occupants.some((o) => isOwnName(myNames, o))),

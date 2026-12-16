@@ -8,6 +8,8 @@ All notable changes to Ankerd Con are documented here.
 - **Your car on your profile:** a description ("Zwarte Opel Corsa") and a colour, under "Auto" on your profile. It
   shows on your profile card and on the page of a ride you drive, where the saved parking spot now shows too. In the
   Vervoer sheet everybody but the driver sees that parking spot instead of the driver's parking note.
+- **Parking:** the pin on the Crew map is a blue **P**, and you only see the spots of the cars you drive or ride in. Admins have a "Parkeerplekken" page with all of them on one map, to move or clear.
+- **Your day on the Hub** drops a ride two hours after it left. **Uitstappen** still works on a car that has already left.
 - **"Rit aanbieden"** is the button's name again, also when you can bring your car on a trip.
 - **Joining is one tap.** "Aanmelden" and "Stap in" sign you up straight away, with "Ongedaan maken". Signing up
   somebody else is behind "Iemand anders".

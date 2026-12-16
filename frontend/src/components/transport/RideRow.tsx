@@ -306,7 +306,31 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
             </div>
           )}
 
-          {!(canAct && !viewer) && (
+          {/* Once the car has left nobody can get in any more, but somebody who stayed behind (or got a lift
+              elsewhere) can still be taken off it. */}
+          {!canAct && !viewer && (signup.onRide || canLeave.length > 0) && (
+            <div className="space-y-2.5 pt-1">
+              {signup.onRide && (
+                <Button variant="soft" className="w-full" loading={signup.leaving} onClick={signup.leaveSelf}>
+                  <UserMinus size={16} />
+                  Uitstappen
+                </Button>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                {canLeave.length > 0 && (
+                  <Button variant="soft" className="min-w-0 !px-2 [&>svg]:shrink-0" onClick={() => setOthersOpen(true)}>
+                    <Users size={16} />
+                    Iemand anders
+                  </Button>
+                )}
+                <Link to={routes.ride.view(ride.id)} className={`btn-soft px-4 ${canLeave.length > 0 ? "" : "col-span-2"}`}>
+                  Details
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {!(canAct && !viewer) && !(!viewer && (signup.onRide || canLeave.length > 0)) && (
             <div className="flex">
               <Link to={routes.ride.view(ride.id)} className="btn-soft shrink-0 px-4">
                 Details
@@ -322,7 +346,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
         title="Iemand anders"
         subtitle={routeText}
         pending={signup.pending}
-        add={ride.is_full ? undefined : {
+        add={ride.is_full || !canAct ? undefined : {
           title: "Erbij",
           options: availableToJoin,
           max: isPT ? undefined : ride.seats_left,
