@@ -297,6 +297,7 @@ _VIEWER_WRITABLE: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = tuple(
         ("DELETE", r"^/api/users/me/discord$"),
         ("POST", r"^/api/users/me/deletion-request$"),        # they may still ask for their account to go
         ("POST|DELETE", r"^/api/push/subscribe$"),
+        ("DELETE", r"^/api/push/subscriptions$"),            # switching push off everywhere
         ("POST", r"^/api/feedback/?$"),                      # they may still say what is wrong
         ("PUT", r"^/api/stories/[^/]+/seen$"),               # watching a story marks it seen
     )

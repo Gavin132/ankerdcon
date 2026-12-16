@@ -147,7 +147,17 @@ def valid_payment_url(raw: str | None) -> str | None:
     if not url:
         return None
     parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname or " " in url:
+    # A backslash, userinfo, a port or a control character is how a link gets
+    # read as one host by Python and another by a browser
+    # (`https://evil.example\\@tikkie.me`), so none of them are allowed.
+    if (
+        parts.scheme != "https"
+        or not parts.hostname
+        or "\\" in url
+        or "@" in parts.netloc
+        or parts.port is not None
+        or any(ord(c) < 33 or ord(c) == 127 for c in url)
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="De betaallink moet een volledige https-link zijn.",
@@ -157,7 +167,7 @@ def valid_payment_url(raw: str | None) -> str | None:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Alleen betaallinks van Tikkie, bunq, PayPal, Revolut, Klarna en de grote Nederlandse banken zijn toegestaan.",
         )
-    return url
+    return f"https://{parts.hostname}{parts.path}" + (f"?{parts.query}" if parts.query else "")
 
 
 def _valid_iban(raw: str | None) -> str | None:

@@ -65,6 +65,25 @@ async def geocode(location: str) -> tuple[float, float] | None:
         return None
 
 
+# Only Google's own hosts are followed: a member can type any link into a
+# `maps_url` field, and the server must never be made to fetch an internal
+# address (MinIO, the database, cloud metadata) on their behalf.
+_MAPS_HOSTS = ("google.com", "google.nl", "goo.gl", "g.co")
+
+
+def _check_maps_host(url: str) -> None:
+    parts = urlparse(url)
+    host = (parts.hostname or "").lower().rstrip(".")
+    if parts.scheme != "https" or parts.port not in (None, 443) or not any(
+        host == d or host.endswith("." + d) for d in _MAPS_HOSTS
+    ):
+        raise ValueError(f"not a Google Maps link: {url!r}")
+
+
+async def _check_request(request) -> None:
+    _check_maps_host(str(request.url))
+
+
 async def resolve_maps_url(url: str) -> tuple[float, float] | None:
     """(lat, lng) embedded in a Google Maps link, or None if it isn't one (or
     doesn't carry one). A short link (maps.app.goo.gl/...) needs following —
@@ -79,10 +98,13 @@ async def resolve_maps_url(url: str) -> tuple[float, float] | None:
     if not url:
         return None
     try:
-        async with httpx.AsyncClient(timeout=_TIMEOUT, follow_redirects=True) as client:
+        _check_maps_host(url)
+        async with httpx.AsyncClient(
+            timeout=_TIMEOUT, follow_redirects=True, event_hooks={"request": [_check_request]},
+        ) as client:
             resp = await client.get(url, headers={"User-Agent": _USER_AGENT})
             final_url = str(resp.url)
-    except httpx.RequestError as e:
+    except (httpx.RequestError, ValueError) as e:
         logger.warning("Resolving maps URL %r failed: %s", url, e)
         return None
     if "consent.google.com" in final_url:
