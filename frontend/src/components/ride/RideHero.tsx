@@ -182,7 +182,7 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, signup, onOther
                 )}
                 {canAct && signup.canJoinSelf && (
                   <HeroButton disabled={signup.joining} onClick={signup.joinSelf}>
-                    <Plus size={14} /> Stap in
+                    <Plus size={14} /> Instappen
                   </HeroButton>
                 )}
                 {canAct && ride.is_full && <p className="text-xs text-hero-ink/75">Deze rit zit vol</p>}

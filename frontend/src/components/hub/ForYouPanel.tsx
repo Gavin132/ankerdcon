@@ -86,7 +86,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
         tone: "bad",
         icon: <Bus size={16} />,
         title: `Je hebt nog geen ${meMissing.items.length === 2 ? "heen- en terugrit" : meMissing.items[0] === "Heen" ? "heenrit" : "terugrit"}`,
-        where: "Stap in bij iemand, of bied zelf een rit aan",
+        where: "Stap bij iemand in, of bied zelf een rit aan",
         go: () => navigate(routes.trip.view(trip.id, "transport")),
       });
     }

@@ -104,7 +104,7 @@ function CarRow({ driver, departure, canAct, userNames, mine, expanded, onToggle
               {canJoinSelf && (
                 <Button size="sm" className="flex-1" loading={cars.isPending} onClick={() => cars.joinSelf(driver.name)}>
                   <Plus size={14} />
-                  Stap in
+                  Instappen
                 </Button>
               )}
               {inThisCar && (

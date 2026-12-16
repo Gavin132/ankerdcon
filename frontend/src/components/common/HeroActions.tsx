@@ -29,7 +29,7 @@ export function HeroActions({ children }: { children: ReactNode }) {
   return <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{children}</div>;
 }
 
-/** "Aanmelden", "Stap in": the main action on a hero is the compact blue button (`btn-compact`: 40 px, 36 px from `lg`
+/** "Aanmelden", "Instappen": the main action on a hero is the compact blue button (`btn-compact`: 40 px, 36 px from `lg`
  * up). `quiet` is for the ones next to it (Afmelden, Uitstappen, Iemand anders): a light fill on the dark block. */
 export function HeroButton({ className = "", quiet = false, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { quiet?: boolean }) {
   const tier = quiet

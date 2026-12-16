@@ -87,7 +87,7 @@ export const CarCard = forwardRef<HTMLDivElement, CarCardProps>(function CarCard
           {canJoinSelf && (
             <Button size="sm" className="flex-1" loading={cars.isPending} onClick={() => cars.joinSelf(driver.name)}>
               <Plus size={14} />
-              Stap in
+              Instappen
             </Button>
           )}
           {inThisCar && (
