@@ -28,7 +28,9 @@ bar (`components/layout/BottomNav.tsx`), tablets an icon rail, desktop a sidebar
 with the next trip as a wristband (`Sidebar.tsx`). The top bar (`Header.tsx`)
 carries the page name, search, the time-travel icon (admins) and the account
 menu; a page can hand it an action with `HeaderAction` (the trip page's share
-button). Personal settings (notifications, Discord, theme, greeting) are under
+button). Detail pages (a ride, an activity, a profile, Instellingen) keep the tab bar and the sidebar, with a back
+chevron in the same top bar and no house icon; the tab they belong to lights up (Event, or Crew for a profile).
+Personal settings (notifications, Discord, theme, greeting) are under
 **Instellingen** in the account menu.
 
 **Going into an event must be seen.** The Hub's card and the event page's own ticket look alike, so two
@@ -98,7 +100,10 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - **Ticket tonen** opens a saved ticket picture over the whole screen (`TicketViewer.tsx`) and keeps the screen on
   (`hooks/useWakeLock.ts`). A PDF opens in the phone's own viewer. The ticket never leaves the device.
 - The **ticket** (`components/trip/TripTicket.tsx`) shows the trip, its days, who
-  is going and a countdown. Tap a day to sign up or off. Tap the avatars to see
+  is going and a countdown. Tap a day to sign up or off. Somebody not on the trip yet gets an "Ik ga mee" button under
+  the days (every day; untick the ones you skip) and a smaller countdown, so the question comes first; a day without
+  the con has a "reisdag" tag. "Toch niet? Afmelden" for a single day sits next to "Jij en 3 anderen". A title over 20
+  characters keeps its own case. Tap the avatars to see
   everyone by name (`TripParticipants.tsx`); that list has the "Iemand aanmelden" button (it sits next to the text
   when nobody is on the trip yet). The tilted "Je gaat mee" stamp is only on a trip that is under way or over; before it,
   the checked day cards and "Jij en 3 anderen" say it. Under the title are flat chips (`InfoChip`, the same on the
@@ -257,6 +262,9 @@ members who are not at any *meal* yet.
   sheets and the detail page show only what the category has. The group photo has none of them:
   just a time and a place.
 - No maximum number of spots and no sign-up deadline, on purpose.
+- **The page** (`MealDetailPage.tsx`) is the hero, the cars when it needs transport, and one "Details" card
+  (`MealDetails.tsx`): the Route button, the map (only for a real address), parking, dietary wishes, notes, and the
+  website and menu links.
 - The Vervoer sheet's third section is called Activiteiten and lists every activity with a car.
 
 **Who has no ride** (`tripGaps`, `utils/trips.ts`) follows the same rule: with a hotel a ride there on the first day and
@@ -442,9 +450,15 @@ providers are refused, and the database allows one open settlement per pair.
 While a share is inside a settlement it cannot be claimed, confirmed or deleted
 by hand, by members or admins.
 
-**Whose expenses.** The list shows "Van mij" by default: paid by me, with a share of mine, or a "Zelf" bill with money
-still unclaimed (on an event, only if I am on it); "Iedereen" shows all (`?who=all`, `concernsMember` in
-`utils/expenses.ts`). It is a filter, not a permission: every member can still see every expense.
+**Whose expenses.** The list shows only mine by default ("Alleen van mij", the first chip of the filter row, before
+the events): paid by me, with a share of mine, or a "Zelf" bill with money still unclaimed (on an event, only if I am on
+it). Switching it off shows all (`?who=all`, `concernsMember` in `utils/expenses.ts`). It is a filter, not a
+permission: every member can still see every expense.
+
+**Adding an expense.** The split is a list of four ways, each with a line that says what it does: "Gelijk verdelen",
+"Vast bedrag per persoon", "Per persoon invullen" and "Iedereen kiest zelf". For an event the people start as everyone
+who goes (`tripPeople`), until somebody picks them by hand. The group pays in euros, so the currency is under "Meer"
+(and shows next to the amount once it is not EUR). Filling in the ticket vote is under "Meer" too.
 
 **Receipts.** With verdeling "Zelf" the payer can add a photo of the bill. Its lines, total and date are read from it in
 the server (`services/receipt_scan.py`, RapidOCR: PaddleOCR's models run by onnxruntime, `POST /expenses/receipt/scan`) and
@@ -527,8 +541,11 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   `ProfilePhotos`) is available during onboarding, saving immediately rather than waiting for
   onboarding to finish. The profile step of onboarding offers nicknames (optional; sending none keeps what an admin typed),
   pronouns, bio and name colour;
-  more aliases and the banner colour are set on the profile page. On the profile page "Wijzigingen opslaan" appears as a bar at the bottom once something changed, "Zo zien anderen je profiel" is an eye button there, and the banner colour
-  is part of "Weergave". The colour dots (`components/profile/ColorSwatch.tsx`), the font stacks and the banner
+  more aliases and the banner colour are set on the profile page. The profile page saves itself: a text field when you
+  leave it (the name only when it is valid), a colour, font or nickname at once, with "Opslaan…" / "Opgeslagen" under the
+  photo. "Zo zien anderen je profiel" is an eye button in the top bar. Name colour, font and banner colour are folded
+  under "Profiel aankleden" ("Aanpassen"). Another member's profile page shows what their popup shows: pronouns, room,
+  phone, car and Discord name. The colour dots (`components/profile/ColorSwatch.tsx`), the font stacks and the banner
   style (`utils/profile.ts`) are shared with onboarding and the profile popup.
 - **Avatars stay current on their own**: since a stored `avatar_url` was previously only ever
   filled in once and then frozen, a changed or since-broken Discord/Google picture could stay
@@ -633,8 +650,8 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
 
 - **The backend refuses every change** except their own account settings and marking a story seen
   (`get_current_user`, see [security.md](security.md#authorization)); an admin is never read-only.
-- **The app does not offer what they cannot do**: a slim "Je kunt alleen meekijken" bar
-  (`ViewerBanner`), no sign-up or day buttons on a trip, no quick-ride tiles, no "Rit aanbieden" or
+- **The app does not offer what they cannot do**: an "Alleen kijken" chip in the top bar (`ViewerChip` in
+  `Header.tsx`; `ViewerModeSync` switches the app to not sending), no sign-up or day buttons on a trip, no quick-ride tiles, no "Rit aanbieden" or
   "Instappen", no new activity, expense, cosplay, story photo, parking spot or location ping
   (`useIsViewer`). Anything left that does try to change something is not sent
   (`lib/viewerMode.ts`, mirroring the backend's list): it says why, once, and the screen's own
@@ -684,7 +701,7 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
 
 | Page | For |
 | --- | --- |
-| Dashboard | counts and charts |
+| Dashboard | first "Te doen": new feedback, and for the next four events who has no ride or room yet and how many still have to pick in an open ticket vote, each a link to the place to fix it (`AdminTodoCard`). Then the upcoming events (with bulk sign-up), the counts and the growth chart |
 | Gebruikers, Toegangslijst | members and who may log in at all. A member is deactivated with the switch "Account actief" in the edit sheet (or in bulk from the selection strip). A profile nobody has logged in to has a "Placeholder" pill (and a filter), its edit sheet takes a Discord ID (so the first Discord login lands on it), and its row has "Voeg samen met…": a sheet where the admin picks the real member, reads what would move and confirms (`UserMergeSheet`, [security.md](security.md#placeholders-and-merging)) |
 | Ritten, Activiteiten | fix or remove anything, remove single passengers |
 | Evenementen, Groepen | trips and their days, series labels, bulk RSVP; "Aankomend" / "Geschiedenis" switches the list. The eye on a row opens the event in the app. Admins also get a pencil on every event page that opens the same edit form |

@@ -60,7 +60,6 @@ variant is needed with them.
 | `border-outline` | the bold 2px outline of a hero, ticket or dialog (a button has no outline) |
 | `bg-brand`, `text-brand-on` | deep brand blue fill with a white label |
 | `bg-brand-soft`, `text-brand-text` | soft blue background, blue text/links |
-| `bg-hatch-surface` | striped surface for travel days |
 | `text-ok` / `text-warn` / `text-bad`, `bg-ok-soft` / `bg-warn-soft` / `bg-bad-soft` | status text and its tint (emerald / amber / rose); they switch in dark mode by themselves, so no `dark:` twin |
 | `border-ok-line` / `-warn-line` / `-bad-line`, `bg-ok-fill` / `-warn-fill` / `-bad-fill`, `text-ok-on` / `-warn-on` / `-bad-on` | a notice's border, a solid dot, bar, banner or button, and the text on that solid fill |
 | `bg-scrim/50` | the dark layer behind a sheet, dialog or viewer |
@@ -269,13 +268,23 @@ Page head pattern (see `TripLayout`, `HubPage`):
   - **Which labels are white:** the two solid fills, primary and danger (and the main button on a hero). The outlined, tonal and ghost tiers sit on the page or a card, so their label is the theme's ink (`text-ink`, `text-ink-2` for ghost): white in dark mode already, dark in light mode, where white would vanish. The spinner of a loading button is `currentColor`, so it follows the label.
   - **Icon-only buttons** are `.icon-btn` (36 px square, `rounded-lg`, 44 px to hit, `text-ink-2`, hover `bg-sunken`; add only a position or a hover colour such as `hover:text-bad`). Never rebuild one with `hit-area flex h-8 w-8 ...`. On an image or the dark hero the control is a translucent hero chip and stays hand-made.
   - **`OrDivider`** (`components/common/OrDivider.tsx`, `<OrDivider label="of ga verder met" />`): a hairline with a centred label between two groups of actions, as on the login page between Discord and Google. On/off settings use `components/common/Switch.tsx`, and a row with a name and a hint in a sheet is `components/common/ToggleRow.tsx` (the admin sheets and the meal sheets alike). Shared classes in `index.css`: `.pill` + `.pill-ok|warn|bad|neutral` (status: fine / waiting for you / you owe / info), `.chip` + `.chip-on|off` (filters), `.notice-warn` / `.notice-ok` (a bordered message block), `.icon-btn`, `.field-label` and `.field-error` (forms), `.stack-table` with `cell-main` and `cell-actions` (a data table that becomes cards on a phone: the name cell takes what is left of the line and may shrink, the actions never shrink; a `ConfirmInline` in the actions cell takes a line of its own), `.btn-danger` (the red confirm, same as `<Button variant="danger">`) and `.btn-danger-soft` (the quiet red one that opens the question). Popups are `TripSheet` (`Modal` is a thin wrapper around it). A control under 44 px gets `hit-area`.
-- **Segmented control:** `<Segmented options value onChange label>` (`components/common/Segmented.tsx`, styled by `.segmented` and `.segmented-item` in `index.css`): a sunken track and the chosen item as a surface with the ink outline, 36 px to look at and 44 px to hit. `fill` shares the full width between the items (a sheet), `scroll` lets a long row (years) scroll sideways. Used for Tickets/Recap, the recap filter, the years of the collected stubs, Heen/Terug in the quick-ride sheet, the split mode of an expense, and in the admin panel Aankomend/Geschiedenis (Evenementen) and the file kinds (CDN). Never paste the classes into a screen.
+- **Segmented control:** `<Segmented options value onChange label>` (`components/common/Segmented.tsx`, styled by `.segmented` and `.segmented-item` in `index.css`): a sunken track and the chosen item as a surface with the ink outline, 36 px to look at and 44 px to hit. `fill` shares the full width between the items (a sheet), `scroll` lets a long row (years) scroll sideways. Used for Tickets/Recap, the recap filter, the years of the collected stubs, Heen/Terug in the quick-ride sheet, and in the admin panel Aankomend/Geschiedenis (Evenementen) and the file kinds (CDN). Never paste the classes into a screen.
 - **Pager:** `<Pager count index onChange dotLabel prevLabel nextLabel>` (`components/common/Pager.tsx`): the dots (44 px to hit, the active one a bar, all the others one shade; centred on a phone, where there are no arrows) and the two arrows (`icon-btn`) under a row of cards you page through, on the Hub and in the Agenda stack. `arrowsFrom="md"` hides the arrows on a phone, where you swipe. A pager never moves by itself: a carousel on a timer fails people who need longer to read, and the design is calm.
 - **Avatar stack:** `<AvatarStack names size max>` (`components/common/AvatarStack.tsx`): the overlapping faces of a list of stored names with "+N" for the rest. It counts *people* through `groupPeople`, so one person under two names shows once. Sizes `xs` (20 px), `sm` (24), `md` (28); `ringClass` matches the background it sits on. Default `max` is 5. `onDark` is for the always-dark hero (ring in the hero colour, a light "+N").
 - **Finance row:** `<FinanceRow lead title sub amount tone pill onClick>` (`components/finance/FinanceRow.tsx`): one line of money on the Financiën page (Afrekenen, Ritkosten). The amount takes `text-bad` when you pay and `text-ok` when you receive, so the direction needs no pill; a `pill` is only for what the member has to do or wait for. A row that opens something gets a chevron.
 - **Status screen:** `<StatusScreen mark title actions details statusLink topmost>` (`components/common/StatusScreen.tsx`): the screens that replace the app (404, no access, server unreachable, a crash). The logo *or* an icon square (never both), a 42 px title, the text, the buttons straight under it, then the joke, and the technical message behind "Technische details". Build a new one from it, not from scratch.
 - **Colour dots:** `<ColorSwatch value onChange presets customFallback>` (`components/profile/ColorSwatch.tsx`): "automatic" (a slash), the presets and an optional own colour, 36 px with 10 px between. The name colours and banner colours are in `utils/profile.ts`; near-black and lime are left out of the name colours because they vanish on one of the two themes.
-- **A settings page saves in the top bar:** `Opslaan` in the `DetailTopbar` `actions`, `disabled={!isDirty}` so it is only blue when something changed, plus one line saying what is saved at once (the photo and banner on the profile, the channel on Meldingen). A yes/no setting is a `Switch` row, not a checkbox.
+- **Settings save themselves:** no Opslaan button on a settings page. A switch, a colour or a choice saves when it is
+  tapped, a text field when you leave it, and a line says so ("Alles wat je hier wijzigt wordt meteen opgeslagen",
+  "Opslaan…", "Opgeslagen"). A save that fails says so in a toast and stays unsaved, so the leave-page guard still asks.
+  Profile and Meldingen work this way. A yes/no setting is a `Switch` row, not a checkbox.
+- **Hint under a field or a setting:** `field-hint` (13 px, `text-ink-2`). People act on it, so it is not the quiet
+  `text-ink-3` of a caption, which is for dates, counts and labels.
+- **Long titles keep their own case:** a title in the display face is in capitals up to 20 characters; a longer one
+  (`titleCaseClass` in `utils/format.ts`) is not, because condensed capitals are slow to read and get cut. Used on the
+  event card and the activity hero.
+- **A travel day** (a day without the con) is a box like any other with a small "reisdag" tag (`TravelDayTag`), not
+  stripes: stripes read as "closed".
 - **Seat picker:** `<SeatPicker value onChange>` (`components/common/SeatPicker.tsx`): one row of 2 to 7 chips, "Incl. jezelf", in every sheet that asks how many seats a car has.
 - **Selected state, two forms.** A **chip** (a short word you pick: filters, days, seat counts, a kind of feedback) is
   `chip chip-on` (the ink fill; in dark mode the brand fill) against `chip chip-off`. A **tile** (a box with content:
@@ -357,13 +366,14 @@ Page head pattern (see `TripLayout`, `HubPage`):
 
 ## Layout
 
-- **Spacing:** the blocks of a page are `space-y-5` apart; detail and settings pages are `px-4 py-5 sm:py-8` (the same side padding as `DetailTopbar`, so the title lines up with the content). Inside a card, 3 or 4.
+- **Spacing:** the blocks of a page are `space-y-5` apart; every page gets its padding from the shell (`AppShell`'s `<main>`), detail pages included. Inside a card, 3 or 4.
 - **The row of a car you ride in** (`MINE_CLASS`, `components/transport/mine.ts`): `bg-brand-soft`, a `border-l-4 border-brand-text` bar, ink text. It follows the accent colour; never a solid blue block.
 - **Banners above the header:** one at a time. An announcement shows; the "what's new" strip only when there is no announcement.
 - Desktop (lg, ≥1024px): sidebar (`Sidebar.tsx`), content up to `max-w-5xl` from xl.
 - Tablet (md): icon rail. Phone: bottom tab bar (`BottomNav.tsx`).
-- The top bar takes one page action through `HeaderAction`. Detail and settings pages (outside
-  the shell) use `DetailTopbar`.
+- The top bar takes a page's own buttons through `HeaderAction`. A detail page (ride, activity, profile, settings) is
+  inside the shell like a tab and names itself with `DetailTopbar`: title, chevron back, its buttons. No house icon.
+- A read-only member sees "Alleen kijken" as a chip in the top bar, not as an extra bar above the app.
 - The admin time-travel tool (`TimeTravelControl`) lives in the chrome, never floating over content: a row at the bottom of the sidebar, an icon in the phone, detail and admin top bars.
 - Pages can use more room on wide screens (two columns from `xl` where it helps),
   but single-column pages should stay readable: cap long text blocks around `max-w-3xl`.

@@ -62,9 +62,13 @@ sw/service-worker.js      The service worker source
 `config/routes.ts` is the single list of page URLs (`routes.trip.view(id, "transport")`);
 never write a path by hand. `router.tsx` wraps pages in `ProtectedRoute` (needs a
 session, sends unfinished profiles to onboarding, shows "Geen toegang" or "Kan de server
-niet bereiken") and `AdminRoute`. The main pages live inside `AppShell` (top bar, sidebar,
-bottom tabs); settings, profile, ride and meal pages sit outside it with their own top bar
-(`DetailTopbar`).
+niet bereiken") and `AdminRoute`. Every member page lives inside `AppShell` (top bar, sidebar,
+bottom tabs), detail pages too: a ride, an activity, a profile, Instellingen, Meldingen and Wat is nieuw keep the tab bar,
+so somebody who just paid for dinner can jump to Financiën. A detail page renders `DetailTopbar`, which hands the shell's
+top bar its title, the back arrow (`useSmartBack` to `backTo` when there is no earlier page) and its own buttons
+(`HeaderAction`); it renders nothing in place. There is one back arrow (a chevron) and no house icon: the tab bar is the
+way home. The tab of the page a detail belongs to lights up (`activeFor` in `NAV_ITEMS`: Event for rides and activities,
+Crew for profiles). Only login, onboarding, the admin panel and the error screens are outside the shell.
 
 **Trips** are `/trips/:tripId`. The `?sheet=transport|rooms|cosplay` query parameter opens
 that part as a sheet over the page, and `?day=` preselects a day. Both are query

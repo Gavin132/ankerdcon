@@ -5,6 +5,19 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [Unreleased]
+- **The tab bar stays** on a ride, an activity, a profile and in Instellingen, with one back arrow in the same top bar
+  and no house button. The tab the page belongs to lights up.
+- **Your profile saves itself:** a field when you leave it, a colour or nickname when you tap it. Name colour, font and
+  banner are under "Profiel aankleden". Another member's profile shows their car and Discord name too.
+- **Event page before you sign up:** an "Ik ga mee" button under the days, a smaller countdown, and a "reisdag" tag
+  instead of stripes. "Toch niet? Afmelden" sits next to who is going.
+- **Financiën:** one filter row ("Alleen van mij" and the events). Adding an expense explains the four ways to split,
+  starts with everyone who goes to the event, and keeps the currency under "Meer".
+- **An activity has one "Details" card** for the route, map, parking, notes and links.
+- **Easier to read:** the line under a setting or field is darker and bigger, and long titles are no longer in capitals.
+- **Read-only members** see "Alleen kijken" in the top bar instead of a bar above the app.
+- **Admins** open the dashboard on "Te doen": new feedback, and per event who has no ride or room and who has not
+  picked a ticket.
 - **Words that say what to do:** "Instappen" / "Uitstappen", "Locatie delen", "Bestuurder", "Ik kan rijden", and in
   Financiën "Betaald", "Nog betalen", "Ontvangen" and "staan gelijk" instead of bookkeeping terms. Dates read "di 15 dec",
   and a ticket sale that has begun says "verkoop is gestart".
