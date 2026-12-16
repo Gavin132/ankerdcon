@@ -283,21 +283,6 @@ def ping_location(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gebruiker niet gevonden.")
 
 
-def _require_an_alias(current_user: str) -> None:
-    """Onboarding asks for at least one nickname, so search finds everybody by what they are called. Someone who
-    already has one (an admin typed it in) does not have to send it again."""
-    try:
-        row = supabase.table(Tables.PROFILES).select("aliases").eq("name", current_user).execute()
-    except Exception as e:
-        logger.error("Failed to fetch aliases for %s: %s", current_user, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not (row.data and row.data[0].get("aliases")):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Vul minstens één bijnaam in. Werkt de app niet mee? Ververs de pagina en probeer het opnieuw.",
-        )
-
-
 @router.post(UserRoutes.ONBOARDING, status_code=status.HTTP_204_NO_CONTENT)
 def complete_onboarding(
     body: CompleteOnboardingRequest,
@@ -321,8 +306,9 @@ def complete_onboarding(
     if body.notification_categories is not None:
         _require_admin_for_categories(body.notification_categories, current_user)
         updates["notification_categories"] = body.notification_categories
+    # Nicknames are optional (somebody without one typed something just to get past the step). Sending none keeps
+    # what an admin already typed in, rather than wiping it.
     if not any(a.strip() for a in body.aliases or []):
-        _require_an_alias(current_user)
         updates.pop("aliases", None)
 
     try:

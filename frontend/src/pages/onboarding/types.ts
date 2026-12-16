@@ -1,4 +1,4 @@
-export type DialoguePhase = "talking" | "con-count" | "birthyear" | "reacting" | "ready";
+export type DialoguePhase = "talking" | "ready";
 
 export interface ProfileState {
   pronouns: string;

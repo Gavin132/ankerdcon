@@ -1,4 +1,4 @@
-"""Nicknames: asked for in onboarding, and typed in by an admin while adding a member."""
+"""Nicknames: optional in onboarding, and typed in by an admin while adding a member."""
 from test_admin_merge import env  # noqa: F401 (env is a fixture)
 
 ONBOARDING = "/api/users/me/onboarding"
@@ -8,17 +8,15 @@ def profile(fake, name):
     return next(p for p in fake.db["profiles"] if p["name"] == name)
 
 
-def test_onboarding_needs_a_nickname(env):  # noqa: F811
+def test_onboarding_works_without_a_nickname(env):  # noqa: F811
     fake, client, user = env
     user["name"] = "Zoe"
-    refused = client.post(ONBOARDING, json={"allow_dm": True, "aliases": ["  "]})
-    assert refused.status_code == 400
-    assert "bijnaam" in refused.json()["detail"]
+    assert client.post(ONBOARDING, json={"allow_dm": True, "aliases": ["  "]}).status_code == 204
     assert client.post(ONBOARDING, json={"allow_dm": True, "aliases": ["Zoetje"]}).status_code == 204
     assert profile(fake, "Zoe")["aliases"] == ["Zoetje"]
 
 
-def test_a_nickname_an_admin_gave_already_counts(env):  # noqa: F811
+def test_sending_none_keeps_what_an_admin_typed(env):  # noqa: F811
     fake, client, user = env
     user["name"] = "Timo"
     assert client.post(ONBOARDING, json={"allow_dm": True}).status_code == 204

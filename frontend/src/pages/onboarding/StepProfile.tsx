@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { AliasInput } from "../../components/common/AliasInput";
+import { OptionalMark } from "../../components/common/OptionalMark";
 import { ColorSwatch } from "../../components/profile/ColorSwatch";
 import { NAME_COLORS, getBannerStyle } from "../../utils/profile";
 import type { ProfileState } from "./types";
@@ -168,15 +169,15 @@ export function StepProfile({ state, onChange }: StepProfileProps) {
       <div>
         <h2 className="font-display text-[34px] font-extrabold uppercase leading-[0.95] tracking-[0.01em] text-ink">Stel je profiel in</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          Vul in hoe de groep je noemt. De rest is optioneel. Je naam in de app pas je later aan op je profiel.
+          Alles hier is optioneel en kun je later aanpassen op je profiel.
         </p>
       </div>
 
       <div className="space-y-5">
-        {/* Nicknames: the one thing that is required */}
+        {/* Nicknames: optional, as somebody without one got stuck here or typed something to get past it. */}
         <div>
-          <label className="field-label" htmlFor="onboarding-alias">Je bijnamen (verplicht)</label>
-          <p className="mb-2 text-[13px] leading-relaxed text-ink-2">Hoe noemen mensen je? Vul een paar namen in, dan vinden anderen je als ze je naam typen.</p>
+          <label className="field-label" htmlFor="onboarding-alias">Bijnamen <OptionalMark /></label>
+          <p className="mb-2 text-[13px] leading-relaxed text-ink-2">Heb je een bijnaam of een andere naam op Discord? Dan vinden anderen je ook zo.</p>
           <AliasInput
             id="onboarding-alias"
             aliases={state.aliases}

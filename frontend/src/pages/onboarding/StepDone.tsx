@@ -18,7 +18,7 @@ export function StepDone() {
           Je bent er klaar voor!
         </h1>
         <p className="mx-auto max-w-xs text-sm leading-relaxed text-ink-2">
-          Welkom aan boord. Eerste stap: meld je in de Agenda aan voor de evenementen waar je heen gaat.
+          Welkom aan boord. Kies nu in de Agenda je eerste evenement, en tik de dagen aan dat je meegaat.
         </p>
       </div>
 

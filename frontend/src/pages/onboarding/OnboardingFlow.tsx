@@ -69,7 +69,6 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
   }, [me?.aliases]);
 
   const aliases = withTypedAlias(profile.aliases, profile.aliasTyped);
-  const hasAlias = aliases.length > 0;
 
   function goTo(next: number) {
     setDirection(next > step ? 1 : -1);
@@ -188,7 +187,6 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
               ) : isLastInputStep ? (
                 <Button
                   type="button"
-                  disabled={!hasAlias}
                   loading={submitting}
                   onClick={() => handleFinish(false)}
                   className="flex-1"
@@ -199,7 +197,6 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
                 <button
                   type="button"
                   onClick={() => goTo(step + 1)}
-                  disabled={step === 2 && !hasAlias}
                   className="btn-primary flex-1"
                 >
                   Volgende <ArrowRight size={16} />
@@ -207,7 +204,6 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
               )}
             </div>
 
-            {step === 2 && !hasAlias && <p className="text-center text-xs text-ink-3">Vul minstens één bijnaam in om verder te gaan.</p>}
 
             {isLastInputStep && (
               <div className="flex justify-center">

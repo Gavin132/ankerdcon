@@ -25,7 +25,7 @@ export const FEATURES = [
     icon: CalendarDays,
     color: "bg-sunken text-ink",
     title: "Agenda",
-    desc: "Bekijk alle evenementen en geef je op voor de dagen dat je meegaat.",
+    desc: "Bekijk alle evenementen en meld je aan voor de dagen dat je meegaat.",
   },
   {
     icon: Wallet,
@@ -40,15 +40,3 @@ export const FEATURES = [
     desc: "Iedereen in de groep, hun profielen en waar ze nu zijn.",
   },
 ];
-
-export const ACTIVITY_STOPS = [
-  { label: "Nieuw",      tag: "Net begonnen!",      emoji: "🌱" },
-  { label: "Paar mnd.", tag: "Aan het ontdekken",  emoji: "😊" },
-  { label: "~1 jaar",   tag: "Vertrouwd gezicht",  emoji: "👍" },
-  { label: "2–3 jaar",  tag: "Vaste kern",          emoji: "⭐" },
-  { label: "Lang!",     tag: "OG-lid",              emoji: "🏆" },
-] as const;
-
-export const YEAR_MIN = 1990;
-export const YEAR_MAX = new Date().getFullYear();
-export const YEAR_DEFAULT = 2005;

@@ -51,7 +51,7 @@ export function OnboardingPage() {
     <OnboardingFlow
       me={me}
       onFinish={save}
-      doneLabel="Naar de agenda"
+      doneLabel="Kies je eerste evenement"
       onDone={() => {
         // To somebody who just arrived nothing is new.
         if (changes?.[0]) markChangelogSeen(changes[0].id);
