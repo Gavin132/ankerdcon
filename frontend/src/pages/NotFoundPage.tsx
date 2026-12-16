@@ -8,6 +8,7 @@ export function NotFoundPage() {
 
   return (
     <StatusScreen
+      joke
       kicker="Fout 404"
       mark="logo"
       title="Pagina niet gevonden"

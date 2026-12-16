@@ -369,7 +369,7 @@ function UserEditDrawer({
             <label className={L} htmlFor="edit-alias">Aliassen <OptionalMark /></label>
             <AliasInput id="edit-alias" aliases={aliases} onChange={setAliases} typed={aliasInput} onTyped={setAliasInput} />
             <p className="mt-1.5 text-xs text-ink-3">
-              Zoekopdrachten in aanmeldformulieren herkennen deze namen ook.
+              Zo vinden mensen dit lid ook als ze een van deze namen typen.
             </p>
           </div>
           </div>

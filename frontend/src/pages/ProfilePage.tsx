@@ -737,7 +737,7 @@ export function ProfilePage() {
             {/* Naam */}
             <Field
               label="Weergavenaam"
-              hint="Historische data blijft onder de oude naam staan."
+              hint="Je oude naam blijft bij oude ritten en uitgaven staan en wordt een bijnaam."
             >
               <input
                 type="text"
@@ -771,7 +771,7 @@ export function ProfilePage() {
             {/* Telefoonnummer */}
             <Field
               label="Telefoonnummer"
-              hint="Zichtbaar voor andere deelnemers."
+              hint="Zichtbaar voor alle leden."
               className="sm:col-span-2"
             >
               <div className="relative">
@@ -835,7 +835,7 @@ export function ProfilePage() {
             {/* Bijnamen — full width */}
             <Field
               label="Bijnamen"
-              hint="Andere namen waaronder mensen jou kennen. Zoekopdrachten in aanmeldformulieren herkennen deze namen ook."
+              hint="Andere namen waaronder mensen jou kennen. Zo vinden ze je ook als ze een van deze namen typen."
               className="sm:col-span-2"
             >
               <div className="flex gap-2">

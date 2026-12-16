@@ -637,7 +637,7 @@ export function EventEditDrawer({
           </div>
 
           <div>
-            <label className={L}>Ticket soorten</label>
+            <label className={L}>Ticketsoorten</label>
             {ticketTypes.length > 0 && (
               <div className="mb-3 space-y-1.5">
                 {ticketTypes.map((tt, i) => (

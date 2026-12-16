@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronRight, Info, Megaphone, X } from "lucide-react";
 import { useActiveAnnouncements } from "../../hooks/useAnnouncements";
 import { TripSheet } from "../trip/TripSheet";
 import { sortAnnouncements } from "../../utils/announcements";
+import { formatDate } from "../../utils/format";
 import type { Announcement, AnnouncementSeverity } from "../../types";
 
 const DISMISSED_KEY = "ankerd-dismissed-announcements";
@@ -71,8 +72,8 @@ export function AnnouncementBanner({ fallback = null }: { fallback?: ReactNode }
             <Icon size={16} className="shrink-0" />
             <p className="line-clamp-2 min-w-0 flex-1 text-xs font-semibold leading-snug">{first.message}</p>
             {more > 0 && (
-              <span className="shrink-0 font-mono text-xs font-semibold tabular-nums" aria-label={`en nog ${more}`}>
-                +{more}
+              <span className="shrink-0 text-xs font-semibold tabular-nums">
+                {more === 1 ? "en nog 1" : `en nog ${more}`}
               </span>
             )}
             <ChevronRight size={16} className="shrink-0 opacity-70" />
@@ -81,7 +82,8 @@ export function AnnouncementBanner({ fallback = null }: { fallback?: ReactNode }
             <button
               type="button"
               onClick={() => dismiss(first.id)}
-              aria-label="Sluiten"
+              aria-label="Verbergen"
+              title="Verbergen: komt niet meer terug"
               className={`hit-area -mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors ${hover}`}
             >
               <X size={16} />
@@ -95,6 +97,17 @@ export function AnnouncementBanner({ fallback = null }: { fallback?: ReactNode }
           {shown.map((a) => (
             <li key={a.id} className="py-3 first:pt-0 last:pb-0">
               <p className="whitespace-pre-line text-sm leading-relaxed text-ink-2">{a.message}</p>
+              <div className="mt-1.5 flex items-center justify-between gap-3">
+                {/* When and by whom, so an old notice can be told from a new one. */}
+                <p className="text-[12px] text-ink-3">
+                  {[a.created_at && formatDate(a.created_at), a.created_by && `van ${a.created_by}`].filter(Boolean).join(" · ")}
+                </p>
+                {a.dismissible && !dismissed.has(a.id) && (
+                  <button type="button" onClick={() => dismiss(a.id)} className="hit-area shrink-0 text-[12.5px] font-semibold text-brand-text hover:underline">
+                    Verbergen
+                  </button>
+                )}
+              </div>
             </li>
           ))}
         </ul>

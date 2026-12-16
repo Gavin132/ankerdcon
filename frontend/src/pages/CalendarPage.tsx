@@ -76,55 +76,15 @@ export function CalendarPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setSubscribeOpen((v) => !v)}
-          aria-expanded={subscribeOpen}
-          className="btn-soft px-3"
-        >
-          <CalendarPlus size={16} />
-          Zet in je agenda
-        </button>
-        <Segmented
-          label="Weergave"
-          options={[{ value: "list", label: "Komend" }, { value: "recap", label: "Maand" }]}
-          value={calendarView}
-          onChange={setCalendarView}
-        />
-      </div>
+      <Segmented
+        fill
+        label="Weergave"
+        options={[{ value: "list", label: "Komend" }, { value: "recap", label: "Kalender" }]}
+        value={calendarView}
+        onChange={setCalendarView}
+      />
 
-      <AnimatePresence>
-        {subscribeOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="overflow-hidden"
-          >
-            <div className="card-surface space-y-3 p-4">
-              <p className="text-sm text-ink-2">Zet alle evenementen in je eigen agenda. De link blijft bijgewerkt.</p>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={copyFeedUrl} disabled={!feedUrl} className="btn-soft px-3">
-                  {copied ? <Check size={16} className="text-ok" /> : <Copy size={16} />}
-                  {copied ? "Gekopieerd" : feedUrl ? "Link kopiëren" : "Link ophalen…"}
-                </button>
-                <a
-                  href={feedUrl ? googleCalUrl : undefined}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-disabled={!feedUrl}
-                  className="btn-soft px-3"
-                >
-                  Google Calendar
-                </a>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
+      {/* Content first; the agenda link at the bottom, as it is set up once and then never needed again. */}
       <AnimatePresence mode="wait">
         {calendarView === "list" ? (
           <motion.div key="list" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }} className="space-y-6">
@@ -160,6 +120,52 @@ export function CalendarPage() {
               onLeave={tripRsvp.leaveTrip}
               onManage={(trip) => setManageTripId(trip.id)}
             />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div>
+        <button
+          type="button"
+          onClick={() => setSubscribeOpen((v) => !v)}
+          aria-expanded={subscribeOpen}
+          className="btn-soft w-full px-3"
+        >
+          <CalendarPlus size={16} />
+          In je telefoonagenda
+        </button>
+      </div>
+
+      <AnimatePresence>
+        {subscribeOpen && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2, ease: "easeInOut" }}
+            className="overflow-hidden"
+          >
+            <div className="card-surface space-y-3 p-4">
+              <p className="text-sm text-ink-2">
+                Kopieer de link en voeg hem in de agenda-app van je telefoon toe als agenda via een URL (of abonnement). Nieuwe
+                evenementen komen er dan vanzelf in.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={copyFeedUrl} disabled={!feedUrl} className="btn-soft px-3">
+                  {copied ? <Check size={16} className="text-ok" /> : <Copy size={16} />}
+                  {copied ? "Gekopieerd" : feedUrl ? "Link kopiëren" : "Link ophalen…"}
+                </button>
+                <a
+                  href={feedUrl ? googleCalUrl : undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-disabled={!feedUrl}
+                  className="btn-soft px-3"
+                >
+                  Openen in Google Agenda
+                </a>
+              </div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
