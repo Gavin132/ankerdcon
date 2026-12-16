@@ -17,7 +17,6 @@ import { useSettleUp } from "../hooks/useSettlements";
 import { useExpenses } from "../hooks/useExpenses";
 import { useMyNames, useUsers } from "../hooks/useUsers";
 import { useCalendar } from "../hooks/useCalendar";
-import { Segmented } from "../components/common/Segmented";
 import { concernsMember } from "../utils/expenses";
 import { buildTrip, tripIdOf, type Trip } from "../utils/trips";
 import { formatAmount } from "../utils/format";
@@ -131,6 +130,7 @@ export function FinancePage() {
   // ── Which expenses are listed ─────────────────────────────────
   // The member's own unless they ask for everyone's. The balance is personal and the totals are the group's either way.
   const onlyMine = !viewer && searchParams.get("who") !== "all";
+  const showWho = !viewer && allExpenses.length > 0;
   const listed = useMemo(
     () => (onlyMine ? expenses.filter((e) => concernsMember(e, myNames, tripOfExpense.get(e.id)?.participants)) : expenses),
     [onlyMine, expenses, myNames, tripOfExpense],
@@ -170,15 +170,28 @@ export function FinancePage() {
   return (
     <div className="space-y-5 pb-20 md:pb-0">
 
-      {/* ── Trip filter ──────────────────────────────────────── */}
-      <div className={`items-center gap-3 ${tripOptions.length > 0 || selectedTrip ? "flex" : "hidden"}`}>
-        {(tripOptions.length > 0 || selectedTrip) && (
+      {/* ── Filters: one row. Whose expenses, then which event ─────── */}
+      <div className={`items-center gap-3 ${showWho || tripOptions.length > 0 || selectedTrip ? "flex" : "hidden"}`}>
+        {(showWho || tripOptions.length > 0 || selectedTrip) && (
           <div
             role="group"
-            aria-label="Filter op evenement"
+            aria-label="Filters"
             className="-mx-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {[
+            {showWho && (
+              <>
+                <button
+                  type="button"
+                  aria-pressed={onlyMine}
+                  onClick={() => setWho(onlyMine ? "all" : "mine")}
+                  className={`chip shrink-0 ${onlyMine ? "chip-on" : "chip-off"}`}
+                >
+                  Alleen van mij
+                </button>
+                {(tripOptions.length > 0 || selectedTrip) && <span aria-hidden className="mx-1 w-px shrink-0 self-stretch bg-line" />}
+              </>
+            )}
+            {(tripOptions.length > 0 || selectedTrip) && [
               { id: null, label: "Alles" },
               ...(selectedTrip && !tripOptions.some((t) => t.id === selectedTrip.id) ? [selectedTrip] : []),
               ...tripOptions,
@@ -288,15 +301,6 @@ export function FinancePage() {
             </Button>
           )}
         </div>
-        {!viewer && expenses.length > 0 && (
-          <Segmented
-            label="Welke uitgaven"
-            fill
-            options={[{ value: "mine", label: "Van mij" }, { value: "all", label: "Iedereen" }]}
-            value={onlyMine ? "mine" : "all"}
-            onChange={setWho}
-          />
-        )}
         {listed.length === 0 ? (
           <div className="card-surface">
             <EmptyState
@@ -304,7 +308,7 @@ export function FinancePage() {
               title={expenses.length > 0 ? "Geen uitgaven van jou" : "Geen uitgaven"}
               description={
                 expenses.length > 0
-                  ? "Kies Iedereen om de uitgaven van de groep te zien."
+                  ? "Zet \"Alleen van mij\" bovenaan uit om de uitgaven van de groep te zien."
                   : selectedTrip
                   ? `Nog geen uitgaven voor ${selectedTrip.title}.`
                   : viewer ? "Er zijn nog geen uitgaven." : "Voeg de eerste groepsuitgave toe."

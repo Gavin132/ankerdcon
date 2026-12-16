@@ -4,7 +4,7 @@ import { ShareTip } from "./ShareTip";
 import { TicketImport } from "./TicketImport";
 import { addOrderCosts } from "../../utils/ticketShares";
 import type { TicketBill } from "../../utils/ticketShares";
-import type { Trip } from "../../utils/trips";
+import { buildTrip, tripPeople, type Trip } from "../../utils/trips";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,7 +14,6 @@ import { SheetSection } from "../trip/SheetSection";
 import { OptionalMark } from "../common/OptionalMark";
 import { Button } from "../common/Button";
 import { CurrencySelect } from "../common/CurrencySelect";
-import { Segmented } from "../common/Segmented";
 import { MoreOptions } from "../common/MoreOptions";
 import { NamePicker } from "../common/NamePicker";
 import { EventPicker } from "../common/EventPicker";
@@ -46,11 +45,12 @@ const ERR = "field-error";
 
 type SplitMode = "gelijk" | "vast" | "handmatig" | "zelf";
 
-const SPLIT_MODES: { id: SplitMode; label: string }[] = [
-  { id: "gelijk",    label: "Gelijk" },
-  { id: "vast",      label: "Vast" },
-  { id: "handmatig", label: "Handmatig" },
-  { id: "zelf",      label: "Zelf" },
+/** Four ways to split, each with the one line that says what it does: four bare words meant nothing to anybody. */
+const SPLIT_MODES: { id: SplitMode; label: string; hint: string }[] = [
+  { id: "gelijk",    label: "Gelijk verdelen",         hint: "Iedereen betaalt hetzelfde deel van het totaal" },
+  { id: "vast",      label: "Vast bedrag per persoon", hint: "Bijv. € 15 per kaartje" },
+  { id: "handmatig", label: "Per persoon invullen",    hint: "Jij vult in wie hoeveel betaalt" },
+  { id: "zelf",      label: "Iedereen kiest zelf",     hint: "Ieder vult later in wat van hen was, bijv. van een bon" },
 ];
 
 const SL = "field-label";
@@ -100,6 +100,12 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const [receiptUrl, setReceiptUrl]           = useState("");
   const [receiptRows, setReceiptRows]         = useState<ReceiptRow[]>([]);
   const [moreOpen, setMoreOpen]               = useState(false);
+  // The people are filled in from the event until somebody picks them by hand.
+  const participantsTouched = useRef(false);
+  const pickParticipants = (names: string[]) => {
+    participantsTouched.current = true;
+    setSplitParticipants(names);
+  };
 
   const {
     register,
@@ -133,6 +139,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     reset(draft.form as FormValues);
     setSplitMode(draft.splitMode as SplitMode);
     setSplitParticipants(draft.splitParticipants);
+    participantsTouched.current = draft.splitParticipants.length > 0;
     setFixedAmountStr(draft.fixedAmountStr);
     setManualRows(draft.manualRows);
     setFromTickets(!!draft.fromTickets);
@@ -175,6 +182,24 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     // Only when it opens: a refetch of the list must not throw away what is being typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, expense?.id, reset]);
+
+  // A new expense for an event is almost always shared by the people who went: start with them.
+  const linkedEventId = watch("linked_event_id");
+  const linkedTrip = useMemo(() => {
+    const day = events.find((e) => e.id === linkedEventId);
+    return day ? buildTrip(events, day.multi_day_id || day.id) : null;
+  }, [events, linkedEventId]);
+  const tripNames = useMemo(
+    () => (linkedTrip ? tripPeople(linkedTrip, users).map((p) => p.name).filter((n) => userNames.includes(n)) : []),
+    // userNames is rebuilt every render; users is what it comes from.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [linkedTrip, users],
+  );
+  useEffect(() => {
+    if (!open || expense || participantsTouched.current) return;
+    setSplitParticipants(tripNames);
+  }, [open, expense, tripNames]);
+  const prefilled = !participantsTouched.current && tripNames.length > 0 && splitParticipants.length === tripNames.length;
 
   const totalAmount = Number(watch("amount")) || 0;
   const currency    = watch("currency") || "EUR";
@@ -243,6 +268,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const moreSummary = [
     day === todayKey() ? "Vandaag" : formatDayShort(day),
     events.find((e) => e.id === watch("linked_event_id"))?.event_name,
+    currency !== "EUR" ? currency : null,
     paymentUrl ? "met betaallink" : null,
   ].filter(Boolean).join(" · ");
 
@@ -292,6 +318,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setReceiptUrl("");
     setReceiptRows([]);
     setMoreOpen(false);
+    participantsTouched.current = false;
   }
 
   async function onSubmit(values: FormValues) {
@@ -360,11 +387,14 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                 placeholder="0,00"
                 {...register("amount")}
               />
-              <CurrencySelect code={currency} {...register("currency")} />
+              {/* The group pays in euros; another currency is under "Meer", and shows here once it is picked. */}
+              {currency !== "EUR" && (
+                <span className="flex shrink-0 items-center rounded-xl bg-sunken px-3 font-mono text-sm font-semibold text-ink-2">{currency}</span>
+              )}
             </div>
             {/* A payment request often asks for one person's part, and this field is the whole bill. */}
             {!!initialDetails?.amount && totalAmount === initialDetails.amount && (
-              <p className="mt-1.5 text-xs text-ink-3">Uit de gedeelde link. Is dit het hele bedrag, en niet het deel van één persoon?</p>
+              <p className="field-hint">Uit de gedeelde link. Is dit het hele bedrag, en niet het deel van één persoon?</p>
             )}
           </div>
 
@@ -390,31 +420,42 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
             />
           </div>
 
-          {!expense && <TicketImport events={events} users={users} eventId={watch("linked_event_id")} onImport={importTickets} />}
         </SheetSection>
 
         {/* ── Verdeling ─────────────────────────────────────── */}
         <SheetSection className="space-y-3">
           <p className={ST}>Verdeling</p>
 
-          {/* Mode tabs */}
-          <Segmented
-            label="Verdeling"
-            fill
-            // Four items on a 320 px phone only fit with less padding.
-            className="[&>button]:px-1"
-            // An existing expense cannot move between "everyone fills in their own" and a split made up front.
-            options={SPLIT_MODES.filter((m) => !expense || (m.id === "zelf") === !!expense.open_split)
-              .map((m) => ({ value: m.id, label: m.label }))}
-            value={splitMode}
-            onChange={setSplitMode}
-          />
+          <div role="radiogroup" aria-label="Verdeling" className="overflow-hidden rounded-xl border-1.5 border-line">
+            {/* An existing expense cannot move between "everyone fills in their own" and a split made up front. */}
+            {SPLIT_MODES.filter((m) => !expense || (m.id === "zelf") === !!expense.open_split).map((m) => {
+              const on = splitMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setSplitMode(m.id)}
+                  className={`flex w-full items-center gap-3 border-b border-line px-3 py-2.5 text-left last:border-0 ${on ? "bg-selected" : "bg-surface hover:bg-sunken"}`}
+                >
+                  <span
+                    aria-hidden
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-selected-icon" : "border-ink-3"}`}
+                  >
+                    {on && <span className="h-2 w-2 rounded-full bg-selected-icon" />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className={`block text-sm font-semibold ${on ? "text-selected-on" : "text-ink"}`}>{m.label}</span>
+                    <span className="block text-[13px] text-ink-2">{m.hint}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
           {splitMode === "zelf" && (
-            <p className="text-[13px] text-ink-2">
-              Iedereen vult bij de uitgave zelf in hoeveel van het totaal voor hen is. Wat niemand invult, blijft voor
-              de betaler.
-            </p>
+            <p className="text-[13px] text-ink-2">Wat niemand invult, blijft voor de betaler.</p>
           )}
 
           {splitMode === "zelf" && (
@@ -447,10 +488,13 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                   multiple
                   options={userNames}
                   value={splitParticipants}
-                  onChange={setSplitParticipants}
+                  onChange={pickParticipants}
                   color="sky"
                   placeholder="Kies personen…"
                 />
+                {prefilled && linkedTrip && (
+                  <p className="mt-1.5 text-xs text-ink-2">Iedereen die meegaat naar {linkedTrip.title}. Haal weg wie niet meedeed.</p>
+                )}
               </div>
               {splitParticipants.length > 0 && totalAmount > 0 && (
                 <div className="rounded-xl bg-sunken px-3 py-2.5">
@@ -477,10 +521,13 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                   multiple
                   options={userNames}
                   value={splitParticipants}
-                  onChange={setSplitParticipants}
+                  onChange={pickParticipants}
                   color="sky"
                   placeholder="Kies personen…"
                 />
+                {prefilled && linkedTrip && (
+                  <p className="mt-1.5 text-xs text-ink-2">Iedereen die meegaat naar {linkedTrip.title}. Haal weg wie niet meedeed.</p>
+                )}
               </div>
               <div>
                 <label className={SL}>Bedrag per persoon</label>
@@ -523,7 +570,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                     value={orderCostsStr}
                     onChange={(e) => setOrderCostsStr(e.target.value)}
                   />
-                  <p className="mt-1.5 text-xs text-ink-3">
+                  <p className="field-hint">
                     {orderCosts > 0 && manualRows.length > 0
                       ? `${formatAmount(Math.floor(Math.round(orderCosts * 100) / manualRows.length) / 100, currency)} per persoon, al bij de bedragen hieronder opgeteld.`
                       : "Servicekosten en dergelijke. Iedereen betaalt er evenveel van."}
@@ -603,6 +650,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
 
         <SheetSection>
           <MoreOptions open={moreShown} onToggle={() => setMoreOpen(!moreShown)} summary={moreSummary}>
+          {/* Tickets from the event's ticket vote: a shortcut to "Per persoon invullen", so it sits with the split. */}
+          {!expense && <TicketImport events={events} users={users} eventId={watch("linked_event_id")} onImport={importTickets} />}
           <div>
             <label className={SL} htmlFor="expense-date">Datum</label>
             <input id="expense-date" type="date" className={`input-field ${errors.date ? "input-invalid" : ""}`} {...register("date")} />
@@ -622,9 +671,14 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
           {linkProblem ? (
             <p className={ERR}>{linkProblem}</p>
           ) : (
-            <p className="mt-1.5 text-xs text-ink-3">Bijv. een Tikkie. Wie meebetaalt ziet de link bij de uitgave.</p>
+            <p className="field-hint">Bijv. een Tikkie. Wie meebetaalt ziet de link bij de uitgave.</p>
           )}
           {!expense && !paymentUrl && <ShareTip />}
+          </div>
+
+          <div>
+            <label className={SL} htmlFor="expense-currency">Valuta</label>
+            <CurrencySelect id="expense-currency" code={currency} {...register("currency")} />
           </div>
 
           <div>
@@ -635,7 +689,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               onChange={(id) => setValue("linked_event_id", id ?? "", { shouldDirty: true })}
               placeholder="Zoek een evenement…"
             />
-            <p className="mt-1.5 text-xs text-ink-3">
+            <p className="field-hint">
               Dan staat de uitgave ook bij de uitgaven van dat evenement.
             </p>
           </div>
