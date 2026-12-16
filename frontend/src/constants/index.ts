@@ -74,10 +74,10 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { id: "hub",      label: "Hub",       path: "/",         icon: Home },
-  { id: "trip",     label: "Event",     path: "/trip",     icon: Ticket, activeFor: ["/trips/"] },
+  { id: "trip",     label: "Event",     path: "/trip",     icon: Ticket, activeFor: ["/trips/", "/rides/", "/meals/"] },
   { id: "calendar", label: "Agenda",    path: "/calendar", icon: CalendarDays },
   { id: "finance",  label: "Financiën", path: "/finance",  icon: Wallet },
-  { id: "crew",     label: "Crew",      path: "/crew",     icon: Users },
+  { id: "crew",     label: "Crew",      path: "/crew",     icon: Users, activeFor: ["/profile/"] },
 ];
 
 /** Whether `pathname` belongs to a bottom-nav / sidebar tab. */

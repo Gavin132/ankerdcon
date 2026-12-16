@@ -71,8 +71,8 @@ export function MealDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-dvh bg-paper">
-        <DetailTopbar title="Laden…" onBack={goBack} />
+      <div>
+        <DetailTopbar title="Laden…" backTo={routes.currentTrip.tab("overview")} />
         <DetailSkeleton />
       </div>
     );
@@ -80,7 +80,7 @@ export function MealDetailPage() {
 
   if (!meal) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-paper px-4 text-center">
+      <div className="flex min-h-[50dvh] flex-col items-center justify-center gap-3 text-center">
         <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-sunken text-ink-3">
           <UtensilsCrossed size={22} />
         </span>
@@ -93,11 +93,11 @@ export function MealDetailPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-paper">
+    <div>
       <DetailTopbar
         title="Activiteit"
         plainTitle
-        onBack={goBack}
+        backTo={routes.currentTrip.tab("overview")}
         onShare={onShare}
         actions={
           canEdit && (
@@ -114,7 +114,7 @@ export function MealDetailPage() {
         }
       />
 
-      <div className="mx-auto max-w-3xl space-y-5 px-4 pb-10 pt-5 sm:pt-8">
+      <div className="mx-auto max-w-3xl space-y-5">
         <MealHero
           meal={meal}
           linkedEvent={linkedEvent}

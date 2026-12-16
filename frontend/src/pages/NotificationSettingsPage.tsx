@@ -5,7 +5,6 @@ import { NotificationCategoryRow } from "../components/notifications/Notificatio
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { useCurrentUser, useUpdatePreferences } from "../hooks/useUsers";
 import { usePush } from "../hooks/usePush";
-import { useSmartBack } from "../hooks/useSmartBack";
 import { routes } from "../config/routes";
 import { activePreset, applyPreset, categoriesFor, categoriesToSave, NOTIFICATION_GROUPS, PRESETS } from "../constants/notifications";
 import { NotificationChannelPicker } from "../components/notifications/NotificationChannelPicker";
@@ -18,7 +17,6 @@ const hourLabel = (h: number) => `${String(h).padStart(2, "0")}:00`;
 interface QuietHours { on: boolean; start: number; end: number }
 
 export function NotificationSettingsPage() {
-  const goBack = useSmartBack(routes.settings);
   const { data: user, isLoading } = useCurrentUser();
   const updateMutation = useUpdatePreferences();
 
@@ -85,8 +83,8 @@ export function NotificationSettingsPage() {
 
   if (isLoading || !user) {
     return (
-      <div className="min-h-[100dvh] bg-paper">
-        <DetailTopbar title="Meldingen" onBack={goBack} width="2xl" />
+      <div>
+        <DetailTopbar title="Meldingen" backTo={routes.settings} />
         <div className="flex justify-center py-24">
           <LoadingSpinner />
         </div>
@@ -95,12 +93,11 @@ export function NotificationSettingsPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-paper">
-      <DetailTopbar title="Meldingen" onBack={goBack} width="2xl" />
+    <div>
+      <DetailTopbar title="Meldingen" backTo={routes.settings} />
 
       <div
-        className="mx-auto max-w-2xl space-y-5 px-4 py-5 sm:py-8"
-        style={{ paddingBottom: "max(3rem, env(safe-area-inset-bottom, 0px))" }}
+        className="mx-auto max-w-2xl space-y-5"
       >
         {!user.discord_id && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
@@ -149,14 +146,14 @@ export function NotificationSettingsPage() {
               <div key={group.id} className="card-surface overflow-hidden">
                 <div className="px-4 pb-2.5 pt-3.5">
                   <p className="section-label">{group.label}</p>
-                  {group.hint && <p className="mt-1 text-[12.5px] text-ink-3">{group.hint}</p>}
+                  {group.hint && <p className="mt-1 text-[13px] leading-snug text-ink-2">{group.hint}</p>}
                 </div>
 
                 {group.id === "plans" && (
                   <div className="flex items-center justify-between gap-4 border-t border-line px-4 py-3">
                     <div className="min-w-0">
                       <p id="own-trips-label" className="text-[14px] font-semibold text-ink">Alleen mijn evenementen</p>
-                      <p className="mt-0.5 text-[12.5px] text-ink-3">
+                      <p className="mt-0.5 text-[13px] leading-snug text-ink-2">
                         Nieuwe activiteiten en uitgaven alleen van evenementen waar je zelf heen gaat. Over ritten hoor je
                         alleen als je die dag meegaat.
                       </p>
@@ -184,7 +181,7 @@ export function NotificationSettingsPage() {
             <div className="flex items-center justify-between gap-4 px-4 py-3.5">
               <div className="min-w-0">
                 <p id="quiet-hours-label" className="text-[14px] font-semibold text-ink">Stille uren</p>
-                <p className="mt-0.5 text-[12.5px] text-ink-3">
+                <p className="mt-0.5 text-[13px] leading-snug text-ink-2">
                   Tussen deze uren krijg je geen Discord-bericht of push voor bovenstaande meldingen. Wat je in die tijd mist, wordt
                   niet later nagestuurd.
                 </p>

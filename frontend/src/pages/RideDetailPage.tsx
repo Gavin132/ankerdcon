@@ -99,8 +99,8 @@ export function RideDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-dvh bg-paper">
-        <DetailTopbar title="Laden…" onBack={goBack} />
+      <div>
+        <DetailTopbar title="Laden…" backTo={routes.currentTrip.tab("transport")} />
         <DetailSkeleton />
       </div>
     );
@@ -108,7 +108,7 @@ export function RideDetailPage() {
 
   if (!ride) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-paper px-4 text-center">
+      <div className="flex min-h-[50dvh] flex-col items-center justify-center gap-3 text-center">
         <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-sunken text-ink-3">
           <Car size={22} />
         </span>
@@ -122,11 +122,11 @@ export function RideDetailPage() {
   const departed = ["recent", "past"].includes(getRideStatus(ride.departure_time).status);
 
   return (
-    <div className="min-h-dvh bg-paper">
+    <div>
       <DetailTopbar
         title="Rit"
         plainTitle
-        onBack={goBack}
+        backTo={routes.currentTrip.tab("transport")}
         onShare={onShare}
         actions={me?.is_admin && (
           <button type="button" className="icon-btn text-bad" aria-label="Rit verwijderen" disabled={deleteRide.isPending} onClick={onDelete}>
@@ -134,7 +134,7 @@ export function RideDetailPage() {
           </button>
         )}
       />
-      <div className="mx-auto max-w-3xl space-y-5 px-4 pb-10 pt-5 sm:pt-8">
+      <div className="mx-auto max-w-3xl space-y-5">
         <RideHero
           ride={ride}
           linkedEvent={linkedEvent}

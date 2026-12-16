@@ -9,15 +9,17 @@ import { DetailTopbar } from "../components/detail/DetailTopbar";
 import { DiscordIcon } from "../components/common/DiscordIcon";
 import { UserPhotos } from "../components/profile/UserPhotos";
 import { UnsavedChangesModal } from "../components/common/UnsavedChangesModal";
+import { CarLabel } from "../components/common/CarLabel";
 import {
   AlertTriangle,
   BedDouble,
+  Car,
+  Check,
   Eye,
   Phone,
   MapPin,
   Pencil,
   Loader2,
-  Save,
   Smartphone,
   Plus,
   Trash2,
@@ -76,7 +78,7 @@ function Field({
     <div className={className}>
       <label className="field-label">{label}</label>
       {children}
-      {hint && <p className="mt-1.5 text-xs text-ink-3">{hint}</p>}
+      {hint && <p className="field-hint">{hint}</p>}
     </div>
   );
 }
@@ -99,7 +101,7 @@ function Card({
       {title && (
         <div className="border-b border-line px-5 pb-3 pt-4 sm:px-6">
           <p className="section-label">{title}</p>
-          {subtitle && <p className="mt-1 text-xs text-ink-3">{subtitle}</p>}
+          {subtitle && <p className="field-hint">{subtitle}</p>}
         </div>
       )}
       <div className="p-5 sm:p-6">{children}</div>
@@ -328,7 +330,7 @@ function ViewProfile({
         </p>
       )}
 
-      {(room || user.phone_number || isPingFresh(user.live_location_ping)) && (
+      {(room || user.phone_number || user.discord_username || user.car_description || user.car_color || isPingFresh(user.live_location_ping)) && (
         <div className="mt-4 space-y-2.5 border-t border-line pt-4">
           {room && (
             <div className="flex items-center gap-2.5 text-sm text-ink-2">
@@ -348,6 +350,22 @@ function ViewProfile({
               </a>
             </div>
           )}
+          {(user.car_description || user.car_color) && (
+            <div className="flex items-center gap-2.5 text-sm text-ink-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
+                <Car size={16} />
+              </span>
+              <CarLabel description={user.car_description} color={user.car_color} />
+            </div>
+          )}
+          {user.discord_username && (
+            <div className="flex items-center gap-2.5 text-sm text-ink-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
+                <DiscordIcon size={16} />
+              </span>
+              @{user.discord_username}
+            </div>
+          )}
           {isPingFresh(user.live_location_ping) && (
             <div className="flex items-center gap-2.5 text-sm text-ink-2">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg pill-ok">
@@ -364,6 +382,12 @@ function ViewProfile({
     </ProfileHead>
   );
 }
+/** What was last saved, to tell which fields changed. */
+interface Snapshot {
+  name: string; bio: string; color: string; banner: string; font: FontOption;
+  pronouns: string; phone: string; aliases: string[]; bannerPosition: string; car: string; carColor: string;
+}
+
 // ─── Main ─────────────────────────────────────────────────────────────────────
 
 export function ProfilePage() {
@@ -403,10 +427,10 @@ export function ProfilePage() {
   const [draftBannerPosition, setDraftBannerPosition] = useState<string>("");
   const [aliasInput, setAliasInput] = useState("");
   const [initialized, setInitialized] = useState(false);
-  const [savedSnapshot, setSavedSnapshot] = useState<{
-    name: string; bio: string; color: string; banner: string; font: FontOption;
-    pronouns: string; phone: string; aliases: string[]; bannerPosition: string; car: string; carColor: string;
-  } | null>(null);
+  const [savedSnapshot, setSavedSnapshot] = useState<Snapshot | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const [dressUpOpen, setDressUpOpen] = useState(false);
   const [avatarImgErr, setAvatarImgErr] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
@@ -489,7 +513,9 @@ export function ProfilePage() {
         mimeType: isGif ? "image/gif" : "image/jpeg",
         position: isGif ? position : undefined,
       });
-      setDraftBannerPosition(isGif && position ? position : "");
+      const bannerPosition = isGif && position ? position : "";
+      setDraftBannerPosition(bannerPosition);
+      setSavedSnapshot((prev) => prev && { ...prev, bannerPosition });
       toast("success", "Banner bijgewerkt!");
     } catch {
       toast("error", "Kon banner niet uploaden.");
@@ -500,6 +526,7 @@ export function ProfilePage() {
     try {
       await deleteBannerMutation.mutateAsync();
       setDraftBannerPosition("");
+      setSavedSnapshot((prev) => prev && { ...prev, bannerPosition: "" });
       toast("success", "Banner verwijderd.");
     } catch {
       toast("error", "Kon banner niet verwijderen.");
@@ -528,50 +555,75 @@ export function ProfilePage() {
     }
   }
 
-  async function onSave() {
-    if (phoneError) {
-      toast("error", phoneError);
-      return;
-    }
-    const trimmedName = draftName.trim();
-    const nameChanged = trimmedName !== user?.name;
-    if (nameChanged && (!trimmedName || nameError)) {
-      toast("error", nameError ?? "Ongeldige weergavenaam.");
-      return;
-    }
-    try {
-      if (nameChanged) {
-        await renameMutation.mutateAsync({ new_name: trimmedName });
+  /**
+   * Saves the fields that differ from what was saved last, in the order they were changed. Text fields call this when
+   * you leave them, pickers at once: there is no save button, like everywhere else in the app. A field that fails is
+   * put back as unsaved, so the leave-page guard still catches it.
+   */
+  function persist(next: Partial<Snapshot>) {
+    if (!savedSnapshot) return;
+    const changed = (Object.keys(next) as (keyof Snapshot)[]).filter(
+      (k) => JSON.stringify(next[k]) !== JSON.stringify(savedSnapshot[k]),
+    );
+    if (changed.length === 0) return;
+    const patch = Object.fromEntries(changed.map((k) => [k, next[k]])) as Partial<Snapshot>;
+    const before = Object.fromEntries(changed.map((k) => [k, savedSnapshot[k]])) as Partial<Snapshot>;
+    setSavedSnapshot((prev) => prev && { ...prev, ...patch });
+    setSaveState("saving");
+    saveQueue.current = saveQueue.current.then(async () => {
+      try {
+        if (patch.name !== undefined) {
+          await renameMutation.mutateAsync({ new_name: patch.name });
+          // The server keeps the old name as a nickname; mirror that, so a later nickname change does not drop it.
+          const old = before.name;
+          if (old) {
+            setDraftAliases((a) => (a.includes(old) ? a : [...a, old]));
+            setSavedSnapshot((prev) => prev && (prev.aliases.includes(old) ? prev : { ...prev, aliases: [...prev.aliases, old] }));
+          }
+        }
+        const prefs = {
+          ...(patch.bio !== undefined && { bio: patch.bio }),
+          ...(patch.color !== undefined && { color: patch.color }),
+          ...(patch.font !== undefined && { font: patch.font }),
+          ...(patch.banner !== undefined && { banner_color: patch.banner }),
+          ...(patch.pronouns !== undefined && { pronouns: patch.pronouns }),
+          ...(patch.phone !== undefined && { phone_number: patch.phone }),
+          ...(patch.aliases !== undefined && { aliases: patch.aliases }),
+          ...(patch.car !== undefined && { car_description: patch.car }),
+          ...(patch.carColor !== undefined && { car_color: patch.carColor }),
+        };
+        if (Object.keys(prefs).length > 0) await updateMutation.mutateAsync(prefs);
+        setSaveState("saved");
+      } catch (err) {
+        setSavedSnapshot((prev) => prev && { ...prev, ...before });
+        setSaveState("error");
+        toast("error", err instanceof Error && err.message ? err.message : "Kon je profiel niet opslaan. Probeer het opnieuw.");
       }
-      await updateMutation.mutateAsync({
-        bio: draftBio,
-        color: draftColor || "",
-        font: draftFont,
-        banner_color: draftBanner,
-        banner_position: draftBannerPosition || undefined,
-        pronouns: draftPronouns,
-        phone_number: draftPhone || "",
-        aliases: draftAliases,
-        // Only when changed, so saving the rest of the profile never depends on the car columns being there.
-        ...(draftCar.trim() !== savedSnapshot?.car ? { car_description: draftCar.trim() } : {}),
-        ...(draftCarColor !== savedSnapshot?.carColor ? { car_color: draftCarColor } : {}),
-      });
-      setSavedSnapshot({
-        name: trimmedName,
-        bio: draftBio,
-        color: draftColor,
-        banner: draftBanner,
-        font: draftFont,
-        pronouns: draftPronouns,
-        phone: draftPhone,
-        aliases: draftAliases,
-        bannerPosition: draftBannerPosition,
-        car: draftCar.trim(),
-        carColor: draftCarColor,
-      });
-      toast("success", "Profiel opgeslagen!");
-    } catch (err) {
-      toast("error", err instanceof Error && err.message ? err.message : "Kon profiel niet opslaan.");
+    });
+  }
+
+  /** On leaving the name field: rename only to a valid, different name; an invalid one stays with its error under it. */
+  function persistName() {
+    const trimmed = draftName.trim();
+    if (!trimmed || nameError || trimmed === savedSnapshot?.name) return;
+    persist({ name: trimmed });
+  }
+
+  function persistPhone() {
+    if (phoneError) return;
+    persist({ phone: draftPhone });
+  }
+
+  function setAliases(next: string[]) {
+    setDraftAliases(next);
+    persist({ aliases: next });
+  }
+
+  function addAlias() {
+    const trimmed = aliasInput.trim();
+    if (trimmed && !draftAliases.includes(trimmed) && draftAliases.length < 10) {
+      setAliases([...draftAliases, trimmed]);
+      setAliasInput("");
     }
   }
 
@@ -601,8 +653,8 @@ export function ProfilePage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-[100dvh] bg-paper">
-        <DetailTopbar title="Profiel" onBack={goBack} />
+      <div>
+        <DetailTopbar title="Profiel" backTo={routes.hub} />
         <div className="flex justify-center py-24">
           <LoadingSpinner />
         </div>
@@ -612,8 +664,8 @@ export function ProfilePage() {
 
   if (!user) {
     return (
-      <div className="min-h-[100dvh] bg-paper">
-        <DetailTopbar title="Profiel" onBack={goBack} />
+      <div>
+        <DetailTopbar title="Profiel" backTo={routes.hub} />
         <EmptyState
           icon={<UserX size={22} />}
           title="Profiel niet gevonden"
@@ -628,13 +680,10 @@ export function ProfilePage() {
 
   if (!isOwn) {
     return (
-      <div className="min-h-[100dvh] bg-paper">
-        <DetailTopbar title="Profiel" onBack={goBack} />
+      <div>
+        <DetailTopbar title="Profiel" backTo={routes.hub} />
         <div
-          className="mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-8"
-          style={{
-            paddingBottom: "max(2rem, env(safe-area-inset-bottom, 0px))",
-          }}
+          className="mx-auto max-w-3xl"
         >
           <motion.div
             initial={{ opacity: 0 }}
@@ -663,10 +712,10 @@ export function ProfilePage() {
   // ── Edit layout ───────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-[100dvh] bg-paper">
+    <div>
       <DetailTopbar
         title="Profiel"
-        onBack={goBack}
+        backTo={routes.hub}
         actions={
           <>
             <button
@@ -683,9 +732,7 @@ export function ProfilePage() {
       />
 
       <motion.div
-        className="mx-auto max-w-3xl space-y-5 px-4 py-5 sm:py-8"
-        // Room for the save bar, so it never lies over the last field.
-        style={{ paddingBottom: isDirty ? "calc(6.5rem + env(safe-area-inset-bottom, 0px))" : "max(3rem, env(safe-area-inset-bottom, 0px))" }}
+        className="mx-auto max-w-3xl space-y-5"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.25 }}
@@ -724,8 +771,14 @@ export function ProfilePage() {
           className="hidden"
           onChange={onBannerFileChange}
         />
-        <p className="-mt-2 px-1 text-xs text-ink-3">
-          Foto en banner worden meteen opgeslagen.
+        <p className="-mt-2 flex items-center gap-1.5 px-1 text-xs text-ink-2" role="status">
+          {saveState === "saving" ? (
+            <><Loader2 size={12} className="animate-spin" /> Opslaan…</>
+          ) : saveState === "saved" ? (
+            <><Check size={12} className="text-ok" /> Opgeslagen</>
+          ) : (
+            "Alles wat je hier wijzigt wordt meteen opgeslagen."
+          )}
         </p>
 
         {/* ── Persoonlijke info ──────────────────────────────────────────── */}
@@ -745,6 +798,8 @@ export function ProfilePage() {
                 className={`input-field ${nameError && draftName !== user.name ? "!border-bad-fill" : ""}`}
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
+                onBlur={persistName}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
               />
               {nameError && draftName !== user.name && (
                 <p className="field-error flex items-center gap-1">
@@ -765,6 +820,7 @@ export function ProfilePage() {
                 placeholder="bijv. hij/hem, zij/haar"
                 value={draftPronouns}
                 onChange={(e) => setDraftPronouns(e.target.value)}
+                onBlur={() => persist({ pronouns: draftPronouns })}
               />
             </Field>
 
@@ -787,6 +843,7 @@ export function ProfilePage() {
                   placeholder="+31 6 12345678"
                   value={draftPhone}
                   onChange={(e) => setDraftPhone(e.target.value)}
+                  onBlur={persistPhone}
                 />
               </div>
               {phoneError && draftPhone && (
@@ -806,6 +863,7 @@ export function ProfilePage() {
                   placeholder="Vertel iets over jezelf…"
                   value={draftBio}
                   onChange={(e) => setDraftBio(e.target.value)}
+                  onBlur={() => persist({ bio: draftBio })}
                 />
                 <span className="pointer-events-none absolute bottom-3 right-3 select-none font-mono text-[12px] text-ink-3">
                   {200 - draftBio.length}
@@ -826,9 +884,10 @@ export function ProfilePage() {
                 placeholder="bijv. Zwarte Opel Corsa"
                 value={draftCar}
                 onChange={(e) => setDraftCar(e.target.value)}
+                onBlur={() => persist({ car: draftCar.trim() })}
               />
               <div className="mt-3">
-                <ColorSwatch value={draftCarColor} onChange={setDraftCarColor} presets={CAR_COLORS} customFallback="#94a3b8" />
+                <ColorSwatch value={draftCarColor} onChange={(v) => { setDraftCarColor(v); persist({ carColor: v }); }} presets={CAR_COLORS} customFallback="#94a3b8" />
               </div>
             </Field>
 
@@ -849,11 +908,7 @@ export function ProfilePage() {
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
-                      const trimmed = aliasInput.trim();
-                      if (trimmed && !draftAliases.includes(trimmed) && draftAliases.length < 10) {
-                        setDraftAliases([...draftAliases, trimmed]);
-                        setAliasInput("");
-                      }
+                      addAlias();
                     }
                   }}
                 />
@@ -861,13 +916,7 @@ export function ProfilePage() {
                   type="button"
                   disabled={!aliasInput.trim() || draftAliases.includes(aliasInput.trim()) || draftAliases.length >= 10}
                   aria-label="Bijnaam toevoegen"
-                  onClick={() => {
-                    const trimmed = aliasInput.trim();
-                    if (trimmed && !draftAliases.includes(trimmed) && draftAliases.length < 10) {
-                      setDraftAliases([...draftAliases, trimmed]);
-                      setAliasInput("");
-                    }
-                  }}
+                  onClick={addAlias}
                   className="flex w-[50px] shrink-0 items-center justify-center rounded-xl border-1.5 border-line bg-surface text-ink transition-colors hover:border-ink-3 disabled:opacity-40"
                 >
                   <Plus size={16} />
@@ -883,7 +932,7 @@ export function ProfilePage() {
                       {alias}
                       <button
                         type="button"
-                        onClick={() => setDraftAliases(draftAliases.filter((a) => a !== alias))}
+                        onClick={() => setAliases(draftAliases.filter((a) => a !== alias))}
                         aria-label={`Bijnaam ${alias} verwijderen`}
                         className="hit-area -mr-1 p-1 text-ink-3 transition-colors hover:text-bad"
                       >
@@ -897,15 +946,27 @@ export function ProfilePage() {
           </div>
         </Card>
 
-        {/* ── Weergave ───────────────────────────────────────────────────── */}
-        <Card
-          title="Weergave"
-          subtitle="Pas de visuele stijl van je profiel aan."
-        >
-          <div className="space-y-6">
+        {/* ── Profiel aankleden: name colour, font and banner, folded away; most people never change them ── */}
+        <div className="card-surface overflow-hidden">
+          <div className="flex items-center gap-3 px-5 py-4 sm:px-6">
+            <div className="min-w-0 flex-1">
+              <p className="section-label">Profiel aankleden</p>
+              <p className="mt-1 text-xs text-ink-2">Naamkleur, lettertype en bannerkleur</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDressUpOpen((o) => !o)}
+              aria-expanded={dressUpOpen}
+              className="hit-area shrink-0 text-sm font-semibold text-brand-text hover:underline"
+            >
+              {dressUpOpen ? "Klaar" : "Aanpassen"}
+            </button>
+          </div>
+          {dressUpOpen && (
+          <div className="space-y-6 border-t border-line p-5 sm:p-6">
             {/* Naamkleur */}
             <Field label="Naamkleur">
-              <ColorSwatch value={draftColor} onChange={setDraftColor} presets={NAME_COLORS} customFallback="#94a3b8" />
+              <ColorSwatch value={draftColor} onChange={(v) => { setDraftColor(v); persist({ color: v }); }} presets={NAME_COLORS} customFallback="#94a3b8" />
             </Field>
 
             {/* Lettertype */}
@@ -917,7 +978,7 @@ export function ProfilePage() {
                     <button
                       key={value}
                       type="button"
-                      onClick={() => setDraftFont(value)}
+                      onClick={() => { setDraftFont(value); persist({ font: value }); }}
                       className={`rounded-xl border-1.5 px-1.5 py-3 text-center transition-colors ${
                         isActive
                           ? "border-outline bg-brand-soft"
@@ -948,25 +1009,14 @@ export function ProfilePage() {
 
             {/* Bannerkleur */}
             <Field label="Bannerkleur" hint="Gebruikt als er geen bannerafbeelding is ingesteld.">
-              <ColorSwatch value={draftBanner} onChange={setDraftBanner} presets={BANNER_COLORS} customFallback="#1e293b" />
+              <ColorSwatch value={draftBanner} onChange={(v) => { setDraftBanner(v); persist({ banner: v }); }} presets={BANNER_COLORS} customFallback="#1e293b" />
             </Field>
           </div>
-        </Card>
+          )}
+        </div>
 
         <UserPhotos identifier={user.id ?? user.name} />
       </motion.div>
-
-      {/* Only there once something changed, within reach of a thumb. */}
-      {isDirty && (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t-1.5 border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
-          <div className="mx-auto max-w-3xl">
-            <Button className="w-full" onClick={onSave} loading={updateMutation.isPending || renameMutation.isPending}>
-              <Save size={16} />
-              Wijzigingen opslaan
-            </Button>
-          </div>
-        </div>
-      )}
 
       <BannerCropModal
         open={cropOpen}

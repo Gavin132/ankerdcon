@@ -10,7 +10,7 @@ import { SplashScreen } from "./components/splash/SplashScreen";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { ImpersonationBanner } from "./components/common/ImpersonationBanner";
 import { OfflineBanner } from "./components/common/OfflineBanner";
-import { ViewerBanner } from "./components/common/ViewerBanner";
+import { ViewerModeSync } from "./components/common/ViewerModeSync";
 import { ConfirmHost } from "./components/common/ConfirmHost";
 import { storedAccessToken } from "./utils/storedSession";
 import { captureInstallPrompt } from "./utils/install";
@@ -299,7 +299,7 @@ export function App() {
         <UpdateBanner />
         <ImpersonationBanner />
         <OfflineBanner />
-        <ViewerBanner />
+        <ViewerModeSync />
         <Suspense fallback={<RouteFallback />}>
           <RouterProvider router={router} />
         </Suspense>

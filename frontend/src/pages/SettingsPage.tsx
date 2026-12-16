@@ -25,7 +25,6 @@ import { QRCodeSVG } from "qrcode.react";
 import { FeedbackSheet } from "../components/settings/FeedbackSheet";
 import { useNavigate } from "react-router-dom";
 import { useCurrentUser, useUpdatePreferences } from "../hooks/useUsers";
-import { useSmartBack } from "../hooks/useSmartBack";
 import { ACCENTS, useThemeStore, type ThemeMode } from "../store/theme.store";
 import { Segmented } from "../components/common/Segmented";
 import { useEventCardStore } from "../store/eventCard.store";
@@ -57,7 +56,6 @@ const PANEL_ROWS = "divide-y divide-line border-t border-line";
  */
 export function SettingsPage() {
   const navigate = useNavigate();
-  const goBack = useSmartBack(routes.hub);
   const [qrOpen, setQrOpen] = useState(false);
   const [linkingDiscord, setLinkingDiscord] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -145,12 +143,11 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-paper">
-      <DetailTopbar title="Instellingen" onBack={goBack} width="2xl" />
+    <div>
+      <DetailTopbar title="Instellingen" backTo={routes.hub} />
 
       <motion.div
-        className="mx-auto max-w-2xl space-y-5 px-4 py-5 sm:py-8"
-        style={{ paddingBottom: "max(3rem, env(safe-area-inset-bottom, 0px))" }}
+        className="mx-auto max-w-2xl space-y-5"
         variants={listContainer}
         initial="hidden"
         animate="show"
@@ -165,7 +162,7 @@ export function SettingsPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-semibold text-ink">Meldingen</p>
-                <p className="text-[12.5px] text-ink-3">Kies hoe je meldingen krijgt, via Discord of push, en waarvoor</p>
+                <p className="text-[13px] leading-snug text-ink-2">Kies hoe je meldingen krijgt, via Discord of push, en waarvoor</p>
               </div>
               <ChevronRight size={16} className="shrink-0 text-ink-3" />
             </button>
@@ -179,7 +176,7 @@ export function SettingsPage() {
                   <p className="text-[14px] font-semibold text-ink">
                     {linkingDiscord ? "Bezig met koppelen…" : "Discord koppelen"}
                   </p>
-                  <p className="text-[12.5px] text-ink-3">Koppel Discord om berichten van de app te krijgen (ritten, betalingen)</p>
+                  <p className="text-[13px] leading-snug text-ink-2">Koppel Discord om berichten van de app te krijgen (ritten, betalingen)</p>
                 </div>
                 <ChevronRight size={16} className="shrink-0 text-ink-3" />
               </button>
@@ -191,7 +188,7 @@ export function SettingsPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[14px] font-semibold text-ink">Discord gekoppeld</p>
-                  <p className="truncate text-[12.5px] text-ink-3">
+                  <p className="truncate text-[13px] leading-snug text-ink-2">
                     {me.discord_username ? `@${me.discord_username}` : "Je Discord-account"}
                     {providers && !canUnlinkDiscord ? " · je logt alleen met Discord in" : ""}
                   </p>
@@ -210,7 +207,7 @@ export function SettingsPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[14px] font-semibold text-ink">Begroeting tonen</p>
-                  <p className="text-[12.5px] text-ink-3">"Goedemiddag, {me.name}" bovenaan de Hub, behalve op een evenementdag</p>
+                  <p className="text-[13px] leading-snug text-ink-2">"Goedemiddag, {me.name}" bovenaan de Hub, behalve op een evenementdag</p>
                 </div>
                 <Switch
                   checked={me.show_greeting !== false}
@@ -246,7 +243,7 @@ export function SettingsPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] font-semibold text-ink">Thema</p>
-                  <p className="text-[12.5px] text-ink-3">Automatisch volgt je telefoon</p>
+                  <p className="text-[13px] leading-snug text-ink-2">Automatisch volgt je telefoon</p>
                 </div>
               </div>
               <div className="mt-3 min-[400px]:pl-11">
@@ -272,7 +269,7 @@ export function SettingsPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[14px] font-semibold text-ink">Accentkleur</p>
-                  <p className="text-[12.5px] text-ink-3">{ACCENTS.find((a) => a.id === accent)?.label ?? "Blauw"}</p>
+                  <p className="text-[13px] leading-snug text-ink-2">{ACCENTS.find((a) => a.id === accent)?.label ?? "Blauw"}</p>
                 </div>
                 <button
                   type="button"
@@ -316,7 +313,7 @@ export function SettingsPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-semibold text-ink">Databesparing</p>
-                <p className="text-[12.5px] text-ink-3">Een story laadt niets vooruit en een video pas als je op afspelen tikt</p>
+                <p className="text-[13px] leading-snug text-ink-2">Een story laadt niets vooruit en een video pas als je op afspelen tikt</p>
               </div>
               <Switch checked={dataSaver} onChange={toggleDataSaver} label="Databesparing" />
             </div>
@@ -327,7 +324,7 @@ export function SettingsPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-semibold text-ink">Evenementkaart inklappen</p>
-                <p className="text-[12.5px] text-ink-3">Op je telefoon: ben je aangemeld, dan toont Event eerst alleen een smalle kop</p>
+                <p className="text-[13px] leading-snug text-ink-2">Op je telefoon: ben je aangemeld, dan toont Event eerst alleen een smalle kop</p>
               </div>
               <Switch checked={autoCollapse} onChange={toggleAutoCollapse} label="Evenementkaart inklappen" />
             </div>
@@ -344,7 +341,7 @@ export function SettingsPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-semibold text-ink">{exporting ? "Bezig met downloaden…" : "Mijn gegevens downloaden"}</p>
-                <p className="text-[12.5px] text-ink-3">Alles wat de app over jou bewaart, als bestand</p>
+                <p className="text-[13px] leading-snug text-ink-2">Alles wat de app over jou bewaart, als bestand</p>
               </div>
               <ChevronRight size={16} className="shrink-0 text-ink-3" />
             </button>
@@ -355,7 +352,7 @@ export function SettingsPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-semibold text-bad">Account laten verwijderen</p>
-                <p className="text-[12.5px] text-ink-3">De beheerders verwijderen je account en je gegevens</p>
+                <p className="text-[13px] leading-snug text-ink-2">De beheerders verwijderen je account en je gegevens</p>
               </div>
               <ChevronRight size={16} className="shrink-0 text-ink-3" />
             </button>
@@ -372,7 +369,7 @@ export function SettingsPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-semibold text-ink">YouTube</p>
-                <p className="text-[12.5px] text-ink-3">Bekijk het YouTube-kanaal</p>
+                <p className="text-[13px] leading-snug text-ink-2">Bekijk het YouTube-kanaal</p>
               </div>
               <ExternalLink size={14} className="shrink-0 text-ink-3" />
             </a>
@@ -383,7 +380,7 @@ export function SettingsPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-semibold text-ink">Instagram</p>
-                <p className="text-[12.5px] text-ink-3">Volg Ankerd op Instagram</p>
+                <p className="text-[13px] leading-snug text-ink-2">Volg Ankerd op Instagram</p>
               </div>
               <ExternalLink size={14} className="shrink-0 text-ink-3" />
             </a>
@@ -394,7 +391,7 @@ export function SettingsPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-semibold text-ink">Deel via QR-code</p>
-                <p className="text-[12.5px] text-ink-3">Scan om de app te openen</p>
+                <p className="text-[13px] leading-snug text-ink-2">Scan om de app te openen</p>
               </div>
               <motion.div animate={{ rotate: qrOpen ? 90 : 0 }} transition={{ duration: 0.18 }}>
                 <ChevronRight size={16} className="shrink-0 text-ink-3" />
@@ -432,7 +429,7 @@ export function SettingsPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-semibold text-ink">Feedback geven</p>
-                <p className="text-[12.5px] text-ink-3">Een bug, idee of iets anders, ook anoniem</p>
+                <p className="text-[13px] leading-snug text-ink-2">Een bug, idee of iets anders, ook anoniem</p>
               </div>
               <ChevronRight size={16} className="shrink-0 text-ink-3" />
             </button>
@@ -443,7 +440,7 @@ export function SettingsPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-semibold text-ink">Wat is nieuw</p>
-                <p className="text-[12.5px] text-ink-3">Wat er in de app is veranderd</p>
+                <p className="text-[13px] leading-snug text-ink-2">Wat er in de app is veranderd</p>
               </div>
               <ChevronRight size={16} className="shrink-0 text-ink-3" />
             </button>
@@ -454,7 +451,7 @@ export function SettingsPage() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] font-semibold text-ink">Ankerd Con</p>
-                <p className="text-[12.5px] text-ink-3">Ledenportaal · v{__APP_VERSION__}</p>
+                <p className="text-[13px] leading-snug text-ink-2">Ledenportaal · v{__APP_VERSION__}</p>
                 <p className="-ml-1.5 flex flex-nowrap items-center whitespace-nowrap text-[12px] text-ink-3">
                   <span className="pl-1.5">Powered by</span>
                   {[

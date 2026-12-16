@@ -121,6 +121,14 @@ export const router = createBrowserRouter([
               { path: routes.event.pattern,         element: <EventDayRedirect /> },
               { path: routes.legacy.eventHotel,     element: <EventRoomsRedirect /> },
               { path: routes.legacy.eventCosplays,  element: <EventCosplayRedirect /> },
+
+              // ── Detail pages: inside the shell, so the tab bar and sidebar stay ──
+              { path: routes.settings, element: <SettingsPage /> },
+              { path: routes.profile.pattern, element: <ProfilePage /> },
+              { path: routes.meal.pattern, element: <MealDetailPage /> },
+              { path: routes.ride.pattern, element: <RideDetailPage /> },
+              { path: routes.notifications, element: <NotificationSettingsPage /> },
+              { path: routes.changelog, element: <ChangelogPage /> },
             ],
           },
 
@@ -133,31 +141,6 @@ export const router = createBrowserRouter([
           { path: routes.legacy.acties,        element: <LegacyRedirect to={routes.hub} /> },
           { path: routes.legacy.notifications, element: <LegacyRedirect to={routes.notifications} /> },
           { path: routes.legacy.changelog,     element: <LegacyRedirect to={routes.changelog} /> },
-
-          {
-            path: routes.settings,
-            element: <SettingsPage />,
-          },
-          {
-            path: routes.profile.pattern,
-            element: <ProfilePage />,
-          },
-          {
-            path: routes.meal.pattern,
-            element: <MealDetailPage />,
-          },
-          {
-            path: routes.ride.pattern,
-            element: <RideDetailPage />,
-          },
-          {
-            path: routes.notifications,
-            element: <NotificationSettingsPage />,
-          },
-          {
-            path: routes.changelog,
-            element: <ChangelogPage />,
-          },
           // ── Admin portal ──────────────────────────────────────────────
           {
             element: <AdminRoute />,

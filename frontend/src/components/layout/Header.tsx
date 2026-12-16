@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
-import { ChevronLeft, Search } from "lucide-react";
+import { ChevronLeft, Eye, Search } from "lucide-react";
 import { APP_NAME } from "../../constants";
 import { AccountMenu } from "./AccountMenu";
 import { TimeTravelControl } from "../common/TimeTravelWidget";
@@ -9,6 +9,7 @@ import { GlobalSearch } from "./GlobalSearch";
 import { useSmartBack } from "../../hooks/useSmartBack";
 import { usePageHeaderStore } from "../../store/pageHeader.store";
 import { routes } from "../../config/routes";
+import { useIsViewer } from "../../hooks/useIsViewer";
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/": { title: "Hub", subtitle: "Alles op één plek" },
@@ -24,6 +25,21 @@ function pageMeta(pathname: string) {
     return { title: "Event", subtitle: "Alles voor dit evenement" };
   }
   return PAGE_META[pathname] ?? { title: APP_NAME, subtitle: "" };
+}
+
+/** A read-only member sees this in the bar instead of a separate strip above the app. */
+function ViewerChip() {
+  if (!useIsViewer()) return null;
+  return (
+    <span
+      role="status"
+      title="Je kunt alleen meekijken"
+      className="flex shrink-0 items-center gap-1 rounded-full bg-sunken px-2 py-1 text-xs font-semibold text-ink-2"
+    >
+      <Eye size={14} aria-hidden />
+      <span className="max-[399px]:sr-only">Alleen kijken</span>
+    </span>
+  );
 }
 
 /**
@@ -51,8 +67,8 @@ export function Header() {
         )}
 
         <div className="flex min-w-0 flex-1 items-baseline gap-3">
-          {/* The Hub has its own heading (the greeting), so there the bar's title is not a second h1. */}
-          {pathname === "/" ? <p className={TITLE_CLASS}>{meta.title}</p> : <h1 className={TITLE_CLASS}>{meta.title}</h1>}
+          {/* The Hub (the greeting) and a page with a hero have their own heading, so there the bar's title is not a second h1. */}
+          {pathname === "/" || own?.plainTitle ? <p className={TITLE_CLASS}>{meta.title}</p> : <h1 className={TITLE_CLASS}>{meta.title}</h1>}
           {meta.subtitle && (
             <p className="hidden truncate font-mono text-xs text-ink-3 sm:block">
               {meta.subtitle}
@@ -60,6 +76,7 @@ export function Header() {
           )}
         </div>
 
+        <ViewerChip />
         <button
           type="button"
           onClick={() => setSearchOpen(true)}

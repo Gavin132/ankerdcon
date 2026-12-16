@@ -3,7 +3,6 @@ import { DetailTopbar } from "../components/detail/DetailTopbar";
 import { LoadingSpinner } from "../components/common/LoadingSpinner";
 import { EmptyState } from "../components/common/EmptyState";
 import { useChangelog } from "../hooks/useChangelog";
-import { useSmartBack } from "../hooks/useSmartBack";
 import { routes } from "../config/routes";
 
 function formatReleaseDate(iso: string): string {
@@ -16,16 +15,14 @@ function formatReleaseDate(iso: string): string {
 const isVersionOnly = (title: string) => /^v?\d+(\.\d+)+$/.test(title.trim());
 
 export function ChangelogPage() {
-  const goBack = useSmartBack(routes.hub);
   const { data: entries, isLoading } = useChangelog();
 
   return (
-    <div className="min-h-[100dvh] bg-paper">
-      <DetailTopbar title="Wat is nieuw" onBack={goBack} width="2xl" />
+    <div>
+      <DetailTopbar title="Wat is nieuw" backTo={routes.hub} />
 
       <div
-        className="mx-auto max-w-2xl space-y-5 px-4 py-5 sm:py-8"
-        style={{ paddingBottom: "max(3rem, env(safe-area-inset-bottom, 0px))" }}
+        className="mx-auto max-w-2xl space-y-5"
       >
         {isLoading && (
           <div className="flex justify-center py-16">

@@ -84,7 +84,7 @@ export const screens = [
   { name: "ride-admin", path: "/rides/r-1", role: "admin" },
   { name: "ride-claim-sheet", path: "/rides/r-1", steps: click(byText(/Iemand anders/)) },
   { name: "profile-me", path: "/profile/u-gavin" },
-  { name: "profile-me-dirty", path: "/profile/u-gavin", steps: async (page) => { await page.locator("textarea").first().fill("Nieuwe tekst"); await page.waitForTimeout(400); } },
+  { name: "profile-me-dress-up", path: "/profile/u-gavin", steps: click(byText(/^Aanpassen$/)) },
   { name: "profile-other", path: "/profile/u-sam" },
   { name: "profile-long-name", path: "/profile/u-long" },
   { name: "profile-not-found", path: "/profile/niemand-bekend" },
