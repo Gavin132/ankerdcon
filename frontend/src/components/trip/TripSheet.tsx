@@ -5,6 +5,7 @@ import { motion, AnimatePresence, useDragControls } from "framer-motion";
 import { AnimatedHeight } from "../common/AnimatedHeight";
 import { peekOffset, PEEK_PX, registerSheet, setSheetHeight, unregisterSheet, useSheetStack } from "./sheetStack";
 import { openBackEntry } from "../../utils/backStack";
+import { trapTab } from "../../utils/focusTrap";
 
 interface TripSheetProps {
   open: boolean;
@@ -81,14 +82,36 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
   };
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
+  // The latest onClose, for the history entry taken when the sheet opened (its own copy would be stale).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  // Only the sheet on top answers Escape, so one press never closes the whole stack.
+  const onTopRef = useRef(true);
+  onTopRef.current = !covered;
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
+      if (!onTopRef.current) return;
       if (e.key === "Escape") requestCloseRef.current();
+      if (e.key === "Tab") trapTab(e, sheetRef.current);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  // Focus moves into the sheet when it opens and back to what opened it when it closes.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const frame = requestAnimationFrame(() => {
+      const el = sheetRef.current;
+      if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
+    };
   }, [open]);
 
   useEffect(() => {
@@ -103,12 +126,10 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
 
   useEffect(() => {
     if (!open) return;
-    return openBackEntry(onClose, (owns) => {
+    return openBackEntry(() => onCloseRef.current(), (owns) => {
       ownsEntry.current = owns;
     });
-    // Deliberately just `open`: one history entry for the sheet's whole open lifetime, not one per re-render
-    // of its onClose prop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Just `open`: one history entry for the sheet's whole open lifetime; onClose is read through a ref.
   }, [open]);
 
   return createPortal(
@@ -140,9 +161,11 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
           <motion.div
             ref={sheetRef}
             role="dialog"
+            aria-modal="true"
             aria-label={title}
-            className="flex w-full flex-col overflow-hidden rounded-t-sheet border-t-1.5 border-x-1.5 border-line bg-surface sm:border-x-1.5"
-            style={{ maxHeight: `calc(85vh - ${Math.max(index, 0) * PEEK_PX}px)` }}
+            tabIndex={-1}
+            className="flex w-full flex-col overflow-hidden outline-none rounded-t-sheet border-t-1.5 border-x-1.5 border-line bg-surface sm:border-x-1.5"
+            style={{ maxHeight: `calc(85dvh - ${Math.max(index, 0) * PEEK_PX}px)` }}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}

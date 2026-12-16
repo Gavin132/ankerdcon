@@ -436,17 +436,29 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                   type="button"
                   role="radio"
                   aria-checked={on}
+                  tabIndex={on ? 0 : -1}
                   onClick={() => setSplitMode(m.id)}
-                  className={`flex w-full items-center gap-3 border-b border-line px-3 py-2.5 text-left last:border-0 ${on ? "bg-selected" : "bg-surface hover:bg-sunken"}`}
+                  onKeyDown={(e) => {
+                    // A radio group is one Tab stop and moves with the arrow keys.
+                    if (!["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"].includes(e.key)) return;
+                    e.preventDefault();
+                    const modes = SPLIT_MODES.filter((x) => !expense || (x.id === "zelf") === !!expense.open_split);
+                    const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
+                    const next = modes[(modes.findIndex((x) => x.id === m.id) + step + modes.length) % modes.length];
+                    setSplitMode(next.id);
+                    (e.currentTarget.parentElement?.querySelector(`[data-split="${next.id}"]`) as HTMLElement | null)?.focus();
+                  }}
+                  data-split={m.id}
+                  className={`flex w-full items-center gap-3 border-b border-line px-3 py-2.5 text-left last:border-0 ${on ? "bg-brand-soft" : "bg-surface hover:bg-sunken"}`}
                 >
                   <span
                     aria-hidden
-                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-selected-icon" : "border-ink-3"}`}
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${on ? "border-brand" : "border-ink-3"}`}
                   >
-                    {on && <span className="h-2 w-2 rounded-full bg-selected-icon" />}
+                    {on && <span className="h-2 w-2 rounded-full bg-brand" />}
                   </span>
                   <span className="min-w-0">
-                    <span className={`block text-sm font-semibold ${on ? "text-selected-on" : "text-ink"}`}>{m.label}</span>
+                    <span className="block text-sm font-semibold text-ink">{m.label}</span>
                     <span className="block text-[13px] text-ink-2">{m.hint}</span>
                   </span>
                 </button>

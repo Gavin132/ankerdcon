@@ -128,6 +128,9 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* A control reached with the keyboard is scrolled clear of the sticky bar and the tab bar. */
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: 7rem;
     /* Room for the scrollbar whether or not a page needs one, so nothing shifts sideways between pages. */
     scrollbar-gutter: stable;
     /* Anchor height so dvh units work correctly */

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { ChevronLeft, Eye, Search } from "lucide-react";
 import { APP_NAME } from "../../constants";
@@ -55,6 +55,14 @@ export function Header() {
   const goBack = useSmartBack(own?.backTo ?? routes.hub);
   const [searchOpen, setSearchOpen] = useState(false);
 
+  // The tab and a screen reader name the page: "Agenda · Ankerd Con", and an event by its own name.
+  const pageName = own?.subtitle && own.backTo ? own.subtitle : meta.title;
+  useEffect(() => {
+    document.title = pageName === APP_NAME ? APP_NAME : `${pageName} · ${APP_NAME}`;
+  }, [pageName]);
+  // A page that has its own heading (the Hub greeting, an event's name, a profile) does not get a second h1 from the bar.
+  const barIsPlain = pathname === "/" || own?.plainTitle || pathname.startsWith("/trips/") || pathname.startsWith("/profile/");
+
   return (
     <header className="sticky top-0 z-30 border-b-1.5 border-line bg-surface pt-[env(safe-area-inset-top,0px)] lg:bg-paper">
       <div className="flex h-14 items-center gap-3 px-4 max-[399px]:gap-1.5 max-[399px]:px-3 md:px-8 lg:px-10">
@@ -68,7 +76,7 @@ export function Header() {
 
         <div className="flex min-w-0 flex-1 items-baseline gap-3">
           {/* The Hub (the greeting) and a page with a hero have their own heading, so there the bar's title is not a second h1. */}
-          {pathname === "/" || own?.plainTitle ? <p className={TITLE_CLASS}>{meta.title}</p> : <h1 className={TITLE_CLASS}>{meta.title}</h1>}
+          {barIsPlain ? <p className={TITLE_CLASS}>{meta.title}</p> : <h1 className={TITLE_CLASS}>{meta.title}</h1>}
           {meta.subtitle && (
             <p className="hidden truncate font-mono text-xs text-ink-3 sm:block">
               {meta.subtitle}

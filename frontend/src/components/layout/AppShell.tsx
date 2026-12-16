@@ -49,8 +49,27 @@ export function AppShell() {
     previous.current = section;
   }, [section]);
 
+  // After going to another page the keyboard and a screen reader start at its content, not back at the top of the app.
+  const mainRef = useRef<HTMLElement>(null);
+  const firstPath = useRef(pathname);
+  useEffect(() => {
+    if (firstPath.current === pathname) return;
+    firstPath.current = pathname;
+    mainRef.current?.focus({ preventScroll: true });
+  }, [pathname]);
+
   return (
     <div className="flex min-h-[100dvh] flex-col md:pl-[76px] lg:pl-60">
+      <a
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          mainRef.current?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[800] focus:rounded-xl focus:border-1.5 focus:border-outline focus:bg-surface focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-ink"
+      >
+        Naar de inhoud
+      </a>
       <ScrollToTop />
       <Sidebar />
       <AnnouncementBanner fallback={<ChangelogBanner />} />
@@ -58,12 +77,15 @@ export function AppShell() {
       <Header />
       <PullToRefresh />
       <motion.main
+        id="main"
+        ref={mainRef}
+        tabIndex={-1}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.2 }}
         // overflow-x-clip on <main>, not on the page inside it: the sliding page must never widen the screen (or the fixed bottom nav
         // shifts with it), and clipping at main's edge leaves what overhangs the content into its padding alone.
-        className={`mx-auto w-full flex-1 overflow-x-clip px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:px-8 md:pt-8 md:pb-16 lg:px-10 ${CONTENT_WIDTH}`}
+        className={`mx-auto w-full flex-1 overflow-x-clip px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:px-8 md:pt-8 md:pb-16 lg:px-10 outline-none ${CONTENT_WIDTH}`}
       >
         <motion.div
           key={section}

@@ -1,9 +1,11 @@
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { AlertTriangle } from "lucide-react";
 import { useConfirmStore } from "../../store/confirm.store";
 import { useBackClose } from "../../hooks/useBackClose";
 import { Button } from "./Button";
+import { trapTab } from "../../utils/focusTrap";
 
 /** Shows the question `askConfirm()` was called with. Mounted once, in App. */
 export function ConfirmHost() {
@@ -11,6 +13,25 @@ export function ConfirmHost() {
   const answer = useConfirmStore((s) => s.answer);
   // Going back answers "no".
   useBackClose(!!request, () => answer(false));
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // Focus lands on the safe answer ("Annuleren"), so Enter on the button that asked cannot confirm it again; Tab stays in
+  // the dialog, Escape says no, and focus goes back to what asked.
+  useEffect(() => {
+    if (!request) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const frame = requestAnimationFrame(() => dialogRef.current?.querySelector<HTMLElement>("button")?.focus());
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") answer(false);
+      if (e.key === "Tab") trapTab(e, dialogRef.current);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", onKey);
+      if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
+    };
+  }, [request, answer]);
 
   return createPortal(
     <AnimatePresence>
@@ -25,8 +46,10 @@ export function ConfirmHost() {
             onClick={() => answer(false)}
           />
           <motion.div
+            ref={dialogRef}
             role="alertdialog"
             aria-modal="true"
+            tabIndex={-1}
             aria-label={request.title}
             className="relative w-full max-w-sm rounded-2xl bg-surface border-2 border-outline p-6"
             initial={{ opacity: 0, y: 8 }}
