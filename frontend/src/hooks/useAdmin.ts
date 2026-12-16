@@ -31,6 +31,9 @@ import {
   getAdminMeals,
   getAdminRides,
   getPlanPins,
+  getAdminParking,
+  moveParkingSpot,
+  deleteAdminParkingSpot,
   setPlanPin,
   deletePlanPin,
   getAdminStats,
@@ -60,7 +63,7 @@ import {
   type AdminUpdateRidePayload,
   type AdminUpdateUserPayload,
 } from "../services/admin.service";
-import type { CreateRideRequest, ExpenseShare, PlanPin } from "../types";
+import type { CreateRideRequest, ExpenseShare, ParkingSpot, PlanPin } from "../types";
 
 // ── Queries ───────────────────────────────────────────────────────────────────
 
@@ -74,6 +77,40 @@ export function useAdminUsers() {
 
 export function useAdminRides() {
   return useQuery({ queryKey: QUERY_KEYS.adminRides, queryFn: getAdminRides });
+}
+
+export function useAdminParking() {
+  return useQuery({ queryKey: QUERY_KEYS.adminParking, queryFn: getAdminParking });
+}
+
+/** A parking spot moved shows at once, and goes back when the server refuses it. */
+export function useMoveParkingSpot() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, lat, lng }: { id: string; lat: number; lng: number }) => moveParkingSpot(id, lat, lng),
+    onMutate: async ({ id, lat, lng }) => {
+      await qc.cancelQueries({ queryKey: QUERY_KEYS.adminParking });
+      const before = qc.getQueryData<ParkingSpot[]>(QUERY_KEYS.adminParking);
+      qc.setQueryData<ParkingSpot[]>(QUERY_KEYS.adminParking, (spots = []) => spots.map((s) => (s.id === id ? { ...s, lat, lng } : s)));
+      return { before };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(QUERY_KEYS.adminParking, ctx?.before),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminParking });
+      void qc.invalidateQueries({ queryKey: ["parking"] });
+    },
+  });
+}
+
+export function useDeleteParkingSpot() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deleteAdminParkingSpot(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminParking });
+      void qc.invalidateQueries({ queryKey: ["parking"] });
+    },
+  });
 }
 
 export function usePlanPins() {

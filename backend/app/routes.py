@@ -203,6 +203,10 @@ class AdminRoutes:
     RIDES_BULK_DELETE = "/rides/bulk-delete"
     RIDE_PASSENGER = "/rides/{ride_id}/passengers/{passenger}"
 
+    # Every saved parking spot, to move or clear
+    PARKING = "/parking"
+    PARKING_SPOT = "/parking/{spot_id}"
+
     # Where the admins put each car on the planning map
     PLAN_PINS = "/planning/pins"
     PLAN_PIN = "/planning/pins/{ride_id}"

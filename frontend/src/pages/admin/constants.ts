@@ -17,6 +17,7 @@ import {
   AlertTriangle,
   HardDrive,
   Route,
+  ParkingCircle,
   MessageSquareText,
 } from "lucide-react";
 import { routes } from "../../config/routes";
@@ -61,6 +62,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Planning",
     items: [
       { label: "Autoplanning", path: routes.admin.planning, icon: Route },
+      { label: "Parkeerplekken", path: routes.admin.parking, icon: ParkingCircle },
     ],
   },
   {

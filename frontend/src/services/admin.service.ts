@@ -3,6 +3,7 @@ import { apiRoutes } from "../config/api-routes";
 import { filenameFromContentDisposition, triggerBlobDownload } from "../utils/downloadFile";
 import type {
   PlanPin,
+  ParkingSpot,
   AdminStats,
   CdnListing,
   Event,
@@ -155,6 +156,20 @@ export async function impersonateAdminUser(id: string): Promise<ImpersonateRespo
 }
 
 // ── Rides ─────────────────────────────────────────────────────────────────────
+
+export async function getAdminParking(): Promise<ParkingSpot[]> {
+  const { data } = await apiClient.get<ParkingSpot[]>(apiRoutes.admin.parking.base);
+  return data;
+}
+
+export async function moveParkingSpot(id: string, lat: number, lng: number): Promise<ParkingSpot> {
+  const { data } = await apiClient.put<ParkingSpot>(apiRoutes.admin.parking.byId(id), { lat, lng });
+  return data;
+}
+
+export async function deleteAdminParkingSpot(id: string): Promise<void> {
+  await apiClient.delete(apiRoutes.admin.parking.byId(id));
+}
 
 export async function getPlanPins(): Promise<PlanPin[]> {
   const { data } = await apiClient.get<PlanPin[]>(apiRoutes.admin.planningPins.base);

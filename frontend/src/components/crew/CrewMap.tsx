@@ -14,6 +14,7 @@ import { formatTime } from "../../utils/format";
 import { routes } from "../../config/routes";
 import { getNow } from "../../store/time.store";
 import { carHasLeft, latestOutbound } from "../../utils/parkedCar";
+import { parkingPinIcon } from "../../utils/parkingPin";
 import type { AnchorRect } from "../common/UserProfilePopup";
 import type { Meal, Ride, User } from "../../types";
 
@@ -110,19 +111,8 @@ interface ParkingPin {
   outboundRide: Ride | null;
 }
 
-/** One parking pin — no clustering: two different cars genuinely parked
- * right next to each other is a real, if rare, coincidence, not worth a
- * third clustering layer on top of the other two. */
-function parkingPinIcon(): L.DivIcon {
-  const disc = `<div style="width:40px;height:40px;border-radius:9999px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);background:#1b2227;display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1">🚗</div>`;
-  return L.divIcon({
-    className: "crew-pin",
-    html: disc,
-    iconSize: [40, 40],
-    iconAnchor: [20, 20],
-    popupAnchor: [0, -22],
-  });
-}
+// Parking pins are not clustered (utils/parkingPin.ts): two different cars genuinely parked right next to each
+// other is a real, if rare, coincidence, not worth a third clustering layer on top of the other two.
 
 /** Everyone within this many metres of each other becomes one pin. */
 const MERGE_METERS = 20;

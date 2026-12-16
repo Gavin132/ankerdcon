@@ -31,6 +31,7 @@ const ALLOWED = [
   { file: /^src\/components\/auth\/LoginForm\.tsx$/, kinds: ["hex"], reason: "the Google logo's own colours" },
   { file: /^src\/App\.tsx$/, kinds: ["hex"], reason: "theme-color meta tag: the browser chrome needs a literal colour" },
   { file: /^src\/components\/crew\/CrewMap\.tsx$/, kinds: ["hex", "rgb"], reason: "map pins are Leaflet HTML drawn on map tiles that have their own fixed colours" },
+  { file: /^src\/utils\/parkingPin\.ts$/, kinds: ["hex", "rgb"], reason: "the parking pin is Leaflet HTML drawn on map tiles that have their own fixed colours" },
   { file: /^src\/components\/story\/StoryViewer\.tsx$/, kinds: ["rgb"], reason: "framer-motion animates between two literal colours (the scrim while dragging)" },
   { file: /^src\/utils\/videoPoster\.ts$/, kinds: ["hex"], reason: "canvas drawing, outside the DOM and its CSS variables" },
   { file: /^src\/pages\/SettingsPage\.tsx$/, kinds: ["palette", "hex"], reason: "the QR code is black on white so a scanner can read it, in dark mode too" },

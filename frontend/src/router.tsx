@@ -64,6 +64,7 @@ const AdminChangelogPage = lazyPage(() => import("./pages/admin/AdminChangelogPa
 const AdminImpersonatePage = lazyPage(() => import("./pages/admin/AdminImpersonatePage"), "AdminImpersonatePage");
 const AdminFeedbackPage = lazyPage(() => import("./pages/admin/AdminFeedbackPage"), "AdminFeedbackPage");
 const AdminCdnPage = lazyPage(() => import("./pages/admin/AdminCdnPage"), "AdminCdnPage");
+const AdminParkingPage = lazyPage(() => import("./pages/admin/AdminParkingPage"), "AdminParkingPage");
 const AdminScreensPage = lazyPage(() => import("./pages/admin/AdminScreensPage"), "AdminScreensPage");
 const AdminTimeTravelPage = lazyPage(() => import("./pages/admin/AdminTimeTravelPage"), "AdminTimeTravelPage");
 
@@ -192,6 +193,7 @@ export const router = createBrowserRouter([
                   { path: routes.admin.timeTravel, element: <AdminTimeTravelPage /> },
                   { path: routes.admin.screens, element: <AdminScreensPage /> },
                   { path: routes.admin.cdn, element: <AdminCdnPage /> },
+                  { path: routes.admin.parking, element: <AdminParkingPage /> },
                   { path: routes.admin.feedback, element: <AdminFeedbackPage /> },
                 ],
               },

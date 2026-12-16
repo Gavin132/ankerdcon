@@ -32,6 +32,7 @@ export const QUERY_KEYS = {
   adminMergePreview: (sourceId: string, targetId: string) => ["admin", "users", "merge-preview", sourceId, targetId] as const,
   adminRides:  ["admin", "rides"]  as const,
   planPins:    ["admin", "plan-pins"] as const,
+  adminParking: ["admin", "parking"] as const,
   adminMeals:  ["admin", "meals"]  as const,
   adminMealCategories: ["admin", "meal-categories"] as const,
   adminEvents: ["admin", "events"] as const,

@@ -44,6 +44,7 @@ from app.models.admin import (
     CreateEventGroupRequest,
     UpdateEventGroupRequest,
 )
+from app.models.parking import MoveParkingSpotRequest, ParkingSpot
 from app.models.whitelist import WhitelistEntry, CreateWhitelistEntryRequest
 from app.models.badge import Badge, BadgeOrderItem, CreateBadgeRequest, UpdateBadgeRequest
 from app.models.calendar import Event, EventDay, HotelRoom
@@ -555,6 +556,43 @@ def admin_delete_whitelist_entry(entry_id: str, _: str = Depends(get_admin_user)
         supabase.table(Tables.WHITELIST).delete().eq("id", entry_id).execute()
     except Exception as e:
         logger.error("Failed to delete whitelist entry %s: %s", entry_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
+# ── Parking spots (everybody's, to move or clear) ─────────────────────────────
+
+@router.get(AdminRoutes.PARKING, response_model=list[ParkingSpot])
+def admin_list_parking_spots(_: str = Depends(get_admin_user)) -> list[ParkingSpot]:
+    try:
+        return supabase.table(Tables.PARKING_SPOTS).select("*").order("created_at", desc=True).execute().data or []
+    except Exception as e:
+        logger.error("Failed to list all parking spots: %s", e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
+@router.put(AdminRoutes.PARKING_SPOT, response_model=ParkingSpot)
+def admin_move_parking_spot(spot_id: str, body: MoveParkingSpotRequest, admin: str = Depends(get_admin_user)) -> ParkingSpot:
+    try:
+        res = (
+            supabase.table(Tables.PARKING_SPOTS)
+            .update({"lat": body.lat, "lng": body.lng, "placed_by": admin})
+            .eq("id", spot_id)
+            .execute()
+        )
+    except Exception as e:
+        logger.error("Failed to move parking spot %s: %s", spot_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not res.data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parkeerplek niet gevonden.")
+    return res.data[0]
+
+
+@router.delete(AdminRoutes.PARKING_SPOT, status_code=status.HTTP_204_NO_CONTENT)
+def admin_delete_parking_spot(spot_id: str, _: str = Depends(get_admin_user)) -> None:
+    try:
+        supabase.table(Tables.PARKING_SPOTS).delete().eq("id", spot_id).execute()
+    except Exception as e:
+        logger.error("Failed to delete parking spot %s: %s", spot_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
 

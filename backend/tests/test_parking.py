@@ -170,8 +170,54 @@ def test_list_parking_spots_only_returns_that_trips_rows(monkeypatch):
         {"id": "p2", "trip_id": "trip2", "driver": "Timo", "lat": 3.0, "lng": 4.0, "placed_by": "Timo"},
     ])
     monkeypatch.setattr(parking_router, "supabase", db)
+    monkeypatch.setattr(parking_router, "_is_admin", lambda _n: True)
     result = parking_router.list_parking_spots("trip1", "Sam")
     assert [r["id"] for r in result] == ["p1"]
+
+
+def _spot(id_, driver, trip="trip1"):
+    return {"id": id_, "trip_id": trip, "driver": driver, "lat": 1.0, "lng": 2.0, "placed_by": driver}
+
+
+def _visible_to(monkeypatch, user, *, admin=False):
+    db = FakeSupabase(
+        event_days=[_day("d1", "trip1")],
+        rides=[_ride("Sam", ["Timo"], "d1"), _ride("Lotte", ["Noor"], "d1", "Outbound")],
+        parking_spots=[_spot("p-sam", "Sam"), _spot("p-lotte", "Lotte"), _spot("p-els", "Els")],
+    )
+    monkeypatch.setattr(parking_router, "supabase", db)
+    monkeypatch.setattr(parking_router, "_is_admin", lambda _n: admin)
+    monkeypatch.setattr(parking_router, "_own_names", lambda _n: set())
+    return {r["id"] for r in parking_router.list_parking_spots("trip1", user)}
+
+
+def test_a_passenger_sees_only_the_car_they_ride_in(monkeypatch):
+    assert _visible_to(monkeypatch, "Timo") == {"p-sam"}
+
+
+def test_a_driver_sees_their_own_spot_and_not_the_others(monkeypatch):
+    assert _visible_to(monkeypatch, "Sam") == {"p-sam"}
+    assert _visible_to(monkeypatch, "Els") == {"p-els"}
+
+
+def test_somebody_in_no_car_sees_no_spots(monkeypatch):
+    assert _visible_to(monkeypatch, "Daan") == set()
+
+
+def test_an_admin_sees_every_spot_of_the_trip(monkeypatch):
+    assert _visible_to(monkeypatch, "Gavin", admin=True) == {"p-sam", "p-lotte", "p-els"}
+
+
+def test_a_name_from_before_a_rename_still_counts(monkeypatch):
+    db = FakeSupabase(
+        event_days=[_day("d1", "trip1")],
+        rides=[_ride("Sam", ["oude-naam"], "d1")],
+        parking_spots=[_spot("p-sam", "Sam")],
+    )
+    monkeypatch.setattr(parking_router, "supabase", db)
+    monkeypatch.setattr(parking_router, "_is_admin", lambda _n: False)
+    monkeypatch.setattr(parking_router, "_own_names", lambda _n: {"Timo", "oude-naam"})
+    assert [r["id"] for r in parking_router.list_parking_spots("trip1", "Timo")] == ["p-sam"]
 
 
 def test_delete_parking_spot_is_refused_for_an_unrelated_member(monkeypatch):
@@ -192,3 +238,38 @@ def test_delete_parking_spot_removes_it(monkeypatch):
     monkeypatch.setattr(parking_router, "supabase", db)
     parking_router.delete_parking_spot("trip1", "Sam", "Sam")
     assert db.parking_spots == []
+
+
+# ── Admin: every spot, to move or clear ──────────────────────────────────────
+
+def test_an_admin_can_move_and_clear_any_spot(monkeypatch):
+    from app.models.parking import MoveParkingSpotRequest
+    from app.routers import admin as admin_router
+    db = FakeSupabase(parking_spots=[_spot("p1", "Sam"), _spot("p2", "Els")])
+
+    class _Update(_Query):
+        def update(self, payload):
+            self.op, self.payload = "update", payload
+            return self
+
+        def execute(self):
+            if self.op == "update":
+                match = [r for r in self.rows if all(f(r) for f in self.filters)]
+                for r in match:
+                    r.update(self.payload)
+                return _Result(match)
+            return super().execute()
+
+    db.table = lambda name: _Update(db.parking_spots)  # type: ignore[method-assign]
+    monkeypatch.setattr(admin_router, "supabase", db)
+
+    moved = admin_router.admin_move_parking_spot("p1", MoveParkingSpotRequest(lat=52.5, lng=5.5), "Gavin")
+    assert (moved["lat"], moved["lng"], moved["placed_by"]) == (52.5, 5.5, "Gavin")
+    assert db.parking_spots[1]["lat"] == 1.0
+
+    with pytest.raises(HTTPException) as exc:
+        admin_router.admin_move_parking_spot("nope", MoveParkingSpotRequest(lat=1, lng=1), "Gavin")
+    assert exc.value.status_code == 404
+
+    admin_router.admin_delete_parking_spot("p1", "Gavin")
+    assert [r["id"] for r in db.parking_spots] == ["p2"]

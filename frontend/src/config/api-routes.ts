@@ -173,6 +173,11 @@ export const apiRoutes = {
       bulkDelete:  "/api/admin/rides/bulk-delete",
     },
 
+    parking: {
+      base: "/api/admin/parking",
+      byId: (id: string) => `/api/admin/parking/${id}`,
+    },
+
     planningPins: {
       base: "/api/admin/planning/pins",
       byRide: (rideId: string) => `/api/admin/planning/pins/${rideId}`,
