@@ -283,7 +283,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   const listFooter =
     offerDirections.length > 0 ? (
       <Button className="w-full" onClick={() => openCreate(offerDirections.includes(startDirection) ? startDirection : offerDirections[0], activeDayId)}>
-        <Car size={16} /> {bringCarShown ? "Losse rit aanbieden" : "Rit aanbieden"}
+        <Car size={16} /> Rit aanbieden
       </Button>
     ) : undefined;
 
