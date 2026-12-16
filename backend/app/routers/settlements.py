@@ -200,16 +200,23 @@ def confirm_settlement(row: dict, profiles: list[dict], background_tasks: Backgr
     settlement_id = row["id"]
     now = _utcnow()
     try:
-        supabase.table(Tables.SETTLEMENTS).update({
+        # Only an open settlement can be confirmed. The row itself decides a race with a withdrawal:
+        # whichever update reaches it first wins, the other finds nothing to change.
+        done = supabase.table(Tables.SETTLEMENTS).update({
             "status": "confirmed",
             "confirmed_at": now,
             # How to pay was only needed until now; don't keep bank details around.
             "request_url": None,
             "iban": None,
             "account_name": None,
-        }).eq("id", settlement_id).execute()
+        }).eq("id", settlement_id).in_("status", list(_OPEN)).execute().data
     except Exception as e:
         raise _db_error(f"confirm settlement {settlement_id}", e)
+    if not done:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Deze afrekening is net al bevestigd of ingetrokken. Ververs de pagina.",
+        )
     _update_shares(settlement_id, {"status": "confirmed", "confirmed_at": now})
 
     names = {p["id"]: p["name"] for p in profiles}
@@ -472,13 +479,29 @@ def withdraw(
     if row["status"] == "confirmed":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Een bevestigde afrekening kan niet meer worden ingetrokken.")
 
-    _update_shares(settlement_id, {
-        "settlement_id": None, "status": "pending", "claimed_at": None, "confirmed_at": None,
-    })
+    # Delete the settlement first, and only while it is not confirmed: if the receiver confirmed a
+    # moment ago there is nothing to delete and nothing is reopened. The shares it covered are
+    # looked up before, because deleting it clears their link.
     try:
-        supabase.table(Tables.SETTLEMENTS).delete().eq("id", settlement_id).execute()
+        covered = [
+            r["id"] for r in
+            supabase.table(Tables.EXPENSE_SHARES).select("id").eq("settlement_id", settlement_id).execute().data or []
+        ]
+        gone = supabase.table(Tables.SETTLEMENTS).delete().eq("id", settlement_id).neq("status", "confirmed").execute().data
     except Exception as e:
         raise _db_error(f"delete settlement {settlement_id}", e)
+    if not gone:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Deze afrekening is net bevestigd en kan niet meer worden ingetrokken.",
+        )
+    if covered:
+        try:
+            supabase.table(Tables.EXPENSE_SHARES).update({
+                "settlement_id": None, "status": "pending", "claimed_at": None, "confirmed_at": None,
+            }).in_("id", covered).execute()
+        except Exception as e:
+            raise _db_error(f"reopen shares of settlement {settlement_id}", e)
 
     names = {p["id"]: p["name"] for p in profiles}
     fmt = {"amount": float(row["amount"]), "currency": escape_markdown(row["currency"])}

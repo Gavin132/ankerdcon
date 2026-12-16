@@ -414,3 +414,33 @@ def test_admin_confirming_one_share_confirms_the_settlement(env):
         app.dependency_overrides.pop(get_admin_user, None)
     assert all(s["status"] == "confirmed" for s in fake.db["expense_shares"])
     assert fake.db["settlements"][0]["status"] == "confirmed"
+
+
+def test_withdraw_that_loses_the_race_to_a_confirmation_changes_nothing(env, monkeypatch):
+    """The payer withdraws on a stale 'claimed' copy while the receiver has just confirmed:
+    the settlement stays confirmed and its share stays paid."""
+    fake, client, user, _ = env
+    add_expense(client, user, "Timo", 20, ["Timo", "Frekkel"])
+    user["name"] = "Frekkel"
+    s = client.post("/api/settlements/", json={"counterparty_id": "t", "action": "paid"}).json()
+    user["name"] = "Timo"
+    stale = dict(fake.db["settlements"][0])
+    assert client.post(f"/api/settlements/{s['id']}/confirm").status_code == 200
+    monkeypatch.setattr(settlements_router, "_settlement", lambda _id: stale)
+    user["name"] = "Frekkel"
+    assert client.delete(f"/api/settlements/{s['id']}").status_code == 409
+    assert fake.db["settlements"][0]["status"] == "confirmed"
+    assert shares(fake)[("Frekkel", 10.0)]["status"] == "confirmed"
+
+
+def test_confirm_that_loses_the_race_to_a_withdrawal_is_refused(env, monkeypatch):
+    fake, client, user, _ = env
+    add_expense(client, user, "Timo", 20, ["Timo", "Frekkel"])
+    user["name"] = "Frekkel"
+    s = client.post("/api/settlements/", json={"counterparty_id": "t", "action": "paid"}).json()
+    stale = dict(fake.db["settlements"][0])
+    assert client.delete(f"/api/settlements/{s['id']}").status_code == 204
+    monkeypatch.setattr(settlements_router, "_settlement", lambda _id: stale)
+    user["name"] = "Timo"
+    assert client.post(f"/api/settlements/{s['id']}/confirm").status_code == 409
+    assert shares(fake)[("Frekkel", 10.0)]["status"] == "pending"
