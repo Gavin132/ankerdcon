@@ -241,4 +241,4 @@ pick, keep the two stacks on the same version.
 3. Open the pull request `development` → `main` and merge it.
 4. **Live stack:** *Update the stack* (with `GIT_BRANCH=main`). Open the site, hard-refresh, log in.
 5. Run any migration that must go **after** the new code.
-6. Enter the release notes in Admin → Wijzigingslog (members see those, not `CHANGELOG.md`).
+6. Enter the release notes in Admin → Wat is nieuw (members see those, not `CHANGELOG.md`).

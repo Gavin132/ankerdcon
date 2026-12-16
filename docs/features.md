@@ -61,7 +61,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - **Quick ride buttons** (`QuickRideTiles.tsx`, straight under the trip; **today's meals**, `MealTodayCard.tsx`, is the
   shortcut card after it): offer or join a ride to/from the event or hotel. The
   direction and time are guessed from the clock (`utils/quickRide.ts`).
-  One grey line above the two buttons says what the sheets open on. "Meerijden" is the same day chips and Heen/Terug rows as the Vervoer sheet (`JoinRideModal.tsx` reuses
+  One line above the two buttons ("Rit aanbieden", "Instappen") says where to and when ("Naar hotel · nu"). "Instappen" is the same day chips and Heen/Terug rows as the Vervoer sheet (`JoinRideModal.tsx` reuses
   `RideRow`). Where a new ride starts and ends is `defaultRideEnds` (`utils/rideLocations.ts`),
   shared with the Vervoer sheet: the venue on the event side and, on a hotel trip, the hotel on
   the other side except for the first Heen and the last Terug (those are from and to home). On a travel day (no con) the
@@ -88,8 +88,10 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   the arrow opens it in place, pushing the tiles down. **Instellingen › Weergave › Evenementkaart inklappen** (on by default,
   kept on the device) turns that off; from tablet width up it always starts open. Signing up or choosing days never folds it under your finger.
 - **On the day itself** a block without a heading sits under the card (`TodayBlock.tsx`, `utils/today.ts`), when today is a day you
-  signed up for: your rides of today, where the cars you have been in are parked, your room, your activities of today, and
-  "Ticket tonen" and "Locatie pingen"; with a car ride and no saved spot also a "Parkeerplek opslaan" row.
+  signed up for: first "Ticket tonen" and "Locatie delen", then your rides of today, the meeting points, and one card with your room,
+  your activities of today and where the cars you have been in are parked (a **P**, "Jouw auto staat hier"); with a car
+  ride and no saved spot also a "Parkeerplek opslaan" row. On that day the Hub drops the greeting, and the ride buttons
+  come before the event card.
 - **Meeting points** (`Meetings.tsx`, `app/routers/meetings.py`) sit in that block: a time and a place for today,
   and optionally what it is for ("Waarvoor"), set by any member. The others signed up for that day get a "Verzamelpunt" message and answer "Ik kom" or "Ik ben
   later". It stays until half an hour after its time; whoever set it, or an admin, can remove it.
@@ -117,8 +119,10 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - Below it, a **tile** per part of the trip (`TripTiles.tsx`): Vervoer, Eten,
   Hotel (hotel trips only: address, arrivals and departures, rooms; the dates of the stay are in the sheet's subtitle), Foto's, Cosplay (trips with a convention; never for a concert), Weer,
   Info (opens the Info sheet), Kosten and Ticket (opens Tickets: the vote and Mijn ticket); the tile labels are
-  short so they fit. Tiles show the answer ("6 rides, 3 people without a ride
-  back") and their order changes before, during and after the trip. The amber "zonder rit" and
+  short so they fit. Tiles lead with **your own** answer (your ride there and back, what you still pay with the group
+  total small, your room); the group count is the headline only after the trip or for someone not in it. Info lists
+  its topics, Weer shows from ten days before, and Ticket only for a convention or when there is a vote or a ticket
+  link. Their order changes before, during and after the trip. The amber "zonder rit" and
   "nergens bij" pills open the names of who is missing (a sheet, `MissingPeopleSheet`).
 - Tiles open as **sheets** over the page (`TripSheet.tsx`). Vervoer, Hotel and
   Cosplay are routed with `?sheet=transport|rooms|cosplay` so they can be linked;
@@ -143,8 +147,8 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   are filled in and can be changed: "Vr + za + zo", "Za + zo", "Alleen zaterdag", each with a price). Members pick one,
   or "Weet ik nog niet" (somebody who is not going just does not vote), and can change it or take it back ("Mijn stem intrekken") until the tickets are bought.
   Members ask around, so the sheet has a "Stem voor iemand anders" picker: choose a member and the choices and the withdraw button are theirs. While the vote is open the
-  Ticket tile is a card of its own, full width and first, with a bar per ticket and a "Stem mee" pill for whoever has not
-  voted; the sheet has the choices, who has not voted yet and, for admins, "Tickets zijn gekocht" (pick the buyer and the
+  Ticket tile is a card of its own, full width and first, labelled "Ticketkeuze", with a bar per ticket and a "Kies je ticket" pill for whoever has not
+  chosen; the sheet has the choices, who has not voted yet and, for admins, "Tickets zijn gekocht" (pick the buyer and the
   ticket: one person buys for everyone) and "Stemming verwijderen". After that the vote is gone from the page: the tile is
   a small "Gekocht door Sam" line and the sheet says so. Money is not kept here: the buyer adds an expense in Financiën.
   People are counted once even when they voted under two names (`utils/ticketPoll.ts`, `groupPeople`).
@@ -165,7 +169,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   rides and, for Heen and Terug, its own "Rit aanbieden"; the people without a ride are named in those sections, not in a list of their own). On a multi-day trip day chips pick the
   day (an amber dot marks a day that still has people without transport). Each ride is a
   single row (time, driver, where from or to, seats free and the car's target); tap it for
-  who rides along, the parking info, **Stap in** / **Uitstappen** (once the car has left, **Uitstappen** and taking
+  who rides along, the car and parking in one card, **Instappen** (also straight on the row) / **Uitstappen** (once the car has left, **Uitstappen** and taking
   others off stay possible, joining does not; the ride's page the same) and a link to the ride's
   own page. The parking info is what the driver typed; once the driver's car has a saved spot (the pin on the crew
   map) everybody except the driver sees "Geparkeerd op de kaart" (a link to the map) instead (`useParkedCar`,
@@ -174,7 +178,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   drivers who planned the other way but not this one ("Nog geen terugrit: Anna, Bram"), for the
   whole trip, so on the way back nobody has to go through every driver to see who is still missing
   (`driversMissing` in `utils/transportView.ts`). The sheet opens on the day, and scrolls to the section, the
-  Hub's "Rit aanbieden" and "Meerijden" buttons would use (`utils/transportView.ts`, built on
+  Hub's "Rit aanbieden" and "Instappen" buttons would use (`utils/transportView.ts`, built on
   `planQuickRide`): Heen before the trip and in the morning, Terug from 13:00, Heen on
   tomorrow's day from 20:00, Terug on the last day once it's over, and Eten instead of Terug
   when the trip has no hotel and a meal still to come needs a ride. That is only the starting
@@ -391,7 +395,8 @@ add up to the bill exactly, in whole cents (10 euro over three people is 3,34 +
 3,33 + 3,33, the extra cent going to the payer). The payer's own share is settled
 from the start. An expense can be linked to a trip, and the page can be filtered
 per trip. The form pre-selects the event nearest to today and only offers events
-from the last two months on.
+from the last two months on. "Uitgave toevoegen" sits under the balance on a phone and above the list from `xl`; the
+page no longer shows a "paid per person" ranking.
 
 **Ritkosten (what passengers owe the driver).** `RideCostsCard` on this page, backed by
 `app/services/ride_costs.py` and `app/routers/ride_costs.py`. One simple rule, because it is how
@@ -483,7 +488,7 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   planning it); the con location and hotel (Admin → Evenementen) can too — useful for a venue
   whose name geocodes unreliably or not at all (e.g. a hotel chain resolving to the wrong city).
 - **Parkeerplek**: where a driver's car is parked, as its own blue **P** pin — set from Crew ("Parkeerplek",
-  next to "Locatie pingen", only offered once there's a car you can set: yourself as a driver, or
+  next to "Locatie delen", only offered once there's a car you can set: yourself as a driver, or
   anyone you share a ride with, either direction). Keyed by the driver's name, not a specific ride
   (`app/routers/parking.py`; one row per trip+driver, `UNIQUE (trip_id, driver)` — correcting it
   just updates the same row) — anyone on that driver's ride may set or correct it, it doesn't
@@ -520,8 +525,8 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   which stops the periodic resync below from overwriting it. Deleting either is a small trash
   icon next to its pencil, not a text link. The same upload flow (`StepProfile.tsx`'s
   `ProfilePhotos`) is available during onboarding, saving immediately rather than waiting for
-  onboarding to finish. The profile step of onboarding asks for at least one nickname (required, also enforced by the backend; an alias an admin
-  typed counts), and optionally pronouns, bio and name colour;
+  onboarding to finish. The profile step of onboarding offers nicknames (optional; sending none keeps what an admin typed),
+  pronouns, bio and name colour;
   more aliases and the banner colour are set on the profile page. On the profile page "Wijzigingen opslaan" appears as a bar at the bottom once something changed, "Zo zien anderen je profiel" is an eye button there, and the banner colour
   is part of "Weergave". The colour dots (`components/profile/ColorSwatch.tsx`), the font stacks and the banner
   style (`utils/profile.ts`) are shared with onboarding and the profile popup.
@@ -536,7 +541,7 @@ lines (one person per line) and their share is the sum of them; what nobody tick
 over trips, rides, meals, cosplays and crew. It filters the data the app already
 holds in its query cache, so opening it makes no requests.
 
-It also finds **actions** ("Acties": Locatie pingen, Parkeerplek opslaan, Rit aanmaken,
+It also finds **actions** ("Acties": Locatie delen, Parkeerplek opslaan, Rit aanbieden,
 Etentje plannen, Hotelkamers, Cosplay toevoegen, Foto's, Kosten en afrekenen), matched on the
 label and on aliases such as "lift" or "diner" (`utils/searchActions.ts`, where a new one is
 added). An action that belongs to a trip acts on the **current trip** (`currentTripId`, as the
@@ -630,7 +635,7 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
   (`get_current_user`, see [security.md](security.md#authorization)); an admin is never read-only.
 - **The app does not offer what they cannot do**: a slim "Je kunt alleen meekijken" bar
   (`ViewerBanner`), no sign-up or day buttons on a trip, no quick-ride tiles, no "Rit aanbieden" or
-  "Stap in", no new activity, expense, cosplay, story photo, parking spot or location ping
+  "Instappen", no new activity, expense, cosplay, story photo, parking spot or location ping
   (`useIsViewer`). Anything left that does try to change something is not sent
   (`lib/viewerMode.ts`, mirroring the backend's list): it says why, once, and the screen's own
   "kon niet ..." error is held back.
@@ -651,10 +656,11 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
 - The phone number is not asked in onboarding (it is on the profile page). The notification step has the same quick
   choices as Instellingen (Alles, Alleen belangrijk, Alleen betalingen), with Alleen belangrijk chosen to start with; "Sla over voor
   nu" skips only that step. The last button goes to the Agenda.
-- **Onboarding** (`pages/onboarding/`) runs on first login: a short dialogue with
-  the mascot, profile, notifications and a feature tour. Admins can preview it.
-- **Instellingen** (`pages/SettingsPage.tsx`): notifications, Discord link, dark
-  theme, accent colour, density (comfortable/compact, see [design-system.md](design-system.md#rules)),
+- **Onboarding** (`pages/onboarding/`) runs on first login: a short greeting from
+  the mascot, a feature tour, profile (all optional), notifications (three presets, the separate switches behind
+  "Zelf kiezen per melding") and an end that sends you to the Agenda to pick your first event. Admins can preview it.
+- **Instellingen** (`pages/SettingsPage.tsx`): notifications, Discord link, theme
+  ("Automatisch" follows the phone, or Licht / Donker), accent colour (behind "Wijzigen"),
   greeting, **Databesparing** (per device: `store/dataSaver.store.ts`; the story viewer loads nothing ahead and a video
   only after a tap on "Video afspelen"), a **Discord** row that shows the linked account and, only while the login has another way
   in (`hooks/useLoginProviders.ts`), unlinks it (`unlinkDiscordAccount`: the browser unlinks the identity, which Supabase refuses for the
@@ -668,7 +674,7 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
   without a name; only an admin can choose it and a broadcast skips a profile that no longer is one.
   The same group, "Voor beheerders", holds **Nieuwe gebruiker** (category `new_user`, off by default, see
   [Nieuwe gebruiker](#nieuwe-gebruiker-melding-voor-admins) below).
-- **Wijzigingslog** (`pages/ChangelogPage.tsx`, shown as "Wat is nieuw", opened from Instellingen > App): release notes written in the admin
+- **Wat is nieuw** (`pages/ChangelogPage.tsx`, opened from Instellingen > App; a release titled with only a version number has its date as the headline): release notes written in the admin
   panel and stored in the database (not `CHANGELOG.md`, which is for developers).
 
 ## Admin panel
@@ -684,7 +690,7 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
 | Evenementen, Groepen | trips and their days, series labels, bulk RSVP; "Aankomend" / "Geschiedenis" switches the list. The eye on a row opens the event in the app. Admins also get a pencil on every event page that opens the same edit form |
 | Badges | badge images and who has them |
 | Betalingen | expenses and shares, including forcing a status. On a scanned receipt an admin searches who had each line, by name or nickname (not once that share is paid or in a settlement). What nobody has chosen on a "Zelf" bill counts as open |
-| Aankondigingen, Wijzigingslog | banners and release notes |
+| Aankondigingen, Wat is nieuw | banners and release notes |
 | CDN | every file in the photo bucket, newest first (24 at a time, more as you scroll; videos load their first frame only near the screen), with its uploader (a receipt, under "Bonnen", with its payer; deleting one takes it off the expense); the "Uploaden" button puts an image or video there and gives a link to embed; the viewer's bin deletes a file after a question, whoever uploaded it; "Download … (zip)" saves the current selection (a feature, or one event for story photos) as one zip |
 | Inloggen als gebruiker | act as a member for two hours ([security.md](security.md#log-in-as)) |
 | Tijdreis | set the app's clock to test live or finished trips |

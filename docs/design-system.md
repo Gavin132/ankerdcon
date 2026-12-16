@@ -44,14 +44,6 @@ components in use, look at `pages/trip/TripOverviewTab.tsx` and `components/trip
   relies on (a user's own avatar colour, a badge's own colour).
 - **Calm density.** Don't add avatar stacks or buttons to every row. Remove
   decorative background icons and watermarks inside cards.
-- **Compact mode is a personal setting, not a design decision.** Instellingen →
-  Dichtheid tightens `gap-*`, `space-y-*`, `space-x-*` and `p(x/y)-*` in the row/card
-  range (1.5 through 5) app-wide by overriding those Tailwind classes at higher
-  specificity under `.density-compact` (`index.css`, applied via `store/theme.store.ts`
-  as a class on `<html>`) — not by any component branching on it. A new component
-  using these ordinary utility classes picks it up automatically; nothing extra is
-  needed. Page-level spacing (6 and up) is deliberately left alone, so this changes
-  the density of what's on a page, not the page's own layout.
 
 ## Tokens
 
@@ -202,7 +194,7 @@ and there is no 9, 10, 11, 13, 15, 17, 18 or 19.
 
 The same icon keeps the same size in the same role: delete and edit are 16 in an `icon-btn` and in a row, 14 in a
 control under 36 px, 12 inside a chip. A spinner replaces the icon it stands for, at that icon's size (`Loader2`).
-Compact density does not change icon sizes. Avatar initials are text, not icons, and keep their own sizes.
+Avatar initials are text, not icons, and keep their own sizes.
 
 ## Shape: radius and borders
 
@@ -233,8 +225,11 @@ decide.
 - **Buttons are the infinitive:** "Annuleren", "Verwijderen", "Opslaan", "Sluiten", "Toevoegen", "Aanmaken",
   "Kopiëren". Not "Annuleer" or "Verwijder".
 - **Plurals are right:** "1 groep", "2 groepen", "1 activiteit".
-- **Settled money is "Verrekend"** (shares and settlements alike), what you still owe is "Te betalen"; the caption
-  of the balance is "Netto te ontvangen" / "Netto te betalen".
+- **Money that was paid is "Betaald"** (shares and settlements alike), what you still owe is "Nog betalen"; someone who
+  says they paid is "Zegt betaald te hebben" until the other confirms with "Ontvangen". Count in "uitgaven", not
+  "aandelen". Two people who owe each other nothing "staan gelijk".
+- **Say what to do, not what the system is:** "Instappen" / "Uitstappen" (not "Erbij" / "Eraf"), "Locatie delen" (not
+  "pingen"), "Bestuurder" (not "Chauffeur"), "Voor iemand anders" for acting on someone's behalf.
 - **No English in the admin panel either:** the stored ride values `Inbound` / `Outbound` and `Car` / `Public
   Transport` show as Heen / Terug and Auto / Openbaar vervoer (`DIRECTION_LABEL`, `VEHICLE_LABEL` in
   `pages/admin/constants.ts`). "Toegangslijst" (not whitelist), "Beheer" (not Admin portal), "Testomgeving",
@@ -257,7 +252,7 @@ Page head pattern (see `TripLayout`, `HubPage`):
 - **Icon square: all or none.** Use it only where every item of the same list or grid has one (the tiles on the Event page, the rows in Instellingen); a heading with an icon next to a heading without one reads as a mistake, and the square pushes the text in. Inside a sheet (Hotel, Praktisch) the headings have no icon. `flex h-8 w-8 items-center justify-center rounded-lg bg-sunken text-ink`; status versions are `icon-tile-ok`, `icon-tile-warn` and `icon-tile-bad` (colours and shape; add the size, `h-8 w-8`).
 - **Pill (status):** `.pill` plus `.pill-ok|warn|bad|neutral` (12px semibold, `rounded-full`, `px-2 py-0.5`); add only `gap-1.5`, `shrink-0` or `font-mono tabular-nums`. Never rebuild it with `rounded-full px-2 py-0.5 text-xs font-semibold`.
 - **Tag:** `tag` (`rounded-md border border-line px-1.5`, small uppercase label, 12px). A chip is the filter pill below.
-- **An action is a filled blue button, in two strengths.** The one main action of a block is `btn-primary` / `<Button>` (solid brand blue, white label): "Stap in", "Aanmelden", "Meerijden", "Ticket tonen", a sheet's save. Everything next to it is `btn-soft` / `<Button variant="soft">` (light brand tint, brand label): "Uitstappen", "Iemand anders", "Details", "Route", "Rit aanbieden", "Toewijzen", "Andere evenementen", the ticket and website links. Both are filled, so both read as buttons; do not use an outline for that. A screen with several cards has one solid button per card at most. The outlined `secondary` tier is only for the cancelling partner of a confirm ("Annuleren", "Blijf op pagina", "Sluiten") and a quiet extra that opens a destructive question ("Rit verwijderen"); `ghost` is for a quiet "Filters wissen" or "Verzoek intrekken" beside a main button. The small add icon buttons on a tile (the camera on Foto's, the "+" on Activiteiten) are blue 36 px squares (`ADD_BUTTON_CLASS` in `TripTiles.tsx`); the "+" for a person in an expense stays grey. These are **not** buttons in this sense and keep their own look: navigation (sidebar, bottom bar, tabs, breadcrumbs), filter chips, segmented controls, switches, pager dots, rows and cards that are links, text links inside a sentence (`text-brand-text hover:underline`), tile pills, menu items, controls on photos and in the story viewer, and the destructive tiers. A control inside a third-party embed (the Google Maps iframe's "Open in Maps") is not ours to style.
+- **An action is a filled blue button, in two strengths.** The one main action of a block is `btn-primary` / `<Button>` (solid brand blue, white label): "Instappen", "Aanmelden", "Ticket tonen", a sheet's save. Everything next to it is `btn-soft` / `<Button variant="soft">` (light brand tint, brand label): "Uitstappen", "Voor iemand anders", "Details", "Route", "Rit aanbieden", "Toewijzen", "Andere evenementen", the ticket and website links. Both are filled, so both read as buttons; do not use an outline for that. A screen with several cards has one solid button per card at most. The outlined `secondary` tier is only for the cancelling partner of a confirm ("Annuleren", "Blijf op pagina", "Sluiten") and a quiet extra that opens a destructive question ("Rit verwijderen"); `ghost` is for a quiet "Filters wissen" or "Verzoek intrekken" beside a main button. The small add icon buttons on a tile (the camera on Foto's, the "+" on Activiteiten) are blue 36 px squares (`ADD_BUTTON_CLASS` in `TripTiles.tsx`); the "+" for a person in an expense stays grey. These are **not** buttons in this sense and keep their own look: navigation (sidebar, bottom bar, tabs, breadcrumbs), filter chips, segmented controls, switches, pager dots, rows and cards that are links, text links inside a sentence (`text-brand-text hover:underline`), tile pills, menu items, controls on photos and in the story viewer, and the destructive tiers. A control inside a third-party embed (the Google Maps iframe's "Open in Maps") is not ours to style.
 - **Buttons:** one family in six tiers (all flat: no shadow, nothing moves or scales), defined once in `index.css` (`.btn-*`) and used by `<Button variant="...">` and by a raw `<button className="btn-secondary px-4 text-sm">` alike. No outline, nothing moves or scales on hover. Every tier is `rounded-xl` (10 px), bold and follows **one height scale**, defined once in `index.css` on the `.btn-*` family and used by every button in the app (the `button-heights` check, `npm run mobile-audit -- --buttons`, measures them all and fails on a deviation):
   - **Standard:** 44 px on a phone and 40 px from the `lg` breakpoint (1024 px) up; `text-sm` (14 px), bold. `<Button>` / `<Button size="md">` and every raw `.btn-*`.
   - **Compact** (`.btn-compact` on top of a tier, `<Button size="sm">`): 40 px and, from `lg` up, 36 px; 13 px text. Only for a tight place: the actions of a hero (`HeroButton`), a confirm pair in a table row (`ConfirmInline`) or in a card (the ride rows, `TripTiles`), a button in a card header or the "Kopiëren" beside a value. There is no third size: `<Button size="lg">` is gone.
@@ -294,14 +289,14 @@ Page head pattern (see `TripLayout`, `HubPage`):
   (`bg-hero/60`, no gradient ramps). Title in the display face. White-ish chips are `HeroChip`
   (`components/common/HeroActions.tsx`, tones neutral / warn / bad; `heroChipClass()` when the chip is a link). The
   actions on it are `HeroActions` holding `HeroButton`s (`btn-compact`; solid blue for the main one, `quiet` for a light fill next to it, 40 px
-  tall on a phone and 36 px on a computer: "Aanmelden", "Afmelden", "Iemand aanmelden", "Stap in", "Uitstappen"; `MealHero`, `RideHero`). The row at the bottom with the faces of who is on the list, their count and the
+  tall on a phone and 36 px on a computer: "Aanmelden", "Afmelden", "Iemand aanmelden", "Instappen", "Uitstappen"; `MealHero`, `RideHero`). The row at the bottom with the faces of who is on the list, their count and the
   actions is `HeroPeople` (`components/common/HeroPeople.tsx`: tap for the names, tap a name for the profile popup).
   A hero has at most one solid button and at most **one** status chip (urgent, then soon, then action required); text on
   it is `text-hero-ink/75` or stronger. The warn and bad chip tones are `text-hero-warn` / `text-hero-bad` because the
   panel is dark in both themes (the `text-warn` tokens switch with the theme and would be dark on dark). The facts of an
   activity (when, where, price) are plain icon lines, not chips; chips are for status. A page with a hero
   has no second heading: its `DetailTopbar` gets `plainTitle` and the kind of page ("Activiteit", "Rit").
-- **Form sheets** (every sheet with fields): the title is always plain bold text. A row that belongs to the whole form, such as the kind of activity, goes in `TripSheet`'s `headerExtra`, under the title and above the header's line. So does a filter that switches what any sheet shows (the day chips of Vervoer, Meerijden and Weer, Kopen/Mijn ticket); a day picked as a value of the form stays in the body. The body is `SheetSection`s (`components/trip/SheetSection.tsx`; in the admin panel the `SECTION` class does the same): blocks told apart by a line across the full width of the sheet instead of by boxes, with a `ToggleRow plain` as a block of its own. **Order: what is needed to save comes first, what may stay empty comes last.** Only the fields that may stay empty are marked, with `<OptionalMark />` after the label ("optioneel"); never a `*` or "(optioneel)" in the text. If nothing is needed, the subtitle says so. A required field that is empty on save turns red (`input-invalid`, or `invalid` on `NamePicker`), with no "verplicht" line under it; keep a message only when it says something the colour cannot ("Min 2 tekens"). Short fields share a line (time and price), and a field that takes either of two things is one field with a hint ("Waar?": a name, an address or a Maps link; `utils/whereField.ts`).
+- **Form sheets** (every sheet with fields): the title is always plain bold text. A row that belongs to the whole form, such as the kind of activity, goes in `TripSheet`'s `headerExtra`, under the title and above the header's line. So does a filter that switches what any sheet shows (the day chips of Vervoer, Meerijden and Weer, Mijn ticket/Ticketkeuze); a day picked as a value of the form stays in the body. The body is `SheetSection`s (`components/trip/SheetSection.tsx`; in the admin panel the `SECTION` class does the same): blocks told apart by a line across the full width of the sheet instead of by boxes, with a `ToggleRow plain` as a block of its own. **Order: what is needed to save comes first, what may stay empty comes last.** Only the fields that may stay empty are marked, with `<OptionalMark />` after the label ("optioneel"); never a `*` or "(optioneel)" in the text. If nothing is needed, the subtitle says so. A required field that is empty on save turns red (`input-invalid`, or `invalid` on `NamePicker`), with no "verplicht" line under it; keep a message only when it says something the colour cannot ("Min 2 tekens"). Short fields share a line (time and price), and a field that takes either of two things is one field with a hint ("Waar?": a name, an address or a Maps link; `utils/whereField.ts`).
 - **Sheets** (`TripSheet`): the standard way to open something over a page. `Modal` is a thin wrapper and passes its `footer` on, so the main button of a small question sits under the scrolling body like everywhere else. A bottom sheet with a
   title, optional back arrow and a footer for the main action; several views (list, form, filter) swap
   inside one sheet with `viewKey`. Used for trip parts, expenses, settle-up, and more. There is no

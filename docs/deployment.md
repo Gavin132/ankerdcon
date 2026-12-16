@@ -179,7 +179,7 @@ or not-null error in the backend log; that is the signature of "a migration has 
    same number for tooling). A new version also invalidates every member's cached data and
    offers them the update banner.
 2. Move `[Unreleased]` in `CHANGELOG.md` under the new version and date.
-3. Write the **release notes members see** in Admin → Wijzigingslog. They are stored in the database
+3. Write the **release notes members see** in Admin → Wat is nieuw. They are stored in the database
    and are separate from `CHANGELOG.md`, which is for developers.
 4. Merge `development` into `main` (a pull request), deploy live as above, and tag the release.
 5. Mention anything members must do, in an announcement if it matters.

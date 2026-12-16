@@ -5,16 +5,38 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [Unreleased]
+- **Words that say what to do:** "Instappen" / "Uitstappen", "Locatie delen", "Bestuurder", "Ik kan rijden", and in
+  Financiën "Betaald", "Nog betalen", "Ontvangen" and "staan gelijk" instead of bookkeeping terms. Dates read "di 15 dec",
+  and a ticket sale that has begun says "verkoop is gestart".
+- **Undo when you join or leave** an event or a day, not only a confirmation.
+- **Tiles lead with you:** your ride there and back, what you still pay (the group total small), your room; Info lists
+  what is in it. The weather tile shows from ten days before, the ticket tile only when there is something to choose or keep.
+- **Instappen straight from the list** of rides, and a short line for drivers on how many they can still take along.
+- **Meldingen save as you switch them**; there is no Opslaan button any more.
+- **Finance:** "Uitgave toevoegen" sits under your balance; the "Betaald per persoon" ranking is gone. Money you still owe
+  after a payment shows on that payment's row ("daarna nog €5").
+- **Location sharing** starts with "Bij het evenement" and shows for two hours on Crew; Crew only shows the map when
+  someone shared a location or a trip is on.
+- **Onboarding is shorter:** no questions about age or years in the group, nicknames are optional, notifications are
+  three choices with the details one tap away, and it ends with "Kies je eerste evenement".
+- **Instellingen:** the theme can follow your phone ("Automatisch"), the accent colours are behind "Wijzigen", and
+  "Dichtheid" and the source code link are gone.
+- **Announcements** say when they were posted and by whom, and can be hidden from the list too.
+- **Without a connection** the "server unreachable" screen still opens your saved ticket.
+- **Smaller fixes:** the map on an activity only shows for a real address, a ride page has one card for the car and
+  parking, colour dots have Dutch names for screen readers, "Wat is nieuw" headlines the date, and the countdown on the
+  Hub card is half as tall on a phone.
 - **Your car on your profile:** a description ("Zwarte Opel Corsa") and a colour, under "Auto" on your profile. It
   shows on your profile card and on the page of a ride you drive, where the saved parking spot now shows too. In the
   Vervoer sheet everybody but the driver sees that parking spot instead of the driver's parking note.
 - **Parking:** the pin on the Crew map is a blue **P**, and you only see the spots of the cars you drive or ride in. Admins have a "Parkeerplekken" page with all of them on one map, to move or clear.
 - **Your day on the Hub** drops a ride two hours after it left. **Uitstappen** still works on a car that has already left.
 - **One button, "Rit aanbieden":** the separate "Ik neem mijn auto mee" is gone. While you drive nothing on the trip, the form opens on "Snel aanmelden" (only the seats, there and back, time later) with "Eén rit plannen" next to it.
-- **Joining is one tap.** "Aanmelden" and "Stap in" sign you up straight away, with "Ongedaan maken". Signing up
-  somebody else is behind "Iemand anders".
-- **On the day itself the Hub shows your day**: under the stories your ticket and location ping, then your ride, the
-  parked car, your room and what is planned.
+- **Joining is one tap.** "Aanmelden" and "Instappen" sign you up straight away, with "Ongedaan maken". Signing up
+  somebody else is behind "Voor iemand anders".
+- **On the day itself the Hub shows your day**: under the stories "Ticket tonen" and "Locatie delen", then your ride,
+  the meeting points, and one card with your room, what is planned and where the car is parked. The greeting steps aside
+  that day.
 - **Meeting point:** agree on a place and time, and what it is for; the others get a message and answer "Ik kom" or
   "Ik ben later".
 - **Cars on a trip without a hotel** are there and back on every day you go, both from the app and from Discord. Pressing
