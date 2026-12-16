@@ -6,6 +6,7 @@ import { useIsViewer } from "../../hooks/useIsViewer";
 import { mapsUrl } from "../../utils/format";
 import { isOwnName } from "../../utils/people";
 import { rideHow } from "../../utils/transportView";
+import { dayShort } from "../../utils/multiDay";
 import type { TodayPlan } from "../../utils/today";
 import { Meetings } from "./Meetings";
 import type { Trip } from "../../utils/trips";
@@ -26,6 +27,15 @@ function Body({ lead, title, sub }: { lead: ReactNode; title: string; sub?: stri
       <ChevronRight size={16} className="shrink-0 text-ink-3" />
     </>
   );
+}
+
+/** "Vanaf Utrecht Centraal", and for a ride on another day than today which day: "do 24 · Vanaf …". */
+function rideSub(r: { departure_time: string; start_location?: string | null }, otherDay: boolean): string | undefined {
+  const from = r.start_location ? `Vanaf ${r.start_location}` : undefined;
+  if (!otherDay) return from;
+  const date = new Date(r.departure_time.replace(" ", "T"));
+  const day = Number.isNaN(date.getTime()) ? "" : `${dayShort(date)} ${date.getDate()}`;
+  return [day, from].filter(Boolean).join(" · ") || undefined;
 }
 
 /** The "P" of a parked car, like its pin on the crew map. */
@@ -76,15 +86,15 @@ export function TodayBlock({
     <section aria-label="Vandaag" className="space-y-2">
       {actions}
 
-      {plan.rides.length > 0 && (
+      {(plan.rides.length > 0 || plan.rideHome) && (
         <ul className="card-surface divide-y divide-line overflow-hidden">
-          {plan.rides.map((r) => (
+          {[...plan.rides, ...(plan.rideHome ? [plan.rideHome] : [])].map((r) => (
             <li key={r.id}>
               <Link to={routes.ride.view(r.id)} className={ROW}>
                 <Body
                   lead={(r.time_known !== false && clock(r.departure_time)) || <Car size={20} />}
                   title={`${r.direction === "Inbound" ? "Heen" : "Terug"}: ${rideHow(r, isMine)}`}
-                  sub={r.start_location ? `Vanaf ${r.start_location}` : undefined}
+                  sub={rideSub(r, r.id === plan.rideHome?.id)}
                 />
               </Link>
             </li>

@@ -33,7 +33,7 @@ import { roomPhrase } from "../../utils/rooms";
 import { rideHow } from "../../utils/transportView";
 import { practicalTopics } from "../../utils/practicalInfo";
 import { countOf, formatAmount, formatBytes, ticketSaleLine } from "../../utils/format";
-import { defaultTripDayId, tripGaps, tripInfo, tripMeals, tripRides, tripOutliers, tripRoomGaps, type Trip, type TripDay, type TripPhase } from "../../utils/trips";
+import { defaultTripDayId, tripGaps, tripInfo, tripMeals, tripRides, tripOutliers, tripPhase, tripRoomGaps, type Trip, type TripDay, type TripPhase } from "../../utils/trips";
 import { groupPeople } from "../../utils/people";
 import { useLocalTicketsStore } from "../../store/localTickets.store";
 import { makeTicketThumbnail, type LocalTicket } from "../../utils/localTickets";
@@ -642,8 +642,9 @@ export function TicketTile({ trip, poll, onOpen, wide }: { trip: Trip; poll?: Ti
   }, [hydrate]);
   const count = items.filter((t) => t.eventId === trip.id).length;
 
-  // A vote that is open takes the whole row; once the tickets are bought it is a small line again.
-  if (poll?.status === "open") {
+  // A vote that is open takes the whole row; once the tickets are bought it is a small line again. Once the trip is
+  // under way the choice is over in practice, and the row would only push Vervoer and Hotel down.
+  if (poll?.status === "open" && tripPhase(trip) !== "live") {
     const tally = tallyTicketPoll(poll, users);
     const myChoice = myTicketChoice(poll, myNames);
     const sale = tripInfo(trip).ticket_sale_start;
@@ -790,9 +791,15 @@ export function TicketSheet({
 }: { open: boolean; onClose: () => void; trip: Trip; poll?: TicketPoll | null; /** Only the member's own ticket, no vote (the Hub's shortcut). */ mineOnly?: boolean }) {
   const { me } = useMyNames();
   const [view, setView] = useState<"buy" | "mine">("mine");
-  // The choice opens first only while it is open; after that people come here for their own ticket.
+  const savedTickets = useLocalTicketsStore((s) => s.items);
+  const hasSavedTicket = savedTickets.some((t) => t.eventId === trip.id);
+  const live = tripPhase(trip) === "live";
+  // The choice opens first only while it is open and nobody needs a ticket yet; at the gate (the trip is on, or a ticket
+  // is saved) people come here for their own ticket.
   useEffect(() => {
-    if (open) setView(poll?.status === "open" ? "buy" : "mine");
+    if (open) setView(poll?.status === "open" && !live && !hasSavedTicket ? "buy" : "mine");
+    // Decided when it opens, not again when a ticket is added.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, poll?.status]);
   // The vote is a view of its own when there is one, or when an admin can start one.
   const hasBuy = !mineOnly && (!!poll || !!me?.is_admin);

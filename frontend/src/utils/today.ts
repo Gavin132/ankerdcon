@@ -7,6 +7,8 @@ import type { HotelRoom, Meal, ParkingSpot, Ride } from "../types";
 export interface TodayPlan {
   /** The rides of today you drive or sit in, earliest first. */
   rides: Ride[];
+  /** Your ride home, when it leaves on a later day than today: the one thing you need in the rain and cannot see otherwise. */
+  rideHome?: Ride;
   /** Where the cars you have been in on this trip are parked. */
   spots: ParkingSpot[];
   room: HotelRoom | undefined;
@@ -31,7 +33,14 @@ export function todayPlan(trip: Trip, { rides, meals, rooms, spots, myNames }: I
   const myDrivers = tripRides(rides, meals, trip)
     .filter((r) => r.direction !== "Restaurant" && !r.is_public_transport && aboard(r))
     .map((r) => r.driver.toLowerCase());
+  const todays = tripRides(rides, meals, trip, today.ev.id)
+    .filter((r) => r.direction !== "Restaurant" && aboard(r) && (r.time_known === false || getRideStatus(r.departure_time).status !== "past"))
+    .sort((a, b) => a.departure_time.localeCompare(b.departure_time));
+  const rideHome = tripRides(rides, meals, trip)
+    .filter((r) => r.direction === "Outbound" && aboard(r) && !todays.some((t) => t.id === r.id) && getRideStatus(r.departure_time).status !== "past")
+    .sort((a, b) => a.departure_time.localeCompare(b.departure_time))[0];
   return {
+    rideHome,
     // A car that left more than two hours ago is no longer "today's ride"; one without a time yet stays.
     rides: tripRides(rides, meals, trip, today.ev.id)
       .filter((r) => r.direction !== "Restaurant" && aboard(r) && (r.time_known === false || getRideStatus(r.departure_time).status !== "past"))

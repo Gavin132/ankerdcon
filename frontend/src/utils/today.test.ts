@@ -38,6 +38,18 @@ describe("todayPlan", () => {
     expect(todayPlan(trip, late)!.rides.map((r) => r.id)).toEqual(["open"]);
   });
 
+  it("also shows your ride home when it leaves on a later day", () => {
+    const home = { ...ride("terug", "Outbound", "d2", "Sam", ["Gavin"]), departure_time: "2027-01-03 17:00" } as Ride;
+    const plan = todayPlan(trip, { ...data, rides: [ride("heen", "Inbound", "d1", "Sam", ["Gavin"]), home] })!;
+    expect(plan.rides.map((r) => r.id)).toEqual(["heen"]);
+    expect(plan.rideHome?.id).toBe("terug");
+  });
+
+  it("has no ride home when there is none, or when it is a ride you are not in", () => {
+    const other = { ...ride("terug", "Outbound", "d2", "Noor", []), departure_time: "2027-01-03 17:00" } as Ride;
+    expect(todayPlan(trip, { ...data, rides: [other] })!.rideHome).toBeUndefined();
+  });
+
   it("is nothing on a day you are not signed up for", () => {
     vi.setSystemTime(new Date(2027, 0, 3, 9));
     expect(todayPlan(trip, data)).toBeUndefined();
