@@ -123,7 +123,7 @@ function UserCreateDrawer({ open, onClose }: { open: boolean; onClose: () => voi
           {errors.name && (
             <p className="field-error">{errors.name.message}</p>
           )}
-          <p className="mt-1.5 text-xs text-ink-3">
+          <p className="field-hint">
             Zichtbaar voor de hele groep bij ritten, maaltijden, kamers en uitgaven.
           </p>
         </div>
@@ -135,7 +135,7 @@ function UserCreateDrawer({ open, onClose }: { open: boolean; onClose: () => voi
             className={`${F} font-mono`}
             placeholder="123456789012345678"
           />
-          <p className="mt-1.5 text-xs text-ink-3">
+          <p className="field-hint">
             Alleen nodig als deze persoon zelf met Discord gaat inloggen — voor een stabielere koppeling na naamwijzigingen. Laat dit leeg voor iemand zonder eigen account (bijv. iemand die niet mee wil doen aan de app); je kunt ze dan nog steeds overal aan toevoegen.
           </p>
         </div>
@@ -143,7 +143,7 @@ function UserCreateDrawer({ open, onClose }: { open: boolean; onClose: () => voi
         <div>
           <label className={L} htmlFor="create-alias">Aliassen <OptionalMark /></label>
           <AliasInput id="create-alias" aliases={aliases} onChange={setAliases} typed={aliasInput} onTyped={setAliasInput} />
-          <p className="mt-1.5 text-xs text-ink-3">Bijnamen, zodat zoeken deze persoon ook daarop vindt.</p>
+          <p className="field-hint">Bijnamen, zodat zoeken deze persoon ook daarop vindt.</p>
         </div>
         </div>
 
@@ -310,7 +310,7 @@ function UserEditDrawer({
               {errors.discord_id ? (
                 <p className="field-error">{errors.discord_id.message}</p>
               ) : (
-                <p className="mt-1.5 text-xs text-ink-3">Logt deze persoon daarna met Discord in, dan komt die op dit profiel. Samenvoegen is dan niet nodig.</p>
+                <p className="field-hint">Logt deze persoon daarna met Discord in, dan komt die op dit profiel. Samenvoegen is dan niet nodig.</p>
               )}
             </div>
           )}
@@ -368,7 +368,7 @@ function UserEditDrawer({
           <div>
             <label className={L} htmlFor="edit-alias">Aliassen <OptionalMark /></label>
             <AliasInput id="edit-alias" aliases={aliases} onChange={setAliases} typed={aliasInput} onTyped={setAliasInput} />
-            <p className="mt-1.5 text-xs text-ink-3">
+            <p className="field-hint">
               Zo vinden mensen dit lid ook als ze een van deze namen typen.
             </p>
           </div>

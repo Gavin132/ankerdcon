@@ -205,7 +205,7 @@ function MealDrawer({
               />
             )}
           />
-          <p className="mt-1.5 text-xs text-ink-3">
+          <p className="field-hint">
             Zoek een naam of adres en kies een resultaat om de locatie te bevestigen op de kaart.
           </p>
         </div>
@@ -217,7 +217,7 @@ function MealDrawer({
             className={F}
             placeholder="https://maps.app.goo.gl/…"
           />
-          <p className="mt-1.5 text-xs text-ink-3">
+          <p className="field-hint">
             Opent direct de juiste plek vanaf de crewkaart. Zonder locatie hierboven krijgt deze activiteit geen pin.
           </p>
         </div>

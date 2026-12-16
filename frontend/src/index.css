@@ -363,6 +363,11 @@
   .field-label {
     @apply mb-1.5 block text-[12.5px] font-semibold text-ink-2;
   }
+  /* The line under a field or a setting that says what it does: people act on it, so ink-2 and 13 px, readable in
+     sunlight, not the quiet ink-3 of a caption. */
+  .field-hint {
+    @apply mt-1.5 text-[13px] leading-snug text-ink-2;
+  }
   .field-error {
     @apply mt-1.5 text-xs text-bad;
   }

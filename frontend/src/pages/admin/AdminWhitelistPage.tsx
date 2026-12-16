@@ -77,7 +77,7 @@ export function AdminWhitelistPage() {
               placeholder="123456789012345678"
               inputMode="numeric"
             />
-            <p className="mt-1.5 text-xs text-ink-3">Voor wie via Discord inlogt.</p>
+            <p className="field-hint">Voor wie via Discord inlogt.</p>
           </div>
           <div>
             <label htmlFor="whitelist-email" className={L}>E-mailadres</label>
@@ -89,7 +89,7 @@ export function AdminWhitelistPage() {
               className={F}
               placeholder="naam@voorbeeld.nl"
             />
-            <p className="mt-1.5 text-xs text-ink-3">Voor wie via Google inlogt.</p>
+            <p className="field-hint">Voor wie via Google inlogt.</p>
           </div>
         </div>
         <ToggleRow

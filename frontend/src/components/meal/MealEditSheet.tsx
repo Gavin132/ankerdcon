@@ -167,7 +167,7 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
             value={mapsUrl}
             onChange={(e) => setMapsUrl(e.target.value)}
           />
-          <p className="mt-1.5 text-xs text-ink-3">Een link geeft een exacte pin.</p>
+          <p className="field-hint">Een link geeft een exacte pin.</p>
         </div>
 
         <div>

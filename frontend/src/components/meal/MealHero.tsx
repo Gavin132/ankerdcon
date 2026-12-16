@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { Clock, MapPin, Banknote, UserCheck, UserMinus, Users } from "lucide-react";
 import { HeroActions, HeroButton } from "../common/HeroActions";
 import { HeroPeople } from "../common/HeroPeople";
-import { formatAmount, formatDateTime } from "../../utils/format";
+import { formatAmount, formatDateTime, titleCaseClass } from "../../utils/format";
 import { routes } from "../../config/routes";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import { useIsOnList } from "../../hooks/useIsOnList";
@@ -40,7 +40,7 @@ export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick, onOthe
           )}
         </p>
 
-        <h1 className="line-clamp-3 break-words font-display text-[30px] font-extrabold uppercase leading-[0.95] tracking-[0.005em] text-hero-ink sm:line-clamp-none sm:text-[42px]">
+        <h1 className={`line-clamp-3 break-words font-display text-[30px] font-extrabold ${titleCaseClass(meal.meal_name)} leading-[0.95] tracking-[0.005em] text-hero-ink sm:line-clamp-none sm:text-[42px]`}>
           {meal.meal_name}
         </h1>
 

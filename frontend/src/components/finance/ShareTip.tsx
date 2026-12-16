@@ -5,7 +5,7 @@ import { isStandalone } from "../../utils/push";
 export function ShareTip() {
   if (!isStandalone() || !/Android/i.test(navigator.userAgent)) return null;
   return (
-    <p className="mt-1.5 text-xs text-ink-3">
+    <p className="field-hint">
       Tip: deel je Tikkie vanuit de Tikkie-app met Ankerd Con. Staat die er niet bij, kijk dan bij Meer.
     </p>
   );

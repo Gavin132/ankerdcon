@@ -515,7 +515,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
               <>
                 <p className={ST}>Wie draagt dit?</p>
                 <NamePicker options={actable(userNames)} value={selectedUser} onChange={setSelectedUser} placeholder="Zoek naam…" color="sky" />
-                {!selectedUser && <p className="mt-1 text-xs text-ink-3">Kies wie dit draagt.</p>}
+                {!selectedUser && <p className="field-hint">Kies wie dit draagt.</p>}
               </>
             ) : (
               <button type="button" onClick={() => setWearerOpen(true)} className="hit-area text-[13px] font-semibold text-brand-text hover:underline">

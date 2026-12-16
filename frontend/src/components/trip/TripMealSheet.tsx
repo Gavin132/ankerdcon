@@ -150,7 +150,7 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
               onChange={(e) => setWhere(e.target.value)}
             />
           </div>
-          <p className="mt-1.5 text-xs text-ink-3">Plak een Google Maps-link voor een exacte pin.</p>
+          <p className="field-hint">Plak een Google Maps-link voor een exacte pin.</p>
         </div>
       </SheetSection>
 

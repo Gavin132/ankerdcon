@@ -193,9 +193,9 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
             {linkProblem ? (
               <p className="field-error font-medium">{linkProblem}</p>
             ) : requestUrl && requestUrl === bill?.payment_url ? (
-              <p className="mt-1.5 text-xs text-ink-3">Overgenomen van “{bill.description}”. Vraagt die link een ander bedrag dan {formatAmount(amount, currency)}, plak dan een andere.</p>
+              <p className="field-hint">Overgenomen van “{bill.description}”. Vraagt die link een ander bedrag dan {formatAmount(amount, currency)}, plak dan een andere.</p>
             ) : (
-              <p className="mt-1.5 text-xs text-ink-3">Maak in je bank-app een betaalverzoek van {formatAmount(amount, currency)} (Tikkie, bunq, PayPal, Revolut, Klarna, ING, Rabo, ABN AMRO, SNS, ASN, RegioBank, Knab) en plak de link hier.</p>
+              <p className="field-hint">Maak in je bank-app een betaalverzoek van {formatAmount(amount, currency)} (Tikkie, bunq, PayPal, Revolut, Klarna, ING, Rabo, ABN AMRO, SNS, ASN, RegioBank, Knab) en plak de link hier.</p>
             )}
             {!requestUrl && <ShareTip />}
           </div>

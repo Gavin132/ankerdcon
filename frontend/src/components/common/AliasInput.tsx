@@ -54,7 +54,7 @@ export function AliasInput({ id, aliases, onChange, typed, onTyped }: Props) {
           ))}
         </div>
       )}
-      {aliases.length >= MAX_ALIASES && <p className="mt-1.5 text-xs text-ink-3">Meer dan {MAX_ALIASES} kan niet.</p>}
+      {aliases.length >= MAX_ALIASES && <p className="field-hint">Meer dan {MAX_ALIASES} kan niet.</p>}
     </>
   );
 }

@@ -131,7 +131,7 @@ function ChangelogDrawer({
             onChange={(e) => setForm((f) => ({ ...f, itemsText: e.target.value }))}
             placeholder={"Eén punt per regel, bijvoorbeeld:\nSnel een rit aanbieden vanaf het hoofdscherm\nStandaard aantal plekken staat nu op 5"}
           />
-          <p className="mt-1.5 text-xs text-ink-3">Eén punt per regel.</p>
+          <p className="field-hint">Eén punt per regel.</p>
         </div>
         </SheetSection>
       </form>

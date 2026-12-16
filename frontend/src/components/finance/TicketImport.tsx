@@ -38,7 +38,7 @@ export function TicketImport({ events, users, eventId, onImport }: Props) {
             <span className="truncate">Tickets {trip.title} invullen ({bill.shares.length})</span>
           </button>
           {bill.unsure.length > 0 && (
-            <p className="mt-1 text-xs text-ink-3">Weet het nog niet, dus niet meegeteld: {bill.unsure.join(", ")}.</p>
+            <p className="field-hint">Weet het nog niet, dus niet meegeteld: {bill.unsure.join(", ")}.</p>
           )}
         </div>
       ))}

@@ -445,7 +445,7 @@ export function EventEditDrawer({
                   />
                 )}
               />
-              <p className="mt-1 text-xs text-ink-3">
+              <p className="field-hint">
                 Gebruikt voor de snelle "rit naar hotel"-knop op het hoofdscherm.
               </p>
             </div>
@@ -454,7 +454,7 @@ export function EventEditDrawer({
             <div>
               <label className={L}>Google Maps-link hotel <OptionalMark /></label>
               <input {...register("hotel_location_maps_url")} className={F} placeholder="https://maps.app.goo.gl/…" />
-              <p className="mt-1 text-xs text-ink-3">
+              <p className="field-hint">
                 Voor als de locatie hierboven niet goed gevonden wordt, bijvoorbeeld een hotelketen die naar de
                 verkeerde stad wijst. Opent direct deze link vanaf de crewkaart.
               </p>
@@ -469,7 +469,7 @@ export function EventEditDrawer({
                 className={`${F} resize-none`}
                 placeholder="Bijv. inchecktijd vanaf 15:00, code voor de kluisjes, ontbijt inbegrepen…"
               />
-              <p className="mt-1 text-xs text-ink-3">
+              <p className="field-hint">
                 Verschijnt op de hoteltegel van het evenement, onder "Hotel &amp; overnachting".
               </p>
             </div>
@@ -602,7 +602,7 @@ export function EventEditDrawer({
           <div>
             <label className={L}>Google Maps-link <OptionalMark /></label>
             <input {...register("location_maps_url")} className={F} placeholder="https://maps.app.goo.gl/…" />
-            <p className="mt-1 text-xs text-ink-3">
+            <p className="field-hint">
               Voor als de locatie hierboven niet goed gevonden wordt. Opent direct deze link vanaf de
               crewkaart.
             </p>
@@ -695,7 +695,7 @@ export function EventEditDrawer({
               </button>
             </div>
             {ticketTypes.length === 0 && (
-              <p className="mt-1.5 text-xs text-ink-3">Nog geen ticket soorten toegevoegd.</p>
+              <p className="field-hint">Nog geen ticket soorten toegevoegd.</p>
             )}
           </div>
         </AdminSection>

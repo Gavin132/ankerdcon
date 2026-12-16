@@ -22,7 +22,7 @@ export function ToggleRow({ icon, label, hint, checked, onChange, plain }: Props
           {icon}
           <span id={labelId} className="text-sm font-medium text-ink">{label}</span>
         </div>
-        {hint && <p className="mt-1 text-xs text-ink-3">{hint}</p>}
+        {hint && <p className="field-hint">{hint}</p>}
       </div>
       <Switch checked={checked} onChange={onChange} labelledBy={labelId} />
     </div>

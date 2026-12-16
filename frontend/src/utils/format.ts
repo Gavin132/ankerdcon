@@ -142,3 +142,7 @@ export function siteLabel(url: string): string {
     return url;
   }
 }
+
+/** Capitals in the condensed display face suit a short name; a long one (over 20 characters) is slow to read that way
+ * and gets cut, so it keeps its own case. Returns the Tailwind class for a title. */
+export const titleCaseClass = (title: string): string => (title.length > 20 ? "normal-case" : "uppercase");
