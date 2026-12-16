@@ -66,7 +66,7 @@ function resolveDriverName(driver: string, users: { name: string; discord_userna
  * which event a new ride or meal ends up on.
  */
 /** What the empty search offers to try: things people look for, each of which has a card of its own. */
-const EXAMPLES = ["Locatie pingen", "Rit aanmaken", "Parkeerplek"];
+const EXAMPLES = ["Locatie delen", "Rit aanbieden", "Parkeerplek opslaan"];
 
 export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [query, setQuery] = useState("");

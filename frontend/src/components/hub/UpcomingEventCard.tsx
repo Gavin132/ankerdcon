@@ -44,9 +44,9 @@ function Stub({ urgency, daysUntil, dayCount, dayNumber }: { urgency: EventUrgen
   const sub = underway ? `dag ${dayNumber} van ${dayCount}` : "";
 
   return (
-    <div className="flex items-center justify-center gap-3 border-t-2 border-dashed border-outline bg-brand px-4 py-2.5 text-brand-on sm:flex-col sm:gap-2 sm:border-l-2 sm:border-t-0 sm:px-4 sm:py-5 sm:text-center">
+    <div className="flex items-center justify-center gap-3 border-t-2 border-dashed border-outline bg-brand px-4 py-2 text-brand-on sm:flex-col sm:gap-2 sm:border-l-2 sm:border-t-0 sm:px-4 sm:py-5 sm:text-center">
       {!today && <span className="text-[12px] font-semibold">Nog</span>}
-      <span className={`font-display font-black leading-[0.8] ${big.length > 3 ? "text-[34px] sm:text-[38px]" : "text-[52px] sm:text-[88px]"}`}>{big}</span>
+      <span className={`font-display font-black leading-[0.8] ${big.length > 3 ? "text-[28px] sm:text-[38px]" : "text-[36px] sm:text-[88px]"}`}>{big}</span>
       {(unit || sub) && (
         <span className={`text-[12px] leading-snug ${sub ? "sm:w-full sm:border-t-1.5 sm:border-brand-on/35 sm:pt-2" : ""}`}>
           {unit && <b className="block text-[13px]">{unit}</b>}

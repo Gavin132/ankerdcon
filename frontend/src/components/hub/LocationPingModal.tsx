@@ -8,7 +8,7 @@ import { NamePicker } from "../common/NamePicker";
 import { useCurrentUser, usePingLocation, useActingPermissions } from "../../hooks/useUsers";
 import { toast } from "../../store/toast.store";
 
-const ZONES = ["Op locatie", "Hotel", "Onderweg", "Ergens anders", "Thuis"] as const;
+const ZONES = ["Bij het evenement", "Hotel", "Onderweg", "Ergens anders", "Thuis"] as const;
 
 interface Coords {
   lat: number;
@@ -34,7 +34,9 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
   const pingMutation = usePingLocation();
 
   const [name, setName] = useState("");
-  const [zone, setZone] = useState<string>("Op locatie");
+  const [zone, setZone] = useState<string>(ZONES[0]);
+  // Sharing for someone else is rare, so the name picker waits behind a link.
+  const [forOther, setForOther] = useState(false);
   const [text, setText] = useState("");
   const [coords, setCoords] = useState<Coords | null>(null);
   const [locating, setLocating] = useState(false);
@@ -43,7 +45,8 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
   // Start fresh every time the sheet opens.
   useEffect(() => {
     if (!open) return;
-    setZone("Op locatie");
+    setZone(ZONES[0]);
+    setForOther(false);
     setText("");
     setCoords(null);
     setLocating(false);
@@ -97,10 +100,10 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
         text: text.trim(),
         ...(hasPin ? { lat: coords!.lat, lng: coords!.lng, accuracy: coords!.accuracy } : {}),
       });
-      toast("success", "Locatie gepingd");
+      toast("success", "Gedeeld met de groep");
       onClose();
     } catch {
-      toast("error", "Kon je locatie niet pingen. Probeer opnieuw.");
+      toast("error", "Je locatie kon niet worden gedeeld. Probeer het opnieuw.");
     }
   }
 
@@ -108,13 +111,17 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
     <TripSheet
       open={open}
       onClose={onClose}
-      title="Locatie pingen"
-      subtitle="Laat de groep weten waar je bent"
+      title="Deel waar je bent"
+      subtitle="De groep ziet het 2 uur lang op Crew"
       footer={
-        <Button onClick={submit} loading={pingMutation.isPending} disabled={!canSubmit} className="w-full">
-          <MapPin size={16} />
-          Pingen
-        </Button>
+        <div className="space-y-2">
+          {/* A disabled button alone does not say what is missing. */}
+          {!canSubmit && <p className="text-center text-[12.5px] text-ink-2">Gebruik je locatie of schrijf waar je bent.</p>}
+          <Button onClick={submit} loading={pingMutation.isPending} disabled={!canSubmit} className="w-full">
+            <MapPin size={16} />
+            Delen
+          </Button>
+        </div>
       }
     >
       <>
@@ -144,7 +151,7 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
         )}
 
         <div>
-          <p className="field-label">Zone</p>
+          <p className="field-label">Waar ongeveer</p>
           <div className="flex flex-wrap gap-1.5">
             {ZONES.map((z) => (
               <button
@@ -176,19 +183,27 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
           />
         </div>
 
-        <div>
-          <p className="field-label">Wie pingt?</p>
-          <NamePicker
-            options={actable(userNames)}
-            value={name}
-            onChange={(v) => {
-              setName(v);
-              setCoords(null);
-              setGeoError("");
-            }}
-            color="sky"
-          />
-        </div>
+        {forOther ? (
+          <div>
+            <p className="field-label">Voor wie</p>
+            <NamePicker
+              options={actable(userNames)}
+              value={name}
+              onChange={(v) => {
+                setName(v);
+                setCoords(null);
+                setGeoError("");
+              }}
+              color="sky"
+            />
+          </div>
+        ) : (
+          actable(userNames).length > 1 && (
+            <button type="button" onClick={() => setForOther(true)} className="hit-area text-[13px] font-semibold text-brand-text hover:underline">
+              Voor iemand anders delen
+            </button>
+          )
+        )}
         </SheetSection>
       </>
     </TripSheet>

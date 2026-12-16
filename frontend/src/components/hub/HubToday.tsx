@@ -17,7 +17,6 @@ export function HubToday({ trip, plan }: { trip: Trip; plan: TodayPlan }) {
         plan={plan}
         myNames={myNames}
         onShowTicket={() => setTicketOpen(true)}
-        actionsFirst
       />
       <TicketSheet open={ticketOpen} onClose={() => setTicketOpen(false)} trip={trip} mineOnly />
     </>

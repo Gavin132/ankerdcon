@@ -75,10 +75,11 @@ export function QuickRideTiles({ event, restaurantMeal, rides = [] }: QuickRideT
 
   return (
     <>
-      <p className="mb-2 text-xs text-ink-3">{hint}</p>
+      {/* The heading of the two buttons, so it reads as theirs: "Naar hotel · nu". */}
+      <p className="mb-2 text-[13px] font-semibold text-ink-2">{hint}</p>
       <div className="grid grid-cols-2 gap-3">
         <QuickButton soft icon={<Car size={16} />} title="Rit aanbieden" onClick={handleOfferClick} />
-        <QuickButton icon={<Users size={16} />} title="Meerijden" onClick={handleJoinClick} />
+        <QuickButton icon={<Users size={16} />} title="Instappen" onClick={handleJoinClick} />
       </div>
 
       {isRestaurantLeg ? (

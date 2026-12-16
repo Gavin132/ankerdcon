@@ -9,7 +9,8 @@ import { useSettleUp } from "../../hooks/useSettlements";
 import { useRideCosts } from "../../hooks/useRideCosts";
 import { useCurrentUser, useMyNames, useUsers } from "../../hooks/useUsers";
 import { buildTrip, currentTripId, isTripOver, tripGaps } from "../../utils/trips";
-import { formatAmount, formatTime } from "../../utils/format";
+import { formatAmount, formatDate, formatTime } from "../../utils/format";
+import { useIsViewer } from "../../hooks/useIsViewer";
 import { toDateKey, todayKey } from "../../utils/date";
 import type { CalendarEvent, Expense, Meal, Ride } from "../../types";
 
@@ -27,7 +28,7 @@ interface ForYouItem {
   tone: "bad" | "warn" | "info" | "calm";
   icon: React.ReactNode;
   title: string;
-  /** Where it gets fixed, e.g. "HDCC · Event › Vervoer". */
+  /** Why it matters or what to do, e.g. "Je hebt nog 2 plekken vrij" (not where in the app it lives). */
   where: string;
   go: () => void;
 }
@@ -59,6 +60,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
   const { data: users = [] } = useUsers();
   const { myNames } = useMyNames();
   const { data: rideCosts } = useRideCosts();
+  const viewer = useIsViewer();
   const items: ForYouItem[] = [];
 
   // ── The current trip's sign-up gaps ────────────────────────────────────────
@@ -70,8 +72,8 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
       key: "sign-up",
       tone: "calm",
       icon: <CalendarPlus size={16} />,
-      title: "Je bent nog niet aangemeld",
-      where: `${trip.title} · Event`,
+      title: `Ga je mee naar ${trip.title}?`,
+      where: `${trip.dateRange} · kies je dagen`,
       go: () => navigate(routes.trip.view(trip.id)),
     });
   }
@@ -84,22 +86,23 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
         tone: "bad",
         icon: <Bus size={16} />,
         title: `Je hebt nog geen ${meMissing.items.length === 2 ? "heen- en terugrit" : meMissing.items[0] === "Heen" ? "heenrit" : "terugrit"}`,
-        where: `${trip.title} · Event › Vervoer`,
+        where: "Stap in bij iemand, of bied zelf een rit aan",
         go: () => navigate(routes.trip.view(trip.id, "transport")),
       });
     }
     const othersMissing = gaps.transport.filter((g) => g.name !== myName);
     // Somebody else without a ride is yours to fix when your car has room.
-    const haveRoom = rides.some(
+    const myOpenCars = rides.filter(
       (r) => trip.eventIds.includes(r.linked_event_id ?? "") && myNames.includes(r.driver) && !r.is_full && !r.is_public_transport,
     );
-    if (haveRoom && othersMissing.length > 0) {
+    const free = myOpenCars.reduce((sum, r) => sum + r.seats_left, 0);
+    if (myOpenCars.length > 0 && othersMissing.length > 0) {
       items.push({
         key: "transport",
         tone: "calm",
         icon: <Bus size={16} />,
-        title: `${people(othersMissing.length)} nog geen vervoer`,
-        where: `${trip.title} · Event › Vervoer`,
+        title: `${othersMissing.length === 1 ? "1 persoon zoekt" : `${othersMissing.length} mensen zoeken`} nog een rit`,
+        where: `Je hebt nog ${free} ${free === 1 ? "plek" : "plekken"} vrij`,
         go: () => navigate(routes.trip.view(trip.id, "transport")),
       });
     }
@@ -108,8 +111,8 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
         key: "food",
         tone: "calm",
         icon: <UtensilsCrossed size={16} />,
-        title: "Je eet nog nergens mee",
-        where: `${trip.title} · Event › Eten`,
+        title: "Je doet nog nergens aan mee",
+        where: `${trip.title} · kies een activiteit`,
         go: () => navigate(routes.trip.view(trip.id)),
       });
     }
@@ -126,7 +129,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
       tone: "warn",
       icon: <Wallet size={16} />,
       title: "Vul in wat het rijden kostte",
-      where: `${driven.title} · Financiën`,
+      where: `${driven.title} · daarna kunnen je meerijders betalen`,
       go: () => navigate(routes.finance),
     });
   }
@@ -139,7 +142,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
       tone: "warn",
       icon: <Wallet size={16} />,
       title: `Betaal ${formatAmount(item.amount, item.currency)} aan ${item.counterparty}`,
-      where: "Financiën › Afrekenen",
+      where: "Eén betaling voor alles samen",
       go: () => navigate(routes.settleWith.view(item.counterparty_id)),
     });
   }
@@ -193,7 +196,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
         tone: "warn",
         icon: <Wallet size={16} />,
         title: `${s.to_user} vraagt ${formatAmount(s.amount, s.currency)}`,
-        where: "Financiën › Afrekenen",
+        where: s.created_at ? `Sinds ${formatDate(s.created_at)}` : "Wacht op jou",
         go: () => navigate(routes.settlement.view(s.id)),
       });
     } else if (s.status === "claimed" && s.to_user_id === me?.id) {
@@ -202,11 +205,14 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
         tone: "info",
         icon: <CheckCheck size={16} />,
         title: `Bevestig ${formatAmount(s.amount, s.currency)} van ${s.from_user}`,
-        where: "Financiën › Afrekenen",
+        where: `${s.from_user} zegt betaald te hebben`,
         go: () => navigate(routes.settlement.view(s.id)),
       });
     }
   }
+
+  // A viewer can act on none of this.
+  if (viewer) return null;
 
   const shown = expanded ? items : items.slice(0, COLLAPSED_COUNT);
   const hidden = items.length - shown.length;

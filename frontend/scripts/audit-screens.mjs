@@ -31,7 +31,7 @@ export const screens = [
   { name: "agenda-past", path: "/calendar", scenario: "past" },
   { name: "finance", path: "/finance" },
   { name: "crew", path: "/crew" },
-  { name: "crew-ping", path: "/crew", steps: click(byText(/Locatie pingen/)) },
+  { name: "crew-ping", path: "/crew", steps: click(byText(/^Locatie delen$/)) },
 
   // ── Money ──────────────────────────────────────────────────────────────────
   { name: "finance-ritkosten", path: "/finance", scenario: "live", steps: click(byText(/Jij reed/)) },

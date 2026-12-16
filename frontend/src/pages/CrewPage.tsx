@@ -8,7 +8,7 @@ import { useRides } from "../hooks/useRides";
 import { useAuthStore } from "../store/auth.store";
 import { useBadges } from "../hooks/useBadges";
 import { useCurrentTripRoomNumbers } from "../hooks/useTripRooms";
-import { buildTrip, currentTripId, tripRides } from "../utils/trips";
+import { buildTrip, currentTripId, tripPhase, tripRides } from "../utils/trips";
 import { todayKey, toDateKey } from "../utils/date";
 import { toast } from "../store/toast.store";
 import { useRouteAction } from "../hooks/useRouteAction";
@@ -91,7 +91,7 @@ export function CrewPage() {
         : null;
 
   const openParking = () => (parkingBlockedReason ? toast("info", parkingBlockedReason) : setParkingOpen(true));
-  // The global search's "Locatie pingen" / "Parkeerplek opslaan" cards land here.
+  // The global search's "Locatie delen" / "Parkeerplek opslaan" cards land here.
   useRouteAction("ping", () => setPingOpen(true));
   useRouteAction("parking", openParking);
 
@@ -99,6 +99,8 @@ export function CrewPage() {
   const pinged = sorted.filter((u) => isPingFresh(u.live_location_ping));
   // Of those, the ones who shared a GPS position (a text-only ping has nothing to put on a map).
   const pinned = pinged.filter((u) => parsePing(u.live_location_ping)?.lat !== undefined);
+  // Weeks before an event there is nobody to find: the map waits for an event that is on, or for someone who shared anyway.
+  const showWhere = pinged.length > 0 || (!!currentTrip && tripPhase(currentTrip) === "live");
   const filtered = query.trim()
     ? sorted.filter((u) => {
         const q = query.toLowerCase();
@@ -127,6 +129,7 @@ export function CrewPage() {
     <div className="space-y-5">
 
       {/* ── Waar is iedereen ─────────────────────────────────────────── */}
+      {showWhere && (
       <section className="card-surface overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3.5 pb-3">
           <p className="section-label whitespace-nowrap">Waar is iedereen</p>
@@ -142,7 +145,7 @@ export function CrewPage() {
               className="btn-soft px-3 aria-disabled:!bg-sunken aria-disabled:!text-ink-3"
             >
               <Car size={14} />
-              Parkeerplek
+              Parkeerplek opslaan
             </button>
             <button
               type="button"
@@ -150,7 +153,7 @@ export function CrewPage() {
               className="btn-primary px-3"
             >
               <MapPin size={14} />
-              Locatie pingen
+              Locatie delen
             </button>
           </div>
           )}
@@ -173,7 +176,8 @@ export function CrewPage() {
         </Suspense>
         {pinged.length === 0 ? (
           <p className="border-t border-line px-4 py-3.5 text-[13px] text-ink-3">
-            Nog niemand heeft een locatie gedeeld.
+            Nog niemand heeft laten weten waar ze zijn. De pins op de kaart zijn het evenement, het hotel, activiteiten en
+            geparkeerde auto's (P).
           </p>
         ) : (
           <ul className="divide-y divide-line border-t border-line">
@@ -193,6 +197,7 @@ export function CrewPage() {
           </ul>
         )}
       </section>
+      )}
 
       {/* ── Leden ──────────────────────────────────────────────────── */}
       <section className="card-surface overflow-hidden">

@@ -25,9 +25,9 @@ export interface SearchActionDef {
 export const SEARCH_ACTIONS: readonly SearchActionDef[] = [
   {
     id: "ping",
-    label: "Locatie pingen",
-    hint: "Laat de crew zien waar je bent",
-    aliases: ["ping", "locatie delen", "waar ben ik", "waar zijn jullie", "positie", "location", "gps", "live locatie"],
+    label: "Locatie delen",
+    hint: "Laat de groep zien waar je bent",
+    aliases: ["ping", "pingen", "locatie pingen", "waar ben ik", "waar zijn jullie", "positie", "location", "gps", "live locatie"],
     needsTrip: false,
     route: "ping",
   },
@@ -41,9 +41,9 @@ export const SEARCH_ACTIONS: readonly SearchActionDef[] = [
   },
   {
     id: "ride",
-    label: "Rit aanmaken",
-    hint: "Bied een rit aan of vraag er een",
-    aliases: ["rit aanbieden", "rit toevoegen", "ik rij", "rijden", "meerijden", "lift", "vervoer", "carpool", "auto", "ride", "plek in de auto"],
+    label: "Rit aanbieden",
+    hint: "Neem mensen mee in je auto",
+    aliases: ["rit aanmaken", "rit toevoegen", "ik rij", "rijden", "meerijden", "lift", "vervoer", "carpool", "auto", "ride", "plek in de auto"],
     needsTrip: true,
     needsOpenTrip: true,
   },
@@ -104,7 +104,7 @@ function normalize(text: string): string {
     .trim();
 }
 
-/** Every word typed must start a word of the label or an alias, so "loc pi" finds "Locatie pingen". */
+/** Every word typed must start a word of the label or an alias, so "loc pi" finds "Locatie delen" by its alias "locatie pingen". */
 function matchesAction(action: SearchActionDef, query: string): boolean {
   const words = normalize([action.label, ...action.aliases].join(" ")).split(" ");
   return query.split(" ").every((token) => words.some((w) => w.startsWith(token)));

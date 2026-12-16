@@ -10,7 +10,7 @@ export interface RouteActionState {
 
 /**
  * Lets a link say "go to this page and open that" — the global search's action
- * cards use it, e.g. "Locatie pingen" lands on Crew with the ping sheet open.
+ * cards use it, e.g. "Locatie delen" lands on Crew with the ping sheet open.
  * It rides on `location.state`, so it is one-shot and never a URL anyone else
  * could be sent: the state is cleared once `run` has been called, so a reload
  * or going back doesn't open it again.

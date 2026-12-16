@@ -8,7 +8,7 @@ import type { CalendarEvent } from "../../types";
 
 /**
  * A shortcut to "Mijn ticket" for whichever trip is current — a row in the
- * Hub's "shortcuts" card, next to "Locatie pingen". It opens the ticket in a sheet over the Hub (just the member's own
+ * Hub's "shortcuts" card, on the Hub. It opens the ticket in a sheet over the Hub (just the member's own
  * ticket, not the ticket vote). Dynamic in the sense that its text
  * (and whether it shows at all) follows what's actually saved on this
  * device, not a fixed label: nothing to save yet nudges you to add one,
