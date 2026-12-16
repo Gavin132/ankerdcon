@@ -85,6 +85,8 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
   const [searchParams, setSearchParams] = useSearchParams();
   useEffect(() => {
     if (!active || !searchParams.get("openTicket")) return;
+    // A trip that is over has no ticket to show at a gate.
+    if (tripPhase(trip) === "past") return;
     setTicketOpen("all");
     const next = new URLSearchParams(searchParams);
     next.delete("openTicket");

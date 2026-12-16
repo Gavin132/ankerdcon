@@ -1,3 +1,4 @@
+import { shareWhileInFlight } from "../lib/inFlight";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getCalendar,
@@ -39,7 +40,7 @@ export function useRsvpCalendarEventBulk() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, userNames }: { id: string; userNames: string[] }) =>
-      rsvpCalendarEventBulk(id, userNames),
+      shareWhileInFlight("rsvp", { id, userNames }, () => rsvpCalendarEventBulk(id, userNames)),
     onMutate: async ({ id, userNames }) => {
       await qc.cancelQueries({ queryKey: QUERY_KEYS.calendar });
       const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar)?.find((ev) => ev.id === id);
@@ -66,7 +67,7 @@ export function useLeaveCalendarEventBulk() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, userNames }: { id: string; userNames: string[] }) =>
-      leaveCalendarEventBulk(id, userNames),
+      shareWhileInFlight("leave", { id, userNames }, () => leaveCalendarEventBulk(id, userNames)),
     onMutate: async ({ id, userNames }) => {
       await qc.cancelQueries({ queryKey: QUERY_KEYS.calendar });
       const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar)?.find((ev) => ev.id === id);

@@ -1,3 +1,4 @@
+import { shareWhileInFlight } from "../lib/inFlight";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getMeals, getMealCategories, createMeal, updateMeal, deleteMeal, rsvpMeal, cancelRsvp } from "../services/meals.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
@@ -55,7 +56,7 @@ export function useRsvpMeal() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: RsvpRequest }) =>
-      rsvpMeal(id, payload),
+      shareWhileInFlight("rsvpMeal", { id, payload }, () => rsvpMeal(id, payload)),
     onMutate: async ({ id, payload }) => {
       await qc.cancelQueries({ queryKey: QUERY_KEYS.meals });
       const previous = qc.getQueryData<Meal[]>(QUERY_KEYS.meals);

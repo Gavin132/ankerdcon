@@ -234,7 +234,7 @@ export function UpcomingEventCard({
                 <span className="text-[13px] text-ink-2 hover:text-ink">
                   {participantsExpanded
                     ? "Verbergen"
-                    : `${participants.length}${users.length > 0 ? ` van ${users.length}` : ""} gaan mee`}
+                    : `${participants.length}${users.length > 0 ? ` van ${users.filter((u) => !u.is_placeholder).length}` : ""} gaan mee`}
                 </span>
               </button>
 

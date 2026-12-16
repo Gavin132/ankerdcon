@@ -46,10 +46,12 @@ export function formatTime(dateStr: string): string {
 
 /** Money, always the Dutch way: "€ 37,50". */
 export function formatAmount(amount: number, currency = "EUR"): string {
+  // A cent-rounding leftover (-0.004) would print "€ -0,00".
+  const shown = Math.abs(amount) < 0.005 ? 0 : amount;
   return new Intl.NumberFormat("nl-NL", {
     style: "currency",
     currency,
-  }).format(amount);
+  }).format(shown);
 }
 
 /** A date for a table or a list: "17 nov. 2026". `formatDate` is the long one ("17 november 2026"). */

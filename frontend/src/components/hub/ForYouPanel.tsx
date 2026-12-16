@@ -62,6 +62,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
   const { data: rideCosts } = useRideCosts();
   const viewer = useIsViewer();
   const items: ForYouItem[] = [];
+  const hasTrips = events.length > 0;
 
   // ── The current trip's sign-up gaps ────────────────────────────────────────
   const tripId = currentTripId(events, myNames);
@@ -229,7 +230,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
       {items.length === 0 ? (
         <p className="flex items-center gap-2 px-4 pb-4 text-sm text-ink-2">
           <CheckCircle2 size={16} className="text-ok" />
-          Alles is geregeld
+          {hasTrips ? "Alles is geregeld" : "Nog niets te doen: er staat geen evenement in de agenda."}
         </p>
       ) : (
         <ul className="px-2 pb-2">

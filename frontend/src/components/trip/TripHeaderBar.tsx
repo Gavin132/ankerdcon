@@ -40,7 +40,7 @@ export function TripHeaderBar({ trip, phase, users, myNames, onExpand }: Props) 
           {phase === "live" ? when : `${trip.dateRange} · ${when}`}
         </span>
         <span className="block text-[12px] text-ink-3">
-          {countOf(tripPeople(trip, users).length, "gaat mee", "gaan mee")}
+          {phase === "past" ? countOf(tripPeople(trip, users).length, "was erbij", "waren erbij") : countOf(tripPeople(trip, users).length, "gaat mee", "gaan mee")}
           {myDays > 0 && myDays < trip.days.length && ` · jij ${myDays} van ${trip.days.length} dagen`}
         </span>
       </span>

@@ -100,7 +100,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   const tripMealIds = new Set(meals.filter((m) => m.linked_event_id && trip.eventIds.includes(m.linked_event_id)).map((m) => m.id));
   const tripMealOptions = meals.filter((m) => tripMealIds.has(m.id));
 
-  const dayNeedsAttention = (id: string) => gaps.transport.some((g) => g.dayIds.includes(id));
+  const dayNeedsAttention = (id: string) => !isTripOver(trip) && gaps.transport.some((g) => g.dayIds.includes(id));
 
   // ── What the list shows: the three sections of one day ───────────────────
   const myCanon = currentUser ? canonicalName(currentUser.name) : null;
@@ -310,7 +310,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
           <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
           {trip.days.some((d) => dayNeedsAttention(d.ev.id)) && (
             <p className="mt-2 flex items-center gap-1.5 text-[12px] text-ink-3">
-              <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-fill" /> = er zoekt nog iemand een rit
+              <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-fill" /> Er zoekt nog iemand een rit
             </p>
           )}
         </>

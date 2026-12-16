@@ -1,3 +1,4 @@
+import { shareWhileInFlight } from "../lib/inFlight";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getRides, createRide, updateRide, deleteRide, claimSeat, leaveSeat, addRestaurantDriver, leaveRestaurantDriver, assignToDriver, unassignFromDriver } from "../services/rides.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
@@ -40,7 +41,7 @@ export function useClaimSeat() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: ClaimSeatRequest }) =>
-      claimSeat(id, payload),
+      shareWhileInFlight("claimSeat", { id, payload }, () => claimSeat(id, payload)),
     onMutate: async ({ id, payload }) => {
       await qc.cancelQueries({ queryKey: QUERY_KEYS.rides });
       // Snapshot all cached ride lists (base key + any direction-filtered keys)
@@ -69,7 +70,7 @@ export function useLeaveSeat() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: ClaimSeatRequest }) =>
-      leaveSeat(id, payload),
+      shareWhileInFlight("leaveSeat", { id, payload }, () => leaveSeat(id, payload)),
     onMutate: async ({ id, payload }) => {
       await qc.cancelQueries({ queryKey: QUERY_KEYS.rides });
       const previous = qc.getQueriesData<Ride[]>({ queryKey: QUERY_KEYS.rides });

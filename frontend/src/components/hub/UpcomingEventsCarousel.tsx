@@ -1,7 +1,6 @@
 import { Carousel } from "../common/Carousel";
 import { UpcomingEventCard, type EventUrgency } from "./UpcomingEventCard";
-import { parseEventDate } from "../../utils/date";
-import { getNow } from "../../store/time.store";
+import { daysBetween, parseEventDate, todayKey, toDateKey } from "../../utils/date";
 import { formatDateRange, type CalendarItem } from "../../utils/multiDay";
 import type { CalendarEvent, Meal, User } from "../../types";
 import type { AnchorRect } from "../common/UserProfilePopup";
@@ -17,8 +16,10 @@ interface UpcomingEventsCarouselProps {
   onParticipantClick: (user: User, rect: AnchorRect) => void;
 }
 
+/** Whole calendar days to go. Counted on dates, not in 24-hour blocks: a clock change between now and the event
+ * would otherwise make the same day read 120 in the morning and 119 at night. */
 function daysUntil(date: Date): number {
-  return Math.max(0, Math.ceil((date.getTime() - getNow().getTime()) / 86_400_000));
+  return Math.max(0, daysBetween(todayKey(), toDateKey(date)));
 }
 
 function urgencyFor(days: number): EventUrgency {
