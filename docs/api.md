@@ -63,7 +63,7 @@ one place, `backend/app/routes.py`, and mirrored for the frontend in
 | `GET /users/` | member | all members |
 | `GET /users/me` | member | your own profile |
 | `GET /users/{id or name}` | member | one profile, by id or name |
-| `PUT /users/preferences` | member | edit your profile (colour, bio, notifications, …). `notification_categories` containing an admin-only category (`feedback_submitted`, `new_user`) is a 403 for anyone who is not an admin; an unknown category is a 422. `quiet_hours_start` and `quiet_hours_end` (0-23, both or neither, not equal) set the quiet hours, `quiet_hours_off: true` clears them (422 on an incomplete window; 503 "Stille uren zijn nog niet beschikbaar" before migration v2.44) |
+| `PUT /users/preferences` | member | edit your profile (colour, bio, car description and colour, notifications, …). `car_description` is at most 40 characters, `car_color` a hex colour; both can be set to "" to clear them (503 before migration v2.54). `notification_categories` containing an admin-only category (`feedback_submitted`, `new_user`) is a 403 for anyone who is not an admin; an unknown category is a 422. `quiet_hours_start` and `quiet_hours_end` (0-23, both or neither, not equal) set the quiet hours, `quiet_hours_off: true` clears them (422 on an incomplete window; 503 "Stille uren zijn nog niet beschikbaar" before migration v2.44) |
 | `PATCH /users/name` | member | rename yourself (the old name becomes an alias) |
 | `POST /users/me/onboarding` | member | finish onboarding (same rule for admin-only notification categories) |
 | `POST /users/me/link-discord` | member | link a Discord account to a Google login |

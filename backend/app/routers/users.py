@@ -128,6 +128,8 @@ def update_preferences(
         "color":                   body.color,
         "font":                    body.font,
         "bio":                     body.bio,
+        "car_description":         body.car_description,
+        "car_color":               body.car_color,
         "banner_color":            body.banner_color,
         "banner_position":         body.banner_position,
         "pronouns":                body.pronouns,
@@ -154,6 +156,8 @@ def update_preferences(
     except Exception as e:
         logger.error("Failed to update preferences for %s: %s", current_user, e)
         # The quiet hours need migration v2.44: say so, instead of a database error that tells nothing.
+        if "car_description" in str(e) or "car_color" in str(e):
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Je auto opslaan kan nog niet. Probeer het later opnieuw.")
         if "quiet_hours" in str(e):
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Stille uren zijn nog niet beschikbaar. Probeer het later opnieuw.")
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)

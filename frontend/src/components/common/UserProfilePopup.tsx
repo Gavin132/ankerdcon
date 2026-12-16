@@ -3,7 +3,8 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { routes } from "../../config/routes";
-import { Phone, MapPin, Pencil, CalendarDays, User as UserIcon, BedDouble } from "lucide-react";
+import { Phone, MapPin, Pencil, CalendarDays, User as UserIcon, BedDouble, Car } from "lucide-react";
+import { CarLabel } from "./CarLabel";
 import { avatarColor, avatarSrc } from "../../utils/avatar";
 import { FONT_MAP, getBannerStyle, readableNameColor } from "../../utils/profile";
 import { useThemeStore } from "../../store/theme.store";
@@ -83,6 +84,8 @@ export function UserProfilePopup({
   const hasDetails = !!(
     room ||
     u?.phone_number ||
+    u?.car_description ||
+    u?.car_color ||
     isPingFresh(u?.live_location_ping) ||
     u?.discord_username
   );
@@ -253,6 +256,14 @@ export function UserProfilePopup({
                               <BedDouble size={12} />
                             </div>
                             <span className="text-[12px] text-ink-2">Kamer {room}</span>
+                          </div>
+                        )}
+                        {(u?.car_description || u?.car_color) && (
+                          <div className="flex items-center gap-2.5">
+                            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-sunken text-ink-2">
+                              <Car size={12} />
+                            </div>
+                            <CarLabel description={u.car_description} color={u.car_color} className="text-[12px] text-ink-2" />
                           </div>
                         )}
                         {u?.phone_number && (

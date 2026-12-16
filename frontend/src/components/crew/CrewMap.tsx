@@ -13,6 +13,7 @@ import { useParkingSpots } from "../../hooks/useParking";
 import { formatTime } from "../../utils/format";
 import { routes } from "../../config/routes";
 import { getNow } from "../../store/time.store";
+import { carHasLeft, latestOutbound } from "../../utils/parkedCar";
 import type { AnchorRect } from "../common/UserProfilePopup";
 import type { Meal, Ride, User } from "../../types";
 
@@ -219,9 +220,6 @@ function FitToPins({ pins }: { pins: { user?: User; lat: number; lng: number; ke
   return null;
 }
 
-/** How long a parking pin lingers after its car's planned departure. */
-const PARKING_LINGER_MS = 2 * 60 * 60 * 1000;
-
 interface CrewMapProps {
   /** Users whose ping is still fresh. Only those that shared a GPS position get a pin. */
   users: User[];
@@ -297,15 +295,11 @@ export default function CrewMap({ users, onOpenProfile, trip, meals, rides, allU
     const now = getNow().getTime();
     const out: ParkingPin[] = [];
     for (const spot of parkingSpots) {
-      const outboundRides = rides.filter((r) => r.direction === "Outbound" && r.driver === spot.driver);
       // Several Outbound rides for the same driver shouldn't normally happen
       // (the chauffeur only ever makes their own ride once), but the latest
       // one is the sensible pick if it does.
-      const outboundRide = outboundRides.sort((a, b) => b.departure_time.localeCompare(a.departure_time))[0] ?? null;
-      if (outboundRide) {
-        const departed = new Date(outboundRide.departure_time.replace(" ", "T")).getTime();
-        if (!isNaN(departed) && now - departed > PARKING_LINGER_MS) continue; // the car has already left
-      }
+      const outboundRide = latestOutbound(rides, spot.driver);
+      if (carHasLeft(outboundRide, now)) continue;
       out.push({ driver: spot.driver, lat: spot.lat, lng: spot.lng, outboundRide });
     }
     return out;

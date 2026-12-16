@@ -14,6 +14,9 @@ class User(BaseModel):
     font: str | None = None
     pronouns: str | None = None
     bio: str | None = None
+    # What their car is ("Zwarte Opel Corsa") and its colour (hex), shown on their card and on their rides.
+    car_description: str | None = None
+    car_color: str | None = None
     banner_color: str | None = None
     banner_url: str | None = None
     banner_position: str | None = None
@@ -68,6 +71,8 @@ class UpdatePreferencesRequest(BaseModel):
     color: str | None = None
     font: Literal["default", "mono", "serif", "cursive", "display"] | None = None
     bio: str | None = None
+    car_description: str | None = None
+    car_color: str | None = None
     banner_color: str | None = None
     banner_position: str | None = None
     pronouns: str | None = None
@@ -103,7 +108,7 @@ class UpdatePreferencesRequest(BaseModel):
             raise ValueError(f"Onbekende notificatiecategorie: {', '.join(invalid)}")
         return v
 
-    @field_validator("color", "banner_color")
+    @field_validator("color", "banner_color", "car_color")
     @classmethod
     def valid_hex(cls, v: str | None) -> str | None:
         if v is None:
@@ -118,6 +123,16 @@ class UpdatePreferencesRequest(BaseModel):
     def max_bio_length(cls, v: str | None) -> str | None:
         if v and len(v) > 200:
             raise ValueError("Bio mag maximaal 200 tekens bevatten")
+        return v
+
+    @field_validator("car_description")
+    @classmethod
+    def clean_car_description(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if len(v) > 40:
+            raise ValueError("De autobeschrijving mag maximaal 40 tekens bevatten")
         return v
 
     @field_validator("pronouns")

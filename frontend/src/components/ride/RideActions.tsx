@@ -1,4 +1,9 @@
 import { ExternalLink, Navigation } from "lucide-react";
+import { CarLabel } from "../common/CarLabel";
+import { ParkedCarLink } from "./ParkedCarLink";
+import { useUsers } from "../../hooks/useUsers";
+import { useParkedCar } from "../../hooks/useParkedCar";
+import { findUser } from "../../utils/people";
 import { buildEmbedUrl, buildMapsOpenUrl } from "../../utils/maps";
 import type { Ride } from "../../types";
 
@@ -7,6 +12,10 @@ interface RideActionsProps {
 }
 
 export function RideActions({ ride }: RideActionsProps) {
+  const { data: users = [] } = useUsers();
+  const parkedSpot = useParkedCar(ride);
+  const driver = ride.is_public_transport ? undefined : findUser(users, ride.driver);
+  const hasCar = !!(driver?.car_description || driver?.car_color);
   const isInbound = ride.direction === "Inbound";
   const fromLabel = ride.start_location;
   const toLabel   = ride.end_location || (isInbound ? "Con locatie" : "Bestemming");
@@ -42,6 +51,15 @@ export function RideActions({ ride }: RideActionsProps) {
           loading="lazy"
         />
       </div>
+
+      {/* ── The car: what it is, and where it was parked ───────────── */}
+      {(hasCar || parkedSpot) && (
+        <div className="card-surface space-y-2 px-4 py-4">
+          <h2 className="section-label mb-0.5">Auto</h2>
+          {hasCar && <CarLabel description={driver?.car_description} color={driver?.car_color} className="text-sm text-ink-2" />}
+          {parkedSpot && <div><ParkedCarLink spot={parkedSpot} className="text-sm" /></div>}
+        </div>
+      )}
 
       {/* ── Parking info ─────────────────────────────────────────── */}
       {ride.parking_info && (

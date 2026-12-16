@@ -23,6 +23,19 @@ export const NAME_COLORS = [
   "#64748b",
 ];
 
+/** Car colours to pick from; a colour of their own is one tap away on the picker. */
+export const CAR_COLORS = [
+  "#111827",
+  "#6b7280",
+  "#d1d5db",
+  "#f9fafb",
+  "#dc2626",
+  "#2563eb",
+  "#16a34a",
+  "#f59e0b",
+  "#92400e",
+];
+
 export const BANNER_COLORS = [
   "#0f172a",
   "#1e293b",

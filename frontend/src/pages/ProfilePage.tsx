@@ -45,7 +45,7 @@ import { BadgeIcon } from "../components/common/BadgeIcon";
 import { useAuthStore } from "../store/auth.store";
 import { avatarColor, avatarSrc } from "../utils/avatar";
 import { prepareAvatarFile } from "../utils/imageCompression";
-import { FONT_MAP, NAME_COLORS, BANNER_COLORS, getBannerStyle, readableNameColor } from "../utils/profile";
+import { FONT_MAP, NAME_COLORS, BANNER_COLORS, CAR_COLORS, getBannerStyle, readableNameColor } from "../utils/profile";
 import { useThemeStore } from "../store/theme.store";
 import { toast } from "../store/toast.store";
 import { validateDisplayName, validatePhoneNumber } from "../utils/validation";
@@ -398,12 +398,14 @@ export function ProfilePage() {
   const [draftPronouns, setDraftPronouns] = useState("");
   const [draftPhone, setDraftPhone] = useState("");
   const [draftAliases, setDraftAliases] = useState<string[]>([]);
+  const [draftCar, setDraftCar] = useState("");
+  const [draftCarColor, setDraftCarColor] = useState("");
   const [draftBannerPosition, setDraftBannerPosition] = useState<string>("");
   const [aliasInput, setAliasInput] = useState("");
   const [initialized, setInitialized] = useState(false);
   const [savedSnapshot, setSavedSnapshot] = useState<{
     name: string; bio: string; color: string; banner: string; font: FontOption;
-    pronouns: string; phone: string; aliases: string[]; bannerPosition: string;
+    pronouns: string; phone: string; aliases: string[]; bannerPosition: string; car: string; carColor: string;
   } | null>(null);
   const [avatarImgErr, setAvatarImgErr] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -432,6 +434,8 @@ export function ProfilePage() {
       const phone = user.phone_number || "";
       const aliases = user.aliases ?? [];
       const bannerPosition = user.banner_position || "";
+      const car = user.car_description || "";
+      const carColor = user.car_color || "";
 
       setDraftName(name);
       setDraftBio(bio);
@@ -442,7 +446,9 @@ export function ProfilePage() {
       setDraftPhone(phone);
       setDraftAliases(aliases);
       setDraftBannerPosition(bannerPosition);
-      setSavedSnapshot({ name, bio, color, banner, font, pronouns, phone, aliases, bannerPosition });
+      setDraftCar(car);
+      setDraftCarColor(carColor);
+      setSavedSnapshot({ name, bio, color, banner, font, pronouns, phone, aliases, bannerPosition, car, carColor });
       setInitialized(true);
     }
   }, [user, initialized]);
@@ -458,10 +464,12 @@ export function ProfilePage() {
       draftPronouns !== savedSnapshot.pronouns ||
       draftPhone !== savedSnapshot.phone ||
       draftBannerPosition !== savedSnapshot.bannerPosition ||
+      draftCar.trim() !== savedSnapshot.car ||
+      draftCarColor !== savedSnapshot.carColor ||
       draftAliases.length !== savedSnapshot.aliases.length ||
       draftAliases.some((a, i) => a !== savedSnapshot.aliases[i])
     );
-  }, [isOwn, savedSnapshot, draftName, draftBio, draftColor, draftBanner, draftFont, draftPronouns, draftPhone, draftBannerPosition, draftAliases]);
+  }, [isOwn, savedSnapshot, draftName, draftBio, draftColor, draftBanner, draftFont, draftPronouns, draftPhone, draftBannerPosition, draftCar, draftCarColor, draftAliases]);
 
   const blocker = useUnsavedChangesGuard(isDirty);
 
@@ -544,6 +552,9 @@ export function ProfilePage() {
         pronouns: draftPronouns,
         phone_number: draftPhone || "",
         aliases: draftAliases,
+        // Only when changed, so saving the rest of the profile never depends on the car columns being there.
+        ...(draftCar.trim() !== savedSnapshot?.car ? { car_description: draftCar.trim() } : {}),
+        ...(draftCarColor !== savedSnapshot?.carColor ? { car_color: draftCarColor } : {}),
       });
       setSavedSnapshot({
         name: trimmedName,
@@ -555,6 +566,8 @@ export function ProfilePage() {
         phone: draftPhone,
         aliases: draftAliases,
         bannerPosition: draftBannerPosition,
+        car: draftCar.trim(),
+        carColor: draftCarColor,
       });
       toast("success", "Profiel opgeslagen!");
     } catch (err) {
@@ -797,6 +810,25 @@ export function ProfilePage() {
                 <span className="pointer-events-none absolute bottom-3 right-3 select-none font-mono text-[12px] text-ink-3">
                   {200 - draftBio.length}
                 </span>
+              </div>
+            </Field>
+
+            {/* Auto — full width */}
+            <Field
+              label="Auto"
+              hint="Zichtbaar op je profielkaart en bij ritten waar jij rijdt, zodat meerijders je auto herkennen."
+              className="sm:col-span-2"
+            >
+              <input
+                type="text"
+                maxLength={40}
+                className="input-field"
+                placeholder="bijv. Zwarte Opel Corsa"
+                value={draftCar}
+                onChange={(e) => setDraftCar(e.target.value)}
+              />
+              <div className="mt-3">
+                <ColorSwatch value={draftCarColor} onChange={setDraftCarColor} presets={CAR_COLORS} customFallback="#94a3b8" />
               </div>
             </Field>
 

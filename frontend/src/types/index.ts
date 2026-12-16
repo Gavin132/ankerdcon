@@ -62,6 +62,9 @@ export interface User {
   color: string;
   font: string;
   bio: string;
+  /** What their car is ("Zwarte Opel Corsa") and its colour; shown on their card and on the rides they drive. */
+  car_description?: string | null;
+  car_color?: string | null;
   banner_color: string;
   pronouns: string;
   avatar_url?: string;
@@ -104,6 +107,8 @@ export interface UpdatePreferencesRequest {
   color?: string;
   font?: FontOption;
   bio?: string;
+  car_description?: string;
+  car_color?: string;
   banner_color?: string;
   banner_position?: string;
   pronouns?: string;

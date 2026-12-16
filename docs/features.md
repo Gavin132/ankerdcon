@@ -166,7 +166,10 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   day (an amber dot marks a day that still has people without transport). Each ride is a
   single row (time, driver, where from or to, seats free and the car's target); tap it for
   who rides along, the parking info, **Stap in** / **Uitstappen** and a link to the ride's
-  own page. **Your own ride is the blue row.** Under the Heen and Terug headers a line names the
+  own page. The parking info is what the driver typed; once the driver's car has a saved spot (the pin on the crew
+  map) everybody except the driver sees "Geparkeerd op de kaart" (a link to the map) instead (`useParkedCar`,
+  `utils/parkedCar.ts`; the spot drops away 2 hours after the way home leaves, like the pin). The ride's own page
+  shows the saved spot and the parking info both, and an "Auto" card with the driver's car. **Your own ride is the blue row.** Under the Heen and Terug headers a line names the
   drivers who planned the other way but not this one ("Nog geen terugrit: Anna, Bram"), for the
   whole trip, so on the way back nobody has to go through every driver to see who is still missing
   (`driversMissing` in `utils/transportView.ts`). The sheet opens on the day, and scrolls to the section, the
@@ -489,8 +492,11 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   hours after that ride's departure time, then drops off the map on its own — no explicit cleanup.
 - A **profile** has an avatar (from Discord/Google, or a member's own upload — see below),
   banner (colour or image), name font and colour,
-  pronouns, bio, badges, aliases (former names), phone number and, on the current
-  trip, room. Others see a popup with a "Bekijk profiel" button
+  pronouns, bio, badges, aliases (former names), phone number, a **car** (a description of at most 40 characters
+  such as "Zwarte Opel Corsa" and a colour from the dots or one of their own; `car_description`, `car_color`, set
+  under "Auto" on the profile page, shown with a colour dot on the profile card and on the page of a ride they drive)
+  and, on the current trip, room. A name or alias belongs to one account only: the backend refuses (409) a nickname
+  that is somebody else's name or nickname, ignoring case, so one nickname cannot be on two accounts. Others see a popup with a "Bekijk profiel" button
   (`components/common/UserProfilePopup.tsx`); it scrolls inside itself on small screens.
 - Renaming keeps history: old data stays under the old name, which becomes an alias. A list that shows people
   (who goes, the avatars, the counts, who is missing a ride) therefore groups the names that belong to one member

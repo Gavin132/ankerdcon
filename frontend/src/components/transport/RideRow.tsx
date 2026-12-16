@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { ParkedCarLink } from "../ride/ParkedCarLink";
+import { useParkedCar } from "../../hooks/useParkedCar";
 import { AlertCircle, ParkingCircle, Plus, Timer, Trash2, UserMinus, Users } from "lucide-react";
 import { Button } from "../common/Button";
 import { Collapse } from "../common/Collapse";
@@ -85,6 +87,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   const { data: users = [] } = useUsers();
   const { isMine } = useMyNames();
   const { data: events = [] } = useCalendar();
+  const parkedSpot = useParkedCar(ride);
 
   useEffect(() => {
     const id = setInterval(() => tick((n) => n + 1), 30_000);
@@ -225,12 +228,17 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
             </span>
           </div>
 
-          {ride.parking_info && (
+          {/* The driver reads their own note; everybody else sees where the car was saved, and the note only until then. */}
+          {!isMyRide && parkedSpot ? (
+            <div className="flex items-start gap-2">
+              <ParkedCarLink spot={parkedSpot} />
+            </div>
+          ) : ride.parking_info ? (
             <div className="flex items-start gap-2">
               <ParkingCircle size={16} className="mt-px shrink-0 text-ink-3" />
               <span>{ride.parking_info}</span>
             </div>
-          )}
+          ) : null}
 
           {timeOpen && isMyRide && !viewer && !isPast && <FillInRide ride={ride} />}
           {!timeOpen && isMyRide && !viewer && canAct && !isPT &&

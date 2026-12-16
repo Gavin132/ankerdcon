@@ -44,7 +44,7 @@ Postgres on Supabase. Only the backend talks to it (see
 
 | Table | Purpose | Notes |
 | --- | --- | --- |
-| `profiles` | One row per member | `id` is the Supabase auth user id. `name`, `aliases` (former names), `discord_id`, `discord_username`, `email`, `avatar_url`, banner (`banner_color`, `banner_url`, `banner_position`), `color`, `font`, `bio`, `pronouns`, `phone_number`, `live_location_ping` (JSON text), `badge_ids`, `is_viewer` (read-only member, see [features.md](features.md#read-only-members-kijkers)), `notification_categories` (the keys of `NotificationCategory`; `feedback_submitted` and `new_user` are admin-only and not set by default), `notify_own_trips_only` (only hear about activities and expenses of trips you go on; default true), `quiet_hours_start` / `quiet_hours_end` (hours 0-23, Dutch time; both NULL: no quiet hours; no category DM or push in between, see migration v2.44), `allow_dm`, `show_greeting`, `is_admin`, `is_active`, `is_first_login`, `onboarding_completed`, `avatar_synced_at` (when the avatar was
+| `profiles` | One row per member | `id` is the Supabase auth user id. `name`, `aliases` (former names), `discord_id`, `discord_username`, `email`, `avatar_url`, banner (`banner_color`, `banner_url`, `banner_position`), `color`, `font`, `bio`, `car_description` / `car_color` (v2.54), `pronouns`, `phone_number`, `live_location_ping` (JSON text), `badge_ids`, `is_viewer` (read-only member, see [features.md](features.md#read-only-members-kijkers)), `notification_categories` (the keys of `NotificationCategory`; `feedback_submitted` and `new_user` are admin-only and not set by default), `notify_own_trips_only` (only hear about activities and expenses of trips you go on; default true), `quiet_hours_start` / `quiet_hours_end` (hours 0-23, Dutch time; both NULL: no quiet hours; no category DM or push in between, see migration v2.44), `allow_dm`, `show_greeting`, `is_admin`, `is_active`, `is_first_login`, `onboarding_completed`, `avatar_synced_at` (when the avatar was
 last refreshed from Discord/Google — see [security.md](security.md#authentication)), `avatar_custom`
 (true once a member uploads their own picture — stops the resync from overwriting it). Created by the backend after a whitelisted login, or by an admin as a stub (a *placeholder*: no email, discord_username or avatar) that is claimed at first login or merged into the real profile by an admin ([security.md](security.md#placeholders-and-merging), which lists every table and column a merge rewrites). Never by a database trigger. |
 | `whitelist` | Who may log in | `discord_id` and/or `email`; one of them is required. `viewer`: whoever gets in through this entry gets a read-only account. |
@@ -163,6 +163,7 @@ order, not the number in the title.
 | `migration_v2.51_ride_reminder` | `rides.reminded_at`, and the "Vertrek" notification for members who already chose some. Run before the deploy: without it no departure message is sent. |
 | `migration_v2.52_meeting_points` | `meeting_points` and `meeting_answers` tables, and the "Verzamelpunt" notification. Run before the deploy: without it a meeting point cannot be saved. |
 | `migration_v2.53_meeting_purpose` | `meeting_points.purpose`. Run before the deploy: without it a meeting point with a "waarvoor" cannot be saved. |
+| `migration_v2.54_car_on_profile` | `profiles.car_description` and `profiles.car_color`. Run before the deploy: without it a car cannot be saved on a profile. |
 | `migration_v2.47_ride_time_unknown` | `rides.time_known`. Run before the deploy: without it registering a car without a time fails. |
 | `migration_v2.46_ticket_poll_message` | `ticket_polls.discord_channel_id` and `discord_message_id`. Run before the deploy: without them votes cast in the app do not update the Discord message. |
 | `migration_v2.45_open_expenses` | `expenses.open_split` and `expenses.payment_url`. Run before the deploy: without them those two options fail, ordinary expenses keep working. |
@@ -219,6 +220,7 @@ Run in the SQL editor:
 | v2.51 | `select 1 from information_schema.columns where table_name = 'rides' and column_name = 'reminded_at'` returns a row |
 | v2.52 | `select to_regclass('public.meeting_points')` is not null |
 | v2.53 | `select 1 from information_schema.columns where table_name = 'meeting_points' and column_name = 'purpose'` returns a row |
+| v2.54 | `select 1 from information_schema.columns where table_name = 'profiles' and column_name = 'car_color'` returns a row |
 | v2.46 | `select 1 from information_schema.columns where table_name = 'ticket_polls' and column_name = 'discord_message_id'` returns a row |
 
 `db/check_schema.py` compares `db/schema.sql` with the live database, but

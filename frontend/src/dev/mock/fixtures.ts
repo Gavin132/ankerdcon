@@ -33,7 +33,7 @@ export function buildUsers(role: Role): User[] {
       bio: "Maakt de app. Rijdt graag, kookt liever niet.", pronouns: "hij/hem", aliases: ["Gav"], badge_ids: ["b1", "b2"],
       banner_color: "#0D75D1", discord_username: "gavin132",
     }),
-    user("u-sam", "Sam", { color: "#0D75D1", aliases: ["samdraws"], badge_ids: ["b1"], bio: "Tekent, rijdt, vergeet sleutels." }),
+    user("u-sam", "Sam", { color: "#0D75D1", aliases: ["samdraws"], badge_ids: ["b1"], bio: "Tekent, rijdt, vergeet sleutels.", car_description: "Rode Opel Corsa", car_color: "#dc2626" }),
     user("u-alex", "Alex", { color: "#1FA971", avatar_url: avatarImage(150, "A") }),
     user("u-noor", "Noor", { color: "#E89B0C" }),
     user("u-jelle", "Jelle", { avatar_url: avatarImage(20, "J"), badge_ids: ["b3"] }),
