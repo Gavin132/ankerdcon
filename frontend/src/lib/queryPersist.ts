@@ -27,6 +27,13 @@ export function serializeCache(client: PersistedClient): string {
   return JSON.stringify({ ...client, clientState: { ...client.clientState, queries } });
 }
 
+/** What to save when the cache did not fit: the same without its oldest query, or nothing once none is left. The
+ * persister only calls this after a write failed, so it must not look for an error itself. */
+export function dropOldestQuery(client: PersistedClient): PersistedClient | undefined {
+  const queries = client.clientState.queries.slice(1);
+  return queries.length === 0 ? undefined : { ...client, clientState: { ...client.clientState, queries } };
+}
+
 export const queryPersister = createSyncStoragePersister({
   serialize: serializeCache,
   storage: typeof window === "undefined" ? undefined : window.localStorage,
@@ -35,11 +42,7 @@ export const queryPersister = createSyncStoragePersister({
   throttleTime: 2000,
   // A full cache can outgrow the ~5 MB localStorage budget; dropping the
   // oldest entries beats throwing and persisting nothing at all.
-  retry: ({ persistedClient, error }) => {
-    if (error) return undefined;
-    const queries = persistedClient.clientState.queries.slice(1);
-    return queries.length === 0 ? undefined : { ...persistedClient, clientState: { ...persistedClient.clientState, queries } };
-  },
+  retry: ({ persistedClient }) => dropOldestQuery(persistedClient),
 });
 
 /**

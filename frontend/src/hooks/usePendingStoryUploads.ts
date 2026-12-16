@@ -5,17 +5,15 @@ import { uploadStoryPhoto } from "../services/stories.service";
 import { ApiError } from "../lib/api/client";
 import { QUERY_KEYS } from "../constants";
 import { toast } from "../store/toast.store";
+import { useAuthStore } from "../store/auth.store";
+import { isViewerMode } from "../lib/viewerMode";
 
 const RETRY_INTERVAL_MS = 20_000;
 
-/** A failure shaped like "couldn't reach the server", not "the server said
- * no" — status 0 is axios's own network/timeout error, 503 and 524 are the
- * backend and Cloudflare saying the same thing. Anything else (a rejected
- * day, a file the server won't take) would fail again identically next
- * time, so only these are worth retrying. Mirrors the check the upload
- * buttons use to decide whether to queue in the first place. */
-function isNetworkFailure(err: unknown): boolean {
-  return err instanceof ApiError && (err.status === 0 || err.status === 503 || err.status === 524);
+/** Only an answer that says the photo itself is wrong (bad request, too big, wrong type, rejected day) is final.
+ * A sign-in problem (401, 403), a missing route or any server error says nothing about the photo, so it stays queued. */
+export function isFinalRejection(err: unknown): boolean {
+  return err instanceof ApiError && [400, 413, 415, 422].includes(err.status);
 }
 
 let flushing = false;
@@ -40,9 +38,13 @@ export function usePendingStoryUploadsFlusher() {
   useEffect(() => {
     async function flush() {
       if (flushing || !navigator.onLine) return;
+      // Signed out, or only looking: nothing may be sent, and nothing may be thrown away.
+      const { isAuthenticated, currentUser } = useAuthStore.getState();
+      if (!isAuthenticated || isViewerMode()) return;
       flushing = true;
       try {
-        const items = usePendingStoryUploadsStore.getState().items;
+        // A photo is only sent as the person who took it.
+        const items = usePendingStoryUploadsStore.getState().items.filter((i) => !i.owner || i.owner === currentUser);
         const sentDays = new Set<string>();
         let droppedCount = 0;
 
@@ -52,7 +54,7 @@ export function usePendingStoryUploadsFlusher() {
             await usePendingStoryUploadsStore.getState().remove(item.id);
             sentDays.add(item.eventDayId);
           } catch (err) {
-            if (isNetworkFailure(err)) break; // still no real connection — try again later
+            if (!isFinalRejection(err)) break; // no connection, signed out, server trouble: keep it and try again later
             await usePendingStoryUploadsStore.getState().remove(item.id);
             droppedCount += 1;
           }

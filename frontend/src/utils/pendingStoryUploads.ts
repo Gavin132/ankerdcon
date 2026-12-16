@@ -18,6 +18,8 @@ export interface PendingStoryPhoto {
   takenOn?: string | null;
   blob: Blob;
   createdAt: number;
+  /** Who took it (their user id); it is only ever sent as them, never as whoever signs in on this phone next. */
+  owner?: string | null;
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -49,8 +51,13 @@ async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStor
   }
 }
 
-export async function addPendingStoryPhoto(eventDayId: string, blob: Blob, takenOn?: string | null): Promise<PendingStoryPhoto> {
-  const item: PendingStoryPhoto = { id: crypto.randomUUID(), eventDayId, takenOn: takenOn ?? null, blob, createdAt: Date.now() };
+export async function addPendingStoryPhoto(
+  eventDayId: string,
+  blob: Blob,
+  takenOn?: string | null,
+  owner?: string | null,
+): Promise<PendingStoryPhoto> {
+  const item: PendingStoryPhoto = { id: crypto.randomUUID(), eventDayId, takenOn: takenOn ?? null, blob, createdAt: Date.now(), owner: owner ?? null };
   await withStore("readwrite", (store) => store.put(item));
   return item;
 }

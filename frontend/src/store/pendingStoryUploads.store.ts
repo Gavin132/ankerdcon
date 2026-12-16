@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useAuthStore } from "./auth.store";
 import {
   addPendingStoryPhoto,
   removePendingStoryPhoto,
@@ -32,7 +33,7 @@ export const usePendingStoryUploadsStore = create<PendingStoryUploadsState>((set
   },
   add: async (eventDayId, blob, takenOn) => {
     try {
-      const item = await addPendingStoryPhoto(eventDayId, blob, takenOn);
+      const item = await addPendingStoryPhoto(eventDayId, blob, takenOn, useAuthStore.getState().currentUser);
       set((s) => ({ items: [...s.items, item] }));
       return item;
     } catch {
