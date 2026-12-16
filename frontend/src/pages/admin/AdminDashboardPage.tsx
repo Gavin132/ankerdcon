@@ -27,6 +27,7 @@ import { AdminPageHeader } from "./components/AdminPageHeader";
 import { groupCalendarEntries, getGroupTitle, formatDateRange, type CalendarItem } from "../../utils/multiDay";
 import type { CalendarEvent, User } from "../../types";
 import { EmptyState } from "../../components/common/EmptyState";
+import { AdminTodoCard } from "./components/AdminTodoCard";
 
 const DAYS_NL = ["zo","ma","di","wo","do","vr","za"];
 const MONTHS_NL = ["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
@@ -169,7 +170,7 @@ function EventRow({ item, users, cosplayCount }: {
             type="button"
             onClick={() => setShowRsvp((v) => !v)}
             aria-expanded={showRsvp}
-            className="btn-primary btn-compact px-3"
+            className="btn-secondary btn-compact px-3"
           >
             <UserPlus size={14} />
             Aanmelden
@@ -265,33 +266,7 @@ export function AdminDashboardPage() {
         subtitle={`${greeting} · ${dateLabel}`}
       />
 
-      {/* ── Metrics strip ───────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-        {METRICS.map(({ label, value, icon: Icon, path }) => {
-          const body = (
-            <>
-              <span className="flex w-full items-center justify-between gap-2">
-                <span className="label-quiet truncate">{label}</span>
-                <Icon size={16} className="shrink-0 text-ink-3" />
-              </span>
-              {statsLoading && typeof value === "number" ? (
-                <div className="h-7 w-10 animate-pulse rounded-md bg-sunken" />
-              ) : (
-                <span className="max-w-full truncate font-display text-[28px] font-extrabold leading-[0.95] tabular-nums text-ink">{value ?? 0}</span>
-              )}
-            </>
-          );
-          const box = "card-surface flex min-w-0 flex-col gap-2.5 p-3.5 text-left";
-          // A metric with nowhere to go is a plain box, not a button that does nothing.
-          return path ? (
-            <button key={label} type="button" onClick={() => navigate(path)} className={`${box} transition-colors hover:border-ink-3`}>
-              {body}
-            </button>
-          ) : (
-            <div key={label} className={box}>{body}</div>
-          );
-        })}
-      </div>
+      <AdminTodoCard />
 
       {/* ── Upcoming events ─────────────────────────────────────────────────── */}
       <div className="card-surface overflow-hidden">
@@ -331,6 +306,34 @@ export function AdminDashboardPage() {
             })
           )}
         </div>
+      </div>
+
+      {/* ── Counts (below what needs action) ─────────────────── */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+        {METRICS.map(({ label, value, icon: Icon, path }) => {
+          const body = (
+            <>
+              <span className="flex w-full items-center justify-between gap-2">
+                <span className="label-quiet truncate">{label}</span>
+                <Icon size={16} className="shrink-0 text-ink-3" />
+              </span>
+              {statsLoading && typeof value === "number" ? (
+                <div className="h-7 w-10 animate-pulse rounded-md bg-sunken" />
+              ) : (
+                <span className="max-w-full truncate font-display text-[28px] font-extrabold leading-[0.95] tabular-nums text-ink">{value ?? 0}</span>
+              )}
+            </>
+          );
+          const box = "card-surface flex min-w-0 flex-col gap-2.5 p-3.5 text-left";
+          // A metric with nowhere to go is a plain box, not a button that does nothing.
+          return path ? (
+            <button key={label} type="button" onClick={() => navigate(path)} className={`${box} transition-colors hover:border-ink-3`}>
+              {body}
+            </button>
+          ) : (
+            <div key={label} className={box}>{body}</div>
+          );
+        })}
       </div>
 
       {/* ── User growth chart ────────────────────────────────────────────────── */}
