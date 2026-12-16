@@ -1,3 +1,4 @@
+import { Segmented } from "../components/common/Segmented";
 import { LoadFailed } from "../components/common/LoadFailed";
 import { useEffect, useState, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -182,14 +183,14 @@ export function FinancePage() {
           >
             {showWho && (
               <>
-                <button
-                  type="button"
-                  aria-pressed={onlyMine}
-                  onClick={() => setWho(onlyMine ? "all" : "mine")}
-                  className={`chip shrink-0 ${onlyMine ? "chip-on" : "chip-off"}`}
-                >
-                  Alleen van mij
-                </button>
+                {/* Whose expenses are listed is one choice of two, so it is a switch between two, not a chip that looks like the trip filters. */}
+                <Segmented
+                  label="Welke uitgaven"
+                  value={onlyMine ? "mine" : "all"}
+                  onChange={setWho}
+                  options={[{ value: "mine", label: "Van mij" }, { value: "all", label: "Van iedereen" }]}
+                  className="shrink-0"
+                />
                 {(tripOptions.length > 0 || selectedTrip) && <span aria-hidden className="mx-1 w-px shrink-0 self-stretch bg-line" />}
               </>
             )}
@@ -310,7 +311,7 @@ export function FinancePage() {
               title={expenses.length > 0 ? "Geen uitgaven van jou" : "Geen uitgaven"}
               description={
                 expenses.length > 0
-                  ? "Zet \"Alleen van mij\" bovenaan uit om de uitgaven van de groep te zien."
+                  ? "Kies \"Van iedereen\" bovenaan om de uitgaven van de groep te zien."
                   : selectedTrip
                   ? `Nog geen uitgaven voor ${selectedTrip.title}.`
                   : viewer ? "Er zijn nog geen uitgaven." : "Voeg de eerste groepsuitgave toe."

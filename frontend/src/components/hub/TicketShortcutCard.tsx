@@ -4,6 +4,7 @@ import { TicketSheet } from "../trip/TripTiles";
 import { buildTrip, currentTripId, isTripOver } from "../../utils/trips";
 import { useLocalTicketsStore } from "../../store/localTickets.store";
 import { useMyNames } from "../../hooks/useUsers";
+import { useIsViewer } from "../../hooks/useIsViewer";
 import type { CalendarEvent } from "../../types";
 
 /**
@@ -23,12 +24,15 @@ export function TicketShortcutCard({ events }: { events: CalendarEvent[] }) {
   }, [hydrate]);
 
   const { myNames } = useMyNames();
+  const viewer = useIsViewer();
   const tripId = currentTripId(events, myNames);
   const trip = tripId ? buildTrip(events, tripId) : null;
   if (!trip || isTripOver(trip)) return null;
 
   const count = items.filter((t) => t.eventId === trip.id).length;
   const hasTicket = count > 0;
+  // Someone who can only look has nothing to save here.
+  if (viewer && !hasTicket) return null;
   // No nagging about a ticket for something you are not going to.
   if (!hasTicket && !trip.participants.some((p) => myNames.includes(p))) return null;
 

@@ -267,6 +267,10 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
               <div className="space-y-3 rounded-xl bg-bad-soft p-3">
                 <p className="text-xs font-semibold text-bad">
                   Weet je zeker dat je "{expense.description}" wilt verwijderen? Dit kan niet ongedaan worden gemaakt.
+                  {(() => {
+                    const paid = expense.shares.filter((s) => s.status === "claimed" || s.status === "confirmed").length;
+                    return paid > 0 ? ` Er is al betaald door ${paid} ${paid === 1 ? "persoon" : "personen"}; ${paid === 1 ? "die betaling verdwijnt" : "die betalingen verdwijnen"} mee.` : "";
+                  })()}
                 </p>
                 <div className="flex gap-2">
                   <Button variant="secondary" className="flex-1" onClick={() => setConfirmDelete(false)}>

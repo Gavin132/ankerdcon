@@ -87,14 +87,14 @@ export function SettleUpCard({ overview, users, meId, onOpen, className = "" }: 
               />
             );
           })}
-          {items.map((item) => {
+          {items.filter((item) => item.direction === "even" || Math.abs(item.amount) >= 0.005).map((item) => {
             const n = item.share_count;
             const sub = item.blocked_by_settlement
               ? "Komt bij de volgende betaling"
               : `${n} ${n === 1 ? "uitgave" : "uitgaven"}`;
             // An open amount says which way it goes by its colour; only "even" is something to do (close it).
             const [title, tone]: [string, FinanceTone] =
-              item.direction === "i_owe"   ? [`Jij betaalt ${item.counterparty}`, "owe"] :
+              item.direction === "i_owe"   ? [`Betaal ${item.counterparty}`, "owe"] :
               item.direction === "owes_me" ? [`${item.counterparty} betaalt jou`, "owed"] :
                                              [`${item.counterparty} en jij staan gelijk`, "neutral"];
             return (
@@ -106,7 +106,7 @@ export function SettleUpCard({ overview, users, meId, onOpen, className = "" }: 
                 amount={item.amount}
                 currency={item.currency}
                 tone={tone}
-                pill={item.direction === "even" ? { text: "Afsluiten", tone: "neutral" } : undefined}
+                pill={item.direction === "even" ? { text: "Wegstrepen", tone: "neutral" } : undefined}
                 muted={item.blocked_by_settlement}
                 onClick={() => onOpen({ kind: "item", item })}
               />

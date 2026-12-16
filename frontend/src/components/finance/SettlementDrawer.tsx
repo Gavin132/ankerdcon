@@ -149,12 +149,12 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       title = `Afrekenen met ${otherName}`;
       body = <Note>Er loopt al een betaling met {otherName}. Rond die eerst af; dit bedrag komt bij de volgende.</Note>;
     } else if (item.direction === "even") {
-      title = `${otherName} en jij staan gelijk`;
-      body = <Note>Wat jullie elkaar schuldig zijn valt precies tegen elkaar weg ({covers}). Sluit het af, dan staat het niet meer open.</Note>;
+      title = `Met ${otherName}: jullie staan gelijk`;
+      body = <Note>Wat jullie elkaar schuldig zijn valt precies tegen elkaar weg ({covers}). Streep het weg, dan staat het niet meer open.</Note>;
       footer = (
         <Button className="w-full" loading={busy}
           onClick={() => run(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "received" }), "Afgesloten.", "Kon niet afsluiten. Probeer het opnieuw.")}>
-          Afsluiten
+          Wegstrepen
         </Button>
       );
     } else if (item.direction === "i_owe") {
