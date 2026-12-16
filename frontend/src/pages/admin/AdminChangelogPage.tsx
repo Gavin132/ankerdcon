@@ -163,7 +163,7 @@ export function AdminChangelogPage() {
   return (
     <AdminPage>
       <AdminPageHeader
-        title="Wijzigingslog"
+        title="Wat is nieuw"
         subtitle={`${entries.length} ${entries.length === 1 ? "item" : "items"}`}
         action={
           <button

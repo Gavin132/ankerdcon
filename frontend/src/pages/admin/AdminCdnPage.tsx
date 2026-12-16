@@ -130,7 +130,7 @@ export function AdminCdnPage() {
     <AdminPage>
       <AdminPageHeader
         eyebrow="Beheer"
-        title="CDN"
+        title="Opslag"
         subtitle="Elk bestand in de foto-bucket, nieuwste eerst. Kijk of er niets tussen staat dat er niet hoort."
         action={
           <>

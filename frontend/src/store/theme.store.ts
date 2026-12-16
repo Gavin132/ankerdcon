@@ -2,9 +2,11 @@ import { create } from "zustand";
 
 const STORAGE_KEY = "ankerd-theme";
 const ACCENT_KEY = "ankerd-accent";
-const DENSITY_KEY = "ankerd-density";
+// The density setting is gone; whoever had it on compact gets the normal spacing back.
+const OLD_DENSITY_KEY = "ankerd-density";
 
-export type Density = "comfortable" | "compact";
+/** "system" follows the phone's own light/dark setting, and is what a new device starts on. */
+export type ThemeMode = "system" | "light" | "dark";
 
 /** The accent colour choices under Instellingen. `blue` is the default and sets no
  * attribute; the others are the `[data-accent]` blocks in index.css (keep in sync).
@@ -26,12 +28,14 @@ function isAccent(value: string | null): value is AccentId {
   return ACCENTS.some((a) => a.id === value);
 }
 
-function getInitialDark(): boolean {
+const systemDark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+function getInitialMode(): ThemeMode {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored !== null) return stored === "dark";
+    if (stored === "dark" || stored === "light") return stored;
   } catch {}
-  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+  return "system";
 }
 
 /** The dev site is always orange, whatever was chosen, so it cannot be mistaken for the real app. */
@@ -51,50 +55,41 @@ function applyAccent(accent: AccentId) {
   else document.documentElement.setAttribute("data-accent", accent);
 }
 
-function getInitialDensity(): Density {
-  try {
-    const stored = localStorage.getItem(DENSITY_KEY);
-    if (stored === "compact") return "compact";
-  } catch {}
-  return "comfortable";
-}
-
-// The `.density-compact` rules in index.css tighten gap/space-y/padding by
-// overriding Tailwind's own generated classes at higher specificity, rather
-// than every card/list/tile component branching on this — see the comment
-// there before touching either side of that split.
-function applyDensity(density: Density) {
-  document.documentElement.classList.toggle("density-compact", density === "compact");
-}
-
 interface ThemeStore {
   isDark: boolean;
+  mode: ThemeMode;
   /** Per device, like the dark/light choice. */
   accent: AccentId;
-  density: Density;
+  /** Flips between light and dark (the admin top bar's button): a fixed choice from then on. */
   toggle: () => void;
+  setMode: (mode: ThemeMode) => void;
   setAccent: (accent: AccentId) => void;
-  setDensity: (density: Density) => void;
 }
 
 const initialAccent = getInitialAccent();
-const initialDensity = getInitialDensity();
+const initialMode = getInitialMode();
 // Before the first render, so the page never shows the default for a beat.
 applyAccent(initialAccent);
-applyDensity(initialDensity);
+try {
+  localStorage.removeItem(OLD_DENSITY_KEY);
+} catch {}
 
-export const useThemeStore = create<ThemeStore>((set) => ({
-  isDark: getInitialDark(),
+function saveMode(mode: ThemeMode) {
+  try {
+    if (mode === "system") localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, mode);
+  } catch {}
+}
+
+export const useThemeStore = create<ThemeStore>((set, get) => ({
+  isDark: initialMode === "system" ? systemDark() : initialMode === "dark",
+  mode: initialMode,
   accent: initialAccent,
-  density: initialDensity,
-  toggle: () =>
-    set((s) => {
-      const next = !s.isDark;
-      try {
-        localStorage.setItem(STORAGE_KEY, next ? "dark" : "light");
-      } catch {}
-      return { isDark: next };
-    }),
+  toggle: () => get().setMode(get().isDark ? "light" : "dark"),
+  setMode: (mode) => {
+    saveMode(mode);
+    set({ mode, isDark: mode === "system" ? systemDark() : mode === "dark" });
+  },
   setAccent: (accent) => {
     if (__DEV_BUILD__) return;
     applyAccent(accent);
@@ -104,12 +99,11 @@ export const useThemeStore = create<ThemeStore>((set) => ({
     } catch {}
     set({ accent });
   },
-  setDensity: (density) => {
-    applyDensity(density);
-    try {
-      if (density === "comfortable") localStorage.removeItem(DENSITY_KEY);
-      else localStorage.setItem(DENSITY_KEY, density);
-    } catch {}
-    set({ density });
-  },
 }));
+
+// On "system" the app follows the phone when it switches (at sunset, say) while the app is open.
+try {
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+    if (useThemeStore.getState().mode === "system") useThemeStore.setState({ isDark: e.matches });
+  });
+} catch {}

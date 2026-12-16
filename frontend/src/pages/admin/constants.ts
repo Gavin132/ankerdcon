@@ -54,7 +54,7 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: LayoutDashboard,
         end: true,
       },
-      { label: "CDN", path: routes.admin.cdn, icon: HardDrive },
+      { label: "Opslag", path: routes.admin.cdn, icon: HardDrive },
     ],
   },
   {
@@ -67,7 +67,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     key: "entiteiten",
-    label: "Entiteiten",
+    label: "Inhoud",
     items: [
       { label: "Gebruikers",  path: routes.admin.users,  icon: Users },
       { label: "Toegangslijst", path: routes.admin.whitelist, icon: ListChecks },
@@ -94,7 +94,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Betalingen",  path: routes.admin.betalingen, icon: Euro },
       { label: "Aankondigingen", path: routes.admin.announcements, icon: Megaphone },
       { label: "Feedback", path: routes.admin.feedback, icon: MessageSquareText },
-      { label: "Wijzigingslog", path: routes.admin.changelog, icon: Sparkles },
+      { label: "Wat is nieuw", path: routes.admin.changelog, icon: Sparkles },
     ],
   },
   {

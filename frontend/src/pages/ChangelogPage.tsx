@@ -12,8 +12,8 @@ function formatReleaseDate(iso: string): string {
   return d.toLocaleDateString("nl-NL", { day: "numeric", month: "long", year: "numeric" });
 }
 
-/** A release titled with just its number ("2.19.0") reads as "Versie 2.19.0". */
-const releaseTitle = (title: string) => (/^v?\d+(\.\d+)+$/.test(title.trim()) ? `Versie ${title.trim().replace(/^v/, "")}` : title);
+/** A release titled with just its number ("2.19.0") says nothing to a member: then the date is the headline. */
+const isVersionOnly = (title: string) => /^v?\d+(\.\d+)+$/.test(title.trim());
 
 export function ChangelogPage() {
   const goBack = useSmartBack(routes.hub);
@@ -44,9 +44,11 @@ export function ChangelogPage() {
               className="card-surface overflow-hidden p-5"
             >
               <p className="text-xs text-ink-3">
-                {formatReleaseDate(entry.released_at)}
+                {isVersionOnly(entry.title) ? `Versie ${entry.title.trim().replace(/^v/, "")}` : formatReleaseDate(entry.released_at)}
               </p>
-              <h2 className="mb-3 mt-1 font-display text-[24px] font-extrabold uppercase leading-[0.95] text-ink">{releaseTitle(entry.title)}</h2>
+              <h2 className="mb-3 mt-1 font-display text-[24px] font-extrabold uppercase leading-[0.95] text-ink">
+                {isVersionOnly(entry.title) ? formatReleaseDate(entry.released_at) : entry.title}
+              </h2>
               <ul className="space-y-2 border-t border-line pt-3">
                 {entry.items.map((item, i) => (
                   <li key={i} className="flex items-start gap-2 text-sm leading-relaxed text-ink-2">

@@ -3,10 +3,10 @@ interface Props {
   subtitle: string;
   action?: React.ReactNode;
   /** The sidebar group the page sits in. */
-  eyebrow?: "Beheer" | "Planning" | "Entiteiten" | "Testen";
+  eyebrow?: "Beheer" | "Planning" | "Inhoud" | "Testen";
 }
 
-export function AdminPageHeader({ title, subtitle, action, eyebrow = "Entiteiten" }: Props) {
+export function AdminPageHeader({ title, subtitle, action, eyebrow = "Inhoud" }: Props) {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">

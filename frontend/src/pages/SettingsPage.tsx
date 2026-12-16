@@ -12,12 +12,10 @@ import {
   Sun,
   Hand,
   Moon,
-  Github,
   Youtube,
   Instagram,
   Palette,
   Check,
-  Rows3,
   Sparkles,
   ChevronsDownUp, Gauge,
   Download,
@@ -28,7 +26,8 @@ import { FeedbackSheet } from "../components/settings/FeedbackSheet";
 import { useNavigate } from "react-router-dom";
 import { useCurrentUser, useUpdatePreferences } from "../hooks/useUsers";
 import { useSmartBack } from "../hooks/useSmartBack";
-import { ACCENTS, useThemeStore, type Density } from "../store/theme.store";
+import { ACCENTS, useThemeStore, type ThemeMode } from "../store/theme.store";
+import { Segmented } from "../components/common/Segmented";
 import { useEventCardStore } from "../store/eventCard.store";
 import { useDataSaverStore } from "../store/dataSaver.store";
 import { startDiscordLink } from "../services/auth.service";
@@ -73,20 +72,16 @@ export function SettingsPage() {
   const installKind = useInstallKind();
   const updatePreferences = useUpdatePreferences();
   const isDark = useThemeStore((s) => s.isDark);
-  const toggleTheme = useThemeStore((s) => s.toggle);
+  const themeMode = useThemeStore((s) => s.mode);
+  const setThemeMode = useThemeStore((s) => s.setMode);
+  // The colours are a nice-to-have: one row with the current one, the eight dots one tap further.
+  const [accentOpen, setAccentOpen] = useState(false);
   const accent = useThemeStore((s) => s.accent);
   const setAccent = useThemeStore((s) => s.setAccent);
-  const density = useThemeStore((s) => s.density);
-  const setDensity = useThemeStore((s) => s.setDensity);
   const dataSaver = useDataSaverStore((s) => s.on);
   const toggleDataSaver = useDataSaverStore((s) => s.toggle);
   const autoCollapse = useEventCardStore((st) => st.autoCollapse);
   const toggleAutoCollapse = useEventCardStore((st) => st.toggle);
-
-  const DENSITY_OPTIONS: { id: Density; label: string }[] = [
-    { id: "comfortable", label: "Comfortabel" },
-    { id: "compact", label: "Compact" },
-  ];
 
   async function onLinkDiscord() {
     try {
@@ -184,7 +179,7 @@ export function SettingsPage() {
                   <p className="text-[14px] font-semibold text-ink">
                     {linkingDiscord ? "Bezig met koppelen…" : "Discord koppelen"}
                   </p>
-                  <p className="text-[12.5px] text-ink-3">Nodig om Discord-DM's van de bot te kunnen ontvangen</p>
+                  <p className="text-[12.5px] text-ink-3">Koppel Discord om berichten van de app te krijgen (ritten, betalingen)</p>
                 </div>
                 <ChevronRight size={16} className="shrink-0 text-ink-3" />
               </button>
@@ -215,7 +210,7 @@ export function SettingsPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[14px] font-semibold text-ink">Begroeting tonen</p>
-                  <p className="text-[12.5px] text-ink-3">"Goedemiddag, {me.name}" bovenaan de Hub</p>
+                  <p className="text-[12.5px] text-ink-3">"Goedemiddag, {me.name}" bovenaan de Hub, behalve op een evenementdag</p>
                 </div>
                 <Switch
                   checked={me.show_greeting !== false}
@@ -244,14 +239,29 @@ export function SettingsPage() {
           <p className="section-label px-4 pt-3.5">Weergave</p>
           <p className="px-4 pb-2.5 pt-0.5 text-[12.5px] text-ink-3">Voor dit apparaat</p>
           <div className={PANEL_ROWS}>
-            <div className="flex w-full items-center gap-3 px-4 py-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
-                {isDark ? <Moon size={16} /> : <Sun size={16} />}
+            <div className="px-4 py-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
+                  {isDark ? <Moon size={16} /> : <Sun size={16} />}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-semibold text-ink">Thema</p>
+                  <p className="text-[12.5px] text-ink-3">Automatisch volgt je telefoon</p>
+                </div>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[14px] font-semibold text-ink">Donker thema</p>
+              <div className="mt-3 min-[400px]:pl-11">
+                <Segmented<ThemeMode>
+                  label="Thema"
+                  fill
+                  options={[
+                    { value: "system", label: "Automatisch" },
+                    { value: "light", label: "Licht" },
+                    { value: "dark", label: "Donker" },
+                  ]}
+                  value={themeMode}
+                  onChange={setThemeMode}
+                />
               </div>
-              <Switch checked={isDark} onChange={toggleTheme} label="Donker thema" />
             </div>
 
             {!__DEV_BUILD__ && (
@@ -262,8 +272,18 @@ export function SettingsPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-[14px] font-semibold text-ink">Accentkleur</p>
-                  </div>
+                  <p className="text-[12.5px] text-ink-3">{ACCENTS.find((a) => a.id === accent)?.label ?? "Blauw"}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setAccentOpen((o) => !o)}
+                  aria-expanded={accentOpen}
+                  className="hit-area shrink-0 text-[13px] font-semibold text-brand-text hover:underline"
+                >
+                  {accentOpen ? "Klaar" : "Wijzigen"}
+                </button>
               </div>
+              {accentOpen && (
               <div className="mt-3 grid w-fit grid-cols-4 gap-2.5 pl-11 min-[480px]:grid-cols-8" role="radiogroup" aria-label="Accentkleur">
                 {ACCENTS.map((a) => {
                   const selected = accent === a.id;
@@ -286,36 +306,9 @@ export function SettingsPage() {
                   );
                 })}
               </div>
+              )}
             </div>
             )}
-
-            <div className="px-4 py-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
-                  <Rows3 size={16} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[14px] font-semibold text-ink">Dichtheid</p>
-                  </div>
-              </div>
-              <div className="mt-3 flex gap-2 pl-11" role="radiogroup" aria-label="Dichtheid">
-                {DENSITY_OPTIONS.map((o) => {
-                  const selected = density === o.id;
-                  return (
-                    <button
-                      key={o.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      onClick={() => setDensity(o.id)}
-                      className={`chip ${selected ? "chip-on" : "chip-off"}`}
-                    >
-                      {o.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
 
             <div className="flex w-full items-center gap-3 px-4 py-3">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
@@ -426,16 +419,6 @@ export function SettingsPage() {
               )}
             </AnimatePresence>
 
-            <a href="https://github.com/Gavin132/ankerdcon" target="_blank" rel="noopener noreferrer" className={ROW}>
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
-                <Github size={16} />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-[14px] font-semibold text-ink">Broncode</p>
-                <p className="text-[12.5px] text-ink-3">Bekijk de repository op GitHub</p>
-              </div>
-              <ExternalLink size={14} className="shrink-0 text-ink-3" />
-            </a>
           </div>
         </motion.section>
 
