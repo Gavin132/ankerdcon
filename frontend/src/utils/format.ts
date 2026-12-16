@@ -1,12 +1,13 @@
 import { getNow } from "../store/time.store";
 import { format, parseISO, isValid } from "date-fns";
 import { nl } from "date-fns/locale";
+import { dayShort, monthShort } from "./multiDay";
 
 export function formatDateTime(dateStr: string): string {
   try {
     const parsed = parseISO(dateStr.replace(" ", "T"));
     if (!isValid(parsed)) return dateStr;
-    return format(parsed, "EEE d MMM HH:mm", { locale: nl });
+    return `${dayLabel(parsed)}, ${format(parsed, "HH:mm")}`;
   } catch {
     return dateStr;
   }
@@ -65,7 +66,16 @@ export function formatDateShort(dateStr: string): string {
 /** A day with its weekday, "zo 3 jan.", for a value the member picked themselves. */
 export function formatDayShort(dateStr: string): string {
   const parsed = parseISO(dateStr);
-  return isValid(parsed) ? format(parsed, "EEE d MMM", { locale: nl }) : dateStr;
+  return isValid(parsed) ? dayLabel(parsed) : dateStr;
+}
+
+/**
+ * "di 15 dec", the one way the app writes a day: the same two-letter weekday as the day
+ * boxes and chips (date-fns' own short form is "din"), and the year only outside this year.
+ */
+export function dayLabel(d: Date): string {
+  const year = d.getFullYear() === getNow().getFullYear() ? "" : ` ${d.getFullYear()}`;
+  return `${dayShort(d)} ${d.getDate()} ${monthShort(d)}${year}`;
 }
 
 /** A date in a narrow row: "17 nov.", with the year only when it is another one than now. */
@@ -97,12 +107,26 @@ export function formatBytes(bytes: number): string {
   return `${nl1(bytes / 1024 / 1024 / 1024, 2)} GB`;
 }
 
-/** "dinsdag 30 juni om 05:28" — from a datetime-local string */
+/** A sale start as typed by an admin: a date ("2026-11-05") or a datetime-local value. */
+function parseSaleStart(raw: string): { at: Date; hasTime: boolean } | null {
+  const hasTime = /[T ]\d{1,2}:\d{2}/.test(raw);
+  // A bare date is parsed as local midnight: new Date("2026-11-05") is UTC and showed "om 01:00".
+  const at = hasTime ? new Date(raw.replace(" ", "T")) : parseISO(raw);
+  return isNaN(at.getTime()) ? null : { at, hasTime };
+}
+
+/** "dinsdag 30 juni om 05:28", or "dinsdag 30 juni" when only a date was set. */
 export function formatTicketSaleStart(raw: string): string {
-  const d = new Date(raw);
-  if (!isNaN(d.getTime()))
-    return format(d, "EEEE d MMMM 'om' HH:mm", { locale: nl });
-  return raw;
+  const sale = parseSaleStart(raw);
+  if (!sale) return raw;
+  return format(sale.at, sale.hasTime ? "EEEE d MMMM 'om' HH:mm" : "EEEE d MMMM", { locale: nl });
+}
+
+/** "verkoop start dinsdag 30 juni", or "verkoop is gestart" once that moment has passed. */
+export function ticketSaleLine(raw: string): string {
+  const sale = parseSaleStart(raw);
+  if (sale && sale.at.getTime() <= getNow().getTime()) return "verkoop is gestart";
+  return `verkoop start ${formatTicketSaleStart(raw)}`;
 }
 
 /** Google Maps search for a place, for a location chip. */

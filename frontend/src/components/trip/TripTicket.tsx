@@ -102,11 +102,11 @@ export function TripTicket({
 
   const dayNumber = trip.days.findIndex((d) => toDateKey(d.date) === today) + 1;
   const count = {
-    upcoming: { big: String(daysBetween(today, firstKey)), small: daysBetween(today, firstKey) === 1 ? "dag" : "dagen" },
+    upcoming: { big: String(daysBetween(today, firstKey)), small: daysBetween(today, firstKey) === 1 ? "dag te gaan" : "dagen te gaan" },
     live: { big: "Nu", small: trip.days.length > 1 && dayNumber > 0 ? `bezig, dag ${dayNumber} van ${trip.days.length}` : "bezig" },
     past: { big: String(daysBetween(lastKey, today)), small: daysBetween(lastKey, today) === 1 ? "dag geleden" : "dagen geleden" },
   }[phase];
-  const stamp = phase === "past" ? (going ? "Geweest" : "Gemist") : phase === "live" ? "Erbij" : "Je gaat mee";
+  const stamp = phase === "past" ? (going ? "Geweest" : "Gemist") : phase === "live" ? "Je bent erbij" : "Je gaat mee";
 
   return (
     <article className="ticket-notch relative grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-hero border-2 border-outline bg-surface md:grid-cols-[200px_minmax(0,1fr)_168px] lg:grid-cols-[240px_minmax(0,1fr)_188px]">

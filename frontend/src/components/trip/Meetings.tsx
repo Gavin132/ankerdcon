@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { ChevronRight, Plus, Trash2, Users } from "lucide-react";
+import { Check, ChevronRight, Plus, Trash2, Users } from "lucide-react";
 import { Button } from "../common/Button";
 import { TripSheet } from "./TripSheet";
 import { SheetSection } from "./SheetSection";
+import { OptionalMark } from "../common/OptionalMark";
 import { useMeetingActions, useMeetings } from "../../hooks/useMeetings";
 import { useCurrentUser, useMyNames } from "../../hooks/useUsers";
 import { useIsViewer } from "../../hooks/useIsViewer";
@@ -32,14 +33,20 @@ export function Meetings({ trip }: { trip: Trip }) {
     <>
       <div className="card-surface divide-y divide-line overflow-hidden">
         {meetings.map((m) => <MeetingRow key={m.id} trip={trip} meeting={m} />)}
-        {!viewer && (
+        {/* With a meeting point already set, a second one is rare: a quiet line instead of a full row. */}
+        {!viewer && meetings.length === 0 && (
           <button type="button" onClick={() => setAdding(true)} className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-sunken">
-            <span className="flex w-14 shrink-0 justify-center text-ink">{meetings.length ? <Plus size={20} /> : <Users size={20} />}</span>
+            <span className="flex w-14 shrink-0 justify-center text-ink"><Users size={20} /></span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-semibold text-ink">{meetings.length ? "Nog een verzamelpunt" : "Verzamelpunt afspreken"}</span>
-              {meetings.length === 0 && <span className="block truncate text-[12px] text-ink-3">Waar en hoe laat komen we samen?</span>}
+              <span className="block truncate text-[14px] font-semibold text-ink">Verzamelpunt afspreken</span>
+              <span className="block truncate text-[12px] text-ink-3">Waar en hoe laat komen we samen?</span>
             </span>
             <ChevronRight size={16} className="shrink-0 text-ink-3" />
+          </button>
+        )}
+        {!viewer && meetings.length > 0 && (
+          <button type="button" onClick={() => setAdding(true)} className="flex min-h-11 w-full items-center gap-1.5 px-3 py-2 pl-[68px] text-left text-[13px] font-semibold text-brand-text hover:bg-sunken">
+            <Plus size={14} /> Nog een verzamelpunt
           </button>
         )}
       </div>
@@ -84,10 +91,18 @@ function MeetingRow({ trip, meeting }: { trip: Trip; meeting: Meeting }) {
           {meeting.meet_at.slice(11, 16)}
         </span>
         <div className="min-w-0 flex-1">
-          <p className="break-words text-[14px] font-semibold text-ink">Verzamelen: {meeting.place}</p>
-          {meeting.purpose && <p className="break-words text-[12px] font-semibold text-ink-2">Waarvoor: {meeting.purpose}</p>}
-          {coming.length > 0 && <p className="break-words text-[12px] text-ink-3">Komt: {coming.join(", ")}</p>}
-          {late.length > 0 && <p className="break-words text-[12px] text-warn">Later: {late.join(", ")}</p>}
+          {/* One line for what and where, one for who: "Groepsfoto · bij de vlaggen", "Sam komt · Noor later". */}
+          <p className="break-words text-[14px] font-semibold text-ink">
+            {meeting.purpose ? `${meeting.purpose} · ${meeting.place}` : `Verzamelen: ${meeting.place}`}
+          </p>
+          {(coming.length > 0 || late.length > 0) && (
+            <p className="break-words text-[12.5px] text-ink-2">
+              {[
+                coming.length > 0 && `${coming.join(", ")} ${coming.length === 1 ? "komt" : "komen"}`,
+                late.length > 0 && `${late.join(", ")} later`,
+              ].filter(Boolean).join(" · ")}
+            </p>
+          )}
         </div>
         {canRemove && (
           <button type="button" onClick={onRemove} aria-label={`Verzamelpunt ${meeting.place} verwijderen`} className="icon-btn hover:text-bad">
@@ -106,6 +121,7 @@ function MeetingRow({ trip, meeting }: { trip: Trip; meeting: Meeting }) {
               aria-pressed={mine === value}
               className={`chip ${mine === value ? "chip-on" : "chip-off"}`}
             >
+              {mine === value && <Check size={12} aria-hidden />}
               {label}
             </button>
           ))}
@@ -165,17 +181,6 @@ function NewMeetingSheet({ trip, dayId, open, onClose }: { trip: Trip; dayId: st
             />
           </div>
           <div>
-            <label className="field-label" htmlFor="meeting-purpose">Waarvoor? (mag leeg)</label>
-            <input
-              id="meeting-purpose"
-              className="input-field"
-              placeholder="Bijv. groepsfoto"
-              maxLength={80}
-              value={purpose}
-              onChange={(e) => setPurpose(e.target.value)}
-            />
-          </div>
-          <div>
             <label className="field-label" htmlFor="meeting-time">Hoe laat?</label>
             <input
               id="meeting-time"
@@ -183,6 +188,17 @@ function NewMeetingSheet({ trip, dayId, open, onClose }: { trip: Trip; dayId: st
               className={`input-field ${tried && !time ? "input-invalid" : ""}`}
               value={time}
               onChange={(e) => setTime(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="meeting-purpose">Waarvoor? <OptionalMark /></label>
+            <input
+              id="meeting-purpose"
+              className="input-field"
+              placeholder="Bijv. groepsfoto"
+              maxLength={80}
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value)}
             />
           </div>
         </SheetSection>

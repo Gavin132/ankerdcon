@@ -110,7 +110,7 @@ function RoomModal({
       onClose={onClose}
       stacked
       title={isEdit ? `${room.name || (room.room_number ? `Kamer ${room.room_number}` : "Kamer")} bewerken` : "Nieuwe kamer"}
-      subtitle={isEdit ? "Pas de kamerdetails aan" : "Niets is verplicht: je kunt alles later invullen"}
+      subtitle={isEdit ? "Pas de kamerdetails aan" : "Vul in wat je weet, de rest kan later"}
       footer={
         <Button type="submit" form="room-form" loading={isPending} className="w-full">
           <BedDouble size={16} />
@@ -388,7 +388,7 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
 
   async function handleSelfLeave() {
     if (myStoredNames.length === 0) return;
-    const sure = await askConfirm({ title: "Kamer verlaten?", message: "Je staat daarna niet meer op deze kamer.", confirmLabel: "Verlaat kamer", cancelLabel: "Annuleren" });
+    const sure = await askConfirm({ title: "Kamer verlaten?", message: "Je staat daarna niet meer op deze kamer.", confirmLabel: "Ik slaap hier niet", cancelLabel: "Annuleren" });
     if (!sure) return;
     try {
       for (const userName of myStoredNames) await leaveRoom.mutateAsync({ eventId, roomId: room.id, userName });
@@ -419,7 +419,8 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
           {room.room_number && room.name && <span className="mt-1 block break-words text-[13px] font-semibold text-ink-2">{room.name}</span>}
           {!room.room_number && <span className="mt-1 block text-[12px] text-ink-3">Nog geen nummer</span>}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-            {room.floor && <span className="tag">{room.floor}</span>}
+            {/* A bare number is the floor; say so, a boxed "2" next to "2 van 4 bezet" read as a count. */}
+            {room.floor && <span className="tag">{/^\d+$/.test(room.floor.trim()) ? `Verdieping ${room.floor.trim()}` : room.floor}</span>}
             <span className="text-[12.5px] tabular-nums text-ink-3">
               {room.capacity != null
                 ? `${people.length} van ${room.capacity} bezet`
@@ -502,8 +503,9 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
       {canEdit && currentUserName && (isMine || !isFull) && (
         <div className="mt-auto pt-1">
           {isMine ? (
-            <button type="button" onClick={handleSelfLeave} disabled={isPending} className="btn-soft w-full">
-              {isPending ? "Bezig…" : "Verlaat kamer"}
+            // Leaving is the exception, so it is a quiet link and not a button in the place of the main action.
+            <button type="button" onClick={handleSelfLeave} disabled={isPending} className="hit-area text-[13px] font-semibold text-ink-2 hover:text-bad hover:underline">
+              {isPending ? "Bezig…" : "Ik slaap hier niet"}
             </button>
           ) : (
             <button type="button" onClick={handleSelfAssign} disabled={isPending} className="btn-primary w-full">
@@ -623,10 +625,11 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
       <div className="space-y-5">
 
         <HotelAddress event={info} />
+        <HotelNotes event={info} />
 
         {/* The numbers first: how many rooms, how many people are in one. */}
         <p className="section-label">
-          {summary.rooms} {summary.rooms === 1 ? "kamer" : "kamers"} · {summary.seats !== null && `${summary.seats} ${summary.seats === 1 ? "plaats" : "plaatsen"} · `}{summary.assigned} van {summary.people} ingedeeld
+          {summary.rooms} {summary.rooms === 1 ? "kamer" : "kamers"} · {summary.seats !== null && `${summary.seats} ${summary.seats === 1 ? "plaats" : "plaatsen"} · `}{summary.assigned} van {summary.people} {summary.assigned === 1 ? "heeft" : "hebben"} een kamer
         </p>
 
         {/* Rooms made before "a person sleeps in one room" can still hold somebody twice: say so, they fix it by picking a room again. */}
@@ -636,8 +639,8 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
             <div className="min-w-0 flex-1">
               <p className="break-words text-sm font-semibold leading-tight text-warn">{duplicateNotice(duplicates)}</p>
               <p className="mt-1 text-[12.5px] leading-snug text-ink-2">
-                Een persoon slaapt in één kamer. Kies opnieuw een kamer voor {duplicates.length === 1 ? "deze persoon" : "hen"} ("Ik slaap hier"
-                of Bewerken): {duplicates.length === 1 ? "die gaat" : "ze gaan"} dan uit de andere kamers.
+                Tik bij de juiste kamer op Bewerken en kies {duplicates.length === 1 ? "die persoon" : "ze"} daar opnieuw: dan
+                {duplicates.length === 1 ? " verdwijnt die" : " verdwijnen ze"} uit de andere kamers.
               </p>
             </div>
           </div>
@@ -701,7 +704,7 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
               <AlertCircle size={16} className="mt-0.5 shrink-0 text-warn" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold leading-tight text-warn">
-                  {unassigned.length} {unassigned.length === 1 ? "deelnemer heeft" : "deelnemers hebben"} nog geen kamer
+                  {unassigned.length} {unassigned.length === 1 ? "persoon heeft" : "mensen hebben"} nog geen kamer
                 </p>
                 {!unassignedOpen && (
                   <div className="mt-1.5">
@@ -729,8 +732,6 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
             )}
           </div>
         )}
-
-        <HotelNotes event={info} />
 
       </div>
 

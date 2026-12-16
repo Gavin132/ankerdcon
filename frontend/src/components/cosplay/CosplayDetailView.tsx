@@ -79,11 +79,11 @@ export function CosplayDetailBody({ cosplay, events, users, onLeave: onClose }: 
         ))}
       </div>
 
-      {/* ── Inspiratie afbeeldingen ── */}
+      {/* ── Voorbeeldfoto's ── */}
       {cosplay.inspo_images.length > 0 && (
         <div>
           <p className="section-label mb-3">
-            Inspiratie
+            Voorbeeldfoto's
           </p>
           <div className={`grid gap-2 ${
             cosplay.inspo_images.length === 1

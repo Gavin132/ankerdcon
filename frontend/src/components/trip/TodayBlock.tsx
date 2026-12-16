@@ -28,24 +28,34 @@ function Body({ lead, title, sub }: { lead: ReactNode; title: string; sub?: stri
   );
 }
 
-/** On the day itself (Hub and event page): your ride, parked car, room and activities, and the two things done on the spot.
- * No heading: what is in it says well enough that it is about today. */
+/** The "P" of a parked car, like its pin on the crew map. */
+function ParkingLead() {
+  return (
+    <span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-full bg-brand font-sans text-[15px] font-extrabold text-brand-on">
+      P
+    </span>
+  );
+}
+
+/**
+ * On the day itself (Hub and event page), in the order it is needed at the gate: the ticket, your ride, the meeting
+ * point, then your room, the activities and where the cars are parked. Hub and event page show the same block in
+ * the same order. No heading: what is in it says well enough that it is about today.
+ */
 export function TodayBlock({
-  trip, plan, myNames, onShowTicket, actionsFirst = false,
+  trip, plan, myNames, onShowTicket,
 }: {
   trip: Trip;
   plan: TodayPlan;
   myNames: string[];
   onShowTicket: () => void;
-  /** On the Hub the two buttons come first, straight under the stories. */
-  actionsFirst?: boolean;
 }) {
   const viewer = useIsViewer();
   const isMine = (name: string) => isOwnName(myNames, name);
   const roommates = plan.room?.occupants.filter((o) => !isMine(o)) ?? [];
   // A car you are in today and nobody has said where it stands.
   const canPark = !viewer && plan.rides.some((r) => !r.is_public_transport) && plan.spots.length === 0;
-  const rows = plan.rides.length + plan.spots.length + (plan.room ? 1 : 0) + plan.meals.length + (canPark ? 1 : 0);
+  const later = plan.spots.length + (plan.room ? 1 : 0) + plan.meals.length + (canPark ? 1 : 0);
 
   const actions = (
     <div className="flex gap-2">
@@ -56,7 +66,7 @@ export function TodayBlock({
       {!viewer && (
         <Link to={routes.crew} state={{ action: "ping" }} className="btn-soft flex-1 px-3">
           <MapPin size={16} />
-          Locatie pingen
+          Locatie delen
         </Link>
       )}
     </div>
@@ -64,9 +74,9 @@ export function TodayBlock({
 
   return (
     <section aria-label="Vandaag" className="space-y-2">
-      {actionsFirst && actions}
+      {actions}
 
-      {rows > 0 && (
+      {plan.rides.length > 0 && (
         <ul className="card-surface divide-y divide-line overflow-hidden">
           {plan.rides.map((r) => (
             <li key={r.id}>
@@ -79,20 +89,13 @@ export function TodayBlock({
               </Link>
             </li>
           ))}
-          {plan.spots.map((s) => (
-            <li key={s.id}>
-              <a href={mapsUrl(`${s.lat},${s.lng}`)} target="_blank" rel="noopener noreferrer" className={ROW}>
-                <Body lead={<MapPin size={20} />} title={`Geparkeerd: auto van ${s.driver}`} sub={`Opgeslagen door ${s.placed_by} · open in Maps`} />
-              </a>
-            </li>
-          ))}
-          {canPark && (
-            <li>
-              <Link to={routes.crew} state={{ action: "parking" }} className={ROW}>
-                <Body lead={<Car size={20} />} title="Parkeerplek opslaan" sub="Zet waar de auto staat, dan vindt iedereen hem terug" />
-              </Link>
-            </li>
-          )}
+        </ul>
+      )}
+
+      <Meetings trip={trip} />
+
+      {later > 0 && (
+        <ul className="card-surface divide-y divide-line overflow-hidden">
           {plan.room && (
             <li>
               <Link to={routes.trip.view(trip.id, "rooms")} className={ROW}>
@@ -112,12 +115,30 @@ export function TodayBlock({
               </Link>
             </li>
           ))}
+          {plan.spots.map((s) => {
+            // Who saved the spot only matters when it was not the driver.
+            const by = s.placed_by && s.placed_by !== s.driver ? ` · opgeslagen door ${isMine(s.placed_by) ? "jou" : s.placed_by}` : "";
+            return (
+              <li key={s.id}>
+                <a href={mapsUrl(`${s.lat},${s.lng}`)} target="_blank" rel="noopener noreferrer" className={ROW}>
+                  <Body
+                    lead={<ParkingLead />}
+                    title={isMine(s.driver) ? "Jouw auto staat hier" : `Auto van ${s.driver}`}
+                    sub={`Open in Maps${by}`}
+                  />
+                </a>
+              </li>
+            );
+          })}
+          {canPark && (
+            <li>
+              <Link to={routes.crew} state={{ action: "parking" }} className={ROW}>
+                <Body lead={<ParkingLead />} title="Parkeerplek opslaan" sub="Zet waar de auto staat, dan vindt iedereen hem terug" />
+              </Link>
+            </li>
+          )}
         </ul>
       )}
-
-      <Meetings trip={trip} />
-
-      {!actionsFirst && actions}
     </section>
   );
 }

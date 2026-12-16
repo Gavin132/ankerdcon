@@ -204,6 +204,13 @@ export function tripPhase(trip: Trip): TripPhase {
   return toDateKey(trip.days[0].date) <= today ? "live" : "upcoming";
 }
 
+/** Whole days from today until the trip's first day: 0 once it has started. */
+export function daysUntil(trip: Trip): number {
+  const first = new Date(`${toDateKey(trip.days[0].date)}T00:00:00`).getTime();
+  const today = new Date(`${todayKey()}T00:00:00`).getTime();
+  return Math.max(0, Math.round((first - today) / 86_400_000));
+}
+
 /**
  * The day a photo added right now lands in — never restricted by date: today's
  * day when the trip is on, otherwise the closest one (before the trip starts

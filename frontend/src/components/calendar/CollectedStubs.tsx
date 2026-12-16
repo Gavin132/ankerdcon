@@ -49,7 +49,7 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
   const open = yearTrips.find((t) => t.id === openId) ?? null;
 
   const stats = [
-    { value: `${mine.length}/${yearTrips.length}`, label: "evenementen mee" },
+    { value: mine.length, label: `van ${yearTrips.length} ${yearTrips.length === 1 ? "evenement" : "evenementen"} mee` },
     { value: conDays, label: conDays === 1 ? "con-dag" : "con-dagen" },
     { value: hotelTrips, label: hotelTrips === 1 ? "hotelverblijf" : "hotelverblijven" },
     { value: photos, label: "foto's gedeeld" },
@@ -114,7 +114,7 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
                 {t.title}
               </span>
               <span className="mt-auto pt-2 text-[12px] text-ink-2">
-                {went ? "" : "Gemist · "}{countOf(tripPeople(t, users).length, "ging", "gingen")}{tripPhotos > 0 ? ` · ${countOf(tripPhotos, "foto", "foto's")}` : ""}
+                {went ? "" : "Gemist · "}{countOf(tripPeople(t, users).length, "ging", "gingen")} mee{tripPhotos > 0 ? ` · ${countOf(tripPhotos, "foto", "foto's")}` : ""}
               </span>
             </button>
           );

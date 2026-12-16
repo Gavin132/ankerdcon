@@ -104,7 +104,7 @@ function ParticipantsSheet({
     <TripSheet
       open={open}
       onClose={onClose}
-      title={phase === "past" ? "Wie waren er" : "Wie gaan er mee"}
+      title={phase === "past" ? "Wie waren er" : "Wie gaat er mee"}
       subtitle={`${trip.title} · ${people.length} ${people.length === 1 ? "persoon" : "personen"}`}
       footer={
         onManage && (

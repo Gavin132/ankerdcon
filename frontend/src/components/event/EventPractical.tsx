@@ -97,7 +97,7 @@ export function EventPractical({
                 <div className="flex items-center gap-3">
                   <p className="text-sm text-ink-2">
                     {hotelRooms.length} {hotelRooms.length === 1 ? "kamer" : "kamers"}
-                    {hotelOccupantCount > 0 && ` · ${hotelOccupantCount} van ${participantCount} ingedeeld`}
+                    {hotelOccupantCount > 0 && ` · ${hotelOccupantCount} van ${participantCount} hebben een kamer`}
                   </p>
                   <AvatarStack names={hotelRooms.flatMap((r) => r.occupants)} size="xs" max={5} />
                 </div>

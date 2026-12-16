@@ -44,12 +44,13 @@ export function HotelAddress({ event }: { event: CalendarEvent }) {
   );
 }
 
-/** The hotel's own notes (check-in and check-out times, breakfast…), under the rooms. */
+/** The hotel's own notes (check-in and check-out times, breakfast…), straight under the address: it is what people
+ * open the sheet for on arrival, and below the rooms it was the last thing on the page. */
 export function HotelNotes({ event }: { event: CalendarEvent }) {
   if (!event.hotel_info) return null;
 
   return (
-    <dl className="border-t border-line pt-3">
+    <dl>
       <Row label="Info">
         <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{event.hotel_info}</p>
       </Row>

@@ -32,7 +32,7 @@ import { dayShort } from "../../utils/multiDay";
 import { roomPhrase } from "../../utils/rooms";
 import { rideHow } from "../../utils/transportView";
 import { practicalTopics } from "../../utils/practicalInfo";
-import { countOf, formatAmount, formatBytes, formatTicketSaleStart } from "../../utils/format";
+import { countOf, formatAmount, formatBytes, ticketSaleLine } from "../../utils/format";
 import { defaultTripDayId, tripGaps, tripInfo, tripMeals, tripRides, tripOutliers, tripRoomGaps, type Trip, type TripDay, type TripPhase } from "../../utils/trips";
 import { groupPeople } from "../../utils/people";
 import { useLocalTicketsStore } from "../../store/localTickets.store";
@@ -154,17 +154,23 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
         )
       }
     >
-      {/* Counted in cars: there and back with one car is one car, not two rides. */}
+      {/* Your own rides are the headline (the lines below). The number of cars is only the headline once the trip is
+          over, or for somebody who is not in one; there and back with one car is one car, not two rides. */}
       {tripRideList.length === 0 ? (
-        // Your own "Heen" and "Terug" lines below already say there is nothing.
-        (phase === "past" || myLegs.length === 0) && <TileText>Nog geen ritten</TileText>
-      ) : (
+        (phase === "past" || myLegs.length === 0) && <TileText>{phase === "past" ? "Geen ritten" : "Nog geen ritten"}</TileText>
+      ) : phase === "past" ? (
         <TileValue>
           {cars === 0
             ? `${tripRideList.length} ${tripRideList.length === 1 ? "rit" : "ritten"}`
             : `${cars} ${cars === 1 ? "auto" : "auto's"}`}
         </TileValue>
-      )}
+      ) : myLegs.length === 0 ? (
+        <TileText>
+          {cars === 0
+            ? `${tripRideList.length} ${tripRideList.length === 1 ? "rit" : "ritten"}`
+            : `${cars} ${cars === 1 ? "auto" : "auto's"}`} gepland
+        </TileText>
+      ) : null}
       {phase !== "past" && myLegs.length > 0 && (
         <ul className="-mx-1.5 divide-y divide-line">
           {myLegs.map(({ label, ride }) => (
@@ -238,10 +244,10 @@ export function FoodTile({ trip, phase, meals, myNames, wide }: { trip: Trip; ph
           <button
             type="button"
             onClick={() => setMissingOpen(true)}
-            aria-label={`Bekijk wie nog bij geen etentje staat (${missing})`}
+            aria-label={`Bekijk wie nog nergens aan meedoet (${missing})`}
             className="hit-area shrink-0 rounded-full transition-opacity hover:opacity-80"
           >
-            <TilePill>{missing} zonder etentje</TilePill>
+            <TilePill>{missing} nog nergens bij</TilePill>
           </button>
         )
       }
@@ -260,11 +266,14 @@ export function FoodTile({ trip, phase, meals, myNames, wide }: { trip: Trip; ph
         )
       }
     >
+      {/* The list says what is planned; the headline is only "what is next" on the day itself. */}
       {all.length === 0 ? (
-        <TileText>Nog niets gepland</TileText>
-      ) : (
-        <TileValue>{phase === "live" && ahead[0] ? nextMealText(ahead[0].time) : activityCount(all.length)}</TileValue>
-      )}
+        <TileText>{phase === "past" ? "Niets gepland" : "Nog niets gepland"}</TileText>
+      ) : phase === "live" && ahead[0] ? (
+        <TileValue>{nextMealText(ahead[0].time)}</TileValue>
+      ) : phase === "past" ? (
+        <TileValue>{activityCount(all.length)}</TileValue>
+      ) : null}
       {phase !== "past" && shown.length > 0 && (
         <ul className="-mx-1.5 divide-y divide-line">
           {shown.map((m) => (
@@ -294,7 +303,7 @@ export function FoodTile({ trip, phase, meals, myNames, wide }: { trip: Trip; ph
         onClose={() => setMissingOpen(false)}
         trip={trip}
         title="Nergens bij"
-        intro="Deze mensen gaan mee, maar staan bij geen enkel etentje. Meld ze aan bij een etentje, of plan er een."
+        intro="Deze mensen gaan mee, maar doen nog nergens aan mee. Meld ze aan bij een activiteit, of plan er een."
         people={missingNames.map((name) => ({ name }))}
       />
     </TripTile>
@@ -331,7 +340,7 @@ export function RoomsTile({ trip, phase, rooms, users, myNames, wide }: { trip: 
               key={r.id}
               className={`flex flex-col gap-1 rounded-lg border-1.5 px-2 pb-1.5 pt-1 ${r === myRoom ? "border-brand-text" : "border-line"}`}
             >
-              <span className="font-display text-[17px] font-extrabold leading-none text-ink">{r.room_number || r.name || "–"}</span>
+              <span className="font-display text-[17px] font-extrabold leading-none text-ink">{r.room_number || r.name || r.occupants[0] || "?"}</span>
               {r.occupants.length === 0 ? <span className="text-[12px] text-ink-3">leeg</span> : <AvatarStack names={r.occupants} size="xs" max={3} />}
             </span>
           ))}
@@ -488,12 +497,13 @@ export function ExpensesTile({ trip, phase, expenses, myNames, wide }: { trip: T
       pill={open > 0 && <TilePill>Open</TilePill>}
       compact={list.length === 0}
     >
+      {/* What you still pay is the headline; the group total is small print. */}
       {list.length === 0 ? (
-        <TileText>Nog geen kosten</TileText>
+        <TileText>{phase === "past" ? "Geen kosten" : "Nog geen kosten"}</TileText>
       ) : (
         <>
-          <TileValue>{open > 0 && phase === "past" ? `${formatAmount(open)} open` : formatAmount(total)}</TileValue>
-          <TileText>{open > 0 ? `Jouw deel ${formatAmount(myTotal)}, nog te betalen ${formatAmount(open)}` : `Jouw deel ${formatAmount(myTotal)}`}</TileText>
+          <TileValue>{open > 0 ? `${formatAmount(open)}` : formatAmount(myTotal)}</TileValue>
+          <TileText>{open > 0 ? `betaal je nog · samen ${formatAmount(total)}` : `jouw deel · samen ${formatAmount(total)}`}</TileText>
         </>
       )}
     </TripTile>
@@ -582,15 +592,8 @@ export function PracticalTile({ info, trip, onOpen, wide }: { info: CalendarEven
           <TileText><span className="line-clamp-2">{info.special_instructions}</span></TileText>
         </>
       ) : (
-        // Without a "Let op" the tile is a count, and the topics say what is inside. With one, the warning is the
-        // answer and a list of the sheet's headings under it would only repeat what opening the tile shows.
-        <>
-          <TileValue>{topics.length}</TileValue>
-          <TileText>{topics.length === 1 ? "onderwerp" : "onderwerpen"}</TileText>
-          {topics.length > 0 && (
-            <TileText><span className="line-clamp-2 break-words">{topics.join(", ").replace(/^./, (c) => c.toUpperCase())}</span></TileText>
-          )}
-        </>
+        // Without a "Let op" the tile says what is inside, not how many headings there are.
+        <TileText><span className="line-clamp-3 break-words">{topics.join(", ").replace(/^./, (c) => c.toUpperCase())}</span></TileText>
       )}
     </TripTile>
   );
@@ -645,17 +648,18 @@ export function TicketTile({ trip, poll, onOpen, wide }: { trip: Trip; poll?: Ti
     const myChoice = myTicketChoice(poll, myNames);
     const sale = tripInfo(trip).ticket_sale_start;
     return (
+      // "Ticketkeuze": which ticket everyone wants, before somebody buys them. "Mijn ticket" is your own file.
       <TripTile
         icon={TicketIcon}
-        label="Tickets"
+        label="Ticketkeuze"
         onOpen={onOpen}
         size="full"
-        pill={myChoice === null && !viewer ? <TilePill>Stem mee</TilePill> : undefined}
+        pill={myChoice === null && !viewer ? <TilePill>Kies je ticket</TilePill> : undefined}
       >
         <TicketBars tally={tally} myChoice={myChoice} />
         <TileText>
-          {tally.voters.length === 0 ? "Nog niemand gestemd" : `${tally.voters.length} ${tally.voters.length === 1 ? "persoon" : "mensen"} gestemd`}
-          {sale && ` · verkoop start ${formatTicketSaleStart(sale)}`}
+          {tally.voters.length === 0 ? "Nog niemand heeft gekozen" : `${tally.voters.length} ${tally.voters.length === 1 ? "heeft" : "hebben"} gekozen`}
+          {sale && ` · ${ticketSaleLine(sale)}`}
         </TileText>
       </TripTile>
     );
@@ -664,20 +668,20 @@ export function TicketTile({ trip, poll, onOpen, wide }: { trip: Trip; poll?: Ti
   if (poll?.status === "bought") {
     const mine = choiceLabel(poll, myTicketChoice(poll, myNames));
     return (
-      <TripTile icon={TicketIcon} label="Tickets" onOpen={onOpen} size={wide ? "wide" : "small"}>
-        <TileValue>Gekocht</TileValue>
+      <TripTile icon={TicketIcon} label="Mijn ticket" onOpen={onOpen} size={wide ? "wide" : "small"}>
+        <TileValue>{count > 0 ? "Bewaard" : "Gekocht"}</TileValue>
         <TileText>
-          Door {poll.buyer}
-          {mine && ` · jij koos: ${mine}`}
-          {count > 0 && ` · ${count} ${count === 1 ? "bestand" : "bestanden"} op dit toestel`}
+          Gekocht door {poll.buyer}
+          {mine && ` · jij: ${mine}`}
+          {count === 0 && " · bewaar het hier"}
         </TileText>
       </TripTile>
     );
   }
 
   return (
-    <TripTile icon={TicketIcon} label="Ticket" onOpen={onOpen} size={wide ? "wide" : "small"}>
-      <TileValue>{count > 0 ? `${count} ${count === 1 ? "bestand" : "bestanden"}` : "Geen ticket"}</TileValue>
+    <TripTile icon={TicketIcon} label="Mijn ticket" onOpen={onOpen} size={wide ? "wide" : "small"}>
+      <TileValue>{count > 0 ? "Bewaard" : "Nog niet"}</TileValue>
       <TileText>{count > 0 ? "Alleen op dit toestel opgeslagen" : "Bewaar een foto of PDF van je ticket"}</TileText>
     </TripTile>
   );
@@ -785,7 +789,11 @@ export function TicketSheet({
   open, onClose, trip, poll, mineOnly,
 }: { open: boolean; onClose: () => void; trip: Trip; poll?: TicketPoll | null; /** Only the member's own ticket, no vote (the Hub's shortcut). */ mineOnly?: boolean }) {
   const { me } = useMyNames();
-  const [view, setView] = useState<"buy" | "mine">("buy");
+  const [view, setView] = useState<"buy" | "mine">("mine");
+  // The choice opens first only while it is open; after that people come here for their own ticket.
+  useEffect(() => {
+    if (open) setView(poll?.status === "open" ? "buy" : "mine");
+  }, [open, poll?.status]);
   // The vote is a view of its own when there is one, or when an admin can start one.
   const hasBuy = !mineOnly && (!!poll || !!me?.is_admin);
   const shown = hasBuy ? view : "mine";
@@ -840,13 +848,13 @@ export function TicketSheet({
       <TripSheet
         open={open}
         onClose={onClose}
-        title={hasBuy ? "Tickets" : "Mijn ticket"}
+        title={shown === "buy" ? "Ticketkeuze" : "Mijn ticket"}
         subtitle={trip.title}
         headerExtra={hasBuy ? (
           <Segmented
-            label="Tickets"
+            label="Ticket"
             fill
-            options={[{ value: "buy", label: poll?.status === "bought" ? "Gekocht" : "Kopen" }, { value: "mine", label: "Mijn ticket" }]}
+            options={[{ value: "mine", label: "Mijn ticket" }, { value: "buy", label: "Ticketkeuze" }]}
             value={shown}
             onChange={setView}
           />

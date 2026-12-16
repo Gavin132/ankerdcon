@@ -80,7 +80,7 @@ export function TripLookback({ trip, dayKey, onDayChange, onClose, myNames, user
   const findUser = (p: string) => findMember(users, p);
 
   const stats = [
-    { value: names.length, label: went ? "waren erbij" : "gingen" },
+    { value: names.length, label: went ? "waren erbij" : "gingen mee" },
     { value: totalPhotos, label: totalPhotos === 1 ? "foto" : "foto's" },
     nights > 0
       ? { value: nights, label: nights === 1 ? "hotelnacht" : "hotelnachten" }

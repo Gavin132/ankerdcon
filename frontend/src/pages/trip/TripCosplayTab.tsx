@@ -47,7 +47,7 @@ const MAX_IMAGES = 3;
 // ── Form ──────────────────────────────────────────────────────────────────────
 
 const schema = z.object({
-  character_name: z.string().min(1, "Karakternaam is verplicht"),
+  character_name: z.string().min(1, "Vul het personage in"),
   series: z.string().optional(),
   notes: z.string().optional(),
 });
@@ -167,6 +167,8 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     if (!open) setView("list");
   }, [open]);
   const [selectedUser, setSelectedUser] = useState("");
+  // Nearly everyone adds their own cosplay: picking somebody else waits behind a link at the end of the form.
+  const [wearerOpen, setWearerOpen] = useState(false);
   const [selectedDays, setSelectedDays] = useState<string[]>(id ? [id] : []);
   const [images, setImages]           = useState<ImageEntry[]>([{ mode: "url", url: "", uploading: false }]);
 
@@ -176,6 +178,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
   function openCreate() {
     reset();
     setSelectedUser(currentUser?.name ?? "");
+    setWearerOpen(false);
     setSelectedDays(id ? [id] : []);
     setImages([{ mode: "url", url: "", uploading: false }]);
     setView("form");
@@ -397,15 +400,8 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
         <form id="cosplay-create-form" onSubmit={handleSubmit(onSubmit)}>
 
           <SheetSection className="space-y-3">
-            <p className={ST}>Wie draagt dit?</p>
-            <NamePicker options={actable(userNames)} value={selectedUser} onChange={setSelectedUser} placeholder="Zoek naam…" color="sky" />
-            {!selectedUser && <p className="mt-1 text-xs text-ink-3">Selecteer de persoon die dit cosplay draagt.</p>}
-          </SheetSection>
-
-          <SheetSection className="space-y-3">
-            <p className={ST}>Karakter</p>
             <div>
-              <label className={SL}>Karakternaam</label>
+              <label className={SL}>Personage</label>
               <input className={`input-field ${errors.character_name ? "input-invalid" : ""}`} placeholder="Bijv. Luffy, Batman, Pikachu…" autoComplete="off" maxLength={100} {...register("character_name")} />
             </div>
             <div>
@@ -421,10 +417,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
                 days={trip.days}
                 selected={selectedDays}
                 onToggle={toggleDay}
-                caption={(d) => {
-                  const n = countByDay[d.ev.id] ?? 0;
-                  return `${n} ${n === 1 ? "cosplay" : "cosplays"}`;
-                }}
+                caption={(d) => (d.ev.has_con === false ? "Reisdag" : "")}
                 label="Welke dagen draag je dit?"
               />
               {selectedDays.length === 0 && <p className="field-error">Selecteer minimaal één dag.</p>}
@@ -432,7 +425,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
           )}
 
           <SheetSection className="space-y-3">
-            <p className={ST}>Inspiratie afbeeldingen <OptionalMark /></p>
+            <p className={ST}>Voorbeeldfoto's <OptionalMark /></p>
             <div className="space-y-3">
               {images.map((entry, index) => (
                 <div key={index} className="space-y-1.5">
@@ -516,6 +509,20 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
             <p className={ST}>Notities <OptionalMark /></p>
             <textarea className="input-field resize-none" rows={3} placeholder="Extra info over je cosplay, progress updates…" maxLength={1000} {...register("notes")} />
           </SheetSection>
+
+          <SheetSection className="space-y-3">
+            {wearerOpen || selectedUser !== (currentUser?.name ?? "") ? (
+              <>
+                <p className={ST}>Wie draagt dit?</p>
+                <NamePicker options={actable(userNames)} value={selectedUser} onChange={setSelectedUser} placeholder="Zoek naam…" color="sky" />
+                {!selectedUser && <p className="mt-1 text-xs text-ink-3">Kies wie dit draagt.</p>}
+              </>
+            ) : (
+              <button type="button" onClick={() => setWearerOpen(true)} className="hit-area text-[13px] font-semibold text-brand-text hover:underline">
+                Voor iemand anders
+              </button>
+            )}
+          </SheetSection>
         </form>
       ) : (
         <div>
@@ -523,7 +530,8 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
           {!isLoading && eventCosplays.length > 0 && (
             <div className="mb-5 space-y-3">
               <div className="flex items-center gap-2">
-                {/* Filter trigger */}
+                {/* Filter trigger: only worth it once there is a list to search through. */}
+                {eventCosplays.length >= 10 && (
                 <button
                   onClick={() => setView("filter")}
                   className={`relative flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
@@ -540,6 +548,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
                     </span>
                   )}
                 </button>
+                )}
 
                 {!viewer && (
                   <button onClick={openCreate} className="btn-primary ml-auto shrink-0 px-3">

@@ -33,7 +33,7 @@ import {
   CosplayTile, ExpensesTile, FoodTile, PhotosTile, PracticalSheet, PracticalTile, RoomsTile, TicketSheet, TicketTile, TransportTile, WeatherSheet, WeatherTile,
   hasPracticalInfo, tripCosts,
 } from "../../components/trip/TripTiles";
-import { buildTrips, tripInfo, tripOutliers, tripPhase, tripUploadDay, type Trip, type TripDay, type TripPhase } from "../../utils/trips";
+import { buildTrips, daysUntil, tripInfo, tripOutliers, tripPhase, tripUploadDay, type Trip, type TripDay, type TripPhase } from "../../utils/trips";
 import { useTrip } from "./tripContext";
 import { TripTransportSheet } from "./TripTransportTab";
 import { TripCosplaySheet } from "./TripCosplayTab";
@@ -114,11 +114,13 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
     food: true,
     rooms: trip.isHotel,
     cosplay: trip.hasCon,
-    weather: !!trip.location && phase !== "past",
+    // A forecast weeks ahead is a guess; it shows from ten days before.
+    weather: !!trip.location && phase !== "past" && daysUntil(trip) <= 10,
     photos: true,
     practical: phase !== "past" && (hasPracticalInfo(info) || tripOutliers(trip, users).length > 0),
     expenses: true,
-    tickets: phase !== "past",
+    // A party at someone's house needs no ticket: the tile is for a con, or when tickets were set up or voted on.
+    tickets: phase !== "past" && (trip.hasCon || !!ticketPoll || !!info.ticket_url || (info.ticket_types?.length ?? 0) > 0),
   };
   // While a ticket vote is open its card takes a row of its own, at the top, and is no half tile that could be stretched.
   const order = voteOpen && shown.tickets ? (["tickets", ...TILE_ORDER[phase].filter((id) => id !== "tickets")] as TileId[]) : TILE_ORDER[phase];
@@ -255,8 +257,9 @@ export function TripOverviewTab() {
   return (
     <div className="space-y-4">
       <SwipeHint enabled={at >= 0 && activeTab === "overview" && allTrips.length > 1} dismissedBy={tripSwitchCount} />
+      {/* No switcher icon up here: it was the Agenda tab's calendar icon, and swiping and "Andere evenementen" below
+          already switch. */}
       <HeaderAction>
-        <TripSwitcherButton iconOnly onClick={() => setSwitcherOpen(true)} />
         <TripEditButton trip={trip} />
         <ShareButton onClick={onShare} />
       </HeaderAction>

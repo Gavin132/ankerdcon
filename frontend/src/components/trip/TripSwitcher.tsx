@@ -80,19 +80,9 @@ export function TripSwitcher({ open, onClose, currentId, myNames }: { open: bool
   );
 }
 
-/** Opens the switcher. `iconOnly` is the top-bar variant; the full one sits under the tiles. */
-export function TripSwitcherButton({ iconOnly, onClick }: { iconOnly?: boolean; onClick: () => void }) {
-  return iconOnly ? (
-    <button
-      type="button"
-      onClick={onClick}
-      title="Andere evenementen"
-      aria-label="Andere evenementen"
-      className="icon-btn"
-    >
-      <CalendarRange size={16} />
-    </button>
-  ) : (
+/** Opens the switcher; it sits under the tiles. */
+export function TripSwitcherButton({ onClick }: { onClick: () => void }) {
+  return (
     <button type="button" onClick={onClick} className="btn-soft flex w-full items-center justify-center gap-2 px-4">
       <CalendarRange size={16} />
       Andere evenementen

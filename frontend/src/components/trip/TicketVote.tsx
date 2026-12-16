@@ -9,7 +9,7 @@ import {
 } from "../../hooks/useTicketPoll";
 import { useMyNames, useUsers } from "../../hooks/useUsers";
 import { toast } from "../../store/toast.store";
-import { formatAmount, formatTicketSaleStart } from "../../utils/format";
+import { formatAmount, ticketSaleLine } from "../../utils/format";
 import { groupPeople } from "../../utils/people";
 import { myTicketChoice, notVotedYet, tallyTicketPoll, ticketChoiceOf, VOTE_UNSURE, type TicketTally } from "../../utils/ticketPoll";
 import { tripInfo, tripPeople, type Trip } from "../../utils/trips";
@@ -37,7 +37,7 @@ export function TicketBars({ tally, myChoice }: { tally: TicketTally; myChoice: 
               {myChoice === option.id && <Check size={14} className="shrink-0 text-brand-text" aria-label="Jouw keuze" />}
             </span>
             <span className="shrink-0 font-mono tabular-nums text-ink-2">
-              {people.length}
+              {people.length} {people.length === 1 ? "stem" : "stemmen"}
               {option.price > 0 && <span className="text-ink-3"> · {formatAmount(option.price)}</span>}
             </span>
           </div>
@@ -91,6 +91,7 @@ export function TicketVoteView({ trip, poll }: { trip: Trip; poll: TicketPoll })
   const canVote = !viewer && !!me;
   // Whose vote the buttons below show and change: yours, or the member you are filling it in for.
   const [forName, setForName] = useState("");
+  const [forOther, setForOther] = useState(false);
   const other = forName ? groupPeople([forName], users)[0] : null;
   const shownChoice = other ? ticketChoiceOf(tally, other) : myChoice;
   // Under the name that person already voted with, so a changed vote replaces the old one.
@@ -121,7 +122,7 @@ export function TicketVoteView({ trip, poll }: { trip: Trip; poll: TicketPoll })
   return (
     <div className="space-y-5">
       {info.ticket_sale_start && (
-        <p className="text-[13px] text-ink-2">Verkoop start {formatTicketSaleStart(info.ticket_sale_start)}.</p>
+        <p className="text-[13px] text-ink-2 first-letter:uppercase">{ticketSaleLine(info.ticket_sale_start)}.</p>
       )}
 
       <div className="space-y-2">
@@ -145,9 +146,15 @@ export function TicketVoteView({ trip, poll }: { trip: Trip; poll: TicketPoll })
         )}
       </div>
 
-      {canVote && (
+      {/* Choosing for somebody else is rare: a link until it is needed. */}
+      {canVote && !forOther && !forName && (
+        <button type="button" onClick={() => setForOther(true)} className="hit-area text-[13px] font-semibold text-brand-text hover:underline">
+          Kies voor iemand anders
+        </button>
+      )}
+      {canVote && (forOther || !!forName) && (
         <div>
-          <span className="field-label">Stem voor iemand anders</span>
+          <span className="field-label">Kies voor iemand anders</span>
           <NamePicker
             options={users.map((u) => u.name).filter((n) => !myNames.includes(n))}
             value={forName}
@@ -159,8 +166,11 @@ export function TicketVoteView({ trip, poll }: { trip: Trip; poll: TicketPoll })
 
       {missing.length > 0 && (
         <div>
-          <p className="section-label mb-1.5">Nog niet gestemd ({missing.length})</p>
-          <p className="text-[13px] leading-relaxed text-ink-2">{missing.map((p) => p.name).join(", ")}</p>
+          <p className="section-label mb-1.5">Nog niet gekozen ({missing.length})</p>
+          <p className="text-[13px] leading-relaxed text-ink-2">
+            {/* You first, so you see at once that you are on it. */}
+            {[...missing.filter((p) => myNames.includes(p.name)).map(() => "jij"), ...missing.filter((p) => !myNames.includes(p.name)).map((p) => p.name)].join(", ")}
+          </p>
         </div>
       )}
 
