@@ -206,7 +206,7 @@ export function RestaurantDetailActions({
                 )}
                 {canAct && !cars.drivingName && drivers.length > 0 && (
                   <button type="button" onClick={openDriver} className="btn-soft btn-compact px-3.5">
-                    <Car size={14} /> Ik rijd
+                    <Car size={14} /> Ik kan rijden
                   </button>
                 )}
               </div>
@@ -300,7 +300,7 @@ export function RestaurantDetailActions({
           setDriverOpen(false);
           setDriverName("");
         }}
-        title="Ik rijd"
+        title="Ik kan rijden"
         subtitle="Hoeveel mensen kun je meenemen?"
         footer={
           <Button

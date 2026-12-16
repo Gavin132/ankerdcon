@@ -29,7 +29,7 @@ export function useBringCar(trip: Trip, driver: string, onDone: () => void) {
       toast("success", "Je auto staat erbij. Vul later de vertrektijd in.");
       onDone();
     } catch {
-      toast("error", "Kon je auto niet aanmelden. Kijk welke rit er al staat en probeer opnieuw.");
+      toast("error", "Kon je auto niet aanbieden. Kijk welke rit er al staat en probeer opnieuw.");
     }
   }
 

@@ -1,6 +1,6 @@
 import { useCurrentUser, useMyNames } from "./useUsers";
 import { useLeaveCalendarEventBulk, useRsvpCalendarEventBulk } from "./useCalendar";
-import { toast } from "../store/toast.store";
+import { toastUndo } from "../store/toast.store";
 import { dayShort } from "../utils/multiDay";
 import type { Trip, TripDay } from "../utils/trips";
 
@@ -45,14 +45,21 @@ export function useTripRsvp() {
   /** Sign yourself up for every day of the trip you aren't on yet. */
   async function joinTrip(trip: Trip) {
     if (!me) return;
-    for (const d of trip.days.filter((day) => myNamesOn(day).length === 0)) await rsvp(d.ev.id, [me.name]);
-    toast("success", `Je gaat mee naar ${trip.title}`, "rsvp");
+    const added = trip.days.filter((day) => myNamesOn(day).length === 0);
+    for (const d of added) await rsvp(d.ev.id, [me.name]);
+    // One tap signs you up, so a tap "to look" has a way back.
+    toastUndo(`Je gaat mee naar ${trip.title}`, () => {
+      void (async () => { for (const d of added) await leave(d.ev.id, [me.name]); })();
+    });
   }
 
   /** Sign yourself off every day of the trip, under whichever name you're listed. */
   async function leaveTrip(trip: Trip) {
-    for (const d of trip.days) await leave(d.ev.id, myNamesOn(d));
-    toast("success", `Afgemeld voor ${trip.title}`, "rsvp");
+    const removed = trip.days.map((d) => ({ id: d.ev.id, names: myNamesOn(d) })).filter((d) => d.names.length > 0);
+    for (const d of removed) await leave(d.id, d.names);
+    toastUndo(`Afgemeld voor ${trip.title}`, () => {
+      void (async () => { for (const d of removed) await rsvp(d.id, d.names); })();
+    });
   }
 
   /** Sign yourself up for one day, or off it when you're already going. Returns true when you joined. */
@@ -62,11 +69,11 @@ export function useTripRsvp() {
     const listed = myNamesOn(day);
     if (listed.length > 0) {
       await leave(day.ev.id, listed);
-      toast("success", `Afgemeld voor ${label}`, "rsvp");
+      toastUndo(`Afgemeld voor ${label}`, () => void rsvp(day.ev.id, listed));
       return false;
     }
     await rsvp(day.ev.id, [me.name]);
-    toast("success", `Aangemeld voor ${label}`, "rsvp");
+    toastUndo(`Aangemeld voor ${label}`, () => void leave(day.ev.id, [me.name]));
     return true;
   }
 

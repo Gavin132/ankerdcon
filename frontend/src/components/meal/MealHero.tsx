@@ -33,7 +33,7 @@ export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick, onOthe
           {linkedEvent && (
             <>
               {" · "}
-              <Link to={routes.event.view(linkedEvent.id)} className="hit-area underline-offset-2 hover:underline">
+              <Link to={routes.event.view(linkedEvent.id)} className="hit-area underline decoration-hero-ink/40 underline-offset-2 hover:decoration-hero-ink">
                 {linkedEvent.event_name}
               </Link>
             </>
@@ -72,7 +72,7 @@ export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick, onOthe
             "Aanmelden" (one tap, yourself) until you are on the list, then "Afmelden"; "Iemand anders" opens
             the name picker (members may act for anyone). */}
         {category.has_signup && (participants.length > 0 || !viewer) && (
-          <HeroPeople names={participants} singular="aanmelding" plural="aanmeldingen">
+          <HeroPeople names={participants} singular="mee" plural="mee">
             {!viewer && (
               <HeroActions>
                 <HeroButton quiet onClick={onOthersClick}>

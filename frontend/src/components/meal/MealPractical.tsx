@@ -1,5 +1,5 @@
 import { ExternalLink, Navigation } from "lucide-react";
-import { buildEmbedUrl, buildMapsOpenUrl } from "../../utils/maps";
+import { buildEmbedUrl, buildMapsOpenUrl, looksLikeAddress } from "../../utils/maps";
 import { safeHref } from "../../utils/validation";
 import { mealCategory } from "../../utils/mealCategory";
 import type { Meal } from "../../types";
@@ -24,7 +24,9 @@ export function MealPractical({ meal }: MealPracticalProps) {
   const showDietary = category.is_meal && !!meal.dietary_options;
   const hasPractical = !!(meal.parking_info || showDietary || meal.extra_notes);
 
-  const hasLocation = !!(meal.location?.trim());
+  // Only a real address goes on a map: a bare name ("Hotellobby") is searched worldwide and
+  // pinned the wrong city. Such a place stays text in the hero.
+  const hasLocation = looksLikeAddress(meal.location);
   const embedUrl = hasLocation ? buildEmbedUrl(meal.location) : null;
   // The exact Google Maps link the organiser pasted wins over a search for the address.
   const customUrl = safeHref(meal.maps_url);

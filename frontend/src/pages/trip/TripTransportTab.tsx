@@ -217,11 +217,11 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
 
         {missingDrivers.length > 0 && (
           <p className="text-[12.5px] leading-snug text-ink-2">
-            {/* With no ride at all the line below says "Nog geen rit"; say it once, here. */}
+            {/* One phrasing, before and during the trip; you are "jij", first. */}
             <span className="font-semibold text-ink">
-              {!isEten && active.length === 0 ? "Nog geen rit, zonder vervoer" : direction === "Outbound" ? "Nog geen terugrit" : "Nog geen heenrit"}:
+              {isEten ? "Nog zonder auto" : "Zoekt nog een rit"}:
             </span>{" "}
-            {missingDrivers.join(", ")}
+            {[...missingDrivers.filter((n) => isMyName(n)).slice(0, 1).map(() => "jij"), ...missingDrivers.filter((n) => !isMyName(n))].join(", ")}
           </p>
         )}
 
@@ -310,14 +310,13 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
           <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
           {trip.days.some((d) => dayNeedsAttention(d.ev.id)) && (
             <p className="mt-2 flex items-center gap-1.5 text-[12px] text-ink-3">
-              <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-fill" /> Nog mensen zonder rit
-              {trip.isHotel && trip.days.some((d) => d.ev.has_con === false) && " · bed = reisdag"}
+              <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-fill" /> = er zoekt nog iemand een rit
             </p>
           )}
         </>
       ) : undefined}
       footer={view === "form" ? (quick ? (
-        <Button className="w-full" loading={bringCar.pending} onClick={bringCar.register}>Aanmelden</Button>
+        <Button className="w-full" loading={bringCar.pending} onClick={bringCar.register}>Auto aanbieden</Button>
       ) : form.footer) : listFooter}
     >
       {view === "form" ? (
@@ -329,7 +328,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
               label="Hoe wil je je rit aanbieden?"
               value={way}
               onChange={setWay}
-              options={[{ value: "quick", label: "Snel aanmelden" }, { value: "single", label: "Eén rit plannen" }]}
+              options={[{ value: "quick", label: "Alle dagen" }, { value: "single", label: "Eén rit" }]}
             />
           )}
           {quick ? <BringCarFields made={bringCar.made} seats={bringCar.seats} onSeats={bringCar.setSeats} /> : form.body}

@@ -13,7 +13,6 @@ import { useIsViewer } from "../hooks/useIsViewer";
 import { toast } from "../store/toast.store";
 import { routes } from "../config/routes";
 import { DetailTopbar } from "../components/detail/DetailTopbar";
-import { LinkedEventCard } from "../components/detail/LinkedEventCard";
 import { MealHero } from "../components/meal/MealHero";
 import { MealLinks } from "../components/meal/MealLinks";
 import { MealPractical } from "../components/meal/MealPractical";
@@ -140,7 +139,7 @@ export function MealDetailPage() {
                 <span className="block text-xs text-ink-3">Bied een rit aan</span>
               </span>
               <button type="button" onClick={() => setQuickRideOpen(true)} className="btn-primary px-4">
-                Ik rijd
+                Ik kan rijden
               </button>
             </div>
           )
@@ -148,7 +147,6 @@ export function MealDetailPage() {
 
         <MealPractical meal={meal} />
         <MealLinks website={meal.website} menuUrl={meal.menu_url} />
-        {linkedEvent && <LinkedEventCard event={linkedEvent} />}
       </div>
 
       {linkedEvent && (
@@ -164,7 +162,7 @@ export function MealDetailPage() {
       <SomeoneElseSheet
         open={othersOpen}
         onClose={() => setOthersOpen(false)}
-        title="Iemand anders"
+        title="Voor iemand anders"
         subtitle={meal.meal_name}
         pending={signup.pending}
         add={{

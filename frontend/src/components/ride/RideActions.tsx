@@ -52,20 +52,13 @@ export function RideActions({ ride }: RideActionsProps) {
         />
       </div>
 
-      {/* ── The car: what it is, and where it was parked ───────────── */}
-      {(hasCar || parkedSpot) && (
+      {/* ── The car: what it is, where it is parked and the driver's parking note, in one card ── */}
+      {(hasCar || parkedSpot || ride.parking_info) && (
         <div className="card-surface space-y-2 px-4 py-4">
-          <h2 className="section-label mb-0.5">Auto</h2>
+          <h2 className="section-label mb-0.5">Auto en parkeren</h2>
           {hasCar && <CarLabel description={driver?.car_description} color={driver?.car_color} className="text-sm text-ink-2" />}
           {parkedSpot && <div><ParkedCarLink spot={parkedSpot} className="text-sm" /></div>}
-        </div>
-      )}
-
-      {/* ── Parking info ─────────────────────────────────────────── */}
-      {ride.parking_info && (
-        <div className="card-surface px-4 py-4">
-          <h2 className="section-label mb-0.5">Parkeerinfo</h2>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{ride.parking_info}</p>
+          {ride.parking_info && <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{ride.parking_info}</p>}
         </div>
       )}
     </>

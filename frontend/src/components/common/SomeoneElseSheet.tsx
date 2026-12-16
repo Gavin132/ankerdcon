@@ -66,7 +66,7 @@ export function SomeoneElseSheet({ open, onClose, title, subtitle, add, remove, 
           onClick={submit}
         >
           {mode === "remove" ? <UserMinus size={16} /> : <UserPlus size={16} />}
-          {names.length === 0 ? "Kies een naam" : current?.label(names)}
+          {names.length === 0 ? current?.title : current?.label(names)}
         </Button>
       }
     >
@@ -74,12 +74,13 @@ export function SomeoneElseSheet({ open, onClose, title, subtitle, add, remove, 
         {canAdd && canRemove && (
           <Segmented
             fill
-            label="Erbij of eraf"
+            label="Wat wil je doen?"
             value={mode}
             onChange={(next) => { setMode(next); setNames([]); }}
             options={[{ value: "add", label: add.title }, { value: "remove", label: remove.title }]}
           />
         )}
+        {current && <p className="field-label !mb-0">Kies wie</p>}
         {current && (
           <NamePicker
             key={mode}

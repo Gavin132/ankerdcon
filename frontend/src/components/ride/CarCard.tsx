@@ -56,7 +56,7 @@ export const CarCard = forwardRef<HTMLDivElement, CarCardProps>(function CarCard
           <span className="truncate text-[14px] font-semibold text-ink">{driver.name}</span>
           <span className="flex items-center gap-1 text-[12px] text-ink-3">
             <CarIcon size={12} className="shrink-0" />
-            Chauffeur · {driver.seats} plekken
+            Bestuurder · {driver.seats} plekken
           </span>
         </div>
       </div>
@@ -112,17 +112,17 @@ export const CarCard = forwardRef<HTMLDivElement, CarCardProps>(function CarCard
       <SomeoneElseSheet
         open={othersOpen}
         onClose={() => setOthersOpen(false)}
-        title="Iemand anders"
+        title="Voor iemand anders"
         subtitle={`Auto van ${driver.name}`}
         pending={cars.isPending}
         add={isFull ? undefined : {
-          title: "Erbij",
+          title: "Instappen",
           options: available,
           max: spotsLeft,
           run: (n) => cars.join(driver.name, n),
           label: (n) => (n.length === 1 ? `${n[0]} stapt in` : `${n.length} personen stappen in`),
         }}
-        remove={{ title: "Eraf", options: driver.passengers, run: cars.unassign, label: (n) => `${whoText(n)} uitstappen` }}
+        remove={{ title: "Uitstappen", options: driver.passengers, run: cars.unassign, label: (n) => `${whoText(n)} uitstappen` }}
       />
     </motion.div>
   );

@@ -59,7 +59,7 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, signup, onOther
       ? { tone: "bad", icon: <Timer size={12} />, text: `Vertrekt over ${formatCountdown(minutesUntil)}!` }
       : status === "soon"
         ? { tone: "warn", icon: <Timer size={12} />, text: `Vertrekt over ${formatCountdown(minutesUntil)}` }
-        : isRecent
+        : isRecent || isPast
           ? { tone: "neutral", icon: <Clock size={12} />, text: "Vertrokken" }
           : ride.action_required && !isPast
             ? { tone: "warn", icon: <AlertCircle size={12} />, text: "Actie vereist" }
@@ -154,7 +154,7 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, signup, onOther
               className="h-9 w-9 text-xs !border-hero"
             />
             <div className="leading-tight">
-              <p className="label-quiet text-hero-ink/70">Chauffeur</p>
+              <p className="label-quiet text-hero-ink/70">Bestuurder</p>
               <p className="text-sm font-semibold text-hero-ink">{ride.driver}</p>
             </div>
           </div>

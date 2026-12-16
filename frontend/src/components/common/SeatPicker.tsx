@@ -25,7 +25,7 @@ export function SeatPicker({ value, onChange, label = "Totaal aantal plekken in 
           </button>
         ))}
       </div>
-      <p className="mt-1.5 text-xs text-ink-3">Incl. jezelf</p>
+      <p className="mt-1.5 text-xs text-ink-3">Jij telt mee</p>
     </div>
   );
 }

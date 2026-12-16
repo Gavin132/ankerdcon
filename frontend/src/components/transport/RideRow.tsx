@@ -36,7 +36,7 @@ function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`;
 }
 
-/** Says how many this car should leave with, and whether it is on course. Advice only. */
+/** Tells the driver how many this car should leave with, and whether it is on course. Advice only. */
 function LoadPill({ guidance: g }: { guidance: CarGuidance }) {
   const tone =
     g.status === "short"
@@ -46,10 +46,10 @@ function LoadPill({ guidance: g }: { guidance: CarGuidance }) {
         : "bg-sunken text-ink-2";
   const text =
     g.status === "short"
-      ? `Nog ${g.low - g.load} erbij · liefst ${rangeText(g)} in de auto`
+      ? `Neem nog ${g.low - g.load} mee, dan blijft er niemand achter`
       : g.status === "ok"
-        ? `Vol genoeg · liefst ${rangeText(g)} in de auto`
-        : `Voller dan nodig · liefst ${rangeText(g)}`;
+        ? "Vol genoeg"
+        : `Voller dan nodig: ${rangeText(g)} in de auto is genoeg`;
   return (
     <span title="Zo vol moet deze auto vertrekken, zodat niemand achterblijft" className={`${PILL} ${tone}`}>
       <Users size={12} className="shrink-0" />
@@ -116,7 +116,8 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   const isRecent = status === "recent";
   const isPast = status === "past";
   const canAct = !isRecent && !isPast;
-  const dim = ride.is_full || isRecent || isPast;
+  // Grey only once it has left: a full car that has not left yet is still a car people are in.
+  const dim = isRecent || isPast;
   const isMyRide = isMine(ride.driver);
   const isInbound = ride.direction === "Inbound";
 
@@ -127,9 +128,12 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   const routeText = timeOpen && !isPT
     ? `Auto van ${resolveName(ride.driver)}`
     : ride.start_location && ride.end_location ? `${shortPlace(fromLabel)} → ${shortPlace(toLabel)}` : route;
+  // A train has no driver: whoever added it is the one who goes with it.
   const sub = timeOpen
     ? `Tijd volgt${ride.start_location ? ` · vanaf ${shortPlace(fromLabel)}` : ""}`
-    : `${resolveName(ride.driver)} rijdt`;
+    : isPT
+      ? `Openbaar vervoer · met ${resolveName(ride.driver)}`
+      : `${resolveName(ride.driver)} rijdt`;
   const dotCount = isPT ? 0 : ride.total_seats;
   const dotsTaken = ride.total_seats - ride.seats_left;
 
@@ -139,10 +143,16 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   // The driver of a car does not get out of it; they delete the ride.
   const canLeave = isPT ? ride.passengers : ride.passengers.filter((p) => p !== ride.driver);
 
-  const seatsText = isPT ? `${ride.passengers.length} mee` : ride.is_full ? "Vol" : `${ride.seats_left} vrij`;
-  // Collapsed, a row only says "2 vrij" / "Vol"; the goal shows when the car is short of it. "On course" is in the
-  // expanded part (LoadPill).
-  const goalText = guidance && canAct && !isPT && guidance.status === "short" ? `liefst ${rangeText(guidance)}` : null;
+  const seatsText = isRecent || isPast
+    ? "Vertrokken"
+    : isPT
+      ? (ride.passengers.length === 0 ? "Nog niemand mee" : `${ride.passengers.length} mee`)
+      : ride.is_full ? "Vol" : `${ride.seats_left} van ${ride.total_seats} vrij`;
+  // How full the car should leave is advice for its driver; a passenger only needs to know whether there is a seat.
+  const showGuidance = !!guidance && canAct && !isPT && isMyRide;
+  const goalText = showGuidance && guidance!.status === "short" ? `neem nog ${guidance!.low - guidance!.load} mee` : null;
+  // Getting in is one tap on the row itself, so a newcomer does not have to know that a row opens.
+  const quickJoin = canAct && !viewer && !mine && signup.canJoinSelf && !ride.is_full;
   const goalTone = "text-warn";
 
   const statusPill = status === "urgent" || status === "soon" || status === "recent";
@@ -164,11 +174,12 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
 
   return (
     <div className={`card-surface overflow-hidden ${isRecent || isPast ? "opacity-70" : ""}`}>
+      <div className={`flex items-center ${mine ? MINE_CLASS : ""}`}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className={`flex w-full items-center gap-4 px-4 py-4 text-left transition-colors ${mine ? MINE_CLASS : "hover:bg-sunken"}`}
+        className={`flex min-w-0 flex-1 items-center gap-4 px-4 py-4 text-left transition-colors ${mine ? "" : "hover:bg-sunken"}`}
       >
         <span
           className={`w-[62px] shrink-0 font-display text-[28px] font-extrabold leading-[0.95] tabular-nums ${
@@ -198,12 +209,18 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
           </span>
         </span>
       </button>
+      {quickJoin && !expanded && (
+        <Button size="sm" className="mr-4 shrink-0" loading={signup.joining} onClick={signup.joinSelf}>
+          Instappen
+        </Button>
+      )}
+      </div>
 
       <Collapse open={expanded}>
         <div className="mx-4 space-y-3 border-t-1.5 border-line pb-4 pt-3.5 text-[13px] text-ink-2">
-          {((guidance && canAct && !isPT) || statusPill || (ride.action_required && !isPast)) && (
+          {(showGuidance || statusPill || (ride.action_required && !isPast)) && (
             <div className="flex flex-wrap items-center gap-1.5">
-              {guidance && canAct && !isPT && <LoadPill guidance={guidance} />}
+              {showGuidance && <LoadPill guidance={guidance!} />}
               {statusPill && (
                 <span className={`${PILL} ${statusPillClass}`}>
                   <Timer size={12} />
@@ -255,7 +272,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
               {signup.canJoinSelf && (
                 <Button className="w-full" loading={signup.joining} onClick={signup.joinSelf}>
                   <Plus size={16} />
-                  Stap in
+                  Instappen
                 </Button>
               )}
               {signup.onRide && (
@@ -343,18 +360,18 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
       <SomeoneElseSheet
         open={othersOpen}
         onClose={() => setOthersOpen(false)}
-        title="Iemand anders"
+        title="Voor iemand anders"
         subtitle={routeText}
         pending={signup.pending}
         add={ride.is_full || !canAct ? undefined : {
-          title: "Erbij",
+          title: "Instappen",
           options: availableToJoin,
           max: isPT ? undefined : ride.seats_left,
           run: signup.addOthers,
           label: (n) => (n.length === 1 ? `${n[0]} stapt in` : `${n.length} personen stappen in`),
         }}
         remove={{
-          title: "Eraf",
+          title: "Uitstappen",
           options: canLeave,
           run: signup.removeOthers,
           label: (n) => `${whoText(n)} uitstappen`,

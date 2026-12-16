@@ -261,7 +261,7 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
               />
               <div className="min-w-0 flex-1 leading-tight">
                 <p className="truncate text-sm font-semibold text-ink">{driverName}</p>
-                <p className="text-xs text-ink-3">{restaurant ? "Organisator" : "Chauffeur"}</p>
+                <p className="text-xs text-ink-3">{restaurant ? "Organisator" : "Bestuurder"}</p>
               </div>
               <button
                 type="button"
@@ -287,7 +287,7 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
           {!restaurant && (
             <div className="mt-4">
               <SeatPicker
-                label="Hoeveel mensen kunnen mee?"
+                label="Hoeveel plekken heeft je auto?"
                 value={Number(watch("total_seats")) || 5}
                 onChange={(n) => setValue("total_seats", n)}
               />
@@ -383,7 +383,7 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
                 onClick={() => setParkingOpen(true)}
                 className="hit-area flex items-center gap-1.5 text-[12.5px] font-semibold text-brand-text hover:underline"
               >
-                <Plus size={14} /> {watch("parking_info") ? "Parkeerinfo bekijken" : "Parkeerinfo toevoegen"}
+                <Plus size={14} /> {watch("parking_info") ? "Parkeerinfo aanpassen" : "Parkeerinfo toevoegen"}
               </button>
             ))}
         </SheetSection>

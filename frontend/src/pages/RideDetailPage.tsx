@@ -14,7 +14,6 @@ import { useSmartBack } from "../hooks/useSmartBack";
 import { toast } from "../store/toast.store";
 import { routes } from "../config/routes";
 import { DetailTopbar } from "../components/detail/DetailTopbar";
-import { LinkedEventCard } from "../components/detail/LinkedEventCard";
 import { LinkedMealCard } from "../components/detail/LinkedMealCard";
 import { RideHero } from "../components/ride/RideHero";
 import { RideActions } from "../components/ride/RideActions";
@@ -42,11 +41,8 @@ export function RideDetailPage() {
   const userNames = users.map((u) => u.name);
   const isRestaurant = ride?.direction === "Restaurant";
 
-  const linkedCard = linkedMeal
-    ? <LinkedMealCard meal={linkedMeal} />
-    : linkedEvent
-      ? <LinkedEventCard event={linkedEvent} />
-      : null;
+  // The event is a chip in the hero that links to it; a card saying the same again was one block too many.
+  const linkedCard = linkedMeal ? <LinkedMealCard meal={linkedMeal} /> : null;
 
   function resolveUser(stored: string) {
     return users.find(
@@ -123,6 +119,7 @@ export function RideDetailPage() {
   }
 
   const isPT = ride.is_public_transport;
+  const departed = ["recent", "past"].includes(getRideStatus(ride.departure_time).status);
 
   return (
     <div className="min-h-dvh bg-paper">
@@ -165,18 +162,18 @@ export function RideDetailPage() {
         <SomeoneElseSheet
           open={othersOpen}
           onClose={() => setOthersOpen(false)}
-          title="Iemand anders"
-          subtitle={isPT ? undefined : `${ride.seats_left} ${ride.seats_left === 1 ? "plek" : "plekken"} vrij`}
+          title="Voor iemand anders"
+          subtitle={departed ? "Vertrokken: alleen uitstappen kan nog" : isPT ? undefined : `${ride.seats_left} ${ride.seats_left === 1 ? "plek" : "plekken"} vrij`}
           pending={signup.pending}
-          add={ride.is_full || ["recent", "past"].includes(getRideStatus(ride.departure_time).status) ? undefined : {
-            title: "Erbij",
+          add={ride.is_full || departed ? undefined : {
+            title: "Instappen",
             options: availableToJoin,
             max: isPT ? undefined : ride.seats_left,
             run: signup.addOthers,
             label: (n) => (n.length === 1 ? `${n[0]} stapt in` : `${n.length} personen stappen in`),
           }}
           remove={{
-            title: "Eraf",
+            title: "Uitstappen",
             options: isPT ? ride.passengers : ride.passengers.filter((p) => p !== ride.driver),
             run: signup.removeOthers,
             label: (n) => `${whoText(n)} uitstappen`,

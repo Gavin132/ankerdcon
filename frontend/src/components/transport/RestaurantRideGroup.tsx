@@ -127,17 +127,17 @@ function CarRow({ driver, departure, canAct, userNames, mine, expanded, onToggle
       <SomeoneElseSheet
         open={othersOpen}
         onClose={() => setOthersOpen(false)}
-        title="Iemand anders"
+        title="Voor iemand anders"
         subtitle={`Auto van ${driver.name}`}
         pending={cars.isPending}
         add={isFull ? undefined : {
-          title: "Erbij",
+          title: "Instappen",
           options: available,
           max: spotsLeft,
           run: (n) => cars.join(driver.name, n),
           label: (n) => (n.length === 1 ? `${n[0]} stapt in` : `${n.length} personen stappen in`),
         }}
-        remove={{ title: "Eraf", options: driver.passengers, run: cars.unassign, label: (n) => `${whoText(n)} uitstappen` }}
+        remove={{ title: "Uitstappen", options: driver.passengers, run: cars.unassign, label: (n) => `${whoText(n)} uitstappen` }}
       />
     </div>
   );
@@ -188,7 +188,7 @@ export function RestaurantRideGroup({ ride, userNames }: { ride: Ride; userNames
         </Link>
         {canOfferRide && (
           <button type="button" onClick={() => setDriverOpen(true)} className="btn-soft shrink-0 px-3">
-            <Car size={14} /> Ik rijd
+            <Car size={14} /> Ik kan rijden
           </button>
         )}
       </div>
@@ -263,7 +263,7 @@ export function RestaurantMealPrompt({ meal }: { meal: Meal }) {
         </span>
         {!viewer && (
           <button type="button" onClick={() => setOpen(true)} className="btn-primary shrink-0 px-3">
-            <Car size={14} /> Ik rijd
+            <Car size={14} /> Ik kan rijden
           </button>
         )}
       </div>

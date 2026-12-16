@@ -64,7 +64,7 @@ export function exportRideToIcs(ride: Ride) {
     ride.direction === "Restaurant"
       ? `Organisator: ${ride.driver}${ride.action_required ? "\nActie vereist" : ""}`
       : [
-          `Chauffeur: ${ride.driver}`,
+          `Bestuurder: ${ride.driver}`,
           ride.passengers.length > 0 ? `Meerijders: ${ride.passengers.join(", ")}` : "",
           ride.parking_info ? `Parkeerinfo: ${ride.parking_info}` : "",
         ]
