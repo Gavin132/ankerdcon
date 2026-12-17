@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useToastStore } from "../../store/toast.store";
 
 export function ToastContainer() {
-  const { toasts, removeToast } = useToastStore();
+  const { toasts, removeToast, holdToast, releaseToast } = useToastStore();
 
   return createPortal(
     // A live region: a screen reader reads out a message as it appears.
@@ -17,6 +17,13 @@ export function ToastContainer() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.18 }}
+            // An error is spoken at once; the rest waits for a pause. While a pointer or the keyboard is on it the
+            // toast stays, so "Ongedaan maken" can be reached.
+            role={t.type === "error" ? "alert" : "status"}
+            onPointerEnter={() => holdToast(t.id)}
+            onPointerLeave={() => releaseToast(t.id)}
+            onFocus={() => holdToast(t.id)}
+            onBlur={() => releaseToast(t.id)}
             // Swipe it sideways to send it away, instead of waiting for it to go.
             drag="x"
             dragConstraints={{ left: 0, right: 0 }}

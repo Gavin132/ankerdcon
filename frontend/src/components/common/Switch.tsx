@@ -20,7 +20,7 @@ export function Switch({ checked, onChange, disabled, label, labelledBy }: Switc
       disabled={disabled}
       onClick={onChange}
       className={`hit-area relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-1.5 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-text focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:opacity-60 ${
-        checked ? "border-outline bg-brand" : "border-line bg-sunken"
+        checked ? "border-outline bg-brand" : "border-ink-3 bg-sunken"
       }`}
     >
       <span

@@ -1,5 +1,6 @@
 import { Fragment, Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { watchLabels } from "../../utils/autoLabel";
 import { motion } from "framer-motion";
 import { Header } from "./Header";
 import { UploadProgress } from "../common/UploadProgress";
@@ -45,6 +46,9 @@ export function AppShell() {
   // looks like the one you tapped.
   const changed = previous.current !== section;
   const from = !changed ? 0 : section === "trip" ? SLIDE_PX : previous.current === "trip" ? -SLIDE_PX : 0;
+  // Labels above a field name it for a screen reader, however the form was written.
+  useEffect(() => watchLabels(), []);
+
   useEffect(() => {
     previous.current = section;
   }, [section]);

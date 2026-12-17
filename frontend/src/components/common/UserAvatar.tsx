@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useUsers } from "../../hooks/useUsers";
 import { avatarColor, avatarPx, avatarSrc, personInitial } from "../../utils/avatar";
+import { textOn } from "../../utils/color";
 import type { User } from "../../types";
 
 interface UserAvatarProps {
@@ -41,11 +42,13 @@ export function UserAvatar({
   }
 
   return (
+    // The initial repeats the name that sits next to the face; read alone it is a stray letter.
     <div
       title={name}
+      aria-hidden
       className={`${sharedClass} ${!useInlineColor ? avatarColor(name) : ""}`}
       style={{
-        ...(useInlineColor ? { backgroundColor: user.color, backgroundImage: "none" } : {}),
+        ...(useInlineColor ? { backgroundColor: user.color, backgroundImage: "none", color: textOn(user.color!) || undefined } : {}),
         ...style,
       }}
     >

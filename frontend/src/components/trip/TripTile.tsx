@@ -28,7 +28,9 @@ interface TripTileProps {
 
 const SPAN = { small: "", wide: "col-span-2", full: "col-span-2 lg:col-span-4" };
 
-const LABEL = "section-label min-w-0 flex-1 truncate text-ink-2";
+const LABEL = "section-label block min-w-0 truncate text-ink-2";
+/** The tile's name is its heading, so a screen reader can jump from tile to tile. */
+const heading = (el: ReactNode) => <h2 className="min-w-0 flex-1 text-[1em] font-normal">{el}</h2>;
 /** Makes the label's own link or button cover the whole tile, so the tile is one tap target without being an
  * interactive element that holds other interactive ones. Whatever has to stay tappable on top of it (the pill,
  * the "+", a photo) is `relative` and comes later in the DOM. */
@@ -70,7 +72,7 @@ export function TripTile({ icon: Icon, label, to, onToggle, expanded, onOpen, sh
   if (to) {
     return (
       <div className={`relative ${className}`}>
-        {header(<Link to={to} className={`${LABEL} ${STRETCH}`}>{label}</Link>)}
+        {header(heading(<Link to={to} className={`${LABEL} ${STRETCH}`}>{label}</Link>))}
         {children}
         {!sheet && (
           <span aria-hidden className="mt-auto flex items-center gap-1 pt-1 text-[12.5px] font-semibold text-brand-text">
@@ -84,7 +86,7 @@ export function TripTile({ icon: Icon, label, to, onToggle, expanded, onOpen, sh
   if (onToggle) {
     return (
       <button type="button" onClick={onToggle} aria-expanded={expanded} className={className}>
-        {header(<span className={LABEL}>{label}</span>)}
+        {header(<span className={`${LABEL} flex-1`}>{label}</span>)}
         {children}
         <span className="mt-auto flex items-center gap-1 pt-1 text-[12.5px] font-semibold text-brand-text">
           {expanded ? "Inklappen" : "Uitklappen"} <ChevronDown size={14} className={expanded ? "rotate-180" : ""} />
@@ -98,13 +100,13 @@ export function TripTile({ icon: Icon, label, to, onToggle, expanded, onOpen, sh
     // label is the button and stretches over the tile.
     return (
       <div className={`relative ${className}`}>
-        {header(<button type="button" onClick={onOpen} className={`${LABEL} text-left ${STRETCH}`}>{label}</button>)}
+        {header(heading(<button type="button" onClick={onOpen} className={`${LABEL} w-full text-left ${STRETCH}`}>{label}</button>))}
         {children}
       </div>
     );
   }
 
-  return <div className={className}>{header(<span className={LABEL}>{label}</span>)}{children}</div>;
+  return <div className={className}>{header(heading(<span className={LABEL}>{label}</span>))}{children}</div>;
 }
 
 /** The big one-line answer on a tile. */
