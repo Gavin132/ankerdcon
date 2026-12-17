@@ -144,3 +144,31 @@ def test_message_budget_stops_a_flood_and_recovers():
     assert caught.value.status_code == 429
     throttle.spend_message_budget("Noor", now=1100.0)  # someone else is not affected
     throttle.spend_message_budget("Sam", now=1000.0 + throttle.WINDOW_SECONDS + 20)  # and the window passes
+
+
+def test_a_bill_with_somebody_nobody_knows_is_refused(monkeypatch):
+    from app.routers import expenses
+
+    class _Q:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def select(self, *_a, **_k):
+            return self
+
+        def order(self, *_a, **_k):
+            return self
+
+        def range(self, a, b):
+            rows = self.rows[a:b + 1]
+            return type("R", (), {"execute": lambda _self: type("D", (), {"data": rows})()})()
+
+    class _DB:
+        def table(self, _name):
+            return _Q([{"name": "Sam"}, {"name": "Noor"}])
+
+    monkeypatch.setattr(expenses, "supabase", _DB())
+    expenses._check_known_people(["Sam", "Noor"])
+    with pytest.raises(HTTPException) as caught:
+        expenses._check_known_people(["Sam", "Noorr"])
+    assert caught.value.status_code == 400 and "Noorr" in caught.value.detail

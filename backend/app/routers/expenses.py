@@ -44,6 +44,25 @@ def _own_receipt_url(url: str | None) -> str | None:
     return url or None
 
 
+def _check_known_people(names: list[str]) -> None:
+    """Everyone on a bill must be a member (or a placeholder profile): a typo would create somebody who owes money
+    and can never pay it, and no screen would ever show them."""
+    wanted = {n for n in names if n}
+    if not wanted:
+        return
+    try:
+        known = {p["name"] for p in fetch_all(lambda: supabase.table(Tables.PROFILES).select("name").order("name"))}
+    except Exception as e:
+        logger.error("Failed to check the people on an expense: %s", e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    unknown = sorted(wanted - known)
+    if unknown:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Onbekende deelnemer: {', '.join(unknown[:3])}. Kies iemand uit de lijst.",
+        )
+
+
 def _store_receipt(content: bytes) -> dict:
     content, content_type, ext = clean_image(content, {"JPEG", "PNG", "WEBP"})
     try:
@@ -176,6 +195,7 @@ def create_expense(
     paid_by = act_as(current_user, body.paid_by)
     payment_url = valid_payment_url(body.payment_url)
     receipt_url = _own_receipt_url(body.receipt_url)
+    _check_known_people([paid_by] + [s.participant for s in body.shares])
     # Only sent when used, so ordinary bills keep working before migrations v2.45 and v2.48.
     extra = ({"open_split": True} if body.open_split else {}) | ({"payment_url": payment_url} if payment_url else {})
     if receipt_url:

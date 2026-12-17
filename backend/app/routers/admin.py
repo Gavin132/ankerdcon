@@ -1105,9 +1105,9 @@ def admin_create_event_day(
             settings.discord_bot_token,
             notification_service.NotificationCategory.EVENT_CREATED,
             M.DM_EVENT_CREATED.format(
-                event_name=event["event_name"],
+                event_name=discord_bot.escape_markdown(event["event_name"]),
                 date=body.date,
-                location_line=f"\n📍 {event['location']}" if event.get("location") else "",
+                location_line=f"\n📍 {discord_bot.escape_markdown(event['location'])}" if event.get("location") else "",
             ),
         )
 
