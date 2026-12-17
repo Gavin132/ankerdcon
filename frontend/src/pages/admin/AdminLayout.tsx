@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom";
 import { AdminSidebar } from "./components/AdminSidebar";
 import { AdminTopbar } from "./components/AdminTopbar";
 import { AdminPage } from "./components/AdminPage";
+import { useBackClose } from "../../hooks/useBackClose";
 
 // Keeps the sidebar/topbar mounted while an admin page's chunk loads,
 // instead of the navigation bubbling to the app's top-level Suspense and
@@ -27,6 +28,7 @@ function AdminTabFallback() {
 export function AdminLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  useBackClose(mobileOpen, () => setMobileOpen(false));
 
   return (
     <div className="flex h-dvh overflow-hidden bg-paper text-ink">

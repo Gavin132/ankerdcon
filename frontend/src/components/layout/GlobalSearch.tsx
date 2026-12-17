@@ -15,6 +15,7 @@ import { rideSearchTitle } from "../../utils/rideSearch";
 import { buildTrip, buildTrips, cosplayTripId, currentTripId, isTripOver } from "../../utils/trips";
 import { matchSearchActions, type SearchActionId } from "../../utils/searchActions";
 import type { RouteActionState } from "../../hooks/useRouteAction";
+import { useBackClose } from "../../hooks/useBackClose";
 
 interface ResultRow {
   key: string;
@@ -214,6 +215,9 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
     if (!open) return;
     return () => openerRef.current?.focus?.();
   }, [open]);
+
+  // The back gesture closes the search, not the app.
+  useBackClose(open, handleClose);
 
   function go(to: string, state?: RouteActionState) {
     setQuery("");

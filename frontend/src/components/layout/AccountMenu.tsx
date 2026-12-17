@@ -10,6 +10,7 @@ import { BadgeIcon } from "../common/BadgeIcon";
 import { avatarColor, avatarSrc } from "../../utils/avatar";
 import { HERO_COLOR } from "../../utils/profile";
 import { confirmLogout, logout } from "../../services/auth.service";
+import { useBackClose } from "../../hooks/useBackClose";
 
 interface AccountMenuProps {
   /**
@@ -36,6 +37,9 @@ export function AccountMenu({ variant = "avatar" }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const [avatarImgError, setAvatarImgError] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // The back gesture closes the menu, not the page behind it.
+  useBackClose(open, () => setOpen(false));
 
   // Close on outside click and Escape
   useEffect(() => {
