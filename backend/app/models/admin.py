@@ -29,13 +29,22 @@ def _discord_id(value: str | None) -> str | None:
 
 
 class AdminCreateUserRequest(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=40)
     discord_id: str | None = None
     is_admin: bool = False
     is_viewer: bool = False
     aliases: list[str] | None = None
 
     _check_discord_id = field_validator("discord_id")(_discord_id)
+
+    @field_validator("name")
+    @classmethod
+    def _clean_name(cls, v: str) -> str:
+        # The name ends up in file names, messages and links; no slashes or control characters, no stray spaces.
+        v = v.strip()
+        if not v or "/" in v or "\\" in v or any(ord(ch) < 32 for ch in v):
+            raise ValueError("Deze naam mag geen slashes of stuurtekens bevatten.")
+        return v
 
 
 class MergeUserRequest(BaseModel):

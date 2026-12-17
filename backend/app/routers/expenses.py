@@ -11,6 +11,7 @@ from app.constants import Tables
 from app.core import minio_client
 from app.core.atomic import update_list
 from app.core.logging import get_logger
+from app.core.throttle import spend_message_budget
 from app.core.paging import fetch_all
 from app.core.uploads import clean_image, read_capped
 from app.services import receipt_scan
@@ -171,6 +172,7 @@ def create_expense(
     current_user: str = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
 ):
+    spend_message_budget(current_user)
     paid_by = act_as(current_user, body.paid_by)
     payment_url = valid_payment_url(body.payment_url)
     receipt_url = _own_receipt_url(body.receipt_url)

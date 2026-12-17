@@ -21,3 +21,10 @@ def _fresh_rate_limits():
     from app.core import security
 
     security._hits.clear()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_message_budgets():
+    from app.core.throttle import forget_budgets
+
+    forget_budgets()

@@ -18,6 +18,7 @@ from app.config import Settings, get_settings
 from app.constants import Tables
 from app.core.database import supabase
 from app.core.logging import get_logger
+from app.core.throttle import spend_message_budget
 from app.dependencies import get_current_user, require_owner_or_admin
 from app.models.meetings import AnswerMeetingRequest, CreateMeetingRequest, Meeting
 from app.routes import MeetingRoutes
@@ -72,6 +73,7 @@ def create_meeting(
     current_user: str = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
 ) -> Meeting:
+    spend_message_budget(current_user)
     place = body.place.strip()
     if not place:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Vul in waar jullie verzamelen.")

@@ -6,6 +6,7 @@ from app.constants import Tables
 from app.core.activity_emoji import activity_emoji
 from app.core.atomic import update_list
 from app.core.logging import get_logger
+from app.core.throttle import spend_message_budget
 from app.core.meal_categories import default_category_id, list_meals_with_category, require_category
 from app.dependencies import act_for_anyone_bulk, get_current_user, require_owner_or_admin
 from app.models.meal import CreateMealRequest, Meal, RsvpRequest, UpdateMealRequest
@@ -52,6 +53,7 @@ async def create_meal(
     current_user: str = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
+    spend_message_budget(current_user)
     # These handlers are `async` for the geocoding await, so every database call in them goes
     # through the thread pool: called directly, a slow query would freeze the whole server.
     if body.category_id:

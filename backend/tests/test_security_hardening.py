@@ -131,3 +131,16 @@ def test_amounts_and_currencies_are_checked_and_normalised():
         with pytest.raises(ValidationError):
             CreateExpenseRequest(**{"amount": 10, **base, **bad})
 
+
+
+def test_message_budget_stops_a_flood_and_recovers():
+    from app.core import throttle
+
+    throttle.forget_budgets()
+    for i in range(throttle.MAX_PER_WINDOW):
+        throttle.spend_message_budget("Sam", now=1000.0 + i)
+    with pytest.raises(HTTPException) as caught:
+        throttle.spend_message_budget("Sam", now=1100.0)
+    assert caught.value.status_code == 429
+    throttle.spend_message_budget("Noor", now=1100.0)  # someone else is not affected
+    throttle.spend_message_budget("Sam", now=1000.0 + throttle.WINDOW_SECONDS + 20)  # and the window passes

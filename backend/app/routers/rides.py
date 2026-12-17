@@ -8,6 +8,7 @@ from app.config import Settings, get_settings
 from app.constants import Tables
 from app.core.atomic import update_list
 from app.core.logging import get_logger
+from app.core.throttle import spend_message_budget
 from app.dependencies import act_as, act_for_anyone, act_for_anyone_bulk, get_current_user, require_owner_or_admin
 from app.models.rides import (
     ClaimSeatRequest,
@@ -148,6 +149,7 @@ def create_ride(
     current_user: str = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
 ) -> Ride:
+    spend_message_budget(current_user)
     driver = act_as(current_user, body.driver)
     new_ride = {**body.model_dump(), "driver": driver}
     # Left to the column's default when known, so ordinary rides do not depend on migration v2.47.
