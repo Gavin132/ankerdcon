@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import uuid
 from collections import defaultdict
 from datetime import date
@@ -519,7 +520,9 @@ def _day_zip_entries(photos: list[dict]):
             logger.error("Story zip: skipping %s: %s", p["id"], e)
             continue
         ext = _EXT.get(content_type) or p["image_url"].rsplit(".", 1)[-1]
-        yield f"{p['seq']:03d}-{p['uploaded_by']}.{ext}", content
+        # A name typed by somebody (a display name with / or ..) must not decide where an extracted file lands.
+        who = re.sub(r"[^\w .-]", "_", str(p["uploaded_by"])).strip(" .") or "onbekend"
+        yield f"{p['seq']:03d}-{who}.{ext}", content
 
 
 @router.get(StoryRoutes.DOWNLOAD_ALL)

@@ -116,6 +116,18 @@ def share_in_open_settlement(share_id: str) -> bool:
 
 
 
+class _One:
+    def __init__(self, data):
+        self.data = data
+
+
+def _first(result) -> _One:
+    """The one row a `.limit(1)` read returned, or an empty answer. `.single()` raises on no row, which came out as a
+    503 'Databasefout' instead of a 404."""
+    rows = result.data or []
+    return _One(rows[0] if rows else None)
+
+
 @router.get(ExpenseRoutes.LIST, response_model=list[Expense])
 def list_expenses(_: str = Depends(get_current_user)):
     try:
@@ -503,13 +515,14 @@ def delete_expense(expense_id: str, current_user: str = Depends(get_current_user
             supabase.table(Tables.EXPENSES)
             .select("paid_by")
             .eq("id", expense_id)
-            .single()
+            .limit(1)
             .execute()
         )
     except Exception as e:
         logger.error("Failed to fetch expense %s: %s", expense_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
+    row = _first(row)
     if not row.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Uitgave niet gevonden.")
     require_owner_or_admin(current_user, row.data["paid_by"], "Alleen de betaler kan deze uitgave verwijderen.")
@@ -536,13 +549,14 @@ def claim_share(share_id: str, current_user: str = Depends(get_current_user)):
             supabase.table(Tables.EXPENSE_SHARES)
             .select("status, participant, settlement_id")
             .eq("id", share_id)
-            .single()
+            .limit(1)
             .execute()
         )
     except Exception as e:
         logger.error("Failed to fetch expense share %s: %s", share_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
+    row = _first(row)
     if not row.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Aandeel niet gevonden.")
     require_owner_or_admin(current_user, row.data["participant"], "Je kunt alleen je eigen aandeel als betaald melden.")
@@ -570,13 +584,14 @@ def confirm_share(share_id: str, current_user: str = Depends(get_current_user)):
             supabase.table(Tables.EXPENSE_SHARES)
             .select("status, settlement_id, expenses(paid_by)")
             .eq("id", share_id)
-            .single()
+            .limit(1)
             .execute()
         )
     except Exception as e:
         logger.error("Failed to fetch expense share %s: %s", share_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
+    row = _first(row)
     if not row.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Aandeel niet gevonden.")
     payer = (row.data.get("expenses") or {}).get("paid_by")

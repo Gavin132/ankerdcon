@@ -1,4 +1,4 @@
-from pydantic import BaseModel, model_validator, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class ExpenseShare(BaseModel):
@@ -51,14 +51,14 @@ class AssignItemRequest(BaseModel):
 
 
 class CreateExpenseShareInput(BaseModel):
-    participant: str
-    amount: float
+    participant: str = Field(min_length=1, max_length=100)
+    amount: float = Field(allow_inf_nan=False, le=1_000_000)
 
 
 class CreateExpenseRequest(BaseModel):
-    paid_by: str
-    amount: float
-    currency: str = "EUR"
+    paid_by: str = Field(min_length=1, max_length=100)
+    amount: float = Field(allow_inf_nan=False, le=1_000_000)
+    currency: str = Field(default="EUR", pattern=r"^[A-Za-z]{3}$")
     description: str = Field(max_length=120)
     date: str
     # Any day of the trip the expense belongs to; the app groups by trip.
@@ -69,6 +69,12 @@ class CreateExpenseRequest(BaseModel):
     receipt_url: str | None = Field(None, max_length=500)
     # Left out on a change means: leave the lines as they are.
     receipt_items: list[ReceiptItemInput] | None = Field(None, max_length=100)
+
+    @field_validator("currency")
+    @classmethod
+    def currency_in_capitals(cls, value: str) -> str:
+        # "eur" and "EUR" are one currency; otherwise their open amounts would never be netted together.
+        return value.upper()
 
     @model_validator(mode="after")
     def shares_add_up(self) -> "CreateExpenseRequest":

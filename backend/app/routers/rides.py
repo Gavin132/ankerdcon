@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
@@ -94,7 +95,8 @@ def _notify_ride_created(settings: Settings, body: CreateRideRequest, driver: st
 
 def _is_over(departure_time: str) -> bool:
     """A ride of an earlier day: changing or clearing it away is bookkeeping, nothing to message anyone about."""
-    return departure_time[:10] < date.today().isoformat()
+    # By the Dutch date: the server runs on UTC, so for two hours around midnight a ride would be over early or late.
+    return departure_time[:10] < datetime.now(ZoneInfo("Europe/Amsterdam")).date().isoformat()
 
 
 def _tell_passengers(settings: Settings, ride: dict, actor: str, content: str, title: str) -> None:

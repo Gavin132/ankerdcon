@@ -77,6 +77,9 @@ class _Query:
     def order(self, *_, **__):
         return self
 
+    def limit(self, _n):
+        return self
+
     def range(self, start, end):
         self.window = (start, end)
         return self

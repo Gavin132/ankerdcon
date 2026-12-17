@@ -60,7 +60,7 @@ class _Query:
 class FakeSupabase:
     def __init__(self):
         self.tables = {
-            "event_days": [{"id": "d1", "participants": ["Sam", "Noor"]}],
+            "event_days": [{"id": "d1", "event_id": "trip1", "date": "2099-01-03", "participants": ["Sam", "Noor"]}],
             "meeting_points": [],
             "meeting_answers": [],
         }
@@ -121,3 +121,25 @@ def test_only_the_creator_or_an_admin_removes_it(db, monkeypatch):
     assert refused.value.status_code == 403
     meetings.delete_meeting("trip1", made["id"], "Sam")
     assert db.tables["meeting_points"] == []
+
+
+def test_a_day_of_another_trip_is_refused(db):
+    import pytest
+    from fastapi import HTTPException
+
+    body = CreateMeetingRequest(day_id="d1", meet_at="2099-01-03T15:00", place="Hoofdingang")
+    settings = type("S", (), {"discord_bot_token": "t"})()
+    with pytest.raises(HTTPException) as caught:
+        meetings.create_meeting("another-trip", body, BackgroundTasks(), "Sam", settings)
+    assert caught.value.status_code == 400
+    assert not db.tables.get("meeting_points")
+
+
+def test_a_time_on_another_day_than_the_chosen_one_is_refused(db):
+    import pytest
+    from fastapi import HTTPException
+
+    body = CreateMeetingRequest(day_id="d1", meet_at="2099-01-09T15:00", place="Hoofdingang")
+    settings = type("S", (), {"discord_bot_token": "t"})()
+    with pytest.raises(HTTPException):
+        meetings.create_meeting("trip1", body, BackgroundTasks(), "Sam", settings)

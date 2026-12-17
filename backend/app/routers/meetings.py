@@ -8,6 +8,7 @@ spots they are kept per trip, under the id the frontend uses for the trip.
 from __future__ import annotations
 
 from datetime import datetime
+import re
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
@@ -76,9 +77,15 @@ def create_meeting(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Vul in waar jullie verzamelen.")
     purpose = (body.purpose or "").strip()
     try:
-        day = supabase.table(Tables.EVENT_DAYS).select("participants").eq("id", body.day_id).execute().data
+        day = supabase.table(Tables.EVENT_DAYS).select("id, event_id, date, participants").eq("id", body.day_id).execute().data
         if not day:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Deze dag bestaat niet meer.")
+        # The day must belong to this trip (a single-day trip is its day's id), or the message would go to the
+        # participants of another trip, with text the member chose.
+        if trip_id not in (day[0].get("id"), day[0].get("event_id")):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Deze dag hoort niet bij dit evenement.")
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(day[0].get("date") or "")) and body.meet_at[:10] != day[0]["date"]:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="De tijd valt niet op de gekozen dag.")
         row = supabase.table(Tables.MEETING_POINTS).insert({
             "trip_id": trip_id, "day_id": body.day_id, "meet_at": body.meet_at.replace("T", " "),
             "place": place, "created_by": current_user,

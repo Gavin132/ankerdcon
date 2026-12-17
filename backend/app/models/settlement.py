@@ -1,5 +1,5 @@
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Settlement(BaseModel):
@@ -42,11 +42,17 @@ class SettleUpOverview(BaseModel):
 
 class CreateSettlementRequest(BaseModel):
     counterparty_id: str
-    currency: str = "EUR"
+    currency: str = Field(default="EUR", pattern=r"^[A-Za-z]{3}$")
     # paid:     I owe, and I've paid (bank transfer, their Tikkie, cash) — they confirm.
     # request:  I'm owed, and send a payment request (link and/or IBAN).
     # received: I'm owed, and already have the money (cash) — settled straight away.
     action: Literal["paid", "request", "received"]
+
+    @field_validator("currency")
+    @classmethod
+    def currency_in_capitals(cls, value: str) -> str:
+        return value.upper()
+
     request_url: str | None = Field(None, max_length=500)
     iban: str | None = Field(None, max_length=42)
     account_name: str | None = Field(None, max_length=70)

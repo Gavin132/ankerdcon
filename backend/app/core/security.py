@@ -132,7 +132,7 @@ def rate_limit(settings: Settings):
         path = request.url.path
         # Discord's button clicks come from a few shared addresses and are checked by their signature.
         signed = path == f"{API_PREFIX}/discord/interactions"
-        if per_minute <= 0 or signed or not (path.startswith(API_PREFIX) or path.startswith("/events/")):
+        if per_minute <= 0 or signed or not (path.startswith(API_PREFIX) or path.startswith("/events/") or path.startswith("/trips/")):
             return await call_next(request)
 
         now = time.monotonic()
@@ -183,6 +183,9 @@ def _body_limit(method: str, path: str) -> int:
 def limit_body_size():
     async def middleware(request: Request, call_next) -> Response:
         length = request.headers.get("content-length")
+        if length is None and "chunked" in request.headers.get("transfer-encoding", "").lower():
+            # No stated size to check, and a body read before the sign-in check: it could be any length.
+            return JSONResponse(status_code=411, content={"detail": "Verzoek zonder grootte geweigerd."})
         is_upload = request.headers.get("content-type", "").startswith("multipart/")
         if length is None and is_upload:
             # Browsers always state the size of a form upload; one without it

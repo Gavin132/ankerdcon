@@ -120,3 +120,14 @@ def test_fetch_all_reads_every_page(monkeypatch):
     assert paging.fetch_all(Q) == data
     assert paging.fetch_all(Q) == data  # a list that is an exact multiple of the page ends cleanly too
 
+
+
+def test_amounts_and_currencies_are_checked_and_normalised():
+    from app.models.expense import CreateExpenseRequest
+
+    base = dict(paid_by="Sam", description="x", date="2026-09-25", shares=[{"participant": "Sam", "amount": 10}])
+    assert CreateExpenseRequest(amount=10, currency="eur", **base).currency == "EUR"
+    for bad in (dict(currency="EUR "), dict(currency="Euro"), dict(amount=float("nan")), dict(amount=float("inf"))):
+        with pytest.raises(ValidationError):
+            CreateExpenseRequest(**{"amount": 10, **base, **bad})
+
