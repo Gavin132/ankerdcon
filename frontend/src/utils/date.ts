@@ -8,12 +8,13 @@ export function parseEventDate(str: string): Date | null {
   if (!str) return null;
   if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
     const d = new Date(str + "T00:00:00");
-    return isNaN(d.getTime()) ? null : d;
+    // 2026-02-31 would quietly become 3 March; a date that does not exist is none.
+    return isNaN(d.getTime()) || toDateKey(d) !== str ? null : d;
   }
   const m = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   if (m) {
     const d = new Date(+m[3], +m[2] - 1, +m[1]);
-    return isNaN(d.getTime()) ? null : d;
+    return isNaN(d.getTime()) || d.getDate() !== +m[1] || d.getMonth() !== +m[2] - 1 ? null : d;
   }
   return null;
 }

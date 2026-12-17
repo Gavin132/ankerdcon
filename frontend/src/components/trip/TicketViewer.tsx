@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useBackClose } from "../../hooks/useBackClose";
@@ -11,16 +11,15 @@ const CONTROL = "flex h-11 w-11 shrink-0 items-center justify-center rounded-ful
 export function TicketViewer({ tickets, startId, onClose }: { tickets: LocalTicket[]; startId: string; onClose: () => void }) {
   const [index, setIndex] = useState(() => Math.max(0, tickets.findIndex((t) => t.id === startId)));
   const ticket = tickets[Math.min(index, tickets.length - 1)];
-  const [url, setUrl] = useState<string>();
+  // Made while rendering, so the picture is never a link that was already revoked for the ticket before it.
+  const url = useMemo(() => (ticket ? URL.createObjectURL(ticket.blob) : undefined), [ticket]);
   useBackClose(true, onClose);
   useWakeLock(true);
 
   useEffect(() => {
-    if (!ticket) return;
-    const made = URL.createObjectURL(ticket.blob);
-    setUrl(made);
-    return () => URL.revokeObjectURL(made);
-  }, [ticket]);
+    if (!url) return;
+    return () => URL.revokeObjectURL(url);
+  }, [url]);
 
   if (!ticket) return null;
   const step = (by: number) => setIndex((i) => (i + by + tickets.length) % tickets.length);

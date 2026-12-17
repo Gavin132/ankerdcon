@@ -208,7 +208,13 @@ export function AdminDashboardPage() {
     return groupCalendarEntries(entries);
   }, [events, todayStr]);
 
-  const totalExpenses = useMemo(() => expenses.reduce((s, e) => s + e.amount, 0), [expenses]);
+  // Per currency: adding euros to dollars gave a number that is neither.
+  const totalExpenses = useMemo(() => {
+    const byCurrency = new Map<string, number>();
+    for (const e of expenses) byCurrency.set(e.currency || "EUR", (byCurrency.get(e.currency || "EUR") ?? 0) + e.amount);
+    if (byCurrency.size === 0) return formatAmount(0);
+    return [...byCurrency].map(([currency, amount]) => formatAmount(amount, currency)).join(" · ");
+  }, [expenses]);
 
   const userGrowthData = useMemo(() => {
     const withDate = allUsers.filter((u) => u.created_at);
@@ -235,7 +241,7 @@ export function AdminDashboardPage() {
     { label: "Ritten",      value: stats?.rides,   icon: Car,             path: routes.admin.rides  },
     { label: "Activiteiten", value: stats?.meals,   icon: UtensilsCrossed, path: routes.admin.meals  },
     { label: "Cosplays",    value: cosplays.length, icon: Sparkles,       path: null                },
-    { label: "Uitgaven",    value: formatAmount(totalExpenses), icon: Wallet, path: null           },
+    { label: "Uitgaven",    value: totalExpenses, icon: Wallet, path: null           },
   ];
 
   return (
