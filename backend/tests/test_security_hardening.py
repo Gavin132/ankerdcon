@@ -172,3 +172,63 @@ def test_a_bill_with_somebody_nobody_knows_is_refused(monkeypatch):
     with pytest.raises(HTTPException) as caught:
         expenses._check_known_people(["Sam", "Noorr"])
     assert caught.value.status_code == 400 and "Noorr" in caught.value.detail
+
+
+class _SharesDB:
+    """Just enough of the client for _undo_if_over: one table of shares that records what is done to it."""
+
+    def __init__(self, rows):
+        self.rows = rows
+        self.log = []
+
+    def table(self, _name):
+        db = self
+
+        class Q:
+            def __init__(self):
+                self.op = "select"
+                self.payload = None
+                self.key = None
+
+            def select(self, *_a):
+                return self
+
+            def update(self, payload):
+                self.op, self.payload = "update", payload
+                return self
+
+            def delete(self):
+                self.op = "delete"
+                return self
+
+            def eq(self, column, value):
+                if column == "id":
+                    self.key = value
+                return self
+
+            def execute(self):
+                if self.op == "update":
+                    db.log.append(("update", self.key, self.payload))
+                elif self.op == "delete":
+                    db.log.append(("delete", self.key))
+                return type("R", (), {"data": db.rows})()
+
+        return Q()
+
+
+def test_a_share_written_at_the_same_moment_as_another_is_taken_back_when_together_they_are_too_much(monkeypatch):
+    from app.routers import expenses
+
+    expense = {"amount": 10}
+    # 6 and 6 on a bill of 10: both were told there was room.
+    db = _SharesDB([{"id": "a", "amount": 6}, {"id": "b", "amount": 6}])
+    monkeypatch.setattr(expenses, "supabase", db)
+    with pytest.raises(HTTPException) as caught:
+        expenses._undo_if_over(expense, "e1", None, [{"id": "b"}])
+    assert caught.value.status_code == 409
+    assert db.log == [("delete", "b")]
+
+    db = _SharesDB([{"id": "a", "amount": 4}, {"id": "b", "amount": 6}])
+    monkeypatch.setattr(expenses, "supabase", db)
+    expenses._undo_if_over(expense, "e1", None, [{"id": "b"}])  # exactly the bill: fine
+    assert db.log == []

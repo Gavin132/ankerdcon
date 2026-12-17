@@ -313,6 +313,7 @@ def set_own_share(expense_id: str, body: SetOwnShareRequest, current_user: str =
             detail=f"Er staat nog {left / 100:.2f} open. Vul niet meer in dan dat.",
         )
 
+    inserted = None
     try:
         if cents == 0:
             if mine:
@@ -321,10 +322,30 @@ def set_own_share(expense_id: str, body: SetOwnShareRequest, current_user: str =
             supabase.table(Tables.EXPENSE_SHARES).update({"amount": cents / 100}).eq("id", mine["id"]).execute()
         else:
             row = _share_rows(expense_id, expense["paid_by"], [CreateExpenseShareInput(participant=current_user, amount=cents / 100)])
-            supabase.table(Tables.EXPENSE_SHARES).insert(row).execute()
+            inserted = supabase.table(Tables.EXPENSE_SHARES).insert(row).execute().data
+        if cents > 0:
+            _undo_if_over(expense, expense_id, mine, inserted if not mine else None)
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error("Failed to set the share of %s on expense %s: %s", current_user, expense_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
+def _undo_if_over(expense: dict, expense_id: str, before: dict | None, inserted: list[dict] | None) -> None:
+    """Two members filling in their part at the same moment each saw room for theirs. Looked at again after writing:
+    if together they are over the bill, this change is taken back, and its author is asked to try again."""
+    after = supabase.table(Tables.EXPENSE_SHARES).select("id, amount").eq("expense_id", expense_id).execute().data or []
+    if sum(round(float(s["amount"]) * 100) for s in after) <= round(float(expense["amount"]) * 100):
+        return
+    if before:
+        supabase.table(Tables.EXPENSE_SHARES).update({"amount": before["amount"]}).eq("id", before["id"]).execute()
+    elif inserted:
+        supabase.table(Tables.EXPENSE_SHARES).delete().eq("id", inserted[0]["id"]).execute()
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail="Iemand anders vulde net tegelijk iets in. Kijk wat er nog open staat en probeer het opnieuw.",
+    )
 
 
 def _edited_items(old: list[dict], body: CreateExpenseRequest) -> list[dict]:
