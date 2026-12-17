@@ -170,12 +170,12 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
 
   return (
     <div className={`card-surface overflow-hidden ${isRecent || isPast ? "opacity-70" : ""}`}>
-      <div className={`flex items-center ${mine ? MINE_CLASS : ""}`}>
+      <div className={`flex flex-wrap items-center min-[420px]:flex-nowrap ${mine ? MINE_CLASS : ""}`}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={expanded}
-        className={`flex min-w-0 flex-1 items-center gap-4 px-4 py-4 text-left transition-colors ${mine ? "" : "hover:bg-sunken"}`}
+        className={`flex min-w-0 flex-1 items-center gap-4 px-4 py-4 text-left transition-colors ${quickJoin && !expanded ? "max-[419px]:basis-full max-[419px]:pb-2" : ""} ${mine ? "" : "hover:bg-sunken"}`}
       >
         <span
           className={`w-[62px] shrink-0 font-display text-[28px] font-extrabold leading-[0.95] tabular-nums ${
@@ -206,7 +206,8 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
         </span>
       </button>
       {quickJoin && !expanded && (
-        <Button size="sm" className="mr-4 shrink-0" loading={signup.joining} onClick={signup.joinSelf}>
+        // Under the ride on a phone, so the place names keep the whole width; beside it from 420 px.
+        <Button size="sm" className="mx-4 mb-4 ml-[94px] shrink-0 min-[420px]:m-0 min-[420px]:mr-4" loading={signup.joining} onClick={signup.joinSelf}>
           Instappen
         </Button>
       )}
