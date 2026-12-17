@@ -76,7 +76,7 @@ export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick, onOthe
             {!viewer && (
               <HeroActions>
                 <HeroButton quiet onClick={onOthersClick}>
-                  <Users size={14} /> Iemand anders
+                  <Users size={14} /> Voor iemand anders
                 </HeroButton>
                 {onList ? (
                   <HeroButton quiet onClick={onCancelClick}>

@@ -541,7 +541,7 @@ export function AdminUsersPage() {
             aria-pressed={placeholdersOnly}
             onClick={() => { setOnlyPlaceholders(true); setPage(0); }}
           >
-            Placeholders <span className="font-mono text-xs opacity-70">{placeholderCount}</span>
+            Tijdelijke leden <span className="font-mono text-xs opacity-70">{placeholderCount}</span>
           </button>
         </div>
       )}

@@ -172,7 +172,7 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, signup, onOther
                 )}
                 {!canAct && canLeaveNow && (
                   <HeroButton quiet onClick={onOthersClick}>
-                    <Users size={14} /> Iemand anders
+                    <Users size={14} /> Voor iemand anders
                   </HeroButton>
                 )}
                 {signup.onRide && (

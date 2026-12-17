@@ -21,7 +21,7 @@ export function DialogueIntro({ me, onDone }: { me: User | undefined; onDone: ()
   const introLines = useMemo(() => [
     `Hé${me?.name ? `, ${me.name}` : ""}! Welkom bij Ankerd Con! 👋`,
     "Hier vind je alles rondom evenementen, transport, eten en meer.",
-    "In vier korte stappen laat ik zien hoe het werkt, en dan kun je kiezen waar je heen gaat.",
+    "In drie korte stappen laat ik zien hoe het werkt, en dan kun je kiezen waar je heen gaat.",
   ], [me?.name]);
 
   function typeText(text: string, onFinish?: () => void) {

@@ -137,9 +137,25 @@
     height: 100%;
   }
 
-  /* The installed app behaves like an app: no pinch zoom. In a browser tab zooming stays, for anyone who needs it. */
+  /* The installed app has no double-tap zoom, but pinch zoom stays: the app has no text-size setting, so that is how
+     anyone who needs larger text gets it. */
   @media (display-mode: standalone) {
-    html { touch-action: pan-x pan-y; }
+    html { touch-action: manipulation; }
+  }
+
+  /* Long words in a title or a typed text (an event called ANIMEFESTIVALWEEKENDKAMP, a 70-character location) wrap
+     instead of running out of their box. */
+  h1, h2, h3, .font-display, .whitespace-pre-wrap { overflow-wrap: anywhere; }
+
+  /* Whoever asked their phone for less motion gets none: smooth scrolling, pulses and slides become instant. */
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto !important; }
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 
   body {

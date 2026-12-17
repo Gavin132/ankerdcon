@@ -285,7 +285,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                 {(!ride.is_full || canLeave.length > 0) && (
                   <Button variant="soft" className="min-w-0 !px-2 [&>svg]:shrink-0" onClick={() => setOthersOpen(true)}>
                     <Users size={16} />
-                    Iemand anders
+                    Voor iemand anders
                   </Button>
                 )}
                 <Link to={routes.ride.view(ride.id)} className={`btn-soft px-4 ${!ride.is_full || canLeave.length > 0 ? "" : "col-span-2"}`}>
@@ -337,7 +337,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                 {canLeave.length > 0 && (
                   <Button variant="soft" className="min-w-0 !px-2 [&>svg]:shrink-0" onClick={() => setOthersOpen(true)}>
                     <Users size={16} />
-                    Iemand anders
+                    Voor iemand anders
                   </Button>
                 )}
                 <Link to={routes.ride.view(ride.id)} className={`btn-soft px-4 ${canLeave.length > 0 ? "" : "col-span-2"}`}>

@@ -388,7 +388,7 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
 
   async function handleSelfLeave() {
     if (myStoredNames.length === 0) return;
-    const sure = await askConfirm({ title: "Kamer verlaten?", message: "Je staat daarna niet meer op deze kamer.", confirmLabel: "Ik slaap hier niet", cancelLabel: "Annuleren" });
+    const sure = await askConfirm({ title: "Kamer verlaten?", message: "Je staat daarna niet meer op deze kamer.", confirmLabel: "Kamer verlaten", cancelLabel: "Annuleren" });
     if (!sure) return;
     try {
       for (const userName of myStoredNames) await leaveRoom.mutateAsync({ eventId, roomId: room.id, userName });

@@ -218,7 +218,7 @@ function MealDrawer({
             placeholder="https://maps.app.goo.gl/…"
           />
           <p className="field-hint">
-            Opent direct de juiste plek vanaf de crewkaart. Zonder locatie hierboven krijgt deze activiteit geen pin.
+            Opent direct de juiste plek vanaf de kaart op Crew. Zonder locatie hierboven krijgt deze activiteit geen pin.
           </p>
         </div>
 

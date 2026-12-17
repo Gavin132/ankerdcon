@@ -99,7 +99,7 @@ export const CarCard = forwardRef<HTMLDivElement, CarCardProps>(function CarCard
           {(!isFull || driver.passengers.length > 0) && (
             <Button size="sm" variant="soft" className="flex-1" onClick={() => setOthersOpen(true)}>
               <Users size={14} />
-              {isMyCar ? "Iemand toevoegen" : "Iemand anders"}
+              {isMyCar ? "Iemand toevoegen" : "Voor iemand anders"}
             </Button>
           )}
         </div>

@@ -456,7 +456,7 @@ export function EventEditDrawer({
               <input {...register("hotel_location_maps_url")} className={F} placeholder="https://maps.app.goo.gl/…" />
               <p className="field-hint">
                 Voor als de locatie hierboven niet goed gevonden wordt, bijvoorbeeld een hotelketen die naar de
-                verkeerde stad wijst. Opent direct deze link vanaf de crewkaart.
+                verkeerde stad wijst. Opent direct deze link vanaf de kaart op Crew.
               </p>
             </div>
           )}
@@ -492,7 +492,7 @@ export function EventEditDrawer({
         <AdminSection title="Details">
           <div>
             <div className="flex items-center justify-between">
-              <label className={`${L} !mb-0`}>Cover afbeelding</label>
+              <label className={`${L} !mb-0`}>Omslagafbeelding</label>
               <button
                 type="button"
                 onClick={() => setImageUrlMode((v) => !v)}
@@ -549,7 +549,7 @@ export function EventEditDrawer({
                   ) : (
                     <>
                       <Upload size={16} className="mx-auto mb-1.5 text-ink-3" />
-                      <p className="text-xs font-medium text-ink-3">Klik of sleep een afbeelding hierheen</p>
+                      <p className="text-xs font-medium text-ink-3">Kies een afbeelding</p>
                       <p className="text-xs text-ink-3 mt-0.5">PNG, JPG, WebP · liggend formaat aanbevolen</p>
                     </>
                   )}
@@ -604,7 +604,7 @@ export function EventEditDrawer({
             <input {...register("location_maps_url")} className={F} placeholder="https://maps.app.goo.gl/…" />
             <p className="field-hint">
               Voor als de locatie hierboven niet goed gevonden wordt. Opent direct deze link vanaf de
-              crewkaart.
+              kaart op Crew.
             </p>
           </div>
         </AdminSection>

@@ -101,7 +101,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: "testen",
     label: "Testen",
     items: [
-      { label: "Preview: Onboarding", path: routes.admin.previewOnboarding, icon: FlaskConical },
+      { label: "Voorbeeld: Onboarding", path: routes.admin.previewOnboarding, icon: FlaskConical },
       { label: "Inloggen als gebruiker", path: routes.admin.impersonate, icon: UserCog },
       { label: "Tijdreis", path: routes.admin.timeTravel, icon: Clock },
       { label: "Schermen testen", path: routes.admin.screens, icon: AlertTriangle },

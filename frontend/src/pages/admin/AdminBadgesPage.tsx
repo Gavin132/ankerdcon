@@ -196,7 +196,7 @@ function BadgeDrawer({
                   <>
                     <Upload size={16} className="mx-auto mb-1.5 text-ink-3" />
                     <p className="text-xs font-medium text-ink-3">
-                      Klik of sleep een afbeelding hierheen
+                      Kies een afbeelding
                     </p>
                     <p className="text-xs text-ink-3 mt-0.5">PNG, JPG, GIF, WebP</p>
                   </>
