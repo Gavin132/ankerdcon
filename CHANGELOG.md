@@ -5,6 +5,9 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [Unreleased]
+- **On a phone** a ride's place names keep the full width (the Instappen button sits under the ride), a form that is
+  missing something says what, and a toast over a sheet appears at the top instead of on its Save button.
+  Admins' expense total is per currency, and a bill can only name people that exist.
 - **Safer and steadier:** payment links and map links are checked more strictly, a member's names stay theirs after a
   deleted account, settling up can no longer confirm and withdraw at once, and a flood of messages from one member is
   stopped. Admins: changing a day re-arms its reminders, a day with rides, meals or bills cannot be deleted, and a bulk
