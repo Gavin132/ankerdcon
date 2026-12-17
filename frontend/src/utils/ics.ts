@@ -38,7 +38,8 @@ function downloadIcs(blob: Blob, filename: string) {
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  // Not at once: some browsers start the download after the click returns.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 function shareOrDownloadIcs(content: string, filename: string) {

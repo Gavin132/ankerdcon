@@ -159,7 +159,7 @@ async function staleWhileRevalidate(request) {
   const hit = await cache.match(request);
   const network = fetch(request)
     .then((response) => {
-      if (response.ok) cache.put(request, response.clone());
+      if (response.ok) cache.put(request, response.clone()).catch(() => {}); // a full disk must not fail the page
       return response;
     })
     .catch(() => hit);
@@ -172,7 +172,7 @@ async function shellCopy(request) {
   const hit = await cache.match(request);
   if (hit) return hit;
   const response = await fetchWithTimeout(request, ASSET_NETWORK_TIMEOUT_MS);
-  if (response.ok) cache.put(request, response.clone());
+  if (response.ok) cache.put(request, response.clone()).catch(() => {});
   return response;
 }
 
