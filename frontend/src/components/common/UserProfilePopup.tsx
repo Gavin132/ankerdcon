@@ -161,7 +161,7 @@ export function UserProfilePopup({
                       }
                     >
                       {hasAvatar ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={avatarSrc(u!.avatar_url!, 96)}
                           alt={u!.name}
                           className="h-full w-full object-cover"

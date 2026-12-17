@@ -12,6 +12,7 @@ export function useServiceWorker(): { updateReady: boolean; applyUpdate: () => v
     if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
 
     let cancelled = false;
+    let removeFocusCheck = () => {};
 
     navigator.serviceWorker
       .register("/sw.js")
@@ -46,7 +47,8 @@ export function useServiceWorker(): { updateReady: boolean; applyUpdate: () => v
           if (!document.hidden) reg.update().catch(() => {});
         };
         document.addEventListener("visibilitychange", checkOnFocus);
-        return () => document.removeEventListener("visibilitychange", checkOnFocus);
+        // The cleanup of the effect, not of this callback (a return here went nowhere and the listener stayed).
+        removeFocusCheck = () => document.removeEventListener("visibilitychange", checkOnFocus);
       })
       .catch(() => {
         // No worker: the app works exactly as it did before, just without the
@@ -55,6 +57,7 @@ export function useServiceWorker(): { updateReady: boolean; applyUpdate: () => v
 
     return () => {
       cancelled = true;
+      removeFocusCheck();
     };
   }, []);
 

@@ -249,8 +249,18 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
   // just scoped to this still-open form instead of IndexedDB, since a draft
   // cosplay that's never been saved has nowhere durable to resume from.
   useEffect(() => {
+    let running = false;
     async function retryQueuedImages() {
-      if (!navigator.onLine) return;
+      // "online" and "visible again" often arrive together: one pass at a time, or one picture is sent twice.
+      if (!navigator.onLine || running) return;
+      running = true;
+      try {
+        await retryAll();
+      } finally {
+        running = false;
+      }
+    }
+    async function retryAll() {
       for (const [index, entry] of imagesRef.current.entries()) {
         if (!entry.queued || !entry.blob) continue;
         setImageField(index, { uploading: true, queued: false });

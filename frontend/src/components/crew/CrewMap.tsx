@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { KeepMapSized } from "../common/KeepMapSized";
 import { Link } from "react-router-dom";
 import { ExternalLink } from "lucide-react";
 import { useThemeStore } from "../../store/theme.store";
@@ -179,17 +180,6 @@ function clusterVenuePins(venues: VenuePin[]): VenueCluster[] {
 }
 
 /** Leaflet measures its container once; this re-measures whenever it changes size (late CSS, rotation, a sheet resizing). */
-function KeepSized() {
-  const map = useMap();
-  useEffect(() => {
-    const el = map.getContainer();
-    const ro = new ResizeObserver(() => map.invalidateSize());
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [map]);
-  return null;
-}
-
 /** Frames every pin: one pin zooms in on it, several fit inside the map. */
 function FitToPins({ pins }: { pins: { user?: User; lat: number; lng: number; key: string }[] }) {
   const map = useMap();
@@ -316,7 +306,7 @@ export default function CrewMap({ users, onOpenProfile, trip, meals, rides, allU
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           maxZoom={19}
         />
-        <KeepSized />
+        <KeepMapSized />
         <FitToPins pins={[...clusters, ...venueClusters, ...parkingPins.map((p) => ({ ...p, key: `parking:${p.driver}` }))]} />
         {venueClusters.map((c) => (
           <Marker key={c.key} position={[c.lat, c.lng]} icon={venuePinIcon(c.members)}>

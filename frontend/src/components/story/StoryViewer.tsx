@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { triggerBlobDownload } from "../../utils/downloadFile";
 import { createPortal } from "react-dom";
 import { animate, motion, AnimatePresence, useDragControls, useMotionValue, useTransform } from "framer-motion";
 import { X, Trash2, Share2, Download, FolderDown, Loader2, Play, Volume2, VolumeX } from "lucide-react";
@@ -251,15 +252,8 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
     setDownloadingId(photo.id);
     try {
       const blob = await downloadStoryPhoto(photo.id);
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = blobUrl;
       const ext = photo.image_url.split("?")[0].split(".").pop() || "jpg";
-      a.download = `ankerd-story-${photo.created_at.slice(0, 10)}.${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(blobUrl);
+      triggerBlobDownload(blob, `ankerd-story-${photo.created_at.slice(0, 10)}.${ext}`);
     } catch {
       toast("error", "Kon het bestand niet downloaden.");
     } finally {

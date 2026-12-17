@@ -78,7 +78,7 @@ export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick, onOthe
                 <HeroButton quiet onClick={onOthersClick}>
                   <Users size={14} /> Voor iemand anders
                 </HeroButton>
-                {onList ? (
+                {onList === null ? null : onList ? (
                   <HeroButton quiet onClick={onCancelClick}>
                     <UserMinus size={14} /> Afmelden
                   </HeroButton>

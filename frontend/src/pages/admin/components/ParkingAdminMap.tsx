@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { KeepMapSized } from "../../../components/common/KeepMapSized";
 import { Trash2 } from "lucide-react";
 import { useThemeStore } from "../../../store/theme.store";
 import { parkingPinIcon } from "../../../utils/parkingPin";
@@ -40,16 +41,6 @@ function FitTo({ points, signature }: { points: [number, number][]; signature: s
 }
 
 /** Leaflet measures its container once; this re-measures whenever it changes size. */
-function KeepSized() {
-  const map = useMap();
-  useEffect(() => {
-    const ro = new ResizeObserver(() => map.invalidateSize());
-    ro.observe(map.getContainer());
-    return () => ro.disconnect();
-  }, [map]);
-  return null;
-}
-
 /** Every saved parking spot on one map: drag a pin to move it, open it to clear it. */
 export const ParkingAdminMap = forwardRef<L.Map, Props>(function ParkingAdminMap({ spots, onMove, onDelete }, ref) {
   const isDark = useThemeStore((s) => s.isDark);
@@ -67,7 +58,7 @@ export const ParkingAdminMap = forwardRef<L.Map, Props>(function ParkingAdminMap
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           maxZoom={19}
         />
-        <KeepSized />
+        <KeepMapSized />
         <FitTo points={points} signature={signature} />
         {spots.map((s) => (
           <Marker

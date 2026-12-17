@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { KeepMapSized } from "../../../components/common/KeepMapSized";
 import { useThemeStore } from "../../../store/theme.store";
 
 export interface PlanCar {
@@ -49,16 +50,6 @@ function FitTo({ points, signature }: { points: [number, number][]; signature: s
 }
 
 /** Leaflet measures its container once; this re-measures whenever it changes size. */
-function KeepSized() {
-  const map = useMap();
-  useEffect(() => {
-    const ro = new ResizeObserver(() => map.invalidateSize());
-    ro.observe(map.getContainer());
-    return () => ro.disconnect();
-  }, [map]);
-  return null;
-}
-
 /** The map the admins put the cars on: drag a car to where it starts from. Only for their own overview. */
 export const PlanningMap = forwardRef<L.Map, Props>(function PlanningMap({ venue, cars, onMove }, ref) {
   const isDark = useThemeStore((s) => s.isDark);
@@ -78,7 +69,7 @@ export const PlanningMap = forwardRef<L.Map, Props>(function PlanningMap({ venue
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           maxZoom={19}
         />
-        <KeepSized />
+        <KeepMapSized />
         <FitTo points={points} signature={signature} />
         {venue && (
           <Marker position={[venue.lat, venue.lng]} icon={venueIcon}>

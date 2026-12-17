@@ -207,7 +207,7 @@ function BadgeDrawer({
 
           {form.image_url && (
             <div className="mt-2 flex items-center gap-2">
-              <img
+              <img loading="lazy" decoding="async"
                 src={form.image_url}
                 alt="Voorbeeld"
                 className="h-9 w-9 rounded-full object-cover border border-line"
@@ -336,7 +336,7 @@ function AssignDrawer({
                         : "border-line bg-paper hover:border-ink-3"
                     }`}
                   >
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={badge.image_url}
                       alt={badge.name}
                       className="h-7 w-7 rounded-full object-cover shrink-0"
@@ -577,7 +577,7 @@ export function AdminBadgesPage() {
                       </td>
                       <td className={`cell-main ${TD}`}>
                         <div className="flex items-center gap-2 sm:gap-3">
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={badge.image_url}
                             alt={badge.name}
                             className="h-7 w-7 shrink-0 rounded-full border border-line object-cover sm:h-9 sm:w-9"

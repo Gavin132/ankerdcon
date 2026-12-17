@@ -35,8 +35,11 @@ export function useOfflineCache(): void {
 
     async function fill() {
       if (navigator.onLine === false) return;
-      // The code of the member's pages too: the service worker only keeps what has been asked for once.
-      void Promise.allSettled([
+      // The code of the member's pages too: the service worker only keeps what has been asked for once. Not on a slow
+      // or metered connection (Data Saver, 2G/3G): the data is worth having, a megabyte of code nobody asked for is not.
+      const link = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+      const frugal = !!link?.saveData || /^(slow-2g|2g|3g)$/.test(link?.effectiveType ?? "");
+      if (!frugal) void Promise.allSettled([
         import("../pages/HubPage"), import("../pages/CalendarPage"), import("../pages/FinancePage"),
         import("../pages/CrewPage"), import("../pages/SettingsPage"), import("../pages/ProfilePage"),
         import("../pages/MealDetailPage"), import("../pages/RideDetailPage"),

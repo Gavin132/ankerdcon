@@ -563,7 +563,7 @@ export function EventEditDrawer({
 
             {currentImageUrl && (
               <div className="mt-2 relative rounded-xl overflow-hidden border border-line">
-                <img src={currentImageUrl} alt="Voorbeeld" className="w-full h-28 object-cover" />
+                <img loading="lazy" decoding="async" src={currentImageUrl} alt="Voorbeeld" className="w-full h-28 object-cover" />
                 <button
                   type="button"
                   onClick={() => setValue("image_url", "", { shouldValidate: true })}

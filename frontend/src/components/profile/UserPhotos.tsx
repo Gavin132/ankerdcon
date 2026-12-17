@@ -172,7 +172,7 @@ function Lightbox({
             onClick={(e) => e.stopPropagation()}
           />
         ) : (
-          <img src={fullImage(photo)} alt="" className="max-h-full max-w-full object-contain" onClick={(e) => e.stopPropagation()} />
+          <img loading="lazy" decoding="async" src={fullImage(photo)} alt="" className="max-h-full max-w-full object-contain" onClick={(e) => e.stopPropagation()} />
         )}
         {onPrev && (
           <button type="button" aria-label="Vorige" className={`${arrow} left-3`} onClick={(e) => { e.stopPropagation(); onPrev(); }}>

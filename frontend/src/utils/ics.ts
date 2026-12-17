@@ -1,4 +1,5 @@
 import type { Ride } from "../types";
+import { triggerBlobDownload } from "./downloadFile";
 
 function formatIcsDate(dateStr: string): string {
   const d = new Date(dateStr.replace(" ", "T"));
@@ -32,15 +33,7 @@ function buildIcs(fields: {
   return lines.join("\r\n");
 }
 
-function downloadIcs(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  // Not at once: some browsers start the download after the click returns.
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
+const downloadIcs = triggerBlobDownload;
 
 function shareOrDownloadIcs(content: string, filename: string) {
   const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });

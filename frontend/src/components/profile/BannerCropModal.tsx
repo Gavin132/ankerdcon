@@ -63,13 +63,17 @@ export function BannerCropModal({ open, file, onClose, onConfirm }: Props) {
   useEffect(() => {
     if (!open) return;
     // slight delay so the modal has painted
+    let ro: ResizeObserver | undefined;
     const raf = requestAnimationFrame(() => {
       if (!containerRef.current) return;
-      const ro = new ResizeObserver(([e]) => setCw(e.contentRect.width));
+      ro = new ResizeObserver(([e]) => setCw(e.contentRect.width));
       ro.observe(containerRef.current);
-      return () => ro.disconnect();
     });
-    return () => cancelAnimationFrame(raf);
+    // A callback's return goes nowhere: the observer has to be stopped from here, or it outlives the modal.
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+    };
   }, [open]);
 
   function handleImgLoad(e: React.SyntheticEvent<HTMLImageElement>) {

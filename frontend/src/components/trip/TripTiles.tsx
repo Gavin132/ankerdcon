@@ -387,7 +387,7 @@ export function CosplayTile({ trip, cosplays, myNames, wide }: { trip: Trip; cos
       )}
       {images.length > 0 && (
         <span className="flex min-w-0 items-center gap-1 overflow-hidden">
-          {images.map((src, i) => <img key={i} src={src} alt="" className="h-11 w-[34px] shrink-0 rounded-md object-cover" />)}
+          {images.map((src, i) => <img loading="lazy" decoding="async" key={i} src={src} alt="" className="h-11 w-[34px] shrink-0 rounded-md object-cover" />)}
           {moreCount > 0 && (
             <span className="flex h-11 shrink-0 items-center justify-center rounded-md bg-sunken px-1.5 font-mono text-[12px] text-ink-3">
               +{moreCount}
@@ -461,7 +461,7 @@ export function PhotosTile({ trip, phase, summary, onOpenDay, uploadDayId }: { t
                 aria-label={`Foto's van ${dayShort(x.date)}`}
                 className="relative rounded-md"
               >
-                <img src={x.preview} alt="" className="h-16 w-12 rounded-md object-cover" />
+                <img loading="lazy" decoding="async" src={x.preview} alt="" className="h-16 w-12 rounded-md object-cover" />
               </button>
             ))}
           </span>
@@ -730,7 +730,7 @@ function TicketRow({ ticket, onView, onDelete, onThumb }: { ticket: LocalTicket;
   const row = (
     <>
       {isImage && thumbUrl ? (
-        <img src={thumbUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+        <img loading="lazy" decoding="async" src={thumbUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
       ) : isImage ? (
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink-3">
           <ImageIcon size={16} />

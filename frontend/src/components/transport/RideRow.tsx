@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useClockTick } from "../../hooks/useClockTick";
 import { Link } from "react-router-dom";
 import { ParkedCarLink } from "../ride/ParkedCarLink";
 import { useParkedCar } from "../../hooks/useParkedCar";
@@ -80,7 +81,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   const [othersOpen, setOthersOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [, tick] = useState(0);
+  useClockTick(); // the status (about to leave, gone) moves with the clock
 
   const signup = useRideSignup(ride);
   const deleteMutation = useDeleteRide();
@@ -88,11 +89,6 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
   const { isMine } = useMyNames();
   const { data: events = [] } = useCalendar();
   const parkedSpot = useParkedCar(ride);
-
-  useEffect(() => {
-    const id = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(id);
-  }, []);
 
   useEffect(() => {
     if (!expanded) {

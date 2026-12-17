@@ -3,12 +3,12 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getRides, createRide, updateRide, deleteRide, claimSeat, leaveSeat, addRestaurantDriver, leaveRestaurantDriver, assignToDriver, unassignFromDriver } from "../services/rides.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
 import { namesOf } from "../utils/names";
-import type { Ride, CreateRideRequest, ClaimSeatRequest, Direction, RestaurantDriverRequest, LeaveRestaurantDriverRequest, RestaurantAssignRequest, RestaurantUnassignRequest, UpdateRideRequest } from "../types";
+import type { Ride, CreateRideRequest, ClaimSeatRequest, RestaurantDriverRequest, LeaveRestaurantDriverRequest, RestaurantAssignRequest, RestaurantUnassignRequest, UpdateRideRequest } from "../types";
 
-export function useRides(direction?: Direction) {
+export function useRides() {
   return useQuery({
-    queryKey: direction ? [...QUERY_KEYS.rides, direction] : QUERY_KEYS.rides,
-    queryFn: () => getRides(direction),
+    queryKey: QUERY_KEYS.rides,
+    queryFn: () => getRides(),
     staleTime: STALE_TIME,
   });
 }

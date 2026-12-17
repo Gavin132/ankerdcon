@@ -103,7 +103,7 @@ export function CosplayDetailBody({ cosplay, events, users, onLeave: onClose }: 
                   <ImageOff size={16} />
                   <span className="text-[12px]">Niet beschikbaar</span>
                 </div>
-                <img
+                <img loading="lazy" decoding="async"
                   src={url}
                   alt={`Inspiratie ${i + 1}`}
                   className="relative h-full w-full object-cover"
@@ -157,7 +157,7 @@ export function CosplayDetailBody({ cosplay, events, users, onLeave: onClose }: 
             <X size={16} />
           </button>
           <div className="flex max-h-full max-w-full flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
-            <img
+            <img loading="lazy" decoding="async"
               src={lightbox}
               alt="Inspiratie"
               className="min-h-0 max-w-full flex-1 rounded-xl object-contain"
