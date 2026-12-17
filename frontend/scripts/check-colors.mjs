@@ -34,6 +34,7 @@ const ALLOWED = [
   { file: /^src\/utils\/parkingPin\.ts$/, kinds: ["hex", "rgb"], reason: "the parking pin is Leaflet HTML drawn on map tiles that have their own fixed colours" },
   { file: /^src\/components\/story\/StoryViewer\.tsx$/, kinds: ["rgb"], reason: "framer-motion animates between two literal colours (the scrim while dragging)" },
   { file: /^src\/utils\/videoPoster\.ts$/, kinds: ["hex"], reason: "canvas drawing, outside the DOM and its CSS variables" },
+  { file: /^src\/utils\/color\.ts$/, kinds: ["hex"], reason: "colour maths on colours members picked; white and ink are computed against them" },
   { file: /^src\/pages\/SettingsPage\.tsx$/, kinds: ["palette", "hex"], reason: "the QR code is black on white so a scanner can read it, in dark mode too" },
 ];
 
