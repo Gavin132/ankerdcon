@@ -47,8 +47,23 @@ export function AccountMenu({ variant = "avatar" }: AccountMenuProps) {
     function handleClick(e: PointerEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpen(false);
     }
+    // Keyboard model of a menu: arrows move between the items, Home and End jump, Escape closes and the focus goes
+    // back to the button that opened it.
+    const opener = document.activeElement as HTMLElement | null;
+    const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    items()[0]?.focus();
     function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        opener?.focus?.();
+        return;
+      }
+      const list = items();
+      if (list.length === 0 || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      const at = list.indexOf(document.activeElement as HTMLElement);
+      const next = e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : (at + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length;
+      list[next]?.focus();
     }
     document.addEventListener("pointerdown", handleClick);
     document.addEventListener("keydown", handleKey);

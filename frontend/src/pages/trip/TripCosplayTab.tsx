@@ -234,7 +234,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
    * looks like it's back. */
   function queueImage(index: number, blob: Blob) {
     setImageField(index, { uploading: false, queued: true, blob });
-    toast("info", "Geen verbinding — deze afbeelding wordt automatisch opnieuw geprobeerd.");
+    toast("info", "Geen verbinding: deze afbeelding wordt automatisch opnieuw geprobeerd.");
   }
 
   // Read inside the retry loop instead of closing over `images` directly —
@@ -293,7 +293,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     if (!selectedUser) { toast("error", "Selecteer wie dit cosplay draagt."); return; }
     if (selectedDays.length === 0) { toast("error", "Selecteer minimaal één dag."); return; }
     if (images.some((img) => img.queued)) {
-      toast("error", "Nog een afbeelding aan het verzenden — wacht heel even, of verwijder hem.");
+      toast("error", "Nog een afbeelding aan het verzenden. Wacht heel even, of verwijder hem.");
       return;
     }
     const cleanImages = images.map((img) => img.url.trim()).filter(Boolean);

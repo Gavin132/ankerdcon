@@ -105,7 +105,7 @@ export function TimeTravelControl({ variant }: { variant: "sidebar" | "icon" }) 
         open={open}
         onClose={() => setOpen(false)}
         title="Tijdreizen"
-        description="Alleen voor testen — verandert wat de app als 'nu' ziet, niet de echte tijd."
+        description="Alleen voor testen: het verandert wat de app als 'nu' ziet, niet de echte tijd."
       >
         <div className="space-y-5">
           <div className="rounded-xl border-1.5 border-line bg-sunken p-4">
@@ -113,7 +113,7 @@ export function TimeTravelControl({ variant }: { variant: "sidebar" | "icon" }) 
               Huidig
             </p>
             <p className="font-mono text-sm font-semibold text-ink">
-              {override ? `${formatOverride(override)} (overschreven)` : "Live — echte tijd"}
+              {override ? `${formatOverride(override)} (overschreven)` : "Live, echte tijd"}
             </p>
           </div>
 

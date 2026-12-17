@@ -382,7 +382,7 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
       const movedText = roomMoveMessage(moved, room.room_number);
       toast(movedText ? "info" : "success", movedText || "Je slaapt in deze kamer.");
     } catch (err) {
-      toast("error", err instanceof ApiError && err.status === 400 ? err.message : "Kon je niet aanmelden voor deze kamer — mogelijk zit hij al vol.");
+      toast("error", err instanceof ApiError && err.status === 400 ? err.message : "Kon je niet aanmelden voor deze kamer. Mogelijk zit hij al vol.");
     }
   }
 

@@ -878,7 +878,7 @@ export function TicketSheet({
           <>
             <div className="mb-4 flex items-start gap-2.5 rounded-xl border-1.5 border-line bg-sunken px-3.5 py-3 text-xs leading-relaxed text-ink-2">
               <TicketIcon size={14} className="mt-0.5 shrink-0 text-ink-3" />
-              <p>Alleen op dit toestel opgeslagen — niet in de cloud, niet zichtbaar voor anderen (ook niet voor beheerders).</p>
+              <p>Alleen op dit toestel opgeslagen, niet in de cloud, niet zichtbaar voor anderen (ook niet voor beheerders).</p>
             </div>
 
             <input

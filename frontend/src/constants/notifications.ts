@@ -28,9 +28,9 @@ export const NOTIFICATION_GROUPS: { id: NotificationGroupId; label: string; hint
 export const NOTIFICATION_CATEGORIES: NotificationCategoryDef[] = [
   { id: "event_created", group: "events", label: "Nieuw evenement", description: "Wanneer een beheerder een nieuw evenement aanmaakt." },
   { id: "ticket_sale", group: "events", label: "Kaartverkoop", description: "24 uur voor en op het moment dat de verkoop start." },
-  { id: "event_reminder_7d", group: "events", label: "Herinnering — 1 week van tevoren", description: "Een week voordat een evenement begint." },
-  { id: "event_reminder_1d", group: "events", label: "Herinnering — 1 dag van tevoren", description: "De dag voordat een evenement begint." },
-  { id: "event_reminder_day_of", group: "events", label: "Herinnering — op de dag zelf", description: "Op de dag van het evenement zelf." },
+  { id: "event_reminder_7d", group: "events", label: "Herinnering: 1 week van tevoren", description: "Een week voordat een evenement begint." },
+  { id: "event_reminder_1d", group: "events", label: "Herinnering: 1 dag van tevoren", description: "De dag voordat een evenement begint." },
+  { id: "event_reminder_day_of", group: "events", label: "Herinnering: op de dag zelf", description: "Op de dag van het evenement zelf." },
   { id: "ride_created", group: "plans", label: "Nieuwe rit", description: "Wanneer iemand een rit aanmaakt." },
   { id: "ride_reminder", group: "plans", label: "Vertrek", description: "Een uur voordat een auto waarin je zit vertrekt, met tijd en vertrekplek." },
   { id: "meeting_point", group: "plans", label: "Verzamelpunt", description: "Wanneer iemand op de dag zelf een tijd en plek afspreekt." },

@@ -33,7 +33,7 @@ const createSchema = z
     linked_meal_id: z.string().optional(),
     ride_time: z.string().optional(),
     departure_time: z.string().optional(),
-    start_location: z.string().min(1, "Verplicht"),
+    start_location: z.string().min(1, "Vul in waar je vertrekt."),
     end_location: z.string().optional(),
     total_seats: z.coerce.number().min(1).max(99),
     parking_info: z.string().optional(),
@@ -42,18 +42,18 @@ const createSchema = z
   })
   .superRefine((data, ctx) => {
     if (!data.driver?.trim()) {
-      ctx.addIssue({ path: ["driver"], code: z.ZodIssueCode.custom, message: "Verplicht" });
+      ctx.addIssue({ path: ["driver"], code: z.ZodIssueCode.custom, message: "Kies wie er rijdt." });
     }
     if (data.direction === "Restaurant") {
       if (!data.departure_time) {
-        ctx.addIssue({ path: ["departure_time"], code: z.ZodIssueCode.custom, message: "Verplicht" });
+        ctx.addIssue({ path: ["departure_time"], code: z.ZodIssueCode.custom, message: "Kies een dag en een tijd." });
       }
     } else {
       if (!data.linked_event_id) {
-        ctx.addIssue({ path: ["linked_event_id"], code: z.ZodIssueCode.custom, message: "Verplicht" });
+        ctx.addIssue({ path: ["linked_event_id"], code: z.ZodIssueCode.custom, message: "Kies bij welke dag deze rit hoort." });
       }
       if (!data.ride_time) {
-        ctx.addIssue({ path: ["ride_time"], code: z.ZodIssueCode.custom, message: "Verplicht" });
+        ctx.addIssue({ path: ["ride_time"], code: z.ZodIssueCode.custom, message: "Vul de tijd in." });
       }
     }
   });
@@ -284,6 +284,8 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
               invalid={!!errors.driver}
             />
           )}
+          {errors.driver && <p className="field-error mt-1">{errors.driver.message}</p>}
+          {errors.linked_event_id && <p className="field-error mt-1">{errors.linked_event_id.message}</p>}
           {!restaurant && (
             <div className="mt-4">
               <SeatPicker
@@ -313,6 +315,7 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
                   />
                 )}
               />
+              {errors.start_location && <p className="field-error mt-1">{errors.start_location.message}</p>}
             </div>
             <div>
               <label className={SL}>{restaurant ? "Vertrektijd" : "Hoe laat"}</label>
@@ -339,6 +342,9 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
                 </div>
               ) : (
                 <input type="time" className={`input-field ${errors.ride_time ? "input-invalid" : ""}`} {...register("ride_time")} />
+              )}
+              {(errors.ride_time || errors.departure_time) && (
+                <p className="field-error mt-1">{(errors.ride_time ?? errors.departure_time)?.message}</p>
               )}
             </div>
           </div>

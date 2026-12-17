@@ -224,7 +224,7 @@ export function BannerCropModal({ open, file, onClose, onConfirm }: Props) {
                 </p>
                 <p className="mt-1 text-[12px] text-ink-3">
                   {isGif
-                    ? "GIF wordt geüpload zoals-is — sleep om de positie te bekijken"
+                    ? "GIF wordt geüpload zoals-is, sleep om de positie te bekijken"
                     : "Sleep · scroll of schuif om in te zoomen"}
                 </p>
               </div>

@@ -123,7 +123,7 @@ export function Carousel<T>({ items, itemKey, renderItem, index, onIndexChange, 
   const selected = Math.min(shown, Math.max(0, items.length - 1));
 
   return (
-    <div>
+    <div role="group" aria-roledescription="carrousel">
       <div
         ref={rowRef}
         onScroll={onScroll}
@@ -136,6 +136,9 @@ export function Carousel<T>({ items, itemKey, renderItem, index, onIndexChange, 
           <div
             key={itemKey(item)}
             ref={(el) => { slideRefs.current[i] = el; }}
+            role="group"
+            aria-roledescription="dia"
+            aria-label={`${i + 1} van ${items.length}`}
             className="w-full shrink-0 snap-center"
             {...(i !== selected ? ({ inert: "" } as object) : {})}
           >

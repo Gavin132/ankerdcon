@@ -141,7 +141,7 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
 
         <div className="min-w-0 flex-1 pt-3">
           <p className="text-[13px] font-semibold text-ink">Profielfoto &amp; banner</p>
-          <p className="mt-0.5 text-xs text-ink-3">Optioneel — later aan te passen via je profiel.</p>
+          <p className="mt-0.5 text-xs text-ink-3">Optioneel, later aan te passen via je profiel.</p>
         </div>
 
         {me?.avatar_custom && (

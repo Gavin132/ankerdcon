@@ -2,13 +2,16 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { useToastStore } from "../../store/toast.store";
+import { useSheetStack } from "../trip/sheetStack";
 
 export function ToastContainer() {
   const { toasts, removeToast, holdToast, releaseToast } = useToastStore();
+  // Over a sheet the bottom edge is its Save button: the message goes to the top instead of covering it.
+  const overSheet = useSheetStack().length > 0;
 
   return createPortal(
     // A live region: a screen reader reads out a message as it appears.
-    <div role="status" aria-live="polite" className="fixed left-1/2 z-[800] flex -translate-x-1/2 flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4 bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] md:bottom-6">
+    <div role="status" aria-live="polite" className={`fixed left-1/2 z-[800] flex -translate-x-1/2 flex-col items-center gap-2 pointer-events-none w-full max-w-sm px-4 ${overSheet ? "top-[calc(1rem+env(safe-area-inset-top,0px))]" : "bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] md:bottom-6"}`}>
       <AnimatePresence>
         {toasts.map((t) => (
           <motion.div
