@@ -82,8 +82,8 @@ export function AnnouncementBanner({ fallback = null }: { fallback?: ReactNode }
             <button
               type="button"
               onClick={() => dismiss(first.id)}
-              aria-label="Verbergen"
-              title="Verbergen: komt niet meer terug"
+              aria-label="Niet meer tonen"
+              title="Niet meer tonen"
               className={`hit-area -mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors ${hover}`}
             >
               <X size={16} />
@@ -104,7 +104,7 @@ export function AnnouncementBanner({ fallback = null }: { fallback?: ReactNode }
                 </p>
                 {a.dismissible && !dismissed.has(a.id) && (
                   <button type="button" onClick={() => dismiss(a.id)} className="hit-area shrink-0 text-[12.5px] font-semibold text-brand-text hover:underline">
-                    Verbergen
+                    Niet meer tonen
                   </button>
                 )}
               </div>

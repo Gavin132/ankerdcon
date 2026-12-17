@@ -62,7 +62,7 @@ export function UpcomingList({ trips, users, myNames, onJoin, onToggleDay }: Pro
                       <span className="font-display text-[22px] font-extrabold leading-none tabular-nums text-ink">
                         {trip.days.length === 1 ? first.getDate() : `${first.getDate()}–${last.getDate()}`}
                       </span>
-                      <span className="mt-1 text-[11px] uppercase text-ink-3">
+                      <span className="mt-1 text-[12px] uppercase text-ink-3">
                         {trip.days.length === 1 ? dayShort(first) : `${dayShort(first)}–${dayShort(last)}`}
                       </span>
                     </span>

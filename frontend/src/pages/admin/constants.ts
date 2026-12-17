@@ -112,7 +112,7 @@ export const NAV_GROUPS: NavGroup[] = [
 /** The API stores the English values; admins read these. */
 export const EVENT_TYPE_LABEL: Record<string, string> = {
   con: "Con",
-  gathering: "Bijeenkomst",
+  gathering: "Feestje",
   concert: "Concert",
 };
 export const DIRECTION_LABEL: Record<string, string> = {

@@ -260,7 +260,7 @@ export function UpcomingEventCard({
                               const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                               onParticipantClick(u, { top: rect.top, left: rect.left, right: rect.right, height: rect.height });
                             }}
-                            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border-1.5 border-line px-2 py-1 text-[12px] font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
+                            className="hit-area pointer-events-auto inline-flex items-center gap-1.5 rounded-full border-1.5 border-line px-2 py-1 text-[12px] font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
                           >
                             <UserAvatar name={name} user={u} className="h-4 w-4 text-[7px] !border-0" />
                             {name}
