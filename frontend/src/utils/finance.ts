@@ -1,5 +1,15 @@
 import { isOwnName } from "./people";
+
 import type { Expense } from "../types";
+
+/** A saved link that is not a proper address must not take the whole list down with it. */
+function isTikkie(url: string): boolean {
+  try {
+    return new URL(url).hostname.endsWith("tikkie.me");
+  } catch {
+    return false;
+  }
+}
 
 /**
  * What the signed-in member owes and is owed on the open (not yet confirmed) shares. An expense or share carries the
@@ -31,6 +41,6 @@ export function billLink(expenses: Expense[], myNames: string[], theirNames: str
       && e.currency === currency
       && isOwnName(myNames, e.paid_by)
       && e.shares.some((s) => s.status !== "confirmed" && !s.settlement_id && isOwnName(theirNames, s.participant))
-      && !(new URL(e.payment_url).hostname.endsWith("tikkie.me") && now.getTime() - made(e) > TIKKIE_DAYS * 86_400_000))
+      && !(isTikkie(e.payment_url) && now.getTime() - made(e) > TIKKIE_DAYS * 86_400_000))
     .sort((a, b) => made(b) - made(a))[0];
 }

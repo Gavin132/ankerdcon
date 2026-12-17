@@ -12,7 +12,10 @@ export function useWakeLock(active: boolean): void {
       try {
         const taken = await navigator.wakeLock.request("screen");
         if (stopped) void taken.release();
-        else lock = taken;
+        else {
+          void lock?.release(); // coming back must not leave the earlier lock held
+          lock = taken;
+        }
       } catch {
         // Refused: the ticket still shows, the screen just dims as usual.
       }
