@@ -26,7 +26,7 @@ export function useCalendar() {
 /** Only fetched once someone opens "Abonneren": the link carries a secret. */
 export function useCalendarFeedPath(enabled: boolean) {
   return useQuery({
-    queryKey: ["calendarFeedPath"],
+    queryKey: QUERY_KEYS.calendarFeedPath,
     queryFn: getCalendarFeedPath,
     staleTime: Infinity,
     enabled,

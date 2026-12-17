@@ -62,7 +62,7 @@ export function usePendingStoryUploadsFlusher() {
 
         if (sentDays.size > 0) {
           sentDays.forEach((id) => qc.invalidateQueries({ queryKey: QUERY_KEYS.storyDay(id) }));
-          qc.invalidateQueries({ queryKey: ["stories", "summary"] });
+          qc.invalidateQueries({ queryKey: QUERY_KEYS.storySummaries });
           toast("success", sentDays.size === 1 ? "Wachtende foto alsnog verzonden!" : "Wachtende foto's alsnog verzonden!");
         }
         if (droppedCount > 0) {

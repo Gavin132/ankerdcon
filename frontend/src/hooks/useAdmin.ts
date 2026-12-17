@@ -97,7 +97,7 @@ export function useMoveParkingSpot() {
     onError: (_e, _v, ctx) => qc.setQueryData(QUERY_KEYS.adminParking, ctx?.before),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminParking });
-      void qc.invalidateQueries({ queryKey: ["parking"] });
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.parkingAll });
     },
   });
 }
@@ -108,7 +108,7 @@ export function useDeleteParkingSpot() {
     mutationFn: (id: string) => deleteAdminParkingSpot(id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminParking });
-      void qc.invalidateQueries({ queryKey: ["parking"] });
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.parkingAll });
     },
   });
 }
@@ -238,7 +238,7 @@ export function useAdminMergeUser() {
       QUERY_KEYS.rides, QUERY_KEYS.rideCosts, QUERY_KEYS.meals, QUERY_KEYS.calendar, QUERY_KEYS.cosplays,
       QUERY_KEYS.expenses, QUERY_KEYS.settlements, QUERY_KEYS.badges,
       QUERY_KEYS.adminRides, QUERY_KEYS.adminMeals, QUERY_KEYS.adminEvents, QUERY_KEYS.adminEventDays, QUERY_KEYS.adminStats,
-      ["hotel-rooms"], ["admin", "hotel-rooms"], ["stories"], ["parking"],
+      QUERY_KEYS.hotelRoomsAll, QUERY_KEYS.adminHotelRoomsAll, QUERY_KEYS.storyAll, QUERY_KEYS.parkingAll,
     ]) {
       qc.invalidateQueries({ queryKey });
     }
@@ -475,8 +475,8 @@ export function useAdminDeleteHotelRoom() {
     mutationFn: ({ eventId, roomId }: { eventId: string; roomId: string }) =>
       adminDeleteHotelRoom(eventId, roomId),
     onSuccess: (_d, { eventId }) => {
-      qc.invalidateQueries({ queryKey: ["hotel-rooms", eventId] });
-      qc.invalidateQueries({ queryKey: ["admin", "hotel-rooms", eventId] });
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.hotelRooms(eventId) });
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.adminHotelRooms(eventId) });
     },
   });
 }

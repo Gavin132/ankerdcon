@@ -50,12 +50,22 @@ export const QUERY_KEYS = {
 
   storyDay: (eventDayId: string, takenOn?: string | null) => (takenOn ? ["stories", eventDayId, "on", takenOn] : ["stories", eventDayId]) as readonly string[],
   storySeen: (eventDayId: string) => ["stories", eventDayId, "seen"] as const,
+  /** Prefix: every day summary, whichever days it was asked for. */
+  storySummaries: ["stories", "summary"] as const,
+  storyAll: ["stories"] as const,
   storySummary: (eventDayIds: string[]) => ["stories", "summary", ...eventDayIds] as const,
   userPhotos: (identifier: string) => ["stories", "user", identifier] as const,
 
   hotelRooms:      (eventId: string) => ["hotel-rooms", eventId]       as const,
+  hotelRoomsAll: ["hotel-rooms"] as const,
+  adminHotelRoomsAll: ["admin", "hotel-rooms"] as const,
+  adminCdn: ["admin", "cdn"] as const,
+  loginProviders: ["loginProviders"] as const,
+  calendarFeedPath: ["calendarFeedPath"] as const,
   adminHotelRooms: (eventId: string) => ["admin", "hotel-rooms", eventId] as const,
 
+  /** Prefix: every trip's parking spots. */
+  parkingAll: ["parking"] as const,
   parking: (tripId: string) => ["parking", tripId] as const,
   meetings: (tripId: string) => ["meetings", tripId] as const,
   ticketPoll: (tripId: string) => ["ticket-poll", tripId] as const,

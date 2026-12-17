@@ -103,7 +103,7 @@ export function SettingsPage() {
     try {
       await unlinkDiscordAccount();
       await qc.invalidateQueries({ queryKey: QUERY_KEYS.currentUser });
-      await qc.invalidateQueries({ queryKey: ["loginProviders"] });
+      await qc.invalidateQueries({ queryKey: QUERY_KEYS.loginProviders });
       toast("success", "Discord is ontkoppeld.");
     } catch {
       toast("error", "Kon Discord niet ontkoppelen. Probeer het opnieuw.");

@@ -47,7 +47,7 @@ export function useDeleteStoryPhoto(eventDayId: string) {
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: QUERY_KEYS.storyDay(eventDayId) });
-      qc.invalidateQueries({ queryKey: ["stories", "summary"] });
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.storySummaries });
     },
   });
 }
@@ -71,9 +71,9 @@ export function useMarkStorySeen(eventDayId: string) {
       // Any cached summary query (regardless of exactly which day ids it
       // covers) may include this day — patch its has_unseen flag directly.
       const prevSummaries = qc.getQueriesData<Record<string, StoryDaySummary>>({
-        queryKey: ["stories", "summary"],
+        queryKey: QUERY_KEYS.storySummaries,
       });
-      qc.setQueriesData<Record<string, StoryDaySummary>>({ queryKey: ["stories", "summary"] }, (old) => {
+      qc.setQueriesData<Record<string, StoryDaySummary>>({ queryKey: QUERY_KEYS.storySummaries }, (old) => {
         if (!old || !old[eventDayId]) return old;
         return {
           ...old,
@@ -92,7 +92,7 @@ export function useMarkStorySeen(eventDayId: string) {
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: QUERY_KEYS.storySeen(eventDayId) });
-      qc.invalidateQueries({ queryKey: ["stories", "summary"] });
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.storySummaries });
     },
   });
 }

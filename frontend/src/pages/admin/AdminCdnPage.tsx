@@ -13,6 +13,7 @@ import { useAdminEvents } from "../../hooks/useAdmin";
 import { toast } from "../../store/toast.store";
 import { countOf, formatBytes, formatDateTime } from "../../utils/format";
 import type { CdnObject } from "../../types";
+import { QUERY_KEYS } from "../../constants";
 import { EmptyState } from "../../components/common/EmptyState";
 
 // One screenful at a time, in whole rows at 2, 4 and 6 columns. More arrives while scrolling.
@@ -160,7 +161,7 @@ export function AdminCdnPage() {
       {uploading && (
         <QuickUpload
           onUploaded={() => {
-            qc.invalidateQueries({ queryKey: ["admin", "cdn"] });
+            qc.invalidateQueries({ queryKey: QUERY_KEYS.adminCdn });
           }}
         />
       )}
@@ -264,7 +265,7 @@ export function AdminCdnPage() {
               await deleteCdnFile(active.key);
               toast("success", "Bestand verwijderd.");
               setOpenIndex(null);
-              await qc.invalidateQueries({ queryKey: ["admin", "cdn"] });
+              await qc.invalidateQueries({ queryKey: QUERY_KEYS.adminCdn });
             } catch (e) {
               toast("error", e instanceof Error ? e.message : "Kon het bestand niet verwijderen. Probeer het opnieuw.");
             }

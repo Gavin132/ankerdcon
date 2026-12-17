@@ -172,7 +172,7 @@ export function useStoryPhotoPicker(eventDayId: string | null) {
       if (inputRef.current) inputRef.current.value = "";
       if (uploaded > 0) {
         for (const id of new Set([eventDayId, ...touched])) qc.invalidateQueries({ queryKey: QUERY_KEYS.storyDay(id) });
-        qc.invalidateQueries({ queryKey: ["stories", "summary"] });
+        qc.invalidateQueries({ queryKey: QUERY_KEYS.storySummaries });
       }
     }
 
