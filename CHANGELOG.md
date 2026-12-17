@@ -5,6 +5,19 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [Unreleased]
+- **Safer and steadier:** payment links and map links are checked more strictly, a member's names stay theirs after a
+  deleted account, settling up can no longer confirm and withdraw at once, and a flood of messages from one member is
+  stopped. Admins: changing a day re-arms its reminders, a day with rides, meals or bills cannot be deleted, and a bulk
+  action that fails says so.
+- **A page that does not load says so** and has a "Opnieuw proberen", a sign-up that failed no longer says "Aangemeld",
+  and the app moves on at midnight without a reload. Queued story photos are kept when you are signed out.
+- **Easier with a screen reader or the keyboard:** fields are named, sheets and confirms keep focus inside, there is a
+  "Naar de inhoud" link, pages have a title, and toasts wait while you point at them.
+- **Finance reads clearer:** "Betaal Sam", "Wegstrepen", a "Van mij / Van iedereen" switch instead of a chip, and the
+  delete warning says how many people already paid.
+- **On the con floor:** the ride home shows on the Hub, "Mijn ticket" comes first at the gate, and a finished vote
+  no longer shows.
+- **Long names wrap**, less motion when your phone asks for it, and pinch zoom works in the installed app.
 - **The tab bar stays** on a ride, an activity, a profile and in Instellingen, with one back arrow in the same top bar
   and no house button. The tab the page belongs to lights up.
 - **Your profile saves itself:** a field when you leave it, a colour or nickname when you tap it. Name colour, font and

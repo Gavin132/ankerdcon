@@ -165,6 +165,17 @@ member taps it, so nothing is lost mid-typing. Story photos that cannot be sent 
 disappears the instant the browser's `online` event fires. The full picture is in
 [architecture.md](architecture.md#working-on-bad-reception).
 
+## Accessibility helpers
+
+- `utils/autoLabel.ts` pairs a `<label>` with the field after it in the same block and names a field that only has
+  a placeholder, so forms are labelled without `for`/`id`. It runs from `AppShell`; a field that has an
+  `aria-label` is left alone.
+- `utils/focusTrap.ts` (`trapTab`) keeps Tab inside a sheet or confirm; `TripSheet` and `ConfirmHost` also move
+  focus in and give it back. Only the top sheet answers Escape.
+- `LoadFailed` is what a page shows when its data does not load (with a retry); `hooks/useTodayKey` re-renders the app
+  after midnight; `lib/inFlight.ts` (`shareWhileInFlight`) makes a double tap one request.
+- A toast with `type: "error"` is an alert for a screen reader and stays while it is hovered or focused.
+
 ## Conventions
 
 - **Dutch user-facing text**, English code. Errors say what went wrong and what to do.

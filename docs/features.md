@@ -450,8 +450,8 @@ providers are refused, and the database allows one open settlement per pair.
 While a share is inside a settlement it cannot be claimed, confirmed or deleted
 by hand, by members or admins.
 
-**Whose expenses.** The list shows only mine by default ("Alleen van mij", the first chip of the filter row, before
-the events): paid by me, with a share of mine, or a "Zelf" bill with money still unclaimed (on an event, only if I am on
+**Whose expenses.** The list shows only mine by default (the "Van mij / Van iedereen" switch at the top, before
+the event chips): paid by me, with a share of mine, or a "Zelf" bill with money still unclaimed (on an event, only if I am on
 it). Switching it off shows all (`?who=all`, `concernsMember` in `utils/expenses.ts`). It is a filter, not a
 permission: every member can still see every expense.
 

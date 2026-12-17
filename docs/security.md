@@ -217,7 +217,15 @@ the badge uses it.
   Revolut, Klarna or one of the big Dutch banks, matched on the real host
   (`tikkie.me@evil.example` and `tikkie.me.evil.example` are refused). The list is
   `PAYMENT_LINK_DOMAINS` in `app/services/settle_up.py`. The payer sees the provider and
-  domain before opening it, and it opens in a new tab with `noopener`.
+  domain before opening it, and it opens in a new tab with `noopener`. A backslash, an `@`, a port or a control
+  character in the address is refused, and the stored link is rebuilt from the parsed host, so what is checked
+  is what is opened.
+- **Server-side fetches** (a pasted Google Maps link is resolved by the backend) only go to the Google hosts in
+  `_MAPS_HOSTS`, and every redirect hop is checked again. A push subscription endpoint must be `https` on a known
+  push service (`PUSH_HOSTS` in `app/models/push.py`).
+- A member who creates things that message others (a ride, an activity, a bill, a meeting point) has a budget of 15
+  per 10 minutes (`app/core/throttle.py`, 429 after that), on top of the per-address rate limit. A request without a
+  stated body size (chunked) is refused with 411.
 - Bank details (link, IBAN, account name) are only returned to the two people in the
   settlement, are never stored on a profile, cannot be edited after creation, and are
   cleared on confirmation. Discord DMs about a payment never contain them: only a link to
