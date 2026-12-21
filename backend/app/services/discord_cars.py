@@ -5,7 +5,9 @@ Pressing one registers the member's car like "Ik neem mijn auto mee" in the app,
 (every day when on none). With a hotel: a Heen ride on the first of those days and a Terug ride on the last. Without
 one they go home every night: a Heen and a Terug ride on each day. Time and starting point stay open. Pressing another
 number changes the seats and adds rides that are missing;
-"niet" takes the car back. The message shows how many cars and seats there are (per day on a trip of more than one), never whose. Needs DISCORD_BOT_TOKEN,
+"niet" takes the car back. "Ik weet het nog niet" notes the member in `car_call_unsure` (migration v2.55) until they pick one of
+the others; the message counts them. The message shows how many cars and seats there are (per day on a trip of more than one),
+and how many are unsure, never whose (admins see the names in the app). Needs DISCORD_BOT_TOKEN,
 DISCORD_PUBLIC_KEY and DISCORD_POLL_CHANNEL_ID (the same channel as the ticket polls).
 
 Nothing about the post is stored: the id of the trip is in each button, and a click says which message it was on. So the
@@ -27,6 +29,7 @@ logger = get_logger(__name__)
 _DISCORD_API = "https://discord.com/api/v10"
 SEATS = range(2, 8)
 NONE = "none"
+UNSURE = "unsure"
 PREFIX = "cc"
 # The same time stand-in the app uses for "sometime that day" (utils/bringCar.ts).
 _SOMETIME = "23:59"
@@ -57,6 +60,46 @@ def _rides(day_ids: list[str]) -> list[dict[str, Any]]:
     return [r for r in rows if r.get("vehicle_type") == "Car" and r.get("direction") in ("Inbound", "Outbound")]
 
 
+def _unsure_rows(event_id: str) -> list[str]:
+    """Who pressed "Ik weet het nog niet". Empty, not an error, while migration v2.55 has not been run."""
+    try:
+        rows = supabase.table(Tables.CAR_CALL_UNSURE).select("user_name").eq("event_id", event_id).execute().data or []
+    except Exception as e:
+        logger.warning("Could not read who is unsure about a car on %s: %s", event_id, e)
+        return []
+    return [r["user_name"] for r in rows]
+
+
+def unsure_names(event_id: str) -> list[str]:
+    """The members who are still undecided: said so, and have not registered a car since."""
+    days = trip_days(event_id)
+    drivers = {r["driver"] for r in _rides([d["id"] for d in days])}
+    return sorted(name for name in _unsure_rows(event_id) if name not in drivers)
+
+
+def _clear_unsure(member: str, event_id: str) -> None:
+    """Somebody who has decided (a car, or no car) is no longer undecided. Never breaks the car itself."""
+    try:
+        supabase.table(Tables.CAR_CALL_UNSURE).delete().eq("event_id", event_id).eq("user_name", member).execute()
+    except Exception as e:
+        logger.warning("Could not clear %s as unsure about a car on %s: %s", member, event_id, e)
+
+
+def set_unsure(member: str, event_id: str) -> str:
+    """Notes that `member` does not know yet, so the organisers can see who still has to decide."""
+    days = trip_days(event_id)
+    if any(r["driver"] == member for r in _rides([d["id"] for d in days])):
+        return "Je hebt al een auto opgegeven. Kies een ander aantal plekken, of ‘Ik neem mijn auto niet mee’."
+    try:
+        supabase.table(Tables.CAR_CALL_UNSURE).upsert(
+            {"event_id": event_id, "user_name": member}, on_conflict="event_id,user_name",
+        ).execute()
+    except Exception as e:
+        logger.warning("Could not note that %s is unsure about a car on %s: %s", member, event_id, e)
+        raise CarCallError("Dit kan nog niet: een beheerder moet de database eerst bijwerken.")
+    return "👍 Genoteerd: je weet het nog niet. Druk later op een aantal plekken, of op ‘Ik neem mijn auto niet mee’."
+
+
 def counts(event_id: str) -> dict[str, Any]:
     """The people on the trip, and per day the cars that drive there and back that day."""
     days = trip_days(event_id)
@@ -71,7 +114,7 @@ def counts(event_id: str) -> dict[str, Any]:
             row[f"{way}_cars"] = len(cars)
             row[f"{way}_seats"] = sum(r.get("total_seats") or 0 for r in cars.values())
         per_day.append(row)
-    return {"people": len(people), "days": per_day}
+    return {"people": len(people), "days": per_day, "unsure": len(unsure_names(event_id))}
 
 
 def _cars(n: int, seats: int) -> str:
@@ -106,6 +149,7 @@ def car_message(event_name: str, c: dict[str, Any]) -> dict:
         "Neem je je auto mee? Kies hieronder hoeveel plekken je hebt, **jezelf meegeteld**.",
         "",
         *_car_lines(c["days"]),
+        *([f"**Weten het nog niet:** {c['unsure']}"] if c.get("unsure") else []),
         "",
         f"-# {people} mee · tijd en vertrekpunt vul je later in de app in",
     ]
@@ -120,8 +164,9 @@ def _button_rows(event_id: str) -> list[list[dict]]:
     seats = [
         {"type": 2, "style": 1, "label": f"{n} plekken", "custom_id": f"{PREFIX}:{event_id}:{n}"} for n in SEATS
     ]
+    unsure = {"type": 2, "style": 2, "label": "Ik weet het nog niet", "custom_id": f"{PREFIX}:{event_id}:{UNSURE}"}
     drop = {"type": 2, "style": 4, "label": "Ik neem mijn auto niet mee", "custom_id": f"{PREFIX}:{event_id}:{NONE}"}
-    return [seats[:5], [*seats[5:], drop]]
+    return [seats[:5], [*seats[5:], unsure, drop]]
 
 
 def message_for(event_id: str) -> dict:
@@ -169,6 +214,8 @@ def set_car(member: str, event_id: str, seats: int | None) -> str:
     """Registers, changes or removes `member`'s car on the trip, and says what happened. `seats` None removes it."""
     days = trip_days(event_id)
     mine = [r for r in _rides([d["id"] for d in days]) if r["driver"] == member]
+    # A choice, either way, ends "I do not know yet".
+    _clear_unsure(member, event_id)
 
     if seats is None:
         if not mine:

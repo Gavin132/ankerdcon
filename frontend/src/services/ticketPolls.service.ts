@@ -7,6 +7,12 @@ export async function postCarCall(tripId: string): Promise<void> {
   await apiClient.post(apiRoutes.discord.carCall(tripId));
 }
 
+/** Who answered "Ik weet het nog niet" on the car message and has not registered a car since (admins). */
+export async function getCarCallUnsure(tripId: string): Promise<string[]> {
+  const { data } = await apiClient.get<{ unsure: string[] }>(apiRoutes.discord.carCallUnsure(tripId));
+  return data.unsure;
+}
+
 /** The trip's ticket vote, or null when there is none. */
 export async function getTicketPoll(tripId: string): Promise<TicketPoll | null> {
   const { data } = await apiClient.get<TicketPoll | null>(apiRoutes.ticketPolls.trip(tripId));

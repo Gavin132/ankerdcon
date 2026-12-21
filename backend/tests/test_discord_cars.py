@@ -107,13 +107,13 @@ def test_a_broken_button_is_refused(env):
     assert fake.db["rides"] == []
 
 
-def test_an_admin_posts_the_message_with_six_buttons_and_a_way_out(env):
+def test_an_admin_posts_the_message_with_six_buttons_a_not_yet_and_a_way_out(env):
     _, client, _, calls = env
     assert client.post("/api/discord/car-call/d1").status_code == 204
     url, body = calls["post"][0]
     assert url.endswith("/channels/chan/messages")
     ids = [b["custom_id"] for row in body["components"] for b in row["components"]]
-    assert ids == [f"cc:e1:{n}" for n in range(2, 8)] + ["cc:e1:none"]
+    assert ids == [f"cc:e1:{n}" for n in range(2, 8)] + ["cc:e1:unsure", "cc:e1:none"]
     assert "**za 12 jun:** geen auto’s" in body["content"] and "2 mensen gaan mee" in body["content"]
 
 
@@ -148,3 +148,30 @@ def test_pressing_again_adds_the_days_that_were_missing(env):
     press("5")
     assert len(fake.db["rides"]) == 4
     assert {r["total_seats"] for r in fake.db["rides"]} == {5}
+
+
+def test_i_do_not_know_yet_is_remembered_counted_and_never_named_in_discord(env):
+    fake, client, press, calls = env
+    fake.db["car_call_unsure"] = []
+    assert "Genoteerd" in press("unsure")["data"]["content"]
+    assert fake.db["car_call_unsure"] == [{"event_id": "e1", "user_name": "Sam"}]
+    content = calls["patch"][-1][1]["content"]
+    assert "**Weten het nog niet:** 1" in content and "Sam" not in content
+    # An admin sees who.
+    assert client.get("/api/discord/car-call/d1/unsure").json() == {"unsure": ["Sam"]}
+
+
+def test_deciding_ends_not_knowing_yet(env):
+    fake, client, press, _ = env
+    fake.db["car_call_unsure"] = []
+    press("unsure")
+    press("4")
+    assert fake.db["car_call_unsure"] == []
+    assert client.get("/api/discord/car-call/d1/unsure").json() == {"unsure": []}
+    # With a car there is nothing left to be unsure about.
+    assert "al een auto" in press("unsure")["data"]["content"]
+    press("none")
+    fake.db["car_call_unsure"] = []
+    press("unsure")
+    press("none")
+    assert fake.db["car_call_unsure"] == []

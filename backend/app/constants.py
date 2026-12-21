@@ -32,6 +32,7 @@ class Tables:
     RIDE_PLAN_PINS = "ride_plan_pins"
     MEETING_POINTS = "meeting_points"
     MEETING_ANSWERS = "meeting_answers"
+    CAR_CALL_UNSURE = "car_call_unsure"
 
 
 # ── API ───────────────────────────────────────────────────────────

@@ -171,6 +171,7 @@ class DiscordRoutes:
     PREFIX = "/discord"
     INTERACTIONS = "/interactions"  # POST, called by Discord (signed)
     CAR_CALL = "/car-call/{trip_id}"  # POST, an admin posts "who brings a car?" in the channel
+    CAR_CALL_UNSURE = "/car-call/{trip_id}/unsure"  # GET, an admin sees who answered "Ik weet het nog niet"
 
 
 class AdminRoutes:

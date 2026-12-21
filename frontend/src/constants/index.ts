@@ -68,6 +68,7 @@ export const QUERY_KEYS = {
   parkingAll: ["parking"] as const,
   parking: (tripId: string) => ["parking", tripId] as const,
   meetings: (tripId: string) => ["meetings", tripId] as const,
+  carCallUnsure: (tripId: string) => ["car-call-unsure", tripId] as const,
   ticketPoll: (tripId: string) => ["ticket-poll", tripId] as const,
 };
 

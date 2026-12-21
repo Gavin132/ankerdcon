@@ -18,6 +18,8 @@ the order they must be run, with the Supabase SQL editor; see
 [docs/deployment.md](docs/deployment.md#database-migrations) for how to check what has already
 been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up to v2.52, and v2.54, are done.)
 
+- [ ] Run `db/migrations/migration_v2.55_car_call_unsure.sql` (before or after the deploy: "Ik weet het nog niet" on the
+      Discord car message needs it).
 - [ ] Run `db/migrations/migration_v2.53_meeting_purpose.sql` **before** the deploy (a meeting point with a "waarvoor"
       cannot be saved without it).
 - [ ] For voting in Discord: set `DISCORD_PUBLIC_KEY` and `DISCORD_POLL_CHANNEL_ID`, deploy, then set the Interactions

@@ -163,6 +163,7 @@ order, not the number in the title.
 | `migration_v2.51_ride_reminder` | `rides.reminded_at`, and the "Vertrek" notification for members who already chose some. Run before the deploy: without it no departure message is sent. |
 | `migration_v2.52_meeting_points` | `meeting_points` and `meeting_answers` tables, and the "Verzamelpunt" notification. Run before the deploy: without it a meeting point cannot be saved. |
 | `migration_v2.53_meeting_purpose` | `meeting_points.purpose`. Run before the deploy: without it a meeting point with a "waarvoor" cannot be saved. |
+| `migration_v2.55_car_call_unsure` | `car_call_unsure` table: who pressed "Ik weet het nog niet" on the Discord car message. Before or after the deploy; until it is run the button answers that it cannot be used yet. |
 | `migration_v2.54_car_on_profile` | `profiles.car_description` and `profiles.car_color`. Run before the deploy: without it a car cannot be saved on a profile. |
 | `migration_v2.47_ride_time_unknown` | `rides.time_known`. Run before the deploy: without it registering a car without a time fails. |
 | `migration_v2.46_ticket_poll_message` | `ticket_polls.discord_channel_id` and `discord_message_id`. Run before the deploy: without them votes cast in the app do not update the Discord message. |
@@ -221,6 +222,7 @@ Run in the SQL editor:
 | v2.52 | `select to_regclass('public.meeting_points')` is not null |
 | v2.53 | `select 1 from information_schema.columns where table_name = 'meeting_points' and column_name = 'purpose'` returns a row |
 | v2.54 | `select 1 from information_schema.columns where table_name = 'profiles' and column_name = 'car_color'` returns a row |
+| v2.55 | `select to_regclass('public.car_call_unsure')` is not null |
 | v2.46 | `select 1 from information_schema.columns where table_name = 'ticket_polls' and column_name = 'discord_message_id'` returns a row |
 
 `db/check_schema.py` compares `db/schema.sql` with the live database, but

@@ -161,7 +161,8 @@ Discord or the app.
    Discord checks it when you save, so the app has to be running with the public key already.
 
 The same setup serves the car message: an admin presses "Vraag in Discord wie een auto meeneemt" under a trip's Vervoer
-(`services/discord_cars.py`). Its buttons register a car for whoever's Discord account is linked, like "Ik neem mijn auto mee".
+(`services/discord_cars.py`). Its buttons register a car for whoever's Discord account is linked, like "Ik neem mijn auto mee". "Ik weet het nog niet" notes that the member has not decided: the message counts them, and an admin sees
+who in the "Auto's vragen" sheet (migration v2.55). Deciding (seats or "niet") removes them from that list.
 
 An application has one endpoint URL: use a second bot for beta if it should have its own polls.
 

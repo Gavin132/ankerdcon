@@ -57,17 +57,21 @@ def _member_of(discord_id: str) -> tuple[dict | None, str]:
 def _car(discord_id: str, custom_id: str, saved: list[str]) -> dict:
     """The answer to someone who pressed a seats button. `saved` gets the trip's id when a car changed."""
     parts = custom_id.split(":")
-    if len(parts) != 3 or parts[0] != discord_cars.PREFIX or not (parts[2] == discord_cars.NONE or parts[2].isdigit()):
+    if len(parts) != 3 or parts[0] != discord_cars.PREFIX or not (parts[2] in (discord_cars.NONE, discord_cars.UNSURE) or parts[2].isdigit()):
         return _tell("Deze knop werkt niet meer.")
     _, event_id, choice = parts
-    seats = None if choice == discord_cars.NONE else int(choice)
+    unsure = choice == discord_cars.UNSURE
+    seats = None if choice in (discord_cars.NONE, discord_cars.UNSURE) else int(choice)
     if seats is not None and seats not in discord_cars.SEATS:
         return _tell("Deze knop werkt niet meer.")
     member, problem = _member_of(discord_id)
     if member is None:
         return _tell(problem)
     try:
-        text = discord_cars.set_car(member["name"], event_id, seats)
+        text = (
+            discord_cars.set_unsure(member["name"], event_id) if unsure
+            else discord_cars.set_car(member["name"], event_id, seats)
+        )
     except discord_cars.CarCallError as e:
         return _tell(str(e))
     saved.append(event_id)
@@ -156,3 +160,12 @@ def post_car_call(trip_id: str, settings: Settings = Depends(get_settings), _: s
         discord_cars.post_car_call(settings.discord_bot_token, settings.discord_poll_channel_id, _event_id(trip_id))
     except discord_cars.CarCallError as e:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(e))
+
+
+@router.get(DiscordRoutes.CAR_CALL_UNSURE)
+def car_call_unsure(trip_id: str, _: str = Depends(get_admin_user)) -> dict:
+    """Who answered "Ik weet het nog niet" on the car message and has not registered a car since."""
+    try:
+        return {"unsure": discord_cars.unsure_names(_event_id(trip_id))}
+    except discord_cars.CarCallError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))

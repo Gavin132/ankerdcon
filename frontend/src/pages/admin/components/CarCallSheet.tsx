@@ -1,10 +1,13 @@
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Car } from "lucide-react";
 import { TripSheet } from "../../../components/trip/TripSheet";
 import { SheetSection } from "../../../components/trip/SheetSection";
 import { Button } from "../../../components/common/Button";
 import { useCalendar } from "../../../hooks/useCalendar";
-import { postCarCall } from "../../../services/ticketPolls.service";
+import { getCarCallUnsure, postCarCall } from "../../../services/ticketPolls.service";
+import { QUERY_KEYS } from "../../../constants";
+import { UserAvatar } from "../../../components/common/UserAvatar";
 import { buildTrips, isTripOver } from "../../../utils/trips";
 import { toast } from "../../../store/toast.store";
 import { FS, L } from "../styles";
@@ -16,6 +19,14 @@ export function CarCallSheet({ open, onClose, tripId: fixedTripId }: { open: boo
   const [tripId, setTripId] = useState("");
   const [busy, setBusy] = useState(false);
   const chosen = fixedTripId ?? (tripId || trips[0]?.id || "");
+
+  // Who said "Ik weet het nog niet" in Discord: the message only counts them, here an admin sees who still has to decide.
+  const unsure = useQuery({
+    queryKey: QUERY_KEYS.carCallUnsure(chosen),
+    queryFn: () => getCarCallUnsure(chosen),
+    enabled: open && !!chosen,
+    refetchOnWindowFocus: true,
+  });
 
   async function post() {
     setBusy(true);
@@ -55,8 +66,25 @@ export function CarCallSheet({ open, onClose, tripId: fixedTripId }: { open: boo
         )}
         <p className="text-[13px] text-ink-2">
           Er komt een bericht in het Discord-kanaal met een knop per aantal plekken (2 tot 7). Wie erop drukt, krijgt een
-          auto heen en terug, zonder tijd.
+          auto heen en terug, zonder tijd. Er is ook een knop "Ik weet het nog niet".
         </p>
+        <div>
+          <p className={L}>Weten het nog niet{unsure.data && unsure.data.length > 0 ? ` (${unsure.data.length})` : ""}</p>
+          {unsure.isError ? (
+            <p className="text-[13px] text-ink-3">De lijst kon niet worden geladen.</p>
+          ) : unsure.data && unsure.data.length > 0 ? (
+            <ul className="space-y-1.5">
+              {unsure.data.map((name) => (
+                <li key={name} className="flex items-center gap-2 text-[14px] text-ink">
+                  <UserAvatar name={name} className="h-6 w-6 text-[10px]" />
+                  {name}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[13px] text-ink-3">Niemand. Zodra iemand op "Ik weet het nog niet" drukt, staat die persoon hier, tot er een auto of "niet" is gekozen.</p>
+          )}
+        </div>
       </SheetSection>
     </TripSheet>
   );

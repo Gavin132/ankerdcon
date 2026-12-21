@@ -5,6 +5,8 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [Unreleased]
+- **"Ik weet het nog niet" on the Discord car message:** a button next to the seats, so an early message shows who still has to
+  decide. The message counts them; admins see who in "Auto's vragen" until they pick seats or "niet".
 - **On a phone** a ride's place names keep the full width (the Instappen button sits under the ride), a form that is
   missing something says what, and a toast over a sheet appears at the top instead of on its Save button.
   Admins' expense total is per currency, and a bill can only name people that exist.

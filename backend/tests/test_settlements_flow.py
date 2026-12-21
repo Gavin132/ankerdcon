@@ -38,6 +38,10 @@ class _Query:
         self.op, self.payload = "update", payload
         return self
 
+    def upsert(self, payload, on_conflict=None):
+        self.op, self.payload, self.conflict = "upsert", payload, on_conflict
+        return self
+
     def delete(self):
         self.op = "delete"
         return self
@@ -106,6 +110,15 @@ class _Query:
                 rows.append(row)
                 new.append(row)
             return _Result(new)
+        if self.op == "upsert":
+            keys = [k.strip() for k in (self.conflict or "id").split(",")]
+            for item in self.payload if isinstance(self.payload, list) else [self.payload]:
+                same = next((r for r in rows if all(r.get(k) == item.get(k) for k in keys)), None)
+                if same:
+                    same.update(item)
+                else:
+                    rows.append(dict(item))
+            return _Result(self.payload)
         if self.op == "update":
             for r in match:
                 r.update(self.payload)
