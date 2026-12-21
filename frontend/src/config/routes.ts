@@ -117,6 +117,7 @@ export const routes = {
     badges:            "/admin/badges",
     whitelist:         "/admin/whitelist",
     betalingen:        "/admin/betalingen",
+    tickets:           "/admin/tickets",
     announcements:     "/admin/announcements",
     changelog:         "/admin/changelog",
     previewOnboarding: "/admin/preview/onboarding",

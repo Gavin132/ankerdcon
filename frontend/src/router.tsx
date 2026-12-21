@@ -59,6 +59,7 @@ const AdminBadgesPage = lazyPage(() => import("./pages/admin/AdminBadgesPage"), 
 const AdminMealCategoriesPage = lazyPage(() => import("./pages/admin/AdminMealCategoriesPage"), "AdminMealCategoriesPage");
 const AdminEventGroupsPage = lazyPage(() => import("./pages/admin/AdminEventGroupsPage"), "AdminEventGroupsPage");
 const AdminBetalingenPage = lazyPage(() => import("./pages/admin/AdminBetalingenPage"), "AdminBetalingenPage");
+const AdminTicketsPage = lazyPage(() => import("./pages/admin/AdminTicketsPage"), "AdminTicketsPage");
 const AdminAnnouncementsPage = lazyPage(() => import("./pages/admin/AdminAnnouncementsPage"), "AdminAnnouncementsPage");
 const AdminChangelogPage = lazyPage(() => import("./pages/admin/AdminChangelogPage"), "AdminChangelogPage");
 const AdminImpersonatePage = lazyPage(() => import("./pages/admin/AdminImpersonatePage"), "AdminImpersonatePage");
@@ -170,6 +171,7 @@ export const router = createBrowserRouter([
                   { path: routes.admin.eventGroups, element: <AdminEventGroupsPage /> },
                   { path: routes.admin.badges,      element: <AdminBadgesPage /> },
                   { path: routes.admin.betalingen,  element: <AdminBetalingenPage /> },
+                  { path: routes.admin.tickets,     element: <AdminTicketsPage /> },
                   { path: routes.admin.announcements, element: <AdminAnnouncementsPage /> },
                   { path: routes.admin.changelog, element: <AdminChangelogPage /> },
                   { path: routes.admin.impersonate, element: <AdminImpersonatePage /> },
