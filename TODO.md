@@ -18,9 +18,15 @@ the order they must be run, with the Supabase SQL editor; see
 [docs/deployment.md](docs/deployment.md#database-migrations) for how to check what has already
 been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up to v2.56 are done.)
 
-- [ ] For voting in Discord: set `DISCORD_PUBLIC_KEY` and `DISCORD_POLL_CHANNEL_ID`, deploy, then set the Interactions
-      Endpoint URL in the Discord Developer Portal ([docs/installation.md](docs/installation.md)). On Portainer add
-      both variables to the stack.
+- [ ] **When live gets the Discord buttons (polls and "who brings a car?")**, in this order:
+      1. Invite the bot to the real server, with "View Channel" and "Send Messages" in the channel the polls go to.
+      2. Live stack: set `DISCORD_PUBLIC_KEY` and `DISCORD_POLL_CHANNEL_ID` (the channel on the real server), and check
+         `DISCORD_BOT_TOKEN` and `DISCORD_WEBHOOK_URL` are not the test ones. Deploy.
+      3. Only then, in the Discord Developer Portal > General Information, set the Interactions Endpoint URL to
+         `https://con.ankerd.org/api/discord/interactions`. Discord calls it when you save, so live has to be up.
+
+      An application has one endpoint: from then on buttons posted by dev no longer reach dev. Give dev its own Discord
+      application if it has to keep working ([docs/installation.md](docs/installation.md)).
 - [ ] The old `calendar` table still exists: v2.19's two `ALTER TABLE` statements were run but
       not its last line, which drops it. Drop it (`DROP TABLE calendar;`) when you are sure nothing
       needs it, ideally after a backup.
