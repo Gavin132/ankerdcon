@@ -1,7 +1,7 @@
 import { isIn, type Person } from "./people";
 import { tallyTicketPoll, ticketChoiceOf } from "./ticketPoll";
 import { tripPeople, type Trip } from "./trips";
-import type { Expense, ExpenseShare, TicketPoll, User } from "../types";
+import type { Expense, ExpenseShare, TicketMark, TicketPoll, User } from "../types";
 
 /** A payment request a person is on, with their line of it. */
 export interface TicketRequest {
@@ -16,16 +16,26 @@ export interface TicketRow {
   /** What they picked in the ticket vote (an option id, or "unsure"), null when they have not voted or there is no vote. */
   choice: string | null;
   requests: TicketRequest[];
+  /** What an admin said by hand: true has a ticket (bought it themselves, say), false has none; null: the requests decide. */
+  mark: boolean | null;
 }
 
 export interface TicketOverview {
-  /** Signed up and on at least one of the ticket requests. */
+  /** Signed up and marked as having a ticket, or on at least one of the ticket requests (unless marked as having none). */
   has: TicketRow[];
-  /** Signed up and on none of them, the latest to join first. */
+  /** Signed up and marked as having none, or on none of the requests and not marked, the latest to join first. */
   missing: TicketRow[];
   /** On a ticket request under a name that matches nobody signed up (a typo, a rename, somebody who left). */
   unmatched: { name: string; request: TicketRequest }[];
 }
+
+/** The mark of an admin for this person, under whichever name it was made. */
+function markOf(person: Person, marks: TicketMark[]): boolean | null {
+  const hit = marks.find((m) => isIn(person, new Set([m.user_name.toLowerCase()])));
+  return hit ? hit.has_ticket : null;
+}
+
+const hasTicket = (row: TicketRow): boolean => row.mark ?? row.requests.length > 0;
 
 /** The expenses that look like ticket requests: "Dokomi tickets weekend", "Kaartjes HMIA". An admin can change the pick. */
 export function defaultTicketExpenseIds(expenses: Expense[]): string[] {
@@ -38,8 +48,8 @@ export function tripExpenses(trip: Trip, expenses: Expense[]): Expense[] {
 }
 
 /**
- * Who of the trip's sign-ups has a ticket, judged only by the payment requests in `ticketExpenses`: a person has one
- * when they have a line on any of them. Names are compared as people (a rename, a Discord username, a former name),
+ * Who of the trip's sign-ups has a ticket: what an admin marked by hand wins; else a person has one when they have a
+ * line on any of the payment requests in `ticketExpenses`. Names are compared as people (a rename, a Discord username, a former name),
  * so somebody is not "missing" because the request has an older name of theirs.
  */
 export function ticketOverview(
@@ -47,6 +57,7 @@ export function ticketOverview(
   users: User[],
   ticketExpenses: Expense[],
   poll: Pick<TicketPoll, "options" | "votes"> | null,
+  marks: TicketMark[] = [],
 ): TicketOverview {
   const people = tripPeople(trip, users);
   const tally = poll ? tallyTicketPoll(poll, users) : null;
@@ -56,6 +67,7 @@ export function ticketOverview(
     joined: i + 1,
     choice: tally ? ticketChoiceOf(tally, person) : null,
     requests: [],
+    mark: markOf(person, marks),
   }));
 
   const unmatched: TicketOverview["unmatched"] = [];
@@ -72,8 +84,8 @@ export function ticketOverview(
   }
 
   return {
-    has: rows.filter((r) => r.requests.length > 0),
-    missing: rows.filter((r) => r.requests.length === 0).sort((a, b) => b.joined - a.joined),
+    has: rows.filter(hasTicket),
+    missing: rows.filter((r) => !hasTicket(r)).sort((a, b) => b.joined - a.joined),
     unmatched,
   };
 }

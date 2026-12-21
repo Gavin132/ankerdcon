@@ -52,6 +52,7 @@ export const apiRoutes = {
     trip:   (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}`,
     vote:   (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/vote`,
     bought: (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/bought`,
+    marks:  (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/marks`,
   },
 
   rideCosts: {

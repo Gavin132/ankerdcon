@@ -29,6 +29,7 @@ class Tables:
     RIDE_COSTS     = "ride_costs"
     TICKET_POLLS   = "ticket_polls"
     TICKET_VOTES   = "ticket_votes"
+    TICKET_MARKS   = "ticket_marks"
     RIDE_PLAN_PINS = "ride_plan_pins"
     MEETING_POINTS = "meeting_points"
     MEETING_ANSWERS = "meeting_answers"

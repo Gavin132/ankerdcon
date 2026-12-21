@@ -56,6 +56,27 @@ describe("ticketOverview", () => {
   });
 });
 
+describe("marked by hand", () => {
+  const requests = [expense("e1", "Dokomi tickets", ["Sam"])];
+
+  it("somebody who bought their own ticket has one, without a request", () => {
+    const o = ticketOverview(trip, users, requests, null, [{ user_name: "Kim", has_ticket: true }]);
+    expect(o.has.map((r) => r.person.name).sort()).toEqual(["Kim", "Sam"]);
+    expect(o.has.find((r) => r.person.name === "Kim")?.mark).toBe(true);
+  });
+
+  it("a mark of no ticket wins over a line on a request", () => {
+    const o = ticketOverview(trip, users, requests, null, [{ user_name: "Sam", has_ticket: false }]);
+    expect(o.has).toEqual([]);
+    expect(o.missing.map((r) => r.person.name)).toContain("Sam");
+  });
+
+  it("finds a mark made under a former name", () => {
+    const o = ticketOverview(trip, users, [], null, [{ user_name: "Lenny", has_ticket: true }]);
+    expect(o.has.map((r) => r.person.name)).toEqual(["Lennys"]);
+  });
+});
+
 describe("which expenses are ticket requests", () => {
   const list = [expense("e1", "Dokomi tickets weekend", []), expense("e2", "Pizza", []), expense("e3", "Kaartjes", [])];
   it("picks by the description, as a starting point", () => {

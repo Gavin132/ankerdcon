@@ -4,10 +4,10 @@ All notable changes to Ankerd Con are documented here.
 
 ---
 
-## [Unreleased]
+## [2.3.3] - Not announced yet
 - **Admin > Tickets:** per event, who is signed up, who has a ticket (a line on a ticket payment request in Financiën),
   who still has none (latest sign-up first), and what everybody chose in the ticket vote. The vote can be opened and
-  closed from the same page.
+  closed from the same page. An admin can say by hand that somebody has a ticket (bought it themselves) or has none.
 - **"Ik weet het nog niet" on the Discord car message:** a button next to the seats, so an early message shows who still has to
   decide. The message counts them; admins see who in "Auto's vragen" until they pick seats or "niet".
 - **On a phone** a ride's place names keep the full width (the Instappen button sits under the ride), a form that is

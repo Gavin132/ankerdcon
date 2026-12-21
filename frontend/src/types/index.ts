@@ -484,6 +484,12 @@ export interface TicketPollVote {
   choice: string;
 }
 
+/** What an admin said by hand about one person's ticket. */
+export interface TicketMark {
+  user_name: string;
+  has_ticket: boolean;
+}
+
 export interface TicketPoll {
   id: string;
   event_id: string;

@@ -64,6 +64,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Autoplanning", path: routes.admin.planning, icon: Route },
       { label: "Parkeerplekken", path: routes.admin.parking, icon: ParkingCircle },
+      { label: "Tickets", path: routes.admin.tickets, icon: Ticket },
     ],
   },
   {
@@ -93,7 +94,6 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       { label: "Badges",      path: routes.admin.badges,     icon: ShieldCheck },
       { label: "Betalingen",  path: routes.admin.betalingen, icon: Euro },
-      { label: "Tickets",     path: routes.admin.tickets,    icon: Ticket },
       { label: "Aankondigingen", path: routes.admin.announcements, icon: Megaphone },
       { label: "Feedback", path: routes.admin.feedback, icon: MessageSquareText },
       { label: "Wat is nieuw", path: routes.admin.changelog, icon: Sparkles },

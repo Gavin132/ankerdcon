@@ -1,6 +1,6 @@
 import { apiClient } from "../lib/api/client";
 import { apiRoutes } from "../config/api-routes";
-import type { TicketPoll } from "../types";
+import type { TicketMark, TicketPoll } from "../types";
 
 /** Posts "who brings a car?" with a button per number of seats in the Discord channel. */
 export async function postCarCall(tripId: string): Promise<void> {
@@ -41,4 +41,15 @@ export async function markTicketsBought(tripId: string, buyer: string, optionId:
 
 export async function deleteTicketPoll(tripId: string): Promise<void> {
   await apiClient.delete(apiRoutes.ticketPolls.trip(tripId));
+}
+
+/** Who an admin marked by hand as having a ticket or not (admins). */
+export async function getTicketMarks(tripId: string): Promise<TicketMark[]> {
+  const { data } = await apiClient.get<TicketMark[]>(apiRoutes.ticketPolls.marks(tripId));
+  return data;
+}
+
+/** `hasTicket` null takes the mark away, so the payment requests decide again. */
+export async function setTicketMark(tripId: string, userName: string, hasTicket: boolean | null): Promise<void> {
+  await apiClient.put(apiRoutes.ticketPolls.marks(tripId), { user_name: userName, has_ticket: hasTicket });
 }

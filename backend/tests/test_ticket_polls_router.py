@@ -6,7 +6,13 @@ import pytest
 from fastapi import BackgroundTasks, HTTPException
 
 from app import dependencies
-from app.models.ticket_poll import CastVoteRequest, OpenTicketPollRequest, TicketOption, TicketsBoughtRequest
+from app.models.ticket_poll import (
+    CastVoteRequest,
+    OpenTicketPollRequest,
+    SetTicketMarkRequest,
+    TicketOption,
+    TicketsBoughtRequest,
+)
 from app.routers import ticket_polls as router
 from app.services import notification_service
 
@@ -75,7 +81,7 @@ class _Query:
 
 class FakeDb:
     def __init__(self, **tables):
-        self.tables = {n: [] for n in ("events", "event_days", "ticket_polls", "ticket_votes")}
+        self.tables = {n: [] for n in ("events", "event_days", "ticket_polls", "ticket_votes", "ticket_marks")}
         self.tables.update(tables)
 
     def table(self, name):
@@ -240,3 +246,27 @@ def test_only_admins_may_open_buy_or_delete(route):
     import inspect
     default = inspect.signature(getattr(router, route)).parameters["admin"].default
     assert default.dependency is dependencies.get_admin_user
+
+
+def test_an_admin_marks_who_has_a_ticket_by_hand(db):
+    router.set_ticket_mark("d1", SetTicketMarkRequest(user_name="Sam", has_ticket=True), "Admin")
+    router.set_ticket_mark("E", SetTicketMarkRequest(user_name="Pip", has_ticket=False), "Admin")
+    marks = {m.user_name: m.has_ticket for m in router.get_ticket_marks("E", "Admin")}
+    assert marks == {"Sam": True, "Pip": False}
+    assert db.tables["ticket_marks"][0]["event_id"] == "E"  # stored on the event, whichever day was asked
+
+
+def test_a_mark_is_changed_and_taken_away_again(db):
+    router.set_ticket_mark("E", SetTicketMarkRequest(user_name="Sam", has_ticket=True), "Admin")
+    router.set_ticket_mark("E", SetTicketMarkRequest(user_name="Sam", has_ticket=False), "Admin")
+    assert [(m.user_name, m.has_ticket) for m in router.get_ticket_marks("E", "Admin")] == [("Sam", False)]
+    router.set_ticket_mark("E", SetTicketMarkRequest(user_name="Sam", has_ticket=None), "Admin")
+    assert router.get_ticket_marks("E", "Admin") == []
+
+
+def test_marks_are_for_admins_only():
+    from app.dependencies import get_admin_user
+
+    for dep in (router.get_ticket_marks, router.set_ticket_mark):
+        params = dep.__defaults__ or ()
+        assert any(getattr(p, "dependency", None) is get_admin_user for p in params)

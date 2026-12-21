@@ -31,6 +31,7 @@ const GETS: [RegExp, Handler][] = [
   [/^\/api\/parking\/([^/]+)$/, (m, _q, fx) => fx.parking.filter((p) => p.trip_id === decodeURIComponent(m[1]))],
   [/^\/api\/meetings\/([^/]+)$/, (m, _q, fx) => fx.meetings.filter((p) => p.trip_id === decodeURIComponent(m[1]))],
   [/^\/api\/discord\/car-call\/[^/]+\/unsure$/, () => ({ unsure: ["Fenna", "Daan"] })],
+  [/^\/api\/ticket-polls\/[^/]+\/marks$/, () => []],
   [/^\/api\/ticket-polls\/([^/]+)$/, (m, _q, fx) => fx.ticketPolls.find((p) => p.trip_id === decodeURIComponent(m[1])) ?? null],
   [/^\/api\/stories\/summary$/, (_m, q, fx) => {
     const wanted = (q.get("event_day_ids") ?? "").split(",").filter(Boolean);

@@ -41,3 +41,15 @@ class CastVoteRequest(BaseModel):
 class TicketsBoughtRequest(BaseModel):
     buyer: str = Field(..., min_length=1, max_length=100)
     option_id: str = Field(..., min_length=1, max_length=40)
+
+
+class TicketMark(BaseModel):
+    """What an admin says by hand about one person: they have a ticket (bought it themselves, say) or they do not."""
+    user_name: str
+    has_ticket: bool
+
+
+class SetTicketMarkRequest(BaseModel):
+    user_name: str = Field(..., min_length=1, max_length=100)
+    # None takes the mark away again, so the payment requests decide.
+    has_ticket: bool | None = None

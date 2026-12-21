@@ -23,6 +23,8 @@ from app.dependencies import _profile_exists, act_for_anyone, get_admin_user, ge
 from app.models.ticket_poll import (
     CastVoteRequest,
     OpenTicketPollRequest,
+    SetTicketMarkRequest,
+    TicketMark,
     TicketPoll,
     TicketsBoughtRequest,
     TicketVote,
@@ -246,3 +248,33 @@ def delete_ticket_poll(trip_id: str, admin: str = Depends(get_admin_user)) -> No
         supabase.table(Tables.TICKET_POLLS).delete().eq("id", poll["id"]).execute()
     except Exception as e:
         raise _db_error(f"delete the poll {poll['id']}", e)
+
+
+@router.get(TicketPollRoutes.MARKS, response_model=list[TicketMark])
+def get_ticket_marks(trip_id: str, admin: str = Depends(get_admin_user)) -> list[TicketMark]:
+    """Who an admin has marked by hand as having a ticket or not (admins only; it is their list)."""
+    event_id = _event_id(trip_id)
+    try:
+        rows = supabase.table(Tables.TICKET_MARKS).select("user_name, has_ticket").eq("event_id", event_id).execute().data or []
+    except Exception as e:
+        # The migration may not have been run yet: an empty list is the honest answer then.
+        logger.warning("Ticket marks: could not read %s: %s", event_id, e)
+        return []
+    return [TicketMark(**r) for r in rows]
+
+
+@router.put(TicketPollRoutes.MARKS, status_code=status.HTTP_204_NO_CONTENT)
+def set_ticket_mark(trip_id: str, body: SetTicketMarkRequest, admin: str = Depends(get_admin_user)) -> None:
+    """Say by hand that somebody has a ticket (true), has none (false), or let the payment requests decide (null)."""
+    event_id = _event_id(trip_id)
+    name = body.user_name.strip()
+    try:
+        if body.has_ticket is None:
+            supabase.table(Tables.TICKET_MARKS).delete().eq("event_id", event_id).eq("user_name", name).execute()
+        else:
+            supabase.table(Tables.TICKET_MARKS).upsert(
+                {"event_id": event_id, "user_name": name, "has_ticket": body.has_ticket, "updated_at": "now()"},
+                on_conflict="event_id,user_name",
+            ).execute()
+    except Exception as e:
+        raise _db_error(f"mark {name} on {event_id}", e)

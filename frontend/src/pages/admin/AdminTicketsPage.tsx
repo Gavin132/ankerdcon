@@ -10,8 +10,9 @@ import { routes } from "../../config/routes";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useExpenses } from "../../hooks/useExpenses";
 import { useStoredState } from "../../hooks/useStoredState";
-import { useTicketPoll } from "../../hooks/useTicketPoll";
+import { useSetTicketMark, useTicketMarks, useTicketPoll } from "../../hooks/useTicketPoll";
 import { useUsers } from "../../hooks/useUsers";
+import { toast } from "../../store/toast.store";
 import { formatAmount } from "../../utils/format";
 import { defaultTicketExpenseIds, ticketOverview, tripExpenses, type TicketRow } from "../../utils/ticketOverview";
 import { buildTrips, isTripOver, type Trip } from "../../utils/trips";
@@ -45,11 +46,13 @@ export function AdminTicketsPage() {
   // The ticket requests: ticked by their description to begin with; the admin can correct it for what is on screen.
   const [picked, setPicked] = useState<Record<string, string[]>>({});
   const { data: poll = null } = useTicketPoll(trip?.id ?? "", !!trip);
+  const { data: marks = [] } = useTicketMarks(trip?.id ?? "", !!trip);
+  const setMark = useSetTicketMark(trip?.id ?? "");
 
   if (!trip) {
     return (
       <AdminPage>
-        <AdminPageHeader eyebrow="Inhoud" title="Tickets" subtitle="Er zijn geen komende evenementen." />
+        <AdminPageHeader eyebrow="Planning" title="Tickets" subtitle="Er zijn geen komende evenementen." />
       </AdminPage>
     );
   }
@@ -57,15 +60,20 @@ export function AdminTicketsPage() {
   const candidates = tripExpenses(trip, expenses);
   const pickedIds = picked[trip.id] ?? defaultTicketExpenseIds(candidates);
   const ticketExpenses = candidates.filter((e) => pickedIds.includes(e.id));
-  const overview = ticketOverview(trip, users, ticketExpenses, poll);
+  const overview = ticketOverview(trip, users, ticketExpenses, poll, marks);
   const signedUp = overview.has.length + overview.missing.length;
   const toggle = (id: string) =>
     setPicked({ ...picked, [trip.id]: pickedIds.includes(id) ? pickedIds.filter((x) => x !== id) : [...pickedIds, id] });
+  const mark = (row: TicketRow, hasTicket: boolean | null) =>
+    setMark.mutate(
+      { name: row.person.name, hasTicket },
+      { onError: (e) => toast("error", e instanceof Error && e.message ? e.message : "Kon dit niet opslaan. Probeer opnieuw.") },
+    );
   const choice = (row: TicketRow) => (poll ? choiceLabel(poll, row.choice) : null);
 
   return (
     <AdminPage>
-      <AdminPageHeader eyebrow="Inhoud" title="Tickets" subtitle="Wie is aangemeld, wie heeft een ticket en wie nog niet." />
+      <AdminPageHeader eyebrow="Planning" title="Tickets" subtitle="Wie is aangemeld, wie heeft een ticket en wie nog niet." />
 
       <div className="max-w-md">
         <label className={L} htmlFor="tickets-trip">Evenement</label>
@@ -117,7 +125,14 @@ export function AdminTicketsPage() {
       <Block title={`Nog geen ticket (${overview.missing.length})`} empty={signedUp === 0 ? "Nog niemand aangemeld." : "Iedereen die is aangemeld staat op een ticketverzoek."}>
         {overview.missing.map((row) => (
           <PersonRow key={row.person.name} row={row} sub={`Aangemeld als nr. ${row.joined} · ${daysLine(trip, row)}`}>
-            <span className="text-[12.5px] text-ink-2">{choice(row) ? `Koos: ${choice(row)}` : poll?.status === "open" ? "Nog niet gekozen" : null}</span>
+            <span className="flex flex-col items-end gap-1">
+              <span className="text-[12.5px] text-ink-2">{choice(row) ? `Koos: ${choice(row)}` : poll?.status === "open" ? "Nog niet gekozen" : null}</span>
+              {row.mark === false ? (
+                <MarkButtons note="Zelf gezet: geen ticket" undo={() => mark(row, null)} />
+              ) : (
+                <button type="button" className="btn-secondary btn-compact px-3" onClick={() => mark(row, true)}>Heeft er al een</button>
+              )}
+            </span>
           </PersonRow>
         ))}
       </Block>
@@ -126,6 +141,10 @@ export function AdminTicketsPage() {
         {overview.has.map((row) => (
           <PersonRow key={row.person.name} row={row} sub={`Aangemeld als nr. ${row.joined} · ${daysLine(trip, row)}${choice(row) ? ` · koos ${choice(row)}` : ""}`}>
             <span className="flex flex-col items-end gap-1">
+              {row.mark === true && <MarkButtons note="Zelf gezet: heeft een ticket" undo={() => mark(row, null)} />}
+              {row.mark !== true && (
+                <button type="button" className="text-[12.5px] font-semibold text-brand-text hover:underline hit-area" onClick={() => mark(row, false)}>Toch geen ticket</button>
+              )}
               {row.requests.map(({ expense, share }) => (
                 <span key={expense.id} className="flex items-center gap-2 text-[12.5px] text-ink-2">
                   <span className="max-w-[10rem] truncate">{expense.description}</span>
@@ -160,6 +179,16 @@ export function AdminTicketsPage() {
         <PollSection trip={trip} poll={poll} />
       </section>
     </AdminPage>
+  );
+}
+
+/** What an admin set by hand, with the way back to the payment requests deciding. */
+function MarkButtons({ note, undo }: { note: string; undo: () => void }) {
+  return (
+    <span className="flex items-center gap-2 text-[12.5px] text-ink-2">
+      <span className="pill pill-warn">{note}</span>
+      <button type="button" className="hit-area font-semibold text-brand-text hover:underline" onClick={undo}>Herstellen</button>
+    </span>
   );
 }
 
