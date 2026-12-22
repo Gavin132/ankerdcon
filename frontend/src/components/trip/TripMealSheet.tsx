@@ -83,6 +83,7 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
     <TripSheet
       open={open}
       onClose={onClose}
+      guard
       title="Activiteit toevoegen"
       subtitle={trip.title}
       headerExtra={categories.length === 0 ? undefined : <CategoryPicker hideLabel categories={categories} value={category.id} onChange={(c) => setCategoryId(c.id)} />}

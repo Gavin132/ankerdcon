@@ -170,6 +170,8 @@ disappears the instant the browser's `online` event fires. The full picture is i
 - `utils/autoLabel.ts` pairs a `<label>` with the field after it in the same block and names a field that only has
   a placeholder, so forms are labelled without `for`/`id`. It runs from `AppShell`; a field that has an
   `aria-label` is left alone.
+- `TripSheet`'s `guard` is for a sheet with a form: once something is typed, X, the backdrop, Escape, a drag, the back gesture and the
+  back chevron ask "Weggooien wat je hebt ingevuld?" first. Saving closes it as usual.
 - `utils/focusTrap.ts` (`trapTab`) keeps Tab inside a sheet or confirm; `TripSheet` and `ConfirmHost` also move
   focus in and give it back. Only the top sheet answers Escape.
 - `LoadFailed` is what a page shows when its data does not load (with a retry); `hooks/useTodayKey` re-renders the app

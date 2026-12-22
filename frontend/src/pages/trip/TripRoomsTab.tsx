@@ -109,6 +109,7 @@ function RoomModal({
       open={open}
       onClose={onClose}
       stacked
+      guard
       title={isEdit ? `${room.name || (room.room_number ? `Kamer ${room.room_number}` : "Kamer")} bewerken` : "Nieuwe kamer"}
       subtitle={isEdit ? "Pas de kamerdetails aan" : "Vul in wat je weet, de rest kan later"}
       footer={
@@ -262,6 +263,7 @@ function BulkRoomModal({
       open={open}
       onClose={onClose}
       stacked
+      guard
       title="Meerdere kamers"
       subtitle="Maak er in één keer een stel aan"
       footer={

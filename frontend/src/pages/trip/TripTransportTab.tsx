@@ -302,6 +302,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
       open={open}
       onClose={onClose}
       viewKey={view}
+      guard={view === "form"}
       onBack={view === "form" ? () => setView("list") : undefined}
       title={view === "form" ? form.title : "Vervoer"}
       subtitle={view === "form" ? (quick ? "Alleen het aantal plekken is nodig" : form.subtitle) : `${trip.title} · ${trip.dateRange}`}

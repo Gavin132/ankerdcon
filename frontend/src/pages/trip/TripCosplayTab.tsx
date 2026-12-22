@@ -361,6 +361,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
       open={open}
       onClose={onClose}
       viewKey={view}
+      guard={view === "form"}
       onBack={view !== "list" ? () => setView("list") : undefined}
       title={
         view === "form" ? "Cosplay toevoegen"

@@ -51,6 +51,7 @@ export function FeedbackSheet({ open, onClose }: { open: boolean; onClose: () =>
     <TripSheet
       open={open}
       onClose={onClose}
+      guard
       title="Feedback geven"
       subtitle="Een bug, idee of iets anders"
       footer={

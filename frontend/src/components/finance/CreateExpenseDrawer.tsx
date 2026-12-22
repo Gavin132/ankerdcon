@@ -10,6 +10,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { X, Plus } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { joinNames } from "../../utils/rooms";
 import { SheetSection } from "../trip/SheetSection";
 import { OptionalMark } from "../common/OptionalMark";
 import { Button } from "../common/Button";
@@ -100,6 +101,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const [receiptUrl, setReceiptUrl]           = useState("");
   const [receiptRows, setReceiptRows]         = useState<ReceiptRow[]>([]);
   const [moreOpen, setMoreOpen]               = useState(false);
+  const [eventChosen, setEventChosen]         = useState(false);
   // The people are filled in from the event until somebody picks them by hand.
   const participantsTouched = useRef(false);
   const pickParticipants = (names: string[]) => {
@@ -183,12 +185,14 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, expense?.id, reset]);
 
-  // A new expense for an event is almost always shared by the people who went: start with them.
+  // An expense for an event somebody chose is almost always shared by the people who went: start with them. When the
+  // event is only our guess (the nearest one), start with whoever fills it in, so nobody is billed without being picked.
   const linkedEventId = watch("linked_event_id");
   const linkedTrip = useMemo(() => {
     const day = events.find((e) => e.id === linkedEventId);
     return day ? buildTrip(events, day.multi_day_id || day.id) : null;
   }, [events, linkedEventId]);
+  const guessedEvent = !eventChosen && !defaultEventId;
   const tripNames = useMemo(
     () => (linkedTrip ? tripPeople(linkedTrip, users).map((p) => p.name).filter((n) => userNames.includes(n)) : []),
     // userNames is rebuilt every render; users is what it comes from.
@@ -197,8 +201,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   );
   useEffect(() => {
     if (!open || expense || participantsTouched.current) return;
-    setSplitParticipants(tripNames);
-  }, [open, expense, tripNames]);
+    setSplitParticipants(guessedEvent ? (me ? [me] : []) : tripNames);
+  }, [open, expense, tripNames, guessedEvent, me]);
   const prefilled = !participantsTouched.current && tripNames.length > 0 && splitParticipants.length === tripNames.length;
 
   const totalAmount = Number(watch("amount")) || 0;
@@ -254,11 +258,14 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const linkProblem  = paymentLinkProblem(paymentUrl);
   const receiptSum   = open_split ? filledRows(receiptRows).reduce((s, r) => s + Math.round(rowAmount(r) * 100), 0) : 0;
   const receiptOver  = receiptSum > Math.round(totalAmount * 100);
-  const splitValid   = totalAmount > 0 && (open_split || (shares.length > 0 && splitMatches)) && !linkProblem && !receiptOver;
+  // A new bill shared with nobody is one where the others were forgotten.
+  const nobodyElse   = !expense && splitMode === "gelijk" && splitParticipants.length === 1 && splitParticipants[0] === watch("paid_by");
+  const splitValid   = !nobodyElse && totalAmount > 0 && (open_split || (shares.length > 0 && splitMatches)) && !linkProblem && !receiptOver;
   const splitHint =
     open_split ? (totalAmount <= 0 ? "Vul eerst het bedrag in." : receiptOver ? "De onderdelen zijn samen meer dan het totaal." : null) :
     totalAmount <= 0     ? "Vul eerst het bedrag in." :
     shares.length === 0  ? "Kies wie er meebetalen." :
+    nobodyElse           ? "Kies wie er nog meer meebetalen." :
     !splitMatches        ? `De verdeling (${formatAmount(sharesSum, currency)}) moet precies ${formatAmount(totalAmount, currency)} zijn.` :
     null;
 
@@ -318,6 +325,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setReceiptUrl("");
     setReceiptRows([]);
     setMoreOpen(false);
+    setEventChosen(false);
     participantsTouched.current = false;
   }
 
@@ -355,6 +363,10 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const footer = (
     <div className="space-y-2">
       {splitHint && <p className="text-center text-xs text-ink-3">{splitHint}</p>}
+      {/* The people sit above the fold's end: say who gets a bill next to the button that sends it. */}
+      {!splitHint && splitMode === "gelijk" && (
+        <p className="line-clamp-2 text-center text-xs text-ink-2">Verdeeld over {joinNames(splitParticipants.map((n) => (n === me ? "jou" : n)))}</p>
+      )}
       <Button type="submit" form="create-expense-form" loading={isSubmitting} disabled={!splitValid} className="w-full">
         Uitgave opslaan
       </Button>
@@ -365,12 +377,22 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     <TripSheet
       open={open}
       onClose={handleClose}
+      guard
       stacked={!!expense}
       title={expense ? "Uitgave aanpassen" : "Uitgave toevoegen"}
       subtitle={moneyFixed ? "Er is al betaald: alleen omschrijving, datum en evenement" : undefined}
       footer={footer}
     >
-      <form id="create-expense-form" onSubmit={handleSubmit(onSubmit)}>
+      <form
+        id="create-expense-form"
+        onSubmit={handleSubmit(onSubmit)}
+        // Enter (Go on a phone) in a field closes the keyboard; only the button saves, as people are still to be picked.
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || e.defaultPrevented || !(e.target instanceof HTMLInputElement)) return;
+          e.preventDefault();
+          e.target.blur();
+        }}
+      >
 
         {/* ── What is needed, in the order you know it: how much, what for, who paid, who shares. ── */}
         <SheetSection className="space-y-4">
@@ -504,6 +526,11 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                   color="sky"
                   placeholder="Kies personen…"
                 />
+                {guessedEvent && linkedTrip && tripNames.length > 1 && splitParticipants.length < 2 && (
+                  <button type="button" onClick={() => pickParticipants(tripNames)} className="hit-area mt-2 text-left text-[13px] font-semibold text-brand-text hover:underline">
+                    Iedereen van {linkedTrip.title} ({tripNames.length})
+                  </button>
+                )}
                 {prefilled && linkedTrip && (
                   <p className="mt-1.5 text-xs text-ink-2">Iedereen die meegaat naar {linkedTrip.title}. Haal weg wie niet meedeed.</p>
                 )}
@@ -537,6 +564,11 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                   color="sky"
                   placeholder="Kies personen…"
                 />
+                {guessedEvent && linkedTrip && tripNames.length > 1 && splitParticipants.length < 2 && (
+                  <button type="button" onClick={() => pickParticipants(tripNames)} className="hit-area mt-2 text-left text-[13px] font-semibold text-brand-text hover:underline">
+                    Iedereen van {linkedTrip.title} ({tripNames.length})
+                  </button>
+                )}
                 {prefilled && linkedTrip && (
                   <p className="mt-1.5 text-xs text-ink-2">Iedereen die meegaat naar {linkedTrip.title}. Haal weg wie niet meedeed.</p>
                 )}
@@ -698,7 +730,10 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
             <EventPicker
               events={events}
               value={watch("linked_event_id") || undefined}
-              onChange={(id) => setValue("linked_event_id", id ?? "", { shouldDirty: true })}
+              onChange={(id) => {
+                setEventChosen(true);
+                setValue("linked_event_id", id ?? "", { shouldDirty: true });
+              }}
               placeholder="Zoek een evenement…"
             />
             <p className="field-hint">

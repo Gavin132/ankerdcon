@@ -247,6 +247,16 @@ export function NamePicker(props: NamePickerProps) {
           // onClick handles the case where the input is already focused (onFocus won't re-fire)
           onClick={() => { setOpen(true); setBrowsing(true); }}
           onBlur={handleBlur}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            // Never the form around it: Enter (Go on a phone) picks the first name that was found.
+            e.preventDefault();
+            if (!query.trim()) return;
+            const first = filtered.find((name) => !selected.includes(name));
+            if (!first) return;
+            if (isMulti) handleMultiToggle(first);
+            else handleSingleSelect(first);
+          }}
           autoComplete="off"
         />
       </div>

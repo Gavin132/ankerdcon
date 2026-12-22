@@ -5,6 +5,13 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [2.3.3] - Not announced yet
+- **Typing is not lost any more:** tapping next to a form or going back asks before throwing away what you filled in.
+- **Expenses:** Enter picks the name you were looking for instead of saving. Only for an event you chose is everyone who
+  goes filled in; else you pick who shares, and the names are next to the save button.
+- **One car at a time:** getting into another car going the same way switches you over ("Overstappen"), and somebody who
+  drives cannot also ride along. A driver can change the number of seats without deleting the ride.
+- **Paying:** the payment link is the main button again, "Ik heb betaald" the quiet one. **Locatie delen** needs no more
+  than tapping "Hotel". Vervoer no longer says a driver is still looking when they ride home with somebody else.
 - **Admin > Tickets:** per event, who is signed up, who has a ticket (a line on a ticket payment request in Financiën),
   who still has none (latest sign-up first), and what everybody chose in the ticket vote. The vote can be opened and
   closed from the same page. An admin can say by hand that somebody has a ticket (bought it themselves) or has none.

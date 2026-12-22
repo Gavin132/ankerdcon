@@ -95,6 +95,7 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
     <TripSheet
       open={open}
       onClose={onClose}
+      guard
       title="Activiteit bewerken"
       subtitle={meal.meal_name}
       headerExtra={categories.length === 0 ? undefined : <CategoryPicker hideLabel categories={categories} value={category.id} onChange={(c) => setCategoryId(c.id)} />}

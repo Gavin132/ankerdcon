@@ -35,7 +35,7 @@ function Sheet({ trip, open, onClose, initialDirection, initialDeparture }: Omit
   }, [open, initialDirection]);
 
   return (
-    <TripSheet open={open} onClose={onClose} title={form.title} subtitle={form.subtitle} footer={form.footer}>
+    <TripSheet open={open} onClose={onClose} guard title={form.title} subtitle={form.subtitle} footer={form.footer}>
       {form.body}
     </TripSheet>
   );
