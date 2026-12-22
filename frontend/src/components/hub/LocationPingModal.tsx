@@ -89,7 +89,9 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
   }
 
   const hasPin = !!coords && isMe;
-  const canSubmit = !!name && (hasPin || text.trim().length > 0);
+  // "Hotel" says enough by itself; "Ergens anders" says nothing without the place.
+  const needsText = zone === "Ergens anders" && !hasPin;
+  const canSubmit = !!name && (!needsText || text.trim().length > 0);
 
   async function submit() {
     if (!canSubmit) return;
@@ -116,7 +118,7 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
       footer={
         <div className="space-y-2">
           {/* A disabled button alone does not say what is missing. */}
-          {!canSubmit && <p className="text-center text-[12.5px] text-ink-2">Gebruik je locatie of schrijf waar je bent.</p>}
+          {!canSubmit && <p className="text-center text-[12.5px] text-ink-2">Schrijf waar je bent, of gebruik je locatie.</p>}
           <Button onClick={submit} loading={pingMutation.isPending} disabled={!canSubmit} className="w-full">
             <MapPin size={16} />
             Delen
@@ -171,7 +173,7 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
         <SheetSection className="space-y-4">
         <div>
           <label htmlFor="ping-text" className="field-label">
-            Details {hasPin && <OptionalMark />}
+            Details {!needsText && <OptionalMark />}
           </label>
           <input
             id="ping-text"

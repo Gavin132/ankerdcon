@@ -205,7 +205,7 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
                           type="button"
                           onClick={() => handleClaim(share.id)}
                           disabled={isLoading}
-                          className="btn-primary btn-compact ml-auto px-3"
+                          className={`${link ? "btn-soft" : "btn-primary"} btn-compact ml-auto px-3`}
                         >
                           Ik heb betaald
                         </button>

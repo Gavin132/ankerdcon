@@ -251,7 +251,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
             href={s.request_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-secondary flex w-full items-center justify-center gap-2 px-4"
+            className="btn-primary flex w-full items-center justify-center gap-2 px-4"
           >
             <ExternalLink size={16} />
             Betalen via {link.provider ?? "betaallink"}
@@ -276,7 +276,8 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
         </div>
       );
       footer = (
-        <Button className="w-full" loading={busy}
+        // The payment comes first: with a link, that is the main button and reporting it the quiet one.
+        <Button variant={link ? "soft" : "primary"} className="w-full" loading={busy}
           onClick={() => run(() => paid.mutateAsync(s.id), `Gemeld; ${d.other} bevestigt het nog.`, "Kon de betaling niet melden.")}>
           Ik heb betaald
         </Button>
