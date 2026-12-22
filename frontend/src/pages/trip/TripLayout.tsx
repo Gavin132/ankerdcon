@@ -1,12 +1,11 @@
 import { LoadFailed } from "../../components/common/LoadFailed";
-import { useEffect } from "react";
 import { Link, Navigate, Outlet, useParams, useSearchParams } from "react-router-dom";
 import { CalendarDays } from "lucide-react";
 import { useCalendar } from "../../hooks/useCalendar";
 import { usePageHeader } from "../../hooks/usePageHeader";
 import { routes } from "../../config/routes";
 import { buildTrip, isTripTabId, visibleTripTabs, type TripTabId } from "../../utils/trips";
-import { rememberTripTab, type TripOutletContext } from "./tripContext";
+import { type TripOutletContext } from "./tripContext";
 import { EmptyState } from "../../components/common/EmptyState";
 
 /**
@@ -30,12 +29,7 @@ export function TripLayout() {
   const sheetParam = searchParams.get("sheet") ?? undefined;
   const activeTab: TripTabId = isTripTabId(sheetParam) ? sheetParam : "overview";
 
-  // A tab this trip does not have (Cosplay on a concert, Hotel without one) is never remembered, or the Event tab
-  // would keep reopening on it.
   const tabAvailable = !!trip && visibleTripTabs(trip).some((t) => t.id === activeTab);
-  useEffect(() => {
-    if (tabAvailable) rememberTripTab(activeTab);
-  }, [activeTab, tabAvailable]);
 
   if (isLoading) {
     return (

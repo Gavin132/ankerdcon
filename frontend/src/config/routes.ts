@@ -38,8 +38,8 @@ export const routes = {
   },
 
   /**
-   * The Event tab. Resolves to whichever trip is current and reopens the
-   * sub-tab used last, unless a specific `tab` is asked for.
+   * The Event tab. Resolves to whichever trip is current, on its page unless a
+   * specific `tab` (a sheet over it) is asked for.
    */
   currentTrip: {
     base:    "/trip",

@@ -159,7 +159,7 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
                 </div>
               ) : (
                 <p className="text-[13px] text-ink-3">
-                  Nog geen foto's van dit evenement. Je kunt ze toevoegen op het tabblad Foto's.
+                  Nog geen foto's van dit evenement. Voeg ze toe bij Foto's op de pagina van het evenement.
                 </p>
               )}
             </div>

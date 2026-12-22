@@ -78,7 +78,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   arrange for the next event you are signed up for: a missing ride, no dinner yet, driving costs to fill in (from the
   last day), expenses to settle and payments to confirm; other people without a ride only when your car has room.
   Not signed up: just "Je bent nog niet aangemeld". Each item opens the place where you fix it. The Event tab opens the
-  same event (one under way first), and reopens the sheet you used in the last hour.
+  same event (one under way first), always on the page itself.
 - **Location ping**: tell the group where you are (see [Crew](#crew-and-profiles)).
 
 ## The trip page
@@ -170,7 +170,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   driver, seats, a departure time, a start and end location and optional parking
   info. Public transport has no seats.
 - **Hoe kom je er? / Hoe ga je naar huis?** A member who is going and is in no car that way sees the question on top of
-  Heen or Terug (with a hotel: Heen on the first day, Terug on the last): **Ik rijd** (opens the ride form), **Ik zoek een
+  Heen or Terug (with a hotel: Heen on the first day, Terug on the last; "Zoekt nog een rit" keeps to those days too): **Ik rijd** (opens the ride form), **Ik zoek een
   lift** or **Ik regel het zelf**. The last two are remembered per trip and direction (`transport_answers`), and tapping
   the answer again takes it back. Whoever looks for a lift is named under "Zoekt nog een rit"; whoever arranges it
   themselves no longer counts as without a ride anywhere (tile, Hub, admin to-do list and car planning) and reads "Zelf
@@ -213,8 +213,9 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - **Admins can ask in Discord** (button above the rides, under Vervoer) who brings a car: a channel message with buttons for 2 to 7
   seats and one to take it back. A press registers or changes the clicker's car like the next item, nothing is stored about
   the message, and it counts the cars and seats per day, there and back, as of the last press in Discord.
-- **"Snel aanmelden"** (the first choice of the "Rit aanbieden" form, while you drive nothing on the trip; the other is "Eén rit plannen", the ordinary form) asks only the seats and creates the rides on the days
+- **"Snel aanmelden"** (the choice "Snel" of the "Rit aanbieden" form, while you drive nothing on the trip; "Met tijd en plek" is the ordinary form) asks only the seats and creates the rides on the days
   the driver is signed up for, all days when on none. With a hotel: Heen on the first of those days, Terug on the last.
+  From "Ik rijd" under Heen or Terug it makes that way only, with a switch for the other one.
   Without one everybody drives home at night: Heen and Terug on each day (`utils/bringCar.ts`, and
   `services/discord_cars.py` for the Discord buttons, where pressing again adds rides that are missing). The rides have `time_known: false`: the time reads "--:--" / "Tijd volgt" and
   no notification is sent. Such a car is listed as "Auto van …". The driver fills in time and starting point on the ride
@@ -712,7 +713,7 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
 | Ritten, Activiteiten | fix or remove anything, remove single passengers |
 | Evenementen, Groepen | trips and their days, series labels, bulk RSVP; "Aankomend" / "Geschiedenis" switches the list. The eye on a row opens the event in the app. Admins also get a pencil on every event page that opens the same edit form |
 | Badges | badge images and who has them |
-| Tickets | per event (`AdminTicketsPage`, `utils/ticketOverview.ts`): the sign-ups split into who is on a ticket payment request and who is not, judged only by the expenses linked to the event whose description looks like tickets (ticked by default, an admin can change the pick on screen; nothing is stored). Names match as people (rename, Discord name, alias). A name on a request that matches no sign-up is listed apart. An admin can mark somebody as having a ticket (bought it themselves) or not by hand (`ticket_marks`, v2.56); that wins over the requests, and "Herstellen" gives the decision back to them. Shows the ticket vote choice per person and holds the vote controls |
+| Tickets | per event (`AdminTicketsPage`, `utils/ticketOverview.ts`; a warning on top when the vote says tickets were bought but people are on no request): the sign-ups split into who is on a ticket payment request and who is not, judged only by the expenses linked to the event whose description looks like tickets (ticked by default, an admin can change the pick on screen; nothing is stored). Names match as people (rename, Discord name, alias). A name on a request that matches no sign-up is listed apart. An admin can mark somebody as having a ticket (bought it themselves) or not by hand (`ticket_marks`, v2.56); that wins over the requests, and "Herstellen" gives the decision back to them. Shows the ticket vote choice per person and holds the vote controls |
 | Betalingen | expenses and shares, including forcing a status. On a scanned receipt an admin searches who had each line, by name or nickname (not once that share is paid or in a settlement). What nobody has chosen on a "Zelf" bill counts as open |
 | Aankondigingen, Wat is nieuw | banners and release notes |
 | CDN | every file in the photo bucket, newest first (24 at a time, more as you scroll; videos load their first frame only near the screen), with its uploader (a receipt, under "Bonnen", with its payer; deleting one takes it off the expense); the "Uploaden" button puts an image or video there and gives a link to embed; the viewer's bin deletes a file after a question, whoever uploaded it; "Download … (zip)" saves the current selection (a feature, or one event for story photos) as one zip |

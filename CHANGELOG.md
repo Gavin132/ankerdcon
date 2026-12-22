@@ -7,6 +7,14 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 - **Hoe kom je er?** Under Vervoer you say *Ik rijd*, *Ik zoek een lift* or *Ik regel het zelf*. Others see who needs a
   lift, and you are not chased for a ride you arrange yourself. Offering your own car gives up the seat you had.
+  "Ik rijd" under Heen or Terug offers that way only, with a switch for the other.
+- **Vervoer:** "Zoekt nog een rit" only shows on the day people travel, and a trip that is over lists its rides at once.
+- **Activity page:** the button that takes somebody out of a car says "Uit de auto"; "Afmelden" is only for the activity.
+- **Event tab:** always opens the page, not the sheet you had open last. "Parkeerplek opslaan" only shows on the day of
+  your ride, and links to an event's photos go to its photos.
+- **Admin:** Tickets warns when tickets were bought that are on no payment request yet, and a price that is no amount is
+  refused instead of saved as free. In Autoplanning taking somebody out of a car can be undone, and one finger scrolls
+  past the map.
 
 ## [2.3.3] - Not announced yet
 - **Typing is not lost any more:** tapping next to a form or going back asks before throwing away what you filled in.

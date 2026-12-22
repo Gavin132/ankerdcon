@@ -14,25 +14,3 @@ export interface TripOutletContext {
 export function useTrip(): TripOutletContext {
   return useOutletContext<TripOutletContext>();
 }
-
-const LAST_TAB_KEY = "ankerd-last-trip-tab";
-const LAST_TAB_MS = 60 * 60 * 1000;
-
-/** The Event tab reopens the sub-tab used in the last hour, so e.g. Vervoer stays one tap away. */
-export function rememberTripTab(tab: TripTabId) {
-  try {
-    localStorage.setItem(LAST_TAB_KEY, `${tab}|${Date.now()}`);
-  } catch {
-    // storage unavailable (private mode) — just open on Overzicht next time
-  }
-}
-
-export function lastTripTab(): string | null {
-  try {
-    const [tab, at] = (localStorage.getItem(LAST_TAB_KEY) ?? "").split("|");
-    // Handy a moment later, confusing the next day.
-    return tab && Date.now() - Number(at) < LAST_TAB_MS ? tab : null;
-  } catch {
-    return null;
-  }
-}

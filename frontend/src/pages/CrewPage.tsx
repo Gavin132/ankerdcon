@@ -74,8 +74,8 @@ export function CrewPage() {
     : [];
   // Only worth setting on the actual day of a ride you're on — before that
   // the car hasn't arrived yet, and after, the pin isn't something to keep
-  // nudging. The button always shows (so people know it's there), greyed out
-  // while it can't be used; tapping it then says why.
+  // nudging. The button only shows while it can be used; the search's action
+  // still says why not.
   const todayStr = todayKey();
   const canSetParkingToday = currentTripRides.some((r) => {
     if (!currentUserName || !(r.driver === currentUserName || r.passengers.includes(currentUserName))) return false;
@@ -135,18 +135,12 @@ export function CrewPage() {
           <p className="section-label whitespace-nowrap">Waar is iedereen</p>
           {!viewer && (
           <div className="flex flex-wrap items-center gap-2">
-            {/* aria-disabled instead of disabled: a disabled button swallows the
-                tap, and on a phone there is no hover tooltip to say why. */}
-            <button
-              type="button"
-              onClick={openParking}
-              aria-disabled={!!parkingBlockedReason}
-              title={parkingBlockedReason ?? undefined}
-              className="btn-soft px-3 aria-disabled:!bg-sunken aria-disabled:!text-ink-3"
-            >
-              <Car size={14} />
-              Parkeerplek opslaan
-            </button>
+            {!parkingBlockedReason && (
+              <button type="button" onClick={openParking} className="btn-soft px-3">
+                <Car size={14} />
+                Parkeerplek opslaan
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setPingOpen(true)}

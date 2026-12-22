@@ -178,7 +178,7 @@ export function TripLookback({ trip, dayKey, onDayChange, onClose, myNames, user
           </div>
           {shownTotal === 0 ? (
             <p className="text-[13px] text-ink-3">
-              Geen foto's{dayKey ? " van deze dag" : ""}. Voeg ze toe op het tabblad{" "}
+              Geen foto's{dayKey ? " van deze dag" : ""}. Voeg ze toe bij{" "}
               <Link to={routes.trip.view(trip.id, "photos")} className="font-semibold text-brand-text hover:underline">Foto's</Link>.
             </p>
           ) : (

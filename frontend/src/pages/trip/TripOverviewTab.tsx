@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useCalendar, useHotelRooms } from "../../hooks/useCalendar";
@@ -96,6 +96,15 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
   }, []);
   const [viewing, setViewing] = useState<{ dayId: string; takenOn: string | null } | null>(null);
 
+  // Photos have no sheet of their own: a link to them (?sheet=photos) brings their tile into view.
+  const photosRef = useRef<HTMLDivElement>(null);
+  const toPhotos = active && searchParams.get("sheet") === "photos";
+  useEffect(() => {
+    if (!toPhotos) return;
+    const t = window.setTimeout(() => photosRef.current?.firstElementChild?.scrollIntoView({ block: "center", behavior: "smooth" }), 350);
+    return () => window.clearTimeout(t);
+  }, [toPhotos]);
+
   const phase = tripPhase(trip);
   const info = tripInfo(trip);
   const uploadDay = tripUploadDay(trip);
@@ -185,7 +194,7 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
 
         {/* Dense flow fills the gaps a missing tile (no hotel, no con) would leave. */}
         <div className="grid grid-flow-dense grid-cols-2 gap-3 lg:grid-cols-4">
-          {order.map((id) => tiles[id] && <Fragment key={id}>{tiles[id]}</Fragment>)}
+          {order.map((id) => tiles[id] && <Fragment key={id}>{id === "photos" ? <div ref={photosRef} className="contents">{tiles[id]}</div> : tiles[id]}</Fragment>)}
         </div>
       </div>
 
