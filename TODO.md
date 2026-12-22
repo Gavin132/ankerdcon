@@ -16,9 +16,7 @@ ticked off — `CHANGELOG.md` and git history are the record.
 Open items before or around the next deploy. New migrations go here until they are run, in
 the order they must be run, with the Supabase SQL editor; see
 [docs/deployment.md](docs/deployment.md#database-migrations) for how to check what has already
-been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up to v2.56 are done.)
-
-- [ ] `db/migrations/migration_v2.57_transport_answers.sql` (branch `vervoer`): before or after the deploy.
+been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up to v2.57 are done.)
 
 - [ ] **When live gets the Discord buttons (polls and "who brings a car?")**, in this order:
       1. Invite the bot to the real server, with "View Channel" and "Send Messages" in the channel the polls go to.
