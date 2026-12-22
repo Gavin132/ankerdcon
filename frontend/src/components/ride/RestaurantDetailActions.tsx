@@ -76,9 +76,12 @@ export function RestaurantDetailActions({
   const driverNames = new Set(drivers.map((d) => d.name));
   // People, not names: the same worked out for the Hub and the Vervoer sheet (`restaurantCarGaps`).
   const { unassigned, hasPassengers } = restaurantCarGaps(attendees, drivers, users);
-  const allParticipants = Array.from(
-    new Set([...attendees, ...drivers.map((d) => d.name)]),
+  // Who can be taken out: with an activity that is whoever sits in a car (leaving the activity is a button of its own, on
+  // top of the page); a ride without one has no other list, so everybody on it.
+  const inCars = Array.from(
+    new Set([...(linkedMeal ? [] : attendees), ...drivers.flatMap((d) => [d.name, ...d.passengers])]),
   );
+  const leaverDrives = driverNames.has(leaveName.trim());
 
   /** "Ik rijd" starts with you filled in; pick someone else if you are registering their car. */
   function openDriver() {
@@ -151,11 +154,11 @@ export function RestaurantDetailActions({
         id: ride.id,
         payload: { user_name: leaveName.trim() },
       });
-      toast("success", `${leaveName.trim()} afgemeld.`);
+      toast("success", isDriver ? `De auto van ${leaveName.trim()} is weggehaald.` : `${leaveName.trim()} zit niet meer in de auto.`);
       setLeaveName("");
       setLeaveOpen(false);
     } catch {
-      toast("error", "Kon afmelding niet verwerken.");
+      toast("error", "Kon niet uit de auto halen. Probeer opnieuw.");
     }
   }
 
@@ -192,16 +195,16 @@ export function RestaurantDetailActions({
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0 ml-auto">
-                {canAct && allParticipants.length > 0 && (
+                {canAct && inCars.length > 0 && (
                   <button
                     type="button"
                     onClick={() => {
-                      setLeaveName(ownEntries(allParticipants, myNames)[0] ?? "");
+                      setLeaveName(ownEntries(inCars, myNames)[0] ?? "");
                       setLeaveOpen(true);
                     }}
                     className="btn-soft btn-compact px-3.5"
                   >
-                    <UserMinus size={14} /> Afmelden
+                    <UserMinus size={14} /> Uit de auto
                   </button>
                 )}
                 {canAct && !cars.drivingName && drivers.length > 0 && (
@@ -320,15 +323,15 @@ export function RestaurantDetailActions({
         </div>
       </TripSheet>
 
-      {/* Afmelden */}
+      {/* Uit de auto */}
       <TripSheet
         open={leaveOpen}
         onClose={() => {
           setLeaveOpen(false);
           setLeaveName("");
         }}
-        title="Afmelden"
-        subtitle="Verwijder jezelf van de lijst"
+        title="Uit de auto"
+        subtitle="Wie rijdt er niet meer mee?"
         footer={
           <Button
             onClick={handleLeave}
@@ -337,11 +340,13 @@ export function RestaurantDetailActions({
             className="w-full"
             disabled={!leaveName.trim()}
           >
-            {leaveName ? `${leaveName} afmelden` : "Selecteer een naam"}
+            {!leaveName ? "Selecteer een naam" : leaverDrives ? `Auto van ${leaveName} weghalen` : `${leaveName} uit de auto`}
           </Button>
         }
       >
-        <NamePicker options={allParticipants} value={leaveName} onChange={setLeaveName} color="rose" />
+        <NamePicker options={inCars} value={leaveName} onChange={setLeaveName} color="rose" />
+        {linkedMeal && <p className="mt-3 text-[13px] text-ink-2">Aangemeld voor de activiteit blijf je gewoon.</p>}
+        {leaverDrives && <p className="mt-3 text-[13px] text-ink-2">Wie met {leaveName} meereed, moet een andere auto zoeken.</p>}
       </TripSheet>
 
       {/* Wijs toe */}

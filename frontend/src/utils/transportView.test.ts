@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTransportView, dayForDateKey, driversMissing, rideHow } from "./transportView";
+import { defaultTransportView, dayForDateKey, driversMissing, isTravelDay, rideHow } from "./transportView";
 import { buildTrip } from "./trips";
 import type { CalendarEvent, Meal } from "../types";
 
@@ -70,6 +70,17 @@ describe("dayForDateKey", () => {
   it("falls back to the next day, then the last", () => {
     expect(dayForDateKey(days, "2026-11-01")).toBe("sat");
     expect(dayForDateKey(days, "2026-12-01")).toBe("sun");
+  });
+});
+
+describe("isTravelDay", () => {
+  it("with a hotel: there on the first day, back on the last", () => {
+    expect([0, 1].map((i) => isTravelDay(trip(true), i, "Inbound"))).toEqual([true, false]);
+    expect([0, 1].map((i) => isTravelDay(trip(true), i, "Outbound"))).toEqual([false, true]);
+  });
+
+  it("without one: both ways every day", () => {
+    expect([0, 1].every((i) => isTravelDay(trip(false), i, "Inbound") && isTravelDay(trip(false), i, "Outbound"))).toBe(true);
   });
 });
 

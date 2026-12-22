@@ -14,15 +14,15 @@ export function driverDays(trip: Trip, driver: string, users: User[]): number[] 
 
 /**
  * The rides that registering a car stands for, times still open. With a hotel: there on the driver's first day and back
- * on their last. Without one they go home every night: there and back on each of their days.
+ * on their last. Without one they go home every night: there and back on each of their days. `only` keeps one way.
  */
-export function carRegistrations(trip: Trip, driver: string, seats: number, users: User[]): CreateRideRequest[] {
+export function carRegistrations(trip: Trip, driver: string, seats: number, users: User[], only?: "Inbound" | "Outbound"): CreateRideRequest[] {
   const hotel = trip.days.find((d) => d.ev.hotel_location)?.ev.hotel_location ?? "";
   const going = driverDays(trip, driver, users);
   const legs = goesHomeDaily(trip)
     ? going.flatMap((i) => [{ direction: "Inbound" as const, day: trip.days[i] }, { direction: "Outbound" as const, day: trip.days[i] }])
     : [{ direction: "Inbound" as const, day: trip.days[going[0]] }, { direction: "Outbound" as const, day: trip.days[going[going.length - 1]] }];
-  return legs.map(({ direction, day }) => {
+  return legs.filter((leg) => !only || leg.direction === only).map(({ direction, day }) => {
     // Somebody's own first and last day are from and to home, not the hotel: the same ends as the trip's.
     const dayIndex = direction === "Inbound" ? 0 : trip.days.length - 1;
     const ends = defaultRideEnds({ direction, dayIndex, dayCount: trip.days.length, venue: day.ev.location ?? "", hotel, isHotel: trip.isHotel, hasCon: day.ev.has_con !== false });

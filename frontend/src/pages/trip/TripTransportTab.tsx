@@ -18,7 +18,7 @@ import { getRideStatus } from "../../utils/rides";
 import { planDirection } from "../../utils/carBalance";
 import { useTimeStore } from "../../store/time.store";
 import { goesHomeDaily, isTripOver, tripGaps, tripRides } from "../../utils/trips";
-import { defaultTransportView, driversMissing } from "../../utils/transportView";
+import { defaultTransportView, driversMissing, isTravelDay } from "../../utils/transportView";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import { useTrip } from "./tripContext";
 import type { Direction, Ride } from "../../types";
@@ -116,6 +116,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   // Restaurant rides are created from the meal ("Ik rijd" on a meal that has no ride yet).
   const mealsWithoutRide = tripMealOptions.filter(
     (m) =>
+      !isTripOver(trip) &&
       m.transport_needed &&
       m.linked_event_id === activeDayId &&
       !(allRides ?? []).some((r) => r.direction === "Restaurant" && r.linked_meal_id === m.id),
@@ -144,10 +145,13 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     // With a hotel you travel there on the first day and back on the last; without one, both ways every day you are in.
     const daily = goesHomeDaily(trip);
     const dayIndex = trip.days.findIndex((d) => d.ev.id === activeDayId);
-    const travels = daily
-      ? (trip.days[dayIndex]?.ev.participants ?? []).some(isMyName)
-      : trip.participants.some(isMyName) && dayIndex === (direction === "Inbound" ? 0 : trip.days.length - 1);
-    const askMe = direction !== "Restaurant" && !isTripOver(trip) && !viewer && !!myCanon && travels && !seated.has(myCanon);
+    const travelDay = direction !== "Restaurant" && !isTripOver(trip) && isTravelDay(trip, dayIndex, direction);
+    const going = new Set((daily ? trip.days[dayIndex]?.ev.participants ?? [] : trip.participants).map(canonicalName));
+    // In a car that way: that day, or with a hotel on any day (somebody who goes home early is not looking on the last).
+    const covered = daily
+      ? seated
+      : new Set(tripAllRides.filter((r) => r.direction === direction).flatMap((r) => [r.driver, ...r.passengers]).filter(Boolean).map(canonicalName));
+    const askMe = travelDay && !viewer && !!myCanon && going.has(myCanon) && !covered.has(myCanon);
     const myAnswer = answers.find((a) => a.direction === direction && canonicalName(a.user_name) === myCanon)?.answer ?? null;
     // Drivers who planned the other way for this trip but not this one: on the way back,
     // that is the list of who still has to make a Terug ride, without going through everyone.
@@ -156,11 +160,11 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
         ? []
         : driversMissing(tripAllRides, direction === "Inbound" ? "Outbound" : "Inbound", direction, canonicalName);
     // Who to make room for: whoever asked for a lift, and drivers of the other way who have nothing yet.
-    const looking = direction === "Restaurant" || isTripOver(trip)
+    const looking = !travelDay
       ? []
       : [...saying("lift"), ...missingDrivers]
           .filter((n, i, list) => list.findIndex((m) => canonicalName(m) === canonicalName(n)) === i)
-          .filter((n) => !seated.has(canonicalName(n)) && !arranged.has(canonicalName(n)));
+          .filter((n) => going.has(canonicalName(n)) && !covered.has(canonicalName(n)) && !arranged.has(canonicalName(n)));
     return { all, active, past, canOffer, plan, looking, askMe, myAnswer, daily };
   }
 
@@ -173,7 +177,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   const [way, setWay] = useState<"quick" | "single">("quick");
   const bringCar = useBringCar(trip, currentUser?.name ?? "", () => {
     setView("list");
-    scrollToSection("Inbound", 250);
+    scrollToSection(bringCar.leg ?? "Inbound", 250);
   });
   const form = useRideForm(trip, (direction, dayId) => {
     // Back on the list, looking at the ride that was just added.
@@ -183,11 +187,12 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     scrollToSection(direction, 250);
   });
 
-  function openCreate(direction: Direction = "Inbound", dayId: string = activeDayId) {
+  /** `leg`: asked for that way only ("Ik rijd" under Heen or Terug), so the other way is not offered along with it. */
+  function openCreate(direction: Direction = "Inbound", dayId: string = activeDayId, leg: "Inbound" | "Outbound" | null = null) {
     form.open(direction, dayId);
-    // Somebody who drives nothing on this trip yet starts on the quick way: just the seats, there and back.
+    // Somebody who drives nothing (that way) on this trip yet starts on the quick way: just the seats.
     setWay("quick");
-    bringCar.resetSeats();
+    bringCar.start(leg);
     setView("form");
   }
 
@@ -224,8 +229,10 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   function renderSection(direction: Direction) {
     const { active, past, plan, looking, askMe, myAnswer, daily, canOffer } = sectionOf(direction);
     const isEten = direction === "Restaurant";
-    const count = active.length + (isEten ? mealsWithoutRide.length : 0);
-    const historyShown = historyOpen.includes(direction);
+    const count = active.length + (isTripOver(trip) ? past.length : isEten ? mealsWithoutRide.length : 0);
+    // Once the trip is over everything has left: the rides are the list then, not something folded away under it.
+    const over = isTripOver(trip);
+    const historyShown = over || historyOpen.includes(direction);
     return (
       <section key={direction} ref={(el) => { sectionRefs.current[direction] = el; }} className="scroll-mt-2 space-y-2.5">
         <h3 className="flex items-baseline justify-between gap-2.5 text-[12.5px] font-semibold text-ink-3">
@@ -242,7 +249,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
             direction={direction as "Inbound" | "Outbound"}
             answer={myAnswer}
             everyDay={daily && trip.days.length > 1}
-            onDrive={canOffer ? () => openCreate(direction, activeDayId) : undefined}
+            onDrive={canOffer ? () => openCreate(direction, activeDayId, direction as "Inbound" | "Outbound") : undefined}
             onAnswer={(answer) => setAnswer.mutate(
               { direction: direction as "Inbound" | "Outbound", answer },
               { onError: (e) => toast("error", errorText(e, "Kon je antwoord niet opslaan. Probeer opnieuw.")) },
@@ -262,7 +269,8 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
 
         {isEten ? (
           active.length === 0 && mealsWithoutRide.length === 0 ? (
-            <p className="py-1 text-xs text-ink-3">Nog geen activiteit met vervoer op deze dag.</p>
+            over ? (past.length === 0 && <p className="py-1 text-xs text-ink-3">Geen activiteit met vervoer op deze dag.</p>)
+              : <p className="py-1 text-xs text-ink-3">{past.length > 0 ? "Alle ritten zijn al vertrokken." : "Nog geen activiteit met vervoer op deze dag."}</p>
           ) : (
             <motion.div className="space-y-2.5" variants={container} initial="hidden" animate="show">
               {mealsWithoutRide.map((m) => <RestaurantMealPrompt key={m.id} meal={m} />)}
@@ -270,9 +278,11 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
             </motion.div>
           )
         ) : active.length === 0 ? (
-          looking.length > 0 ? null : (
+          looking.length > 0 || (over && past.length > 0) ? null : (
             <p className="py-1 text-xs text-ink-3">
-              {shuttleDay && direction === "Inbound"
+              {over ? "Geen ritten op deze dag."
+                : past.length > 0 ? "Alle ritten zijn al vertrokken."
+                : shuttleDay && direction === "Inbound"
                 ? "Nog geen rit van het hotel. Spreek een vertrektijd af met je chauffeur en laat die hier zetten."
                 : "Nog geen rit."}
             </p>
@@ -283,7 +293,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
 
         {past.length > 0 && (
           <div>
-            <button
+            {!over && <button
               type="button"
               onClick={() => setHistoryOpen((v) => (v.includes(direction) ? v.filter((d) => d !== direction) : [...v, direction]))}
               aria-expanded={historyShown}
@@ -292,8 +302,8 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
               <History size={14} />
               Geschiedenis <span className="font-mono tabular-nums">({past.length})</span>
               <ChevronDown size={14} className={`transition-transform duration-200 ${historyShown ? "rotate-180" : ""}`} />
-            </button>
-            <AnimatePresence>
+            </button>}
+            <AnimatePresence initial={false}>
               {historyShown && (
                 <motion.div
                   initial={{ height: 0, opacity: 0 }}
@@ -303,11 +313,11 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                   className="overflow-hidden"
                 >
                   {isEten ? (
-                    <div className="mt-2 space-y-2.5 opacity-60">
+                    <div className={`space-y-2.5 ${over ? "" : "mt-2 opacity-60"}`}>
                       {past.map((ride) => <RestaurantRideGroup key={ride.id} ride={ride} userNames={userNames} />)}
                     </div>
                   ) : (
-                    <div className="mt-2 space-y-2.5">{past.map((ride) => renderRow(ride, plan, true))}</div>
+                    <div className={`space-y-2.5 ${over ? "" : "mt-2"}`}>{past.map((ride) => renderRow(ride, plan, true))}</div>
                   )}
                 </motion.div>
               )}
@@ -318,9 +328,10 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     );
   }
 
+  const iDrive = (d: Direction) => tripAllRides.some((r) => r.direction === d && isMyName(r.driver));
   const bringCarShown =
     !viewer && !isLoading && !isTripOver(trip) && !!currentUser &&
-    !tripAllRides.some((r) => r.direction !== "Restaurant" && isMyName(r.driver));
+    !(bringCar.leg ? iDrive(bringCar.leg) : iDrive("Inbound") || iDrive("Outbound"));
   const quick = view === "form" && bringCarShown && !form.restaurant && way === "quick";
 
   // One button for both ways; the form asks which one (Heen or Terug).
@@ -364,10 +375,10 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
               label="Hoe wil je je rit aanbieden?"
               value={way}
               onChange={setWay}
-              options={[{ value: "quick", label: "Alle dagen" }, { value: "single", label: "Eén rit" }]}
+              options={[{ value: "quick", label: "Snel" }, { value: "single", label: "Met tijd en plek" }]}
             />
           )}
-          {quick ? <BringCarFields made={bringCar.made} seats={bringCar.seats} onSeats={bringCar.setSeats} /> : form.body}
+          {quick ? <BringCarFields car={bringCar} canBoth={!iDrive(bringCar.leg === "Inbound" ? "Outbound" : "Inbound")} /> : form.body}
         </div>
       ) : (
         <div className="space-y-5">

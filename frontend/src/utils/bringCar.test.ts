@@ -25,6 +25,10 @@ describe("carRegistrations", () => {
     expect(carRegistrations(some, "Sam", 4, users).map((r) => r.linked_event_id)).toEqual(["b", "b"]);
   });
 
+  it("makes only the way that was asked for", () => {
+    expect(carRegistrations(trip, "Sam", 4, [], "Outbound").map((r) => [r.direction, r.linked_event_id])).toEqual([["Outbound", "b"]]);
+  });
+
   it("goes there and back on every day when there is no hotel", () => {
     const noHotel = { ...trip, isHotel: false } as Trip;
     expect(carRegistrations(noHotel, "Sam", 4, []).map((r) => [r.direction, r.linked_event_id])).toEqual([

@@ -156,10 +156,14 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
     vehicle_type: "Car", total_seats: 4, passengers: [], parking_info: "", end_location: null, seats_left: 0, is_full: false,
     is_public_transport: false, car_available: true, action_required: false, linked_event_id: "d-hmia-1", ...o,
   });
-  const withSeats = (r: Ride): Ride => ({ ...r, seats_left: Math.max(0, r.total_seats - r.passengers.length), is_full: r.passengers.length >= r.total_seats && r.total_seats > 0 });
+  /** The driver is the first passenger of their own car and takes one of its seats, as the backend stores it. */
+  const withSeats = (ride: Ride): Ride => {
+    const r = ride.vehicle_type === "Car" && ride.driver ? { ...ride, passengers: [ride.driver, ...ride.passengers] } : ride;
+    return { ...r, seats_left: Math.max(0, r.total_seats - r.passengers.length), is_full: r.passengers.length >= r.total_seats && r.total_seats > 0 };
+  };
   const rides: Ride[] = [
     withSeats(ride({ id: "r-1", driver: "Sam", direction: "Inbound", departure_time: rideTime(start, 7, 30), start_location: "Lelystad Centrum", end_location: "Brussels Expo", passengers: ["Alex", "Noor"], total_seats: 4, parking_info: "Staat bij de Albert Heijn" })),
-    withSeats(ride({ id: "r-2", driver: "Jelle", direction: "Inbound", departure_time: rideTime(start, 8, 15), start_location: "Utrecht Centraal", end_location: "Brussels Expo", passengers: ["Fenna", "Daan", "Lotte"], total_seats: 3 })),
+    withSeats(ride({ id: "r-2", driver: "Jelle", direction: "Inbound", departure_time: rideTime(start, 8, 15), start_location: "Utrecht Centraal", end_location: "Brussels Expo", passengers: ["Fenna", "Daan", "Lotte"], total_seats: 4 })),
     withSeats(ride({ id: "r-3", driver: "Fenna", direction: "Inbound", vehicle_type: "Public Transport", is_public_transport: true, departure_time: rideTime(start, 9, 2), start_location: "Amsterdam Zuid", end_location: "Brussel-Zuid", passengers: [], total_seats: 0, car_available: false })),
     withSeats(ride({ id: "r-4", driver: ME, direction: "Inbound", departure_time: rideTime(start, 9, 0), start_location: "Almere Buiten, Het Oor 12", end_location: "Hotel Ibis Brussels Expo Atomium", passengers: ["Bram"], total_seats: 4 })),
     withSeats(ride({ id: "r-5", driver: "Sam", direction: "Outbound", departure_time: rideTime(start + 2, 17, 0), start_location: "Brussels Expo", end_location: "Lelystad Centrum", passengers: ["Alex", ME], total_seats: 4, linked_event_id: "d-hmia-3" })),
@@ -167,7 +171,7 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
     withSeats(ride({
       id: "r-7", driver: "", direction: "Restaurant", departure_time: rideTime(start, 18, 30), start_location: "Ristorante Da Marco, Rue Haute 40, Brussel", end_location: null,
       total_seats: 0, linked_meal_id: "m-dinner", linked_event_id: undefined,
-      restaurant_drivers: [{ name: "Sam", seats: 4, passengers: ["Alex", "Noor", "Jelle"] }, { name: "Bram", seats: 3, passengers: [ME] }],
+      restaurant_drivers: [{ name: "Sam", seats: 5, passengers: ["Sam", "Alex", "Noor", "Jelle"] }, { name: "Bram", seats: 3, passengers: ["Bram", ME] }],
     })),
   ];
 

@@ -56,7 +56,9 @@ function CarRow({ driver, departure, canAct, userNames, mine, expanded, onToggle
   const inThisCar = cars.seatedIn === driver.name;
   const canJoinSelf = cars.canActSelf && !cars.drivingName && !inThisCar && !isFull;
 
-  const sub = driver.passengers.length > 0 ? listNames(driver.passengers) : "Nog geen meerijders";
+  // The driver takes one of their own seats, but does not ride along with themselves.
+  const riders = driver.passengers.filter((n) => n !== driver.name);
+  const sub = riders.length > 0 ? listNames(riders) : "Nog geen meerijders";
 
   return (
     <div>
@@ -93,8 +95,8 @@ function CarRow({ driver, departure, canAct, userNames, mine, expanded, onToggle
           <div className="flex items-start gap-2">
             <Users size={14} className="mt-0.5 shrink-0 text-ink-3" />
             <span>
-              {driver.passengers.length > 0
-                ? `${listNames(driver.passengers)} ${driver.passengers.length === 1 ? "rijdt" : "rijden"} mee`
+              {riders.length > 0
+                ? `${listNames(riders)} ${riders.length === 1 ? "rijdt" : "rijden"} mee`
                 : "Nog geen meerijders"}
             </span>
           </div>

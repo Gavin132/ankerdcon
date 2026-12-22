@@ -1,7 +1,7 @@
 import { getNow } from "../store/time.store";
 import { toDateKey } from "./date";
 import { planQuickRide } from "./quickRide";
-import { tripMeals, type Trip, type TripDay } from "./trips";
+import { goesHomeDaily, tripMeals, type Trip, type TripDay } from "./trips";
 import type { Direction, Meal, Ride } from "../types";
 
 export interface TransportView {
@@ -16,6 +16,11 @@ export function dayForDateKey(days: TripDay[], key: string): string {
   if (exact) return exact.ev.id;
   const next = days.find((d) => toDateKey(d.date) > key);
   return (next ?? days[days.length - 1]).ev.id;
+}
+
+/** Whether people travel that way on this day: with a hotel (or one day) there on the first and back on the last, else both ways daily. */
+export function isTravelDay(trip: Trip, dayIndex: number, direction: "Inbound" | "Outbound"): boolean {
+  return goesHomeDaily(trip) || dayIndex === (direction === "Inbound" ? 0 : trip.days.length - 1);
 }
 
 /**

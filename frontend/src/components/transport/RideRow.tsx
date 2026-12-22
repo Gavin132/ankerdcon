@@ -279,14 +279,14 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                   Uitstappen
                 </Button>
               )}
-              <div className="grid grid-cols-[3fr_2fr] gap-2">
+              <div className="flex flex-wrap gap-2">
                 {(!ride.is_full || canLeave.length > 0) && (
-                  <Button variant="soft" className="min-w-0 !px-2 [&>svg]:shrink-0" onClick={() => setOthersOpen(true)}>
+                  <Button variant="soft" className="grow whitespace-nowrap !px-3" onClick={() => setOthersOpen(true)}>
                     <Users size={16} />
                     Voor iemand anders
                   </Button>
                 )}
-                <Link to={routes.ride.view(ride.id)} className={`btn-soft px-4 ${!ride.is_full || canLeave.length > 0 ? "" : "col-span-2"}`}>
+                <Link to={routes.ride.view(ride.id)} className="btn-soft grow px-4">
                   Details
                 </Link>
               </div>
@@ -331,14 +331,14 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                   Uitstappen
                 </Button>
               )}
-              <div className="grid grid-cols-[3fr_2fr] gap-2">
+              <div className="flex flex-wrap gap-2">
                 {canLeave.length > 0 && (
-                  <Button variant="soft" className="min-w-0 !px-2 [&>svg]:shrink-0" onClick={() => setOthersOpen(true)}>
+                  <Button variant="soft" className="grow whitespace-nowrap !px-3" onClick={() => setOthersOpen(true)}>
                     <Users size={16} />
                     Voor iemand anders
                   </Button>
                 )}
-                <Link to={routes.ride.view(ride.id)} className={`btn-soft px-4 ${canLeave.length > 0 ? "" : "col-span-2"}`}>
+                <Link to={routes.ride.view(ride.id)} className="btn-soft grow px-4">
                   Details
                 </Link>
               </div>
