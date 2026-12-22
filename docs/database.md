@@ -163,6 +163,7 @@ order, not the number in the title.
 | `migration_v2.51_ride_reminder` | `rides.reminded_at`, and the "Vertrek" notification for members who already chose some. Run before the deploy: without it no departure message is sent. |
 | `migration_v2.52_meeting_points` | `meeting_points` and `meeting_answers` tables, and the "Verzamelpunt" notification. Run before the deploy: without it a meeting point cannot be saved. |
 | `migration_v2.53_meeting_purpose` | `meeting_points.purpose`. Run before the deploy: without it a meeting point with a "waarvoor" cannot be saved. |
+| `migration_v2.57_transport_answers` | `transport_answers` table: "Ik zoek een lift" / "Ik regel het zelf" under Vervoer. Before or after the deploy; until it is run, choosing one fails. |
 | `migration_v2.56_ticket_marks` | `ticket_marks` table: what an admin says by hand about who has a ticket for an event (Admin > Tickets). Before or after the deploy; until it is run, marking fails and the list reads as empty. |
 | `migration_v2.55_car_call_unsure` | `car_call_unsure` table: who pressed "Ik weet het nog niet" on the Discord car message. Before or after the deploy; until it is run the button answers that it cannot be used yet. |
 | `migration_v2.54_car_on_profile` | `profiles.car_description` and `profiles.car_color`. Run before the deploy: without it a car cannot be saved on a profile. |
@@ -224,6 +225,7 @@ Run in the SQL editor:
 | v2.53 | `select 1 from information_schema.columns where table_name = 'meeting_points' and column_name = 'purpose'` returns a row |
 | v2.54 | `select 1 from information_schema.columns where table_name = 'profiles' and column_name = 'car_color'` returns a row |
 | v2.55 | `select to_regclass('public.car_call_unsure')` is not null |
+| v2.57 | `select to_regclass('public.transport_answers')` is not null |
 | v2.56 | `select to_regclass('public.ticket_marks')` is not null |
 | v2.46 | `select 1 from information_schema.columns where table_name = 'ticket_polls' and column_name = 'discord_message_id'` returns a row |
 

@@ -86,3 +86,37 @@ def test_the_driver_changes_the_seats_but_not_below_who_is_in(app):
     assert app.client.patch("/api/rides/sam", json={**trip, "total_seats": 6}).json()["total_seats"] == 6
     # An older app that does not send seats leaves them alone.
     assert app.client.patch("/api/rides/sam", json=trip).json()["total_seats"] == 6
+
+
+def _offer(app, **extra):
+    body = {
+        "direction": "Inbound", "vehicle_type": "Car", "driver": app.me, "departure_time": "2099-07-10T10:00",
+        "start_location": "Almere", "total_seats": 4, "linked_event_id": "d1", "time_known": True, **extra,
+    }
+    return app.client.post("/api/rides/", json=body)
+
+
+def test_offering_your_own_car_gives_up_the_seat_you_had(app):
+    assert _offer(app).status_code == 200
+    assert app.ride("sam")["passengers"] == ["Sam"]
+
+
+def test_a_ride_the_other_way_leaves_your_seat_alone(app):
+    assert _offer(app, direction="Outbound").status_code == 200
+    assert app.ride("sam")["passengers"] == ["Sam", "oude kim"]
+
+
+def test_answers_are_saved_per_trip_and_direction_and_taken_back(app):
+    app.db["events"] = [{"id": "E"}]
+    app.db["event_days"] = [{"id": "d1", "event_id": "E"}]
+
+    def put(**body):
+        return app.client.put("/api/rides/answers/d1", json=body)
+
+    assert put(direction="Inbound", answer="lift").status_code == 204
+    assert put(direction="Inbound", answer="self").status_code == 204
+    assert put(direction="Outbound", answer="lift").status_code == 204
+    got = app.client.get("/api/rides/answers/E").json()
+    assert {(a["user_name"], a["direction"], a["answer"]) for a in got} == {("Kim", "Inbound", "self"), ("Kim", "Outbound", "lift")}
+    assert put(direction="Inbound", answer=None).status_code == 204
+    assert len(app.client.get("/api/rides/answers/E").json()) == 1

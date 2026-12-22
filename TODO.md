@@ -18,6 +18,8 @@ the order they must be run, with the Supabase SQL editor; see
 [docs/deployment.md](docs/deployment.md#database-migrations) for how to check what has already
 been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up to v2.56 are done.)
 
+- [ ] `db/migrations/migration_v2.57_transport_answers.sql` (branch `vervoer`): before or after the deploy.
+
 - [ ] **When live gets the Discord buttons (polls and "who brings a car?")**, in this order:
       1. Invite the bot to the real server, with "View Channel" and "Send Messages" in the channel the polls go to.
       2. Live stack: set `DISCORD_PUBLIC_KEY` and `DISCORD_POLL_CHANNEL_ID` (the channel on the real server), and check

@@ -10,6 +10,7 @@ import type {
   ClaimSeatRequest,
   RestaurantAssignRequest,
   RestaurantUnassignRequest,
+  TransportAnswer,
 } from "../types";
 
 export async function getRides(direction?: Direction): Promise<Ride[]> {
@@ -54,4 +55,16 @@ export async function assignToDriver(id: string, payload: RestaurantAssignReques
 
 export async function unassignFromDriver(id: string, payload: RestaurantUnassignRequest): Promise<void> {
   await apiClient.post(apiRoutes.rides.restaurantDriverUnassign(id), payload);
+}
+
+export async function getTransportAnswers(tripId: string): Promise<TransportAnswer[]> {
+  const { data } = await apiClient.get<TransportAnswer[]>(apiRoutes.rides.answers(tripId));
+  return data;
+}
+
+/** Your own answer; null takes it back. */
+export async function setTransportAnswer(
+  tripId: string, direction: TransportAnswer["direction"], answer: TransportAnswer["answer"] | null,
+): Promise<void> {
+  await apiClient.put(apiRoutes.rides.answers(tripId), { direction, answer });
 }

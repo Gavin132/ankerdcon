@@ -1,3 +1,4 @@
+import { useTransportAnswers } from "../../hooks/useRides";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -67,6 +68,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
   // ── The current trip's sign-up gaps ────────────────────────────────────────
   const tripId = currentTripId(events, myNames);
   const trip = tripId ? buildTrip(events, tripId) : null;
+  const { data: answers = [] } = useTransportAnswers(trip?.id ?? "");
   const going = !!trip && trip.participants.some((p) => myNames.includes(p));
   if (trip && !isTripOver(trip) && !going) {
     items.push({
@@ -79,7 +81,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
     });
   }
   if (trip && !isTripOver(trip) && going) {
-    const gaps = tripGaps(trip, rides, meals, users);
+    const gaps = tripGaps(trip, rides, meals, users, answers);
     const meMissing = gaps.transport.find((g) => g.name === myName);
     if (meMissing) {
       items.push({

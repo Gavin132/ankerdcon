@@ -30,6 +30,7 @@ const GETS: [RegExp, Handler][] = [
   [/^\/api\/changelog$/, (_m, _q, fx) => fx.changelog],
   [/^\/api\/parking\/([^/]+)$/, (m, _q, fx) => fx.parking.filter((p) => p.trip_id === decodeURIComponent(m[1]))],
   [/^\/api\/meetings\/([^/]+)$/, (m, _q, fx) => fx.meetings.filter((p) => p.trip_id === decodeURIComponent(m[1]))],
+  [/^\/api\/rides\/answers\/([^/]+)$/, (m, _q, fx) => fx.answers.filter((a) => a.trip_id === decodeURIComponent(m[1]))],
   [/^\/api\/discord\/car-call\/[^/]+\/unsure$/, () => ({ unsure: ["Fenna", "Daan"] })],
   [/^\/api\/ticket-polls\/[^/]+\/marks$/, () => []],
   [/^\/api\/ticket-polls\/([^/]+)$/, (m, _q, fx) => fx.ticketPolls.find((p) => p.trip_id === decodeURIComponent(m[1])) ?? null],
@@ -154,6 +155,15 @@ function meet(fx: Fixtures, method: string, path: string, body: { meet_at?: stri
   }
 }
 
+/** "Ik zoek een lift" and "Ik regel het zelf" are kept too. */
+function answerRide(fx: Fixtures, method: string, path: string, body: { direction?: "Inbound" | "Outbound"; answer?: "lift" | "self" | null }): void {
+  const found = method === "put" ? path.match(/^\/api\/rides\/answers\/([^/]+)$/) : null;
+  if (!found || !body.direction) return;
+  const trip_id = decodeURIComponent(found[1]);
+  const others = fx.answers.filter((a) => !(a.trip_id === trip_id && a.user_name === ME && a.direction === body.direction));
+  fx.answers = body.answer ? [...others, { trip_id, user_name: ME, direction: body.direction, answer: body.answer }] : others;
+}
+
 const SLEEP = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** What a request had no mock for. Read by the audit (`window.__mock.unhandled`), so a screen that looks empty
@@ -181,6 +191,7 @@ export function makeAdapter(fx: Fixtures, delayMs: number): AxiosAdapter {
       const sent = typeof config.data === "string" ? JSON.parse(config.data) : (config.data ?? {});
       if (method === "post") signUp(fx, path, sent);
       meet(fx, method, path, sent);
+      answerRide(fx, method, path, sent);
       const changed = method === "patch" ? path.match(/^\/api\/rides\/([^/]+)$/) : null;
       if (changed) {
         fx.rides = fx.rides.map((r) => {

@@ -1,9 +1,9 @@
 import { shareWhileInFlight } from "../lib/inFlight";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getRides, createRide, updateRide, deleteRide, claimSeat, leaveSeat, addRestaurantDriver, leaveRestaurantDriver, assignToDriver, unassignFromDriver } from "../services/rides.service";
+import { getRides, createRide, updateRide, deleteRide, claimSeat, leaveSeat, addRestaurantDriver, leaveRestaurantDriver, assignToDriver, unassignFromDriver, getTransportAnswers, setTransportAnswer } from "../services/rides.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
 import { namesOf } from "../utils/names";
-import type { Ride, CreateRideRequest, ClaimSeatRequest, RestaurantDriverRequest, LeaveRestaurantDriverRequest, RestaurantAssignRequest, RestaurantUnassignRequest, UpdateRideRequest } from "../types";
+import type { Ride, CreateRideRequest, ClaimSeatRequest, RestaurantDriverRequest, LeaveRestaurantDriverRequest, RestaurantAssignRequest, RestaurantUnassignRequest, UpdateRideRequest, TransportAnswer } from "../types";
 
 export function useRides() {
   return useQuery({
@@ -127,5 +127,33 @@ export function useUnassignFromDriver() {
     mutationFn: ({ id, payload }: { id: string; payload: RestaurantUnassignRequest }) =>
       unassignFromDriver(id, payload),
     onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+  });
+}
+
+export function useTransportAnswers(tripId: string) {
+  return useQuery({
+    queryKey: QUERY_KEYS.transportAnswers(tripId),
+    queryFn: () => getTransportAnswers(tripId),
+    staleTime: STALE_TIME,
+    enabled: !!tripId,
+  });
+}
+
+/** Your own answer, shown at once and put back when the server refuses it. */
+export function useSetTransportAnswer(tripId: string, myName: string) {
+  const qc = useQueryClient();
+  const key = QUERY_KEYS.transportAnswers(tripId);
+  return useMutation({
+    mutationFn: ({ direction, answer }: { direction: TransportAnswer["direction"]; answer: TransportAnswer["answer"] | null }) =>
+      setTransportAnswer(tripId, direction, answer),
+    onMutate: async ({ direction, answer }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData<TransportAnswer[]>(key);
+      const others = (before ?? []).filter((a) => !(a.user_name === myName && a.direction === direction));
+      qc.setQueryData<TransportAnswer[]>(key, answer ? [...others, { user_name: myName, direction, answer }] : others);
+      return { before };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(key, ctx?.before),
+    onSettled: () => void qc.invalidateQueries({ queryKey: key }),
   });
 }

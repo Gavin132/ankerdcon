@@ -9,6 +9,7 @@ import { useCalendar } from "../../hooks/useCalendar";
 import { parseEventDate, toDateKey } from "../../utils/date";
 import { planQuickRide } from "../../utils/quickRide";
 import { buildTrip, tripGaps, tripIdOf } from "../../utils/trips";
+import { useTransportAnswers } from "../../hooks/useRides";
 import { dayForDateKey } from "../../utils/transportView";
 import { getNow } from "../../store/time.store";
 import type { CalendarEvent, Direction, Ride } from "../../types";
@@ -47,6 +48,7 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
   const trip = useMemo(() => buildTrip(allEvents, tripIdOf(event)), [allEvents, event]);
   const days = trip?.days ?? [];
 
+  const { data: answers = [] } = useTransportAnswers(trip?.id ?? "");
   const [activeDayId, setActiveDayId] = useState<string>(event.id);
   const [expandedRideId, setExpandedRideId] = useState<string | null>(null);
   const sectionRefs = useRef<Partial<Record<Direction, HTMLElement | null>>>({});
@@ -74,7 +76,7 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
   const activeKey = activeDay ? toDateKey(activeDay.date) : toDateKey(parseEventDate(event.date) ?? getNow());
 
   // A day with someone still without Heen or Terug gets the amber dot, as in the Vervoer sheet.
-  const gaps = trip ? tripGaps(trip, rides, meals, users).transport : [];
+  const gaps = trip ? tripGaps(trip, rides, meals, users, answers).transport : [];
   const dayNeedsAttention = (id: string) => gaps.some((g) => g.dayIds.includes(id));
 
   // Still shown up to an hour after departure (dimmed), then dropped: no point offering a ride that's long gone.

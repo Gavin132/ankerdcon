@@ -1,4 +1,4 @@
-import type { CalendarEvent, HotelRoom, Meal, Ride, User } from "../types";
+import type { CalendarEvent, HotelRoom, Meal, Ride, User, TransportAnswer } from "../types";
 import { groupPeople, isIn, type Person } from "./people";
 import { parseEventDate, toDateKey, todayKey } from "./date";
 import { formatDateRange, groupCalendarEntries } from "./multiDay";
@@ -293,7 +293,12 @@ export interface TripGaps {
  * Who is still missing transport or food for this trip. Names compare case-insensitively, and a member counts
  * under every name they go by: signed up as "Sam" but on the ride as their old name is on the ride.
  */
-export function tripGaps(trip: Trip, rides: Ride[], meals: Meal[], users: User[] = []): TripGaps {
+export function tripGaps(
+  trip: Trip, rides: Ride[], meals: Meal[], users: User[] = [], answers: TransportAnswer[] = [],
+): TripGaps {
+  // "Ik regel het zelf" is a way there too: nobody has to find that person a ride.
+  const ownWay = (person: Person, direction: Ride["direction"]) =>
+    answers.some((a) => a.direction === direction && a.answer === "self" && person.identities.has(a.user_name.toLowerCase()));
   const thisTripRides = tripRides(rides, meals, trip);
   const onRide = (direction: Ride["direction"], dayId?: string) =>
     new Set(
@@ -306,6 +311,7 @@ export function tripGaps(trip: Trip, rides: Ride[], meals: Meal[], users: User[]
   const daily = goesHomeDaily(trip);
   /** The days somebody has no ride that way: with a hotel only the first (Heen) or last (Terug) day of the trip counts. */
   const missingDays = (person: Person, direction: "Inbound" | "Outbound"): string[] => {
+    if (ownWay(person, direction)) return [];
     if (!daily) {
       const edge = trip.days[direction === "Inbound" ? 0 : trip.days.length - 1];
       return isIn(person, onRide(direction)) ? [] : [edge.ev.id];

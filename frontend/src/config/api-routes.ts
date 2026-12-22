@@ -6,6 +6,7 @@ export const apiRoutes = {
   // ── Rides ───────────────────────────────────────────────────────
   rides: {
     base:                     "/api/rides/",
+    answers:                  (tripId: string) => `/api/rides/answers/${encodeURIComponent(tripId)}`,
     byId:                     (id: string | number) => `/api/rides/${id}`,
     claim:                    (id: string | number) => `/api/rides/${id}/claim`,
     leave:                    (id: string | number) => `/api/rides/${id}/leave`,

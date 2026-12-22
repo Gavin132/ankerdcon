@@ -30,6 +30,7 @@ class Tables:
     TICKET_POLLS   = "ticket_polls"
     TICKET_VOTES   = "ticket_votes"
     TICKET_MARKS   = "ticket_marks"
+    TRANSPORT_ANSWERS = "transport_answers"
     RIDE_PLAN_PINS = "ride_plan_pins"
     MEETING_POINTS = "meeting_points"
     MEETING_ANSWERS = "meeting_answers"

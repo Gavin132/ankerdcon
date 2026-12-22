@@ -1,3 +1,4 @@
+import { useTransportAnswers } from "../../../hooks/useRides";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { BedDouble, Car, CheckCircle2, ChevronRight, MessageSquare, Ticket } from "lucide-react";
@@ -34,8 +35,9 @@ function TripTodos({ trip, rides, meals, users }: { trip: Trip; rides: Ride[]; m
   const hotelDay = trip.days.find((d) => d.ev.is_hotel)?.ev;
   const { data: rooms = [] } = useHotelRooms(hotelDay?.id ?? "", { enabled: !!hotelDay });
   const { data: poll } = useTicketPoll(trip.id);
+  const { data: answers = [] } = useTransportAnswers(trip.id);
 
-  const noRide = tripGaps(trip, rides, meals, users).transport.length;
+  const noRide = tripGaps(trip, rides, meals, users, answers).transport.length;
   const noRoom = hotelDay ? tripRoomGaps(trip, rooms, users).length : 0;
   const notVoted = useMemo(() => {
     if (poll?.status !== "open") return 0;

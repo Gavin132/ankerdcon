@@ -23,6 +23,8 @@ from app.models.rides import (
     LeaveRestaurantDriverRequest,
     RestaurantAssignRequest,
     RestaurantDriverRequest,
+    SetTransportAnswerRequest,
+    TransportAnswer,
     RestaurantUnassignRequest,
     Ride,
     UpdateRideRequest,
@@ -134,6 +136,70 @@ def _get_ride_or_404(ride_id: str, fields: str = "*") -> dict:
     return resp.data[0]
 
 
+def _leave_other_cars(ride_id: str, driver: str) -> None:
+    """Somebody who drives themselves gives up the seat they had that way that day. Never fails the new ride."""
+    try:
+        for _name, other, under, _drives in _seats_elsewhere(ride_id, [driver]):
+            if under:
+                update_list(
+                    Tables.RIDES, other["id"], "passengers",
+                    lambda passengers, _row, gone=set(under): [p for p in passengers if p not in gone],
+                    not_found="Rit niet gevonden.",
+                )
+    except HTTPException as e:
+        logger.warning("Could not take %s out of their other car: %s", driver, e.detail)
+
+
+def _trip_event_id(trip_id: str) -> str:
+    """The event a trip id belongs to: the id itself when it is an event, else the event of that day."""
+    try:
+        if supabase.table(Tables.EVENTS).select("id").eq("id", trip_id).execute().data:
+            return trip_id
+        day = supabase.table(Tables.EVENT_DAYS).select("event_id").eq("id", trip_id).execute().data
+    except Exception as e:
+        logger.error("Failed to resolve trip %s: %s", trip_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not day:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evenement niet gevonden.")
+    return day[0]["event_id"]
+
+
+@router.get(RideRoutes.ANSWERS, response_model=list[TransportAnswer])
+def list_transport_answers(trip_id: str, _: str = Depends(get_current_user)) -> list[TransportAnswer]:
+    event_id = _trip_event_id(trip_id)
+    try:
+        rows = (
+            supabase.table(Tables.TRANSPORT_ANSWERS).select("user_name, direction, answer")
+            .eq("event_id", event_id).execute().data or []
+        )
+    except Exception as e:
+        # The migration may not have been run yet: nobody has answered then.
+        logger.warning("Could not read the transport answers of %s: %s", event_id, e)
+        return []
+    return [TransportAnswer(**r) for r in rows]
+
+
+@router.put(RideRoutes.ANSWERS, status_code=status.HTTP_204_NO_CONTENT)
+def set_transport_answer(
+    trip_id: str, body: SetTransportAnswerRequest, current_user: str = Depends(get_current_user),
+) -> None:
+    """Your own answer: nobody says for somebody else how they get there."""
+    name = current_user
+    event_id = _trip_event_id(trip_id)
+    try:
+        if body.answer is None:
+            (supabase.table(Tables.TRANSPORT_ANSWERS).delete()
+             .eq("event_id", event_id).eq("user_name", name).eq("direction", body.direction).execute())
+        else:
+            supabase.table(Tables.TRANSPORT_ANSWERS).upsert(
+                {"event_id": event_id, "user_name": name, "direction": body.direction, "answer": body.answer},
+                on_conflict="event_id,user_name,direction",
+            ).execute()
+    except Exception as e:
+        logger.error("Failed to save the transport answer of %s on %s: %s", name, event_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
 @router.get(RideRoutes.LIST, response_model=list[Ride])
 def list_rides(
     direction: Literal["Inbound", "Outbound", "Restaurant"] | None = None,
@@ -172,6 +238,9 @@ def create_ride(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
     ride = response.data[0]
+
+    if body.vehicle_type == "Car" and body.direction != "Restaurant":
+        _leave_other_cars(ride["id"], driver)
 
     # A registration without a time is not an offer to react to yet.
     if body.time_known:

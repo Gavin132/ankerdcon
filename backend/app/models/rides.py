@@ -107,3 +107,17 @@ class RestaurantAssignRequest(OneOrMoreNames):
 
 class RestaurantUnassignRequest(OneOrMoreNames):
     pass
+
+
+class TransportAnswer(BaseModel):
+    """What a member says about getting somewhere when they are in no car: looking for a lift, or arranging it
+    themselves. Said once per trip and direction."""
+    user_name: str
+    direction: Literal["Inbound", "Outbound"]
+    answer: Literal["lift", "self"]
+
+
+class SetTransportAnswerRequest(BaseModel):
+    direction: Literal["Inbound", "Outbound"]
+    # None takes the answer back.
+    answer: Literal["lift", "self"] | None = None

@@ -9,18 +9,21 @@ import { BringCarFields, useBringCar } from "../../components/transport/BringCar
 import { Segmented } from "../../components/common/Segmented";
 import { RideRow } from "../../components/transport/RideRow";
 import { RestaurantMealPrompt, RestaurantRideGroup } from "../../components/transport/RestaurantRideGroup";
-import { useRides } from "../../hooks/useRides";
+import { useRides, useSetTransportAnswer, useTransportAnswers } from "../../hooks/useRides";
+import { MyWay } from "../../components/transport/MyWay";
 import { useRideForm } from "../../components/transport/useRideForm";
 import { useUsers, useCurrentUser, useMyNames } from "../../hooks/useUsers";
 import { useMeals } from "../../hooks/useMeals";
 import { getRideStatus } from "../../utils/rides";
 import { planDirection } from "../../utils/carBalance";
 import { useTimeStore } from "../../store/time.store";
-import { isTripOver, tripGaps, tripRides } from "../../utils/trips";
+import { goesHomeDaily, isTripOver, tripGaps, tripRides } from "../../utils/trips";
 import { defaultTransportView, driversMissing } from "../../utils/transportView";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import { useTrip } from "./tripContext";
 import type { Direction, Ride } from "../../types";
+import { toast } from "../../store/toast.store";
+import { errorText } from "../../utils/errorText";
 
 const container = {
   hidden: { opacity: 0 },
@@ -96,7 +99,9 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
 
   const dayRides = tripRides(allRides ?? [], meals, trip, activeDayId);
   const tripAllRides = tripRides(allRides ?? [], meals, trip);
-  const gaps = tripGaps(trip, allRides ?? [], meals, users ?? []);
+  const { data: answers = [] } = useTransportAnswers(trip.id);
+  const setAnswer = useSetTransportAnswer(trip.id, currentUser?.name ?? "");
+  const gaps = tripGaps(trip, allRides ?? [], meals, users ?? [], answers);
   const tripMealIds = new Set(meals.filter((m) => m.linked_event_id && trip.eventIds.includes(m.linked_event_id)).map((m) => m.id));
   const tripMealOptions = meals.filter((m) => tripMealIds.has(m.id));
 
@@ -129,17 +134,34 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     const myDriverRide = direction !== "Restaurant" ? active.find((r) => isMyName(r.driver)) : undefined;
     const canOffer = direction !== "Restaurant" && !isTripOver(trip) && !myDriverRide && !viewer;
     // How full each car should leave so nobody is left behind (Heen and Terug, per day).
-    const plan =
-      direction !== "Restaurant" && !isTripOver(trip)
-        ? planDirection(all, trip.days.find((d) => d.ev.id === activeDayId)?.ev.participants ?? [], canonicalName)
-        : null;
+    const saying = (answer: "lift" | "self") =>
+      answers.filter((a) => a.direction === direction && a.answer === answer).map((a) => a.user_name);
+    const arranged = new Set(saying("self").map(canonicalName));
+    const seated = new Set(all.flatMap((r) => [r.driver, ...r.passengers]).filter(Boolean).map(canonicalName));
+    const there = (trip.days.find((d) => d.ev.id === activeDayId)?.ev.participants ?? [])
+      .filter((n) => !arranged.has(canonicalName(n)) || seated.has(canonicalName(n)));
+    const plan = direction !== "Restaurant" && !isTripOver(trip) ? planDirection(all, there, canonicalName) : null;
+    // With a hotel you travel there on the first day and back on the last; without one, both ways every day you are in.
+    const daily = goesHomeDaily(trip);
+    const dayIndex = trip.days.findIndex((d) => d.ev.id === activeDayId);
+    const travels = daily
+      ? (trip.days[dayIndex]?.ev.participants ?? []).some(isMyName)
+      : trip.participants.some(isMyName) && dayIndex === (direction === "Inbound" ? 0 : trip.days.length - 1);
+    const askMe = direction !== "Restaurant" && !isTripOver(trip) && !viewer && !!myCanon && travels && !seated.has(myCanon);
+    const myAnswer = answers.find((a) => a.direction === direction && canonicalName(a.user_name) === myCanon)?.answer ?? null;
     // Drivers who planned the other way for this trip but not this one: on the way back,
     // that is the list of who still has to make a Terug ride, without going through everyone.
     const missingDrivers =
       direction === "Restaurant" || isTripOver(trip)
         ? []
         : driversMissing(tripAllRides, direction === "Inbound" ? "Outbound" : "Inbound", direction, canonicalName);
-    return { all, active, past, canOffer, plan, missingDrivers };
+    // Who to make room for: whoever asked for a lift, and drivers of the other way who have nothing yet.
+    const looking = direction === "Restaurant" || isTripOver(trip)
+      ? []
+      : [...saying("lift"), ...missingDrivers]
+          .filter((n, i, list) => list.findIndex((m) => canonicalName(m) === canonicalName(n)) === i)
+          .filter((n) => !seated.has(canonicalName(n)) && !arranged.has(canonicalName(n)));
+    return { all, active, past, canOffer, plan, looking, askMe, myAnswer, daily };
   }
 
   function pickDay(id: string) {
@@ -200,7 +222,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   const shuttleDay = trip.isHotel && activeIndex > 0 && trip.days[activeIndex].ev.has_con !== false;
 
   function renderSection(direction: Direction) {
-    const { active, past, plan, missingDrivers } = sectionOf(direction);
+    const { active, past, plan, looking, askMe, myAnswer, daily, canOffer } = sectionOf(direction);
     const isEten = direction === "Restaurant";
     const count = active.length + (isEten ? mealsWithoutRide.length : 0);
     const historyShown = historyOpen.includes(direction);
@@ -215,13 +237,26 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
           )}
         </h3>
 
-        {missingDrivers.length > 0 && (
+        {askMe && (
+          <MyWay
+            direction={direction as "Inbound" | "Outbound"}
+            answer={myAnswer}
+            everyDay={daily && trip.days.length > 1}
+            onDrive={canOffer ? () => openCreate(direction, activeDayId) : undefined}
+            onAnswer={(answer) => setAnswer.mutate(
+              { direction: direction as "Inbound" | "Outbound", answer },
+              { onError: (e) => toast("error", errorText(e, "Kon je antwoord niet opslaan. Probeer opnieuw.")) },
+            )}
+          />
+        )}
+
+        {looking.length > 0 && (
           <p className="text-[12.5px] leading-snug text-ink-2">
             {/* One phrasing, before and during the trip; you are "jij", first. */}
             <span className="font-semibold text-ink">
-              {isEten ? "Nog zonder auto" : "Zoekt nog een rit"}:
+              Zoekt nog een rit:
             </span>{" "}
-            {[...missingDrivers.filter((n) => isMyName(n)).slice(0, 1).map(() => "jij"), ...missingDrivers.filter((n) => !isMyName(n))].join(", ")}
+            {[...looking.filter((n) => isMyName(n)).slice(0, 1).map(() => "jij"), ...looking.filter((n) => !isMyName(n))].join(", ")}
           </p>
         )}
 
@@ -235,7 +270,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
             </motion.div>
           )
         ) : active.length === 0 ? (
-          missingDrivers.length > 0 ? null : (
+          looking.length > 0 ? null : (
             <p className="py-1 text-xs text-ink-3">
               {shuttleDay && direction === "Inbound"
                 ? "Nog geen rit van het hotel. Spreek een vertrektijd af met je chauffeur en laat die hier zetten."

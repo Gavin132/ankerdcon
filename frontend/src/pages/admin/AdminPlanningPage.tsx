@@ -17,6 +17,7 @@ import { useStoredState } from "../../hooks/useStoredState";
 import { toast } from "../../store/toast.store";
 import { buildTrips, isTripOver, tripPeople } from "../../utils/trips";
 import { distanceKm, planDay, stayNote, type PlanDirection } from "../../utils/planning";
+import { useTransportAnswers } from "../../hooks/useRides";
 import { formatTime, countOf } from "../../utils/format";
 import { isTimeOpen } from "../../utils/rides";
 import { findUser } from "../../utils/people";
@@ -65,6 +66,7 @@ export function AdminPlanningPage() {
   // The first day is for arriving; on the days after it the question is who goes home.
   const setDayIndex = (i: number) => setView({ ...view, dayIndex: i, direction: i === 0 ? "Inbound" : "Outbound" });
   const setDirection = (d: PlanDirection) => setView({ ...view, direction: d });
+  const { data: answers = [] } = useTransportAnswers(trip?.id ?? "");
 
   if (!trip) {
     return (
@@ -75,7 +77,7 @@ export function AdminPlanningPage() {
   }
 
   const day = Math.min(dayIndex, trip.days.length - 1);
-  const plan = planDay(trip, rides, users, day, direction);
+  const plan = planDay(trip, rides, users, day, direction, answers);
   const pinOf = new Map(pins.map((p) => [p.ride_id, p]));
   const venue = trip.locationCoords ? { lat: trip.locationCoords.latitude, lng: trip.locationCoords.longitude, label: trip.title } : null;
   const mapCars: PlanCar[] = plan.cars.flatMap((r) => {

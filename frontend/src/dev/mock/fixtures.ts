@@ -4,7 +4,7 @@
 // short tidy data never shows have something to show up on.
 import type {
   Announcement, Badge, CalendarEvent, ChangelogEntry, Cosplay, Event, EventDay, Expense, Feedback, HotelRoom, Meal, MealCategory,
-  Meeting, ParkingSpot, Ride, RideCostOverview, SettleUpOverview, StoryDaySummary, StoryPhoto, TicketPoll, User, UserStoryPhoto, WhitelistEntry,
+  TransportAnswer, Meeting, ParkingSpot, Ride, RideCostOverview, SettleUpOverview, StoryDaySummary, StoryPhoto, TicketPoll, User, UserStoryPhoto, WhitelistEntry,
 } from "../../types";
 import { avatarImage, badgeImage, coverImage, photoImage, thumbImage, wideImage } from "./images";
 import { ago, dateKey, mealTime, rideTime } from "./time";
@@ -78,6 +78,7 @@ export interface Fixtures {
   changelog: ChangelogEntry[];
   parking: ParkingSpot[];
   meetings: Meeting[];
+  answers: (TransportAnswer & { trip_id: string })[];
   /** One open ticket vote (the main trip) and one closed (Dokomi), to see both states. */
   ticketPolls: (TicketPoll & { trip_id: string })[];
   storyDays: Record<string, StoryPhoto[]>;
@@ -290,7 +291,9 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
     { id: "meet-1", trip_id: A, meet_at: `${dateKey(0)} 23:00`, place: "Hoofdingang, bij de vlaggen", purpose: "Groepsfoto", created_by: "Sam", answers: [{ user_name: "Sam", answer: "coming" }, { user_name: "Noor", answer: "late" }] },
   ] : [];
 
-  return { me, users, calendar: days, meals, rides, rooms, expenses, settle, rideCosts, cosplays, badges, announcements, changelog, parking, meetings, ticketPolls, storyDays, storySummary, whitelist, feedback, mainTripId: A, mainDayIds: dayIds };
+  const answers: Fixtures["answers"] = [{ trip_id: A, user_name: "Fenna", direction: "Outbound", answer: "lift" }];
+
+  return { answers, me, users, calendar: days, meals, rides, rooms, expenses, settle, rideCosts, cosplays, badges, announcements, changelog, parking, meetings, ticketPolls, storyDays, storySummary, whitelist, feedback, mainTripId: A, mainDayIds: dayIds };
 }
 
 export function userPhotos(fx: Fixtures, who: string): UserStoryPhoto[] {

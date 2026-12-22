@@ -194,6 +194,13 @@ export interface CreateRideRequest {
 /** One person or several, in one request. */
 export type OneOrMoreNames = { user_name: string; user_names?: never } | { user_name?: never; user_names: string[] };
 
+/** What a member says about getting somewhere when they are in no car. */
+export interface TransportAnswer {
+  user_name: string;
+  direction: "Inbound" | "Outbound";
+  answer: "lift" | "self";
+}
+
 /** `switch`: get out of the car they already sit in that way that day, instead of being refused. */
 export type ClaimSeatRequest = OneOrMoreNames & { switch?: boolean };
 

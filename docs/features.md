@@ -169,6 +169,12 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - **Heen** (inbound), **Terug** (outbound) and **Restaurant** rides. A ride has a
   driver, seats, a departure time, a start and end location and optional parking
   info. Public transport has no seats.
+- **Hoe kom je er? / Hoe ga je naar huis?** A member who is going and is in no car that way sees the question on top of
+  Heen or Terug (with a hotel: Heen on the first day, Terug on the last): **Ik rijd** (opens the ride form), **Ik zoek een
+  lift** or **Ik regel het zelf**. The last two are remembered per trip and direction (`transport_answers`), and tapping
+  the answer again takes it back. Whoever looks for a lift is named under "Zoekt nog een rit"; whoever arranges it
+  themselves no longer counts as without a ride anywhere (tile, Hub, admin to-do list and car planning) and reads "Zelf
+  geregeld" on the Vervoer tile. Only your own answer can be set.
 - **The Vervoer sheet** shows one day at a time, with three sections under each other:
   **Heen**, **Terug** and, when the trip has a meal, **Eten** (each a small label with its number of
   rides and, for Heen and Terug, its own "Rit aanbieden"; the people without a ride are named in those sections, not in a list of their own). On a multi-day trip day chips pick the

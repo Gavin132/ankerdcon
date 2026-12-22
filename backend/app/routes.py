@@ -8,6 +8,7 @@ Import the relevant class instead of writing magic strings in route decorators.
 
 class RideRoutes:
     PREFIX = "/rides"
+    ANSWERS = "/answers/{trip_id}"  # GET / PUT, "I am looking for a lift" or "I arrange it myself"
     LIST = "/"
     DETAIL = "/{ride_id}"
     CLAIM = "/{ride_id}/claim"

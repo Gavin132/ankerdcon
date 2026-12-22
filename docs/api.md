@@ -94,10 +94,12 @@ one place, `backend/app/routes.py`, and mirrored for the frontend in
 | Method and path | Who | What |
 | --- | --- | --- |
 | `GET /rides/` (`?direction=`) | member | rides |
-| `POST /rides/` | member | offer a ride |
+| `POST /rides/` | member | offer a ride; offering your own car gives up the seat you had that way that day |
 | `PATCH /rides/{id}` | owner | fill in or change `departure_time` and `start_location`, and `total_seats` when sent (400 below the number of people in the car); passengers get a message about a new time or place |
 | `DELETE /rides/{id}` | owner | remove a ride; passengers get a message |
 | `POST /rides/{id}/claim`, `…/leave` | member | take or leave a seat. 409 when somebody already sits in another car going the same way that day; with `switch: true` they leave that one (a driver cannot) |
+| `GET /rides/answers/{trip_id}` | member | who is looking for a lift (`lift`) or arranges it themselves (`self`), per direction |
+| `PUT /rides/answers/{trip_id}` | member | your own answer for a `direction`; `answer: null` takes it back |
 | `POST /rides/{id}/restaurant-driver`, `…/leave` | member | join or leave as a driver of a restaurant ride |
 | `POST /rides/{id}/restaurant-driver/assign`, `…/unassign` | member | put a passenger in or out of a car (400 "Deze auto is vol." when no seat is left) |
 

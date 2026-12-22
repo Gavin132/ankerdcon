@@ -4,6 +4,10 @@ All notable changes to Ankerd Con are documented here.
 
 ---
 
+## [Unreleased]
+- **Hoe kom je er?** Under Vervoer you say *Ik rijd*, *Ik zoek een lift* or *Ik regel het zelf*. Others see who needs a
+  lift, and you are not chased for a ride you arrange yourself. Offering your own car gives up the seat you had.
+
 ## [2.3.3] - Not announced yet
 - **Typing is not lost any more:** tapping next to a form or going back asks before throwing away what you filled in.
 - **Expenses:** Enter picks the name you were looking for instead of saving. Only for an event you chose is everyone who

@@ -1,4 +1,4 @@
-import type { Ride, User } from "../types";
+import type { Ride, User, TransportAnswer } from "../types";
 import { groupPeople, isIn, type Person } from "./people";
 import { goesHomeDaily, type Trip } from "./trips";
 
@@ -67,13 +67,19 @@ function carDays(trip: Trip, rides: Ride[], users: User[]) {
  * What a day needs and has in one direction. Somebody who comes a day late is a traveller of that later day, and
  * somebody who goes home early of the earlier one, which is why this is per day and not per trip.
  */
-export function planDay(trip: Trip, rides: Ride[], users: User[], dayIndex: number, direction: PlanDirection): DayPlan {
+export function planDay(
+  trip: Trip, rides: Ride[], users: User[], dayIndex: number, direction: PlanDirection, answers: TransportAnswer[] = [],
+): DayPlan {
   const { dayOf, spans } = carDays(trip, rides, users);
   const cars = rides.filter((r) => r.direction === direction && dayOf.get(r) === dayIndex);
   const present = spans.filter((s) => s.from <= dayIndex && dayIndex <= s.to);
   const inCar = new Set(cars.flatMap((r) => [r.driver, ...(r.passengers ?? [])]).map((n) => n.toLowerCase()));
   const daily = goesHomeDaily(trip);
   const travellers = groupPeople(trip.participants, users).filter((person) => {
+    // Somebody who arranges it themselves needs no seat, unless they ended up in a car after all.
+    if (answers.some((a) => a.direction === direction && a.answer === "self" && person.identities.has(a.user_name.toLowerCase())) && !isIn(person, inCar)) {
+      return false;
+    }
     // Without a hotel everybody who is there that day travels, both ways.
     if (daily) return attendance(trip, person)[dayIndex];
     const s = stay(trip, person);

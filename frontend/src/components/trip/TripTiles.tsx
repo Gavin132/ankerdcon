@@ -1,3 +1,4 @@
+import { useTransportAnswers } from "../../hooks/useRides";
 import { EmptyState } from "../common/EmptyState";
 import { getRideStatus, isTimeOpen } from "../../utils/rides";
 import { useEffect, useRef, useState } from "react";
@@ -101,7 +102,8 @@ function MissingPeopleSheet({
 export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { trip: Trip; phase: TripPhase; rides: Ride[]; meals: Meal[]; myNames: string[]; wide?: boolean }) {
   const { data: users = [] } = useUsers();
   const tripRideList = tripRides(rides, meals, trip).filter((r) => r.direction !== "Restaurant");
-  const gaps = tripGaps(trip, rides, meals, users).transport;
+  const { data: answers = [] } = useTransportAnswers(trip.id);
+  const gaps = tripGaps(trip, rides, meals, users, answers).transport;
   const cars = groupPeople(tripRideList.filter((r) => !r.is_public_transport).map((r) => r.driver), users).length;
   const isMine = sameName(myNames);
   // Without a hotel there is a ride each way every day: show the one still to come.
@@ -120,6 +122,8 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
   // "Nog geen rit" is for somebody who is coming; who is not only sees a ride they are in anyway.
   const going = trip.participants.some(isMine);
   const myLegs = going ? legs : legs.filter((l) => l.ride);
+  const arranged = (label: string) =>
+    answers.some((a) => a.answer === "self" && a.direction === (label === "Heen" ? "Inbound" : "Outbound") && isMine(a.user_name));
 
   const missingBack = gaps.filter((g) => g.items.includes("Terug")).length;
   const missing = phase === "live" ? missingBack : gaps.length;
@@ -176,7 +180,7 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
           {myLegs.map(({ label, ride }) => (
             <li key={label} className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-2 px-1.5 py-1.5 text-[12.5px]">
               <span className="font-mono text-xs text-ink-3">{label}</span>
-              <span className={`min-w-0 truncate font-semibold ${ride ? "text-ink" : "text-warn"}`}>{ride ? how(ride) : "Nog geen rit"}</span>
+              <span className={`min-w-0 truncate font-semibold ${ride ? "text-ink" : arranged(label) ? "text-ink-2" : "text-warn"}`}>{ride ? how(ride) : arranged(label) ? "Zelf geregeld" : "Nog geen rit"}</span>
               {ride && <span className="shrink-0 text-ink-3">{isTimeOpen(ride) ? "tijd volgt" : dayTime(ride.departure_time)}</span>}
             </li>
           ))}
