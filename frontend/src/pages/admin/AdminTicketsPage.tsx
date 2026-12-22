@@ -12,6 +12,7 @@ import { useExpenses } from "../../hooks/useExpenses";
 import { useStoredState } from "../../hooks/useStoredState";
 import { useSetTicketMark, useTicketMarks, useTicketPoll } from "../../hooks/useTicketPoll";
 import { useUsers } from "../../hooks/useUsers";
+import { findUser } from "../../utils/people";
 import { toast } from "../../store/toast.store";
 import { formatAmount } from "../../utils/format";
 import { defaultTicketExpenseIds, ticketOverview, tripExpenses, type TicketRow } from "../../utils/ticketOverview";
@@ -69,6 +70,7 @@ export function AdminTicketsPage() {
       { name: row.person.name, hasTicket },
       { onError: (e) => toast("error", e instanceof Error && e.message ? e.message : "Kon dit niet opslaan. Probeer opnieuw.") },
     );
+  const boughtLabel = poll?.options.find((o) => o.id === poll.chosen_option)?.label;
   const choice = (row: TicketRow) => (poll ? choiceLabel(poll, row.choice) : null);
 
   return (
@@ -87,6 +89,20 @@ export function AdminTicketsPage() {
         <Stat label="Met ticket" value={overview.has.length} />
         <Stat label="Nog geen ticket" value={overview.missing.length} warn={overview.missing.length > 0} />
       </div>
+
+      {/* The payment requests decide who has a ticket, not the vote: so say it when tickets were bought that are on none yet. */}
+      {poll?.status === "bought" && poll.buyer && overview.missing.length > 0 && (
+        <div className="notice-warn space-y-1 px-4 py-3 text-[13px] leading-relaxed text-ink-2">
+          <p className="font-semibold text-ink">
+            {findUser(users, poll.buyer)?.name ?? poll.buyer} heeft al tickets gekocht{boughtLabel ? ` (${boughtLabel})` : ""}
+          </p>
+          <p>
+            {ticketExpenses.length === 0
+              ? "Er staat nog geen betaalverzoek voor, dus de lijst hieronder weet niet wie er een heeft. Koop niets dubbel: maak eerst de uitgave in Financiën."
+              : "Wie hieronder nog geen ticket heeft, staat niet op het betaalverzoek. Vraag het na voordat je er een bijkoopt."}
+          </p>
+        </div>
+      )}
 
       <section className="card-surface space-y-3 p-4">
         <div className="flex items-baseline justify-between gap-3">

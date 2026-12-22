@@ -3,6 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import { KeepMapSized } from "../../../components/common/KeepMapSized";
+import { PAGE_MAP } from "../../../utils/mapGestures";
 import { useThemeStore } from "../../../store/theme.store";
 
 export interface PlanCar {
@@ -63,7 +64,7 @@ export const PlanningMap = forwardRef<L.Map, Props>(function PlanningMap({ venue
 
   return (
     <div className={`isolate h-[320px] w-full overflow-hidden rounded-2xl border-1.5 border-line sm:h-[440px] ${isDark ? "crew-map-dark" : ""}`}>
-      <MapContainer ref={ref} center={points[0] ?? NETHERLANDS} zoom={points.length ? 12 : 7} className="h-full w-full bg-sunken" attributionControl>
+      <MapContainer ref={ref} {...PAGE_MAP} center={points[0] ?? NETHERLANDS} zoom={points.length ? 12 : 7} className="h-full w-full bg-sunken" attributionControl>
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'

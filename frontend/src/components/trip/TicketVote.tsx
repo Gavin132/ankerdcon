@@ -1,3 +1,4 @@
+import { parsePrice } from "../../utils/price";
 import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
@@ -287,11 +288,12 @@ export function StartTicketVote({ trip }: { trip: Trip }) {
   const [counter, setCounter] = useState(options.length);
 
   const update = (key: number, patch: Partial<DraftOption>) => setOptions((all) => all.map((o) => (o.key === key ? { ...o, ...patch } : o)));
-  const ready = options.length > 0 && options.every((o) => o.label.trim());
+  const badPrice = options.some((o) => parsePrice(o.price) === null);
+  const ready = options.length > 0 && !badPrice && options.every((o) => o.label.trim());
 
   async function submit() {
     try {
-      await open.mutateAsync(options.map((o) => ({ label: o.label.trim(), price: Number(o.price.replace(",", ".")) || 0 })));
+      await open.mutateAsync(options.map((o) => ({ label: o.label.trim(), price: parsePrice(o.price) ?? 0 })));
       toast("success", "De ticket poll is geopend.");
     } catch (e) {
       toast("error", errorText(e, "Kon de poll niet openen. Probeer opnieuw."));
@@ -320,12 +322,14 @@ export function StartTicketVote({ trip }: { trip: Trip }) {
             placeholder="€"
             inputMode="decimal"
             aria-label="Prijs in euro"
+            aria-invalid={parsePrice(o.price) === null}
           />
           <button type="button" className="icon-btn shrink-0" aria-label="Ticket weghalen" onClick={() => setOptions((all) => all.filter((x) => x.key !== o.key))}>
             <Trash2 size={16} />
           </button>
         </div>
       ))}
+      {badPrice && <p role="alert" className="text-[12.5px] text-bad">Vul de prijs in als bedrag, zoals 85 of 85,50.</p>}
       {options.length < 8 && (
         <button
           type="button"

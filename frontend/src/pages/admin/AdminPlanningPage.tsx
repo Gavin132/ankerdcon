@@ -14,13 +14,15 @@ import { ConfirmInline } from "./components/ConfirmInline";
 import { RegisterCarFor } from "./components/RegisterCarFor";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useStoredState } from "../../hooks/useStoredState";
-import { toast } from "../../store/toast.store";
+import { toast, toastUndo } from "../../store/toast.store";
 import { buildTrips, isTripOver, tripPeople } from "../../utils/trips";
 import { distanceKm, planDay, stayNote, type PlanDirection } from "../../utils/planning";
+import { touchMap } from "../../utils/mapGestures";
 import { useTransportAnswers } from "../../hooks/useRides";
 import { formatTime, countOf } from "../../utils/format";
 import { isTimeOpen } from "../../utils/rides";
 import { findUser } from "../../utils/people";
+import type { Ride } from "../../types";
 import { FS } from "./styles";
 
 const DIRECTIONS = [
@@ -91,9 +93,13 @@ export function AdminPlanningPage() {
   const carsWithRoom = plan.cars.filter((r) => r.passengers.length < r.total_seats);
   const failed = (text: string) => ({ onError: (e: unknown) => toast("error", e instanceof Error && e.message ? e.message : text) });
   const putIn = (rideId: string, name: string) => claim.mutate({ id: rideId, payload: { user_name: name } }, failed("Kon niemand in de auto zetten. Probeer opnieuw."));
-  const takeOut = (rideId: string, name: string) => leave.mutate({ id: rideId, payload: { user_name: name } }, failed("Kon niet uit de auto halen. Probeer opnieuw."));
-
   const nameOf = (stored: string) => findUser(users, stored)?.name ?? stored;
+  const takeOut = (ride: Ride, name: string) =>
+    leave.mutate({ id: ride.id, payload: { user_name: name } }, {
+      ...failed("Kon niet uit de auto halen. Probeer opnieuw."),
+      onSuccess: () => toastUndo(`${nameOf(name)} zit niet meer bij ${nameOf(ride.driver)} in de auto.`, () => putIn(ride.id, name)),
+    });
+
   /** Every ride of this driver's car on the trip: somebody who does not come after all drives neither way. */
   const carOf = (driver: string) =>
     rides.filter((r) => r.vehicle_type === "Car" && r.direction !== "Restaurant" && trip.eventIds.includes(r.linked_event_id ?? "") && nameOf(r.driver) === nameOf(driver));
@@ -165,7 +171,7 @@ export function AdminPlanningPage() {
         cars={mapCars}
         onMove={(rideId, lat, lng) => setPin.mutate({ rideId, lat, lng }, { onError: () => toast("error", "Kon de plek niet opslaan. Probeer opnieuw.") })}
       />
-      <p className="text-xs text-ink-3">Zet een auto op de kaart en sleep hem naar waar hij vertrekt. De kaart wordt alleen hier getoond.</p>
+      <p className="text-xs text-ink-3">Zet een auto op de kaart en sleep hem naar waar hij vertrekt. De kaart wordt alleen hier getoond.{touchMap && " Verschuif de kaart met twee vingers."}</p>
 
       {/* Under the map, where the thumb is: both add cars. */}
       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -211,7 +217,7 @@ export function AdminPlanningPage() {
                   {r.passengers.some((n) => n !== r.driver) && (
                     <div className="flex w-full flex-wrap gap-1.5">
                       {r.passengers.filter((n) => n !== r.driver).map((n) => (
-                        <button key={n} type="button" onClick={() => takeOut(r.id, n)} aria-label={`${n} uit de auto halen`} className="chip chip-off gap-1">
+                        <button key={n} type="button" onClick={() => takeOut(r, n)} aria-label={`${n} uit de auto halen`} className="chip chip-off gap-1">
                           {n} <X size={12} />
                         </button>
                       ))}

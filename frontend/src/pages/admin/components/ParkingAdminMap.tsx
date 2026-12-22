@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import { KeepMapSized } from "../../../components/common/KeepMapSized";
 import { Trash2 } from "lucide-react";
+import { PAGE_MAP } from "../../../utils/mapGestures";
 import { useThemeStore } from "../../../store/theme.store";
 import { parkingPinIcon } from "../../../utils/parkingPin";
 
@@ -52,7 +53,7 @@ export const ParkingAdminMap = forwardRef<L.Map, Props>(function ParkingAdminMap
 
   return (
     <div className={`isolate h-[360px] w-full overflow-hidden rounded-2xl border-1.5 border-line sm:h-[480px] ${isDark ? "crew-map-dark" : ""}`}>
-      <MapContainer ref={ref} center={points[0] ?? NETHERLANDS} zoom={points.length ? 14 : 7} className="h-full w-full bg-sunken" attributionControl>
+      <MapContainer ref={ref} {...PAGE_MAP} center={points[0] ?? NETHERLANDS} zoom={points.length ? 14 : 7} className="h-full w-full bg-sunken" attributionControl>
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'

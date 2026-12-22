@@ -559,6 +559,11 @@
 /* Crew map, dark theme: OpenStreetMap only ships a light style, so its tiles
    are inverted (hue-rotated back so water stays blue). Pins and controls are
    outside the tile pane and keep their own colours. */
+/* Dragging a pin must not scroll the page, also on a map that lets one finger scroll past it. */
+.leaflet-marker-draggable {
+  touch-action: none;
+}
+
 .crew-map-dark .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9) saturate(0.7);
 }
