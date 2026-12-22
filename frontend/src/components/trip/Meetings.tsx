@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { Check, ChevronRight, Plus, Trash2, Users } from "lucide-react";
 import { Button } from "../common/Button";
@@ -16,7 +17,6 @@ import { visibleMeetings } from "../../utils/meetings";
 import type { Trip } from "../../utils/trips";
 import type { Meeting, MeetingAnswer } from "../../types";
 
-const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
 /** The meeting points of today, inside the "Vandaag" block: where, when, who is coming, and setting a new one. */
 export function Meetings({ trip }: { trip: Trip }) {
@@ -163,6 +163,7 @@ function NewMeetingSheet({ trip, dayId, open, onClose }: { trip: Trip; dayId: st
     <TripSheet
       open={open}
       onClose={close}
+      guard
       title="Verzamelpunt"
       subtitle="Wie vandaag meegaat krijgt een melding"
       footer={<Button type="submit" form="meeting-form" loading={create.isPending} className="w-full">Delen</Button>}

@@ -52,17 +52,17 @@ export function defaultTransportView(trip: Trip, meals: Meal[], now: Date = getN
 /**
  * Drivers who have a ride one way but none the other, for the trip as a whole: the
  * people to nudge when everyone else already planned the way back. `have` is the
- * direction they did plan, `lack` the one they did not. Names are compared through
+ * direction they did plan, `lack` the one they did not; riding along with somebody else that way is planned too. Names are compared through
  * `canonical`, so a driver under a former name is not counted twice; each is shown
  * under the name the ride has.
  */
 export function driversMissing(
-  rides: Pick<Ride, "direction" | "driver">[],
+  rides: (Pick<Ride, "direction" | "driver"> & { passengers?: string[] })[],
   have: Direction,
   lack: Direction,
   canonical: (name: string) => string = (n) => n.toLowerCase(),
 ): string[] {
-  const covered = new Set(rides.filter((r) => r.direction === lack && r.driver).map((r) => canonical(r.driver)));
+  const covered = new Set(rides.filter((r) => r.direction === lack).flatMap((r) => [r.driver, ...(r.passengers ?? [])]).filter(Boolean).map(canonical));
   const seen = new Set<string>();
   const missing: string[] = [];
   for (const r of rides) {

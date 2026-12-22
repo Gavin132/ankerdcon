@@ -131,6 +131,8 @@ def test_two_people_cannot_take_the_last_seat(monkeypatch):
     t = _use(monkeypatch, [{"id": "r1", "passengers": ["Sam"], "total_seats": 2}])
     t.race = lambda tt: tt.rows["r1"].update(passengers=["Sam", "Alex"])  # the seat goes first
     from app.models.rides import ClaimSeatRequest
+    # That check reads too, and the race has to fall after the read the seat is taken on.
+    monkeypatch.setattr(rides, "_seats_elsewhere", lambda *_: [])
     with pytest.raises(HTTPException) as e:
         rides.claim_seat("r1", ClaimSeatRequest(user_name="Bo"), current_user="Bo")
     assert e.value.status_code == 400 and e.value.detail == "Rit is vol."

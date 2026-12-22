@@ -86,6 +86,11 @@ describe("driversMissing", () => {
     expect(driversMissing(rides, "Inbound", "Outbound")).toEqual([]);
   });
 
+  it("leaves out a driver who rides home with somebody else", () => {
+    const rides = [ride("Anna", "Inbound"), { ...ride("Cas", "Outbound"), passengers: ["Cas", "Anna"] }];
+    expect(driversMissing(rides, "Inbound", "Outbound")).toEqual([]);
+  });
+
   it("works the other way round", () => {
     const rides = [ride("Anna", "Outbound"), ride("Bram", "Inbound"), ride("Bram", "Outbound")];
     expect(driversMissing(rides, "Outbound", "Inbound")).toEqual(["Anna"]);

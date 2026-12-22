@@ -1,24 +1,27 @@
 import { useState } from "react";
 import { Button } from "../common/Button";
+import { SeatPicker } from "../common/SeatPicker";
 import { useUpdateRide } from "../../hooks/useRides";
 import { toast } from "../../store/toast.store";
 import { splitDateTime } from "../../utils/date";
+import { errorText } from "../../utils/errorText";
 import type { Ride } from "../../types";
 
-/** The driver says when and from where the car leaves: the first time for a car registered without one, later to change it. */
+/** The driver says when and from where the car leaves, and how many fit in: the first time for a car registered without one, later to change it. */
 export function FillInRide({ ride, onDone }: { ride: Ride; onDone?: () => void }) {
   const [time, setTime] = useState(() => (ride.time_known === false ? "" : splitDateTime(ride.departure_time)[1].slice(0, 5)));
   const [start, setStart] = useState(ride.start_location);
+  const [seats, setSeats] = useState(ride.total_seats);
   const update = useUpdateRide();
 
   async function save() {
     try {
       const [day] = splitDateTime(ride.departure_time);
-      await update.mutateAsync({ id: ride.id, payload: { departure_time: `${day}T${time}`, start_location: start.trim() } });
-      toast("success", "Vertrek opgeslagen.");
+      await update.mutateAsync({ id: ride.id, payload: { departure_time: `${day}T${time}`, start_location: start.trim(), total_seats: seats } });
+      toast("success", "Rit opgeslagen.");
       onDone?.();
-    } catch {
-      toast("error", "Kon het vertrek niet opslaan. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de rit niet opslaan. Probeer opnieuw."));
     }
   }
 
@@ -37,7 +40,8 @@ export function FillInRide({ ride, onDone }: { ride: Ride; onDone?: () => void }
           onChange={(e) => setStart(e.target.value)}
         />
       </div>
-      <p className="text-[12px] text-ink-3">Wie meerijdt krijgt hierover een bericht.</p>
+      <SeatPicker value={seats} onChange={setSeats} label="Plekken in de auto, voor deze rit" />
+      <p className="text-[12px] text-ink-3">Wie meerijdt krijgt een bericht als de tijd of plek verandert.</p>
       <div className="flex gap-2">
         {onDone && (
           <Button size="sm" variant="secondary" onClick={onDone}>

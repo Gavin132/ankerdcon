@@ -91,7 +91,7 @@ function mergeAnswer(fx: Fixtures, sourceId: string, body: { target_id?: string;
   return { dry_run: body.dry_run !== false, source_name: name, target_name: target.name, counts, dropped, alias_names: [name] };
 }
 
-type SignupBody = { user_name?: string; user_names?: string[]; driver_name?: string; seats?: number };
+type SignupBody = { user_name?: string; user_names?: string[]; driver_name?: string; seats?: number; switch?: boolean };
 
 /** The sign-ups are remembered until the page is reloaded, so one-tap joining and undo can be tried out. */
 const MEAL_SIGNUP = /^\/api\/meals\/([^/]+)\/(rsvp|cancel-rsvp)$/;
@@ -112,7 +112,14 @@ function signUp(fx: Fixtures, path: string, body: SignupBody): void {
   const ride = path.match(RIDE_SIGNUP);
   if (!ride) return;
   const [, id, action] = ride;
+  const wanted = fx.rides.find((r) => r.id === id);
   fx.rides = fx.rides.map((r) => {
+    // Changing cars: out of the one going the same way that day.
+    if (r.id !== id && action === "claim" && body.switch && r.direction === wanted?.direction && r.linked_event_id === wanted?.linked_event_id) {
+      const passengers = r.passengers.filter((n) => !names.includes(n));
+      const left = Math.max(0, r.total_seats - passengers.length);
+      return { ...r, passengers, seats_left: left, is_full: r.total_seats ? left === 0 : r.is_full };
+    }
     if (r.id !== id) return r;
     if (action === "claim" || action === "leave") {
       const passengers = action === "claim" ? [...new Set([...r.passengers, ...names])] : r.passengers.filter((n) => !names.includes(n));
@@ -174,6 +181,15 @@ export function makeAdapter(fx: Fixtures, delayMs: number): AxiosAdapter {
       const sent = typeof config.data === "string" ? JSON.parse(config.data) : (config.data ?? {});
       if (method === "post") signUp(fx, path, sent);
       meet(fx, method, path, sent);
+      const changed = method === "patch" ? path.match(/^\/api\/rides\/([^/]+)$/) : null;
+      if (changed) {
+        fx.rides = fx.rides.map((r) => {
+          if (r.id !== changed[1]) return r;
+          const next = { ...r, ...sent, time_known: true };
+          const left = Math.max(0, next.total_seats - next.passengers.length);
+          return { ...next, seats_left: left, is_full: left === 0 };
+        });
+      }
       status = method === "delete" ? 204 : 200;
       const merge = method === "post" ? path.match(/^\/api\/admin\/users\/([^/]+)\/merge$/) : null;
       if (merge) {

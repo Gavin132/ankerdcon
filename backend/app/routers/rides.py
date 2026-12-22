@@ -9,7 +9,14 @@ from app.constants import Tables
 from app.core.atomic import update_list
 from app.core.logging import get_logger
 from app.core.throttle import spend_message_budget
-from app.dependencies import act_as, act_for_anyone, act_for_anyone_bulk, get_current_user, require_owner_or_admin
+from app.dependencies import (
+    _own_names,
+    act_as,
+    act_for_anyone,
+    act_for_anyone_bulk,
+    get_current_user,
+    require_owner_or_admin,
+)
 from app.models.rides import (
     ClaimSeatRequest,
     CreateRideRequest,
@@ -183,7 +190,13 @@ def update_ride(
     """Lets a driver fill in or change when and where their car leaves. Admins may change anyone's."""
     row = _get_ride_or_404(ride_id)
     require_owner_or_admin(current_user, row.get("driver"), "Je kunt alleen je eigen rit aanpassen.")
-    changes = body.model_dump()
+    changes = body.model_dump(exclude_none=True)
+    in_car = len(row.get("passengers") or [])
+    if body.total_seats is not None and body.total_seats < in_car:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Er zitten al {in_car} mensen in deze auto, jij meegeteld. Kies minstens {in_car} plekken.",
+        )
     if row.get("time_known") is False:
         changes["time_known"] = True
     # A new departure time gets its own reminder.
@@ -232,9 +245,52 @@ def delete_ride(
         background_tasks.add_task(_tell_passengers, settings, row, current_user, content, "Rit verwijderd")
 
 
+def _seats_elsewhere(ride_id: str, names: list[str]) -> list[tuple[str, dict, list[str], bool]]:
+    """Which of `names` already sit in another car going the same way on the same day: (name, that ride, the names
+    they are in it under, whether they drive it). Nobody can be in two cars at once. Restaurant cars and public
+    transport are left out."""
+    ride = _get_ride_or_404(ride_id)
+    if ride.get("vehicle_type") != "Car" or ride.get("direction") == "Restaurant" or not ride.get("linked_event_id"):
+        return []
+    try:
+        rows = (
+            supabase.table(Tables.RIDES).select("id, driver, passengers")
+            .eq("linked_event_id", ride["linked_event_id"]).eq("direction", ride["direction"]).eq("vehicle_type", "Car")
+            .execute().data or []
+        )
+    except Exception as e:
+        logger.error("Failed to read the other cars of ride %s: %s", ride_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    others = [r for r in rows if r["id"] != ride_id]
+    if not others:
+        return []
+    found = []
+    for name in names:
+        mine = _own_names(name) | {name}
+        for r in others:
+            under = [p for p in r.get("passengers") or [] if p in mine]
+            drives = r.get("driver") in mine
+            if under or drives:
+                found.append((name, r, under, drives))
+    return found
+
+
+def _refuse_second_car(current_user: str, name: str, other: dict, drives: bool) -> HTTPException:
+    who = "Je" if name == current_user else name
+    if drives:
+        detail = f"{who} rijdt zelf al die kant op. Verwijder eerst die rit."
+    else:
+        detail = f"{who} zit al in de auto van {other.get('driver')}. Stap daar eerst uit."
+    return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
+
+
 @router.post(RideRoutes.CLAIM, response_model=Ride)
 def claim_seat(ride_id: str, body: ClaimSeatRequest, current_user: str = Depends(get_current_user)) -> Ride:
     names = act_for_anyone_bulk(current_user, body.names, adding=True)
+    elsewhere = _seats_elsewhere(ride_id, names)
+    for name, other, _under, drives in elsewhere:
+        if drives or not body.switch:
+            raise _refuse_second_car(current_user, name, other, drives)
 
     def take(passengers: list, row: dict) -> list | None:
         new = [n for n in dict.fromkeys(names) if n not in passengers]
@@ -247,6 +303,13 @@ def claim_seat(ride_id: str, body: ClaimSeatRequest, current_user: str = Depends
         return passengers + new
 
     update_list(Tables.RIDES, ride_id, "passengers", take, select="passengers, total_seats", not_found="Rit niet gevonden.")
+    # Only now, with the new seat certain, so a full car never costs somebody the seat they had.
+    for _name, other, under, _drives in elsewhere:
+        update_list(
+            Tables.RIDES, other["id"], "passengers",
+            lambda passengers, _row, gone=set(under): [p for p in passengers if p not in gone],
+            not_found="Rit niet gevonden.",
+        )
     return _get_ride_or_404(ride_id)
 
 

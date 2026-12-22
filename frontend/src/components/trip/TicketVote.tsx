@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { Check, Plus, Trash2, X } from "lucide-react";
 import { AvatarStack } from "../common/AvatarStack";
@@ -15,7 +16,6 @@ import { myTicketChoice, notVotedYet, tallyTicketPoll, ticketChoiceOf, VOTE_UNSU
 import { tripInfo, tripPeople, type Trip } from "../../utils/trips";
 import type { TicketPoll, TicketPollOption } from "../../types";
 
-const errorText = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback);
 
 /** What a member picked, in words: the ticket's name, or "Weet ik nog niet". */
 export function choiceLabel(poll: Pick<TicketPoll, "options">, choice: string | null): string | null {

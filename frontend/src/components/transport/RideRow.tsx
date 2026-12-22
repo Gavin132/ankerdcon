@@ -208,7 +208,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
       {quickJoin && !expanded && (
         // Under the ride on a phone, so the place names keep the whole width; beside it from 420 px.
         <Button size="sm" className="mx-4 mb-4 ml-[94px] shrink-0 min-[420px]:m-0 min-[420px]:mr-4" loading={signup.joining} onClick={signup.joinSelf}>
-          Instappen
+          {signup.joinLabel}
         </Button>
       )}
       </div>
@@ -260,7 +260,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
               <FillInRide ride={ride} onDone={() => setEditing(false)} />
             ) : (
               <button type="button" className="btn-soft w-full" onClick={() => setEditing(true)}>
-                Vertrek wijzigen
+                Rit wijzigen
               </button>
             ))}
 
@@ -269,16 +269,17 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
               {signup.canJoinSelf && (
                 <Button className="w-full" loading={signup.joining} onClick={signup.joinSelf}>
                   <Plus size={16} />
-                  Instappen
+                  {signup.joinLabel}
                 </Button>
               )}
+              {signup.drivesElsewhere && <p className="text-[13px] text-ink-2">Je rijdt zelf al die kant op.</p>}
               {signup.onRide && (
                 <Button variant="soft" className="w-full" loading={signup.leaving} onClick={signup.leaveSelf}>
                   <UserMinus size={16} />
                   Uitstappen
                 </Button>
               )}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-[3fr_2fr] gap-2">
                 {(!ride.is_full || canLeave.length > 0) && (
                   <Button variant="soft" className="min-w-0 !px-2 [&>svg]:shrink-0" onClick={() => setOthersOpen(true)}>
                     <Users size={16} />
@@ -330,7 +331,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                   Uitstappen
                 </Button>
               )}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-[3fr_2fr] gap-2">
                 {canLeave.length > 0 && (
                   <Button variant="soft" className="min-w-0 !px-2 [&>svg]:shrink-0" onClick={() => setOthersOpen(true)}>
                     <Users size={16} />

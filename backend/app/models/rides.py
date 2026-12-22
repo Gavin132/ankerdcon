@@ -83,10 +83,13 @@ class UpdateRideRequest(BaseModel):
     """What a driver fills in later, or changes."""
     departure_time: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
     start_location: str = Field(min_length=1, max_length=200)
+    # Left out: the car keeps the seats it has. The driver counts as one.
+    total_seats: int | None = Field(default=None, ge=1, le=100)
 
 
 class ClaimSeatRequest(OneOrMoreNames):
-    pass
+    # Get out of the car they already sit in for this direction and day, instead of being refused.
+    switch: bool = False
 
 
 class RestaurantDriverRequest(BaseModel):

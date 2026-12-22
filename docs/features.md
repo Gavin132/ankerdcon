@@ -212,7 +212,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   Without one everybody drives home at night: Heen and Terug on each day (`utils/bringCar.ts`, and
   `services/discord_cars.py` for the Discord buttons, where pressing again adds rides that are missing). The rides have `time_known: false`: the time reads "--:--" / "Tijd volgt" and
   no notification is sent. Such a car is listed as "Auto van …". The driver fills in time and starting point on the ride
-  itself and can change them later ("Vertrek wijzigen", `PATCH /api/rides/{id}`). Passengers get a personal message when
+  itself and can change them later ("Rit wijzigen", also the number of seats, never below who is in the car, `PATCH /api/rides/{id}`). Passengers get a personal message when
   they change and when the ride is deleted (not a category, so it does not depend on the chosen notifications; nothing for
   a ride of an earlier day).
 - **Restaurant rides** are created from a meal that needs transport and can have
