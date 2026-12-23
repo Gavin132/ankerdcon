@@ -173,25 +173,23 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   driver, seats, a departure time, a start and end location and optional parking
   info. Public transport has no seats.
 - **Hoe kom je er? / Hoe ga je naar huis?** A member who is going and is in no car that way sees the question on top of
-  Heen or Terug (with a hotel: Heen on the first day, Terug on the last; "Zoekt nog een rit" keeps to those days too): **Ik rijd** (opens the ride form), **Ik zoek een
+  Heen or Terug (with a hotel: Heen on the first day, Terug on the last; "Zoekt een lift" keeps to those days too): **Ik rijd** (opens the ride form), **Ik zoek een
   lift** or **Ik regel het zelf**. The last two are remembered per trip and direction (`transport_answers`), and tapping
-  the answer again takes it back. Whoever looks for a lift is named under "Zoekt nog een rit"; whoever arranges it
+  the answer again takes it back. Whoever asked for a lift and has no seat yet is named under "Zoekt een lift" (not you yourself: your button already says it, and not whoever said nothing); whoever arranges it
   themselves no longer counts as without a ride anywhere (tile, Hub, admin to-do list and car planning) and reads "Zelf
   geregeld" on the Vervoer tile. Only your own answer can be set.
 - **The Vervoer sheet** shows one day at a time, with three sections under each other:
   **Heen**, **Terug** and, when the trip has a meal, **Eten** (each a small label with its number of
   rides and, for Heen and Terug, its own "Rit aanbieden"; the people without a ride are named in those sections, not in a list of their own). On a multi-day trip day chips pick the
-  day (an amber dot marks a day that still has people without transport). Each ride is a
+  day (an amber dot marks a day on which you have not said how you travel, or somebody asks for a lift). Each ride is a
   single row (time, driver, where from or to, seats free and the car's target); tap it for
   who rides along, the car and parking in one card, **Instappen** (also straight on the row) / **Uitstappen** (once the car has left, **Uitstappen** and taking
   others off stay possible, joining does not; the ride's page the same) and a link to the ride's
   own page. The parking info is what the driver typed; once the driver's car has a saved spot (the pin on the crew
   map) everybody except the driver sees "Geparkeerd op de kaart" (a link to the map) instead (`useParkedCar`,
   `utils/parkedCar.ts`; the spot drops away 2 hours after the way home leaves, like the pin). The ride's own page
-  shows the saved spot and the parking info both, and an "Auto" card with the driver's car. **Your own ride is the blue row.** Under the Heen and Terug headers a line names the
-  drivers who planned the other way but not this one ("Nog geen terugrit: Anna, Bram"), for the
-  whole trip, so on the way back nobody has to go through every driver to see who is still missing
-  (`driversMissing` in `utils/transportView.ts`). The sheet opens on the day, and scrolls to the section, the
+  shows the saved spot and the parking info both, and an "Auto" card with the driver's car. **Your own ride is the blue row.**
+  "Rit aanbieden" at the bottom is away while Heen or Terug asks how you travel: "Ik rijd" there is the same thing. The sheet opens on the day, and scrolls to the section, the
   Hub's "Rit aanbieden" and "Instappen" buttons would use (`utils/transportView.ts`, built on
   `planQuickRide`): Heen before the trip and in the morning, Terug from 13:00, Heen on
   tomorrow's day from 20:00, Terug on the last day once it's over, and Eten instead of Terug
@@ -223,7 +221,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   the driver is signed up for, all days when on none. With a hotel: Heen on the first of those days, Terug on the last.
   From "Ik rijd" under Heen or Terug it makes that way only, with a switch for the other one.
   Without one everybody drives home at night: Heen and Terug on each day (`utils/bringCar.ts`, and
-  `services/discord_cars.py` for the Discord buttons, where pressing again adds rides that are missing). The rides have `time_known: false`: the time reads "--:--" / "Tijd volgt" and
+  `services/discord_cars.py` for the Discord buttons, where pressing again adds rides that are missing). The rides have `time_known: false`: a clock instead of a time and "Tijd volgt" (for the driver "Vul tijd en plek in") and
   no notification is sent. Such a car is listed as "Auto van …". The driver fills in time and starting point on the ride
   itself and can change them later ("Rit wijzigen", also the number of seats, never below who is in the car, `PATCH /api/rides/{id}`). Passengers get a personal message when
   they change and when the ride is deleted (not a category, so it does not depend on the chosen notifications; nothing for
@@ -235,17 +233,13 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   function, `restaurantCarGaps` (`utils/restaurantCars.ts`), used by the Hub's Voor jou, the ride/meal page and the
   Vervoer sheet. It counts people, not names, so someone signed up under a rename or their Discord username is neither
   counted twice nor missed when they are in a car under another name.
-- **Car loading advice** (Heen and Terug, per day): from the number of people signed up for
-  that day and the cars offered, each car shows how many it should leave with so nobody is
-  left behind (`utils/carBalance.ts`). Cars go in departure order; whatever an early car
-  leaves without, the later ones have to take. With 11 people and three 5-seaters the first
-  should take 3–4; if it leaves with 2 the second needs 4–5; if that one leaves with 4 the
-  third has to be full. A short car shows "liefst 3–4" in its row and the open ride the full pill
-  ("Nog 1 erbij · liefst 3–4 in de auto", "Vol genoeg"), and the direction shows people, cars, seats and who has no car yet or how many
-  seats are short.
-  It is live advice from today's sign-ups and never blocks anyone: cars rarely leave on
-  time, so nothing is locked in. Public transport and cars that left over two hours ago are
-  left out.
+- **Car loading advice** (Heen and Terug, per day): while somebody asks for a lift, the driver sees on their own ride how
+  many more to take so nobody is left behind ("neem nog 2 mee", `utils/carBalance.ts`). It counts who is in a car and who
+  asked for a lift, not everyone signed up: most of them never said they need one. Cars go in departure order; whatever an
+  early car leaves without, the later ones have to take. With 11 people and three 5-seaters the first should take 3–4; if
+  it leaves with 2 the second needs 4–5; if that one leaves with 4 the third has to be full.
+  It is live advice and never blocks anyone: cars rarely leave on time, so nothing is locked in. Public transport and
+  cars that left over two hours ago are left out.
 - An open ride shows a countdown pill as departure nears; a ride stays
   visible for two hours after it leaves, then moves to the history
   (`utils/rides.ts` → `getRideStatus`).

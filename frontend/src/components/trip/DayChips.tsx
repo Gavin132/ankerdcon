@@ -45,7 +45,12 @@ export function DayChips({ days, value, onChange, allowAll = false, attention }:
             </>
           )}
           <span className="capitalize">{dayShort(date)}</span> <span className="font-mono tabular-nums">{date.getDate()}</span>
-          {attention?.(ev.id) && <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-fill" />}
+          {attention?.(ev.id) && (
+            <>
+              <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-fill" />
+              <span className="sr-only">, nog iets te regelen</span>
+            </>
+          )}
         </button>
       ))}
     </div>

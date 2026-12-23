@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { planCarLoads } from "./carBalance";
+import { planCarLoads, planDirection } from "./carBalance";
+import type { Ride } from "../types";
 
 const car = (id: string, capacity: number, load: number, at: number) => ({ id, capacity, load, departsAt: at });
 const range = (plan: ReturnType<typeof planCarLoads>) => plan.cars.map((c) => [c.low, c.high]);
@@ -62,5 +63,21 @@ describe("planCarLoads", () => {
   it("gives no advice range above the seats a car has", () => {
     const plan = planCarLoads(20, [car("a", 3, 0, 1), car("b", 3, 0, 2)]);
     expect(plan.cars.every((c) => c.high <= 3)).toBe(true);
+  });
+});
+
+describe("planDirection", () => {
+  const ride = (id: string, driver: string, seats: number, passengers: string[]) =>
+    ({ id, driver, passengers, total_seats: seats, departure_time: "2999-01-01 09:00", is_public_transport: false }) as unknown as Ride;
+  const lower = (n: string) => n.toLowerCase();
+
+  it("asks a driver for no more than the people who want a lift", () => {
+    // Regression: everybody signed up for the day counted, so a 7-seater was told to take 6 while nobody had asked.
+    expect(planDirection([ride("a", "Sam", 7, ["Sam"])], ["Noor"], lower)!.cars[0]).toMatchObject({ load: 1, low: 2, status: "short" });
+    expect(planDirection([ride("a", "Sam", 7, ["Sam"])], [], lower)!.cars[0]).toMatchObject({ low: 1, status: "ok" });
+  });
+
+  it("asks nothing once whoever asked has a seat", () => {
+    expect(planDirection([ride("a", "Sam", 7, ["Sam", "Noor"])], ["noor"], lower)!.cars[0].status).toBe("ok");
   });
 });

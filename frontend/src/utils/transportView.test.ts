@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTransportView, dayForDateKey, driversMissing, isTravelDay, rideHow } from "./transportView";
+import { defaultTransportView, dayForDateKey, isTravelDay, rideHow } from "./transportView";
 import { buildTrip } from "./trips";
 import type { CalendarEvent, Meal } from "../types";
 
@@ -81,46 +81,6 @@ describe("isTravelDay", () => {
 
   it("without one: both ways every day", () => {
     expect([0, 1].every((i) => isTravelDay(trip(false), i, "Inbound") && isTravelDay(trip(false), i, "Outbound"))).toBe(true);
-  });
-});
-
-describe("driversMissing", () => {
-  const ride = (driver: string, direction: "Inbound" | "Outbound" | "Restaurant") => ({ driver, direction });
-
-  it("lists who drives Heen but has no Terug yet", () => {
-    const rides = [ride("Anna", "Inbound"), ride("Bram", "Inbound"), ride("Cas", "Inbound"), ride("Cas", "Outbound")];
-    expect(driversMissing(rides, "Inbound", "Outbound")).toEqual(["Anna", "Bram"]);
-  });
-
-  it("is empty when everyone has planned both ways", () => {
-    const rides = [ride("Anna", "Inbound"), ride("Anna", "Outbound")];
-    expect(driversMissing(rides, "Inbound", "Outbound")).toEqual([]);
-  });
-
-  it("leaves out a driver who rides home with somebody else", () => {
-    const rides = [ride("Anna", "Inbound"), { ...ride("Cas", "Outbound"), passengers: ["Cas", "Anna"] }];
-    expect(driversMissing(rides, "Inbound", "Outbound")).toEqual([]);
-  });
-
-  it("works the other way round", () => {
-    const rides = [ride("Anna", "Outbound"), ride("Bram", "Inbound"), ride("Bram", "Outbound")];
-    expect(driversMissing(rides, "Outbound", "Inbound")).toEqual(["Anna"]);
-  });
-
-  it("ignores restaurant rides and counts a driver once", () => {
-    const rides = [ride("Anna", "Inbound"), ride("Anna", "Inbound"), ride("Anna", "Restaurant")];
-    expect(driversMissing(rides, "Inbound", "Outbound")).toEqual(["Anna"]);
-  });
-
-  it("matches a driver under a former name through the canonical form", () => {
-    const canonical = (n: string) => (n === "Annie" ? "anna" : n.toLowerCase());
-    const rides = [ride("Annie", "Inbound"), ride("Anna", "Outbound")];
-    expect(driversMissing(rides, "Inbound", "Outbound", canonical)).toEqual([]);
-  });
-
-  it("sorts the names", () => {
-    const rides = [ride("Zoë", "Inbound"), ride("Anna", "Inbound")];
-    expect(driversMissing(rides, "Inbound", "Outbound")).toEqual(["Anna", "Zoë"]);
   });
 });
 

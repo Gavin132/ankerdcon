@@ -168,6 +168,8 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
     withSeats(ride({ id: "r-4", driver: ME, direction: "Inbound", departure_time: rideTime(start, 9, 0), start_location: "Almere Buiten, Het Oor 12", end_location: "Hotel Ibis Brussels Expo Atomium", passengers: ["Bram"], total_seats: 4 })),
     withSeats(ride({ id: "r-5", driver: "Sam", direction: "Outbound", departure_time: rideTime(start + 2, 17, 0), start_location: "Brussels Expo", end_location: "Lelystad Centrum", passengers: ["Alex", ME], total_seats: 4, linked_event_id: "d-hmia-3" })),
     withSeats(ride({ id: "r-6", driver: "Daan", direction: "Outbound", departure_time: rideTime(start + 2, 18, 30), start_location: "Brussels Expo", end_location: "Utrecht", passengers: [], total_seats: 3, linked_event_id: "d-hmia-3" })),
+    // Your own car, offered without a time; Noor asks for a lift on that trip.
+    withSeats(ride({ id: "r-8", driver: ME, direction: "Inbound", departure_time: rideTime(45, 23, 59), time_known: false, start_location: "", total_seats: 7, linked_event_id: B })),
     withSeats(ride({
       id: "r-7", driver: "", direction: "Restaurant", departure_time: rideTime(start, 18, 30), start_location: "Ristorante Da Marco, Rue Haute 40, Brussel", end_location: null,
       total_seats: 0, linked_meal_id: "m-dinner", linked_event_id: undefined,
@@ -297,7 +299,7 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
     { id: "meet-1", trip_id: A, meet_at: `${dateKey(0)} 23:00`, place: "Hoofdingang, bij de vlaggen", purpose: "Groepsfoto", created_by: "Sam", answers: [{ user_name: "Sam", answer: "coming" }, { user_name: "Noor", answer: "late" }] },
   ] : [];
 
-  const answers: Fixtures["answers"] = [{ trip_id: A, user_name: "Fenna", direction: "Outbound", answer: "lift" }];
+  const answers: Fixtures["answers"] = [{ trip_id: A, user_name: "Fenna", direction: "Outbound", answer: "lift" }, { trip_id: B, user_name: "Noor", direction: "Inbound", answer: "lift" }];
 
   return { answers, me, users, calendar: days, meals, rides, rooms, expenses, settle, rideCosts, cosplays, badges, announcements, changelog, parking, meetings, ticketPolls, storyDays, storySummary, whitelist, feedback, mainTripId: A, mainDayIds: dayIds };
 }

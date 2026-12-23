@@ -54,6 +54,8 @@ export const screens = [
   { name: "trip-photos", path: `${TRIP}?sheet=photos` },
   { name: "trip-tickets-vote", path: `${TRIP}?openTicket=1` },
   { name: "trip-tickets-bought", path: "/trips/trip-dokomi?openTicket=1" },
+  { name: "trip-transport-no-time", path: "/trips/d-gathering?sheet=transport" },
+  { name: "trip-transport-question", path: "/trips/d-concert?sheet=transport" },
   { name: "trip-transport-form", path: `${TRIP}?sheet=transport`, steps: click(byText(/Rit aanbieden/)) },
   { name: "trip-admin", path: TRIP, role: "admin" },
   { name: "trip-rooms-admin", path: `${TRIP}?sheet=rooms`, role: "admin" },

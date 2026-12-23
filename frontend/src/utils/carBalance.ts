@@ -96,15 +96,15 @@ const timeOf = (departure: string) => {
 /**
  * The plan for one direction of one day.
  *
- * `rides` are that day's rides in that direction, `participants` everyone signed
- * up for the day, and `canon` maps any name (or former name) to one form, so
+ * `rides` are that day's rides in that direction, `looking` everyone who asked for a
+ * lift (not everyone signed up: most of them never said they need one), and `canon` maps any name (or former name) to one form, so
  * someone on a ride under an old name is not counted twice.
  * Public transport and cars that left more than two hours ago are left out, along
  * with their passengers. Returns null when there is no car to give advice about.
  */
 export function planDirection(
   rides: Ride[],
-  participants: string[],
+  looking: string[],
   canon: (name: string) => string,
 ): CarPlan | null {
   const active = rides.filter((r) => getRideStatus(r.departure_time).status !== "past");
@@ -115,7 +115,7 @@ export function planDirection(
     active.filter((r) => r.is_public_transport).flatMap((r) => r.passengers ?? []).map(canon),
   );
   const needSeat = new Set<string>();
-  for (const name of participants) {
+  for (const name of looking) {
     const c = canon(name);
     if (!onPublicTransport.has(c)) needSeat.add(c);
   }

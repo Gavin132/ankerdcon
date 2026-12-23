@@ -3,7 +3,7 @@ import { useClockTick } from "../../hooks/useClockTick";
 import { Link } from "react-router-dom";
 import { ParkedCarLink } from "../ride/ParkedCarLink";
 import { useParkedCar } from "../../hooks/useParkedCar";
-import { AlertCircle, ParkingCircle, Plus, Timer, Trash2, UserMinus, Users } from "lucide-react";
+import { AlertCircle, ChevronDown, Clock, ParkingCircle, Plus, Timer, Trash2, UserMinus, Users } from "lucide-react";
 import { Button } from "../common/Button";
 import { Collapse } from "../common/Collapse";
 import { SomeoneElseSheet } from "../common/SomeoneElseSheet";
@@ -29,40 +29,16 @@ const PILL = "pill";
 /** "Brussels Expo, Place de Belgique, 1020" becomes "Brussels Expo": the full address is on the ride's page. */
 const shortPlace = (place: string) => place.split(",")[0].trim() || place;
 
-const rangeText = (g: CarGuidance) => (g.low === g.high ? `${g.low}` : `${g.low}–${g.high}`);
-
 /** "Timo, Els en Noor" */
 function joinNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`;
 }
 
-/** Tells the driver how many this car should leave with, and whether it is on course. Advice only. */
-function LoadPill({ guidance: g }: { guidance: CarGuidance }) {
-  const tone =
-    g.status === "short"
-      ? "pill-warn"
-      : g.status === "ok"
-        ? "pill-ok"
-        : "bg-sunken text-ink-2";
-  const text =
-    g.status === "short"
-      ? `Neem nog ${g.low - g.load} mee, dan blijft er niemand achter`
-      : g.status === "ok"
-        ? "Vol genoeg"
-        : `Voller dan nodig: ${rangeText(g)} in de auto is genoeg`;
-  return (
-    <span title="Zo vol moet deze auto vertrekken, zodat niemand achterblijft" className={`${PILL} ${tone}`}>
-      <Users size={12} className="shrink-0" />
-      {text}
-    </span>
-  );
-}
-
 interface RideRowProps {
   ride: Ride;
   userNames: string[];
-  /** How full this car should leave (see utils/carBalance.ts). */
+  /** How full this car should leave; only while somebody asks for a lift (see utils/carBalance.ts). */
   guidance?: CarGuidance;
   /** The signed-in member is in this ride, as driver or passenger. */
   mine: boolean;
@@ -125,7 +101,10 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
     ? `Auto van ${resolveName(ride.driver)}`
     : ride.start_location && ride.end_location ? `${shortPlace(fromLabel)} → ${shortPlace(toLabel)}` : route;
   // A train has no driver: whoever added it is the one who goes with it.
-  const sub = timeOpen
+  const toFillIn = timeOpen && isMyRide && !viewer && !isPast;
+  const sub = toFillIn
+    ? "Vul tijd en plek in"
+    : timeOpen
     ? `Tijd volgt${ride.start_location ? ` · vanaf ${shortPlace(fromLabel)}` : ""}`
     : isPT
       ? `Openbaar vervoer · met ${resolveName(ride.driver)}`
@@ -145,11 +124,9 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
       ? (ride.passengers.length === 0 ? "Nog niemand mee" : `${ride.passengers.length} mee`)
       : ride.is_full ? "Vol" : `${ride.seats_left} van ${ride.total_seats} vrij`;
   // How full the car should leave is advice for its driver; a passenger only needs to know whether there is a seat.
-  const showGuidance = !!guidance && canAct && !isPT && isMyRide;
-  const goalText = showGuidance && guidance!.status === "short" ? `neem nog ${guidance!.low - guidance!.load} mee` : null;
+  const takeMore = guidance?.status === "short" && canAct && !isPT && isMyRide ? guidance.low - guidance.load : 0;
   // Getting in is one tap on the row itself, so a newcomer does not have to know that a row opens.
   const quickJoin = canAct && !viewer && !mine && signup.canJoinSelf && !ride.is_full;
-  const goalTone = "text-warn";
 
   const statusPill = status === "urgent" || status === "soon" || status === "recent";
   const statusPillClass =
@@ -182,12 +159,12 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
             mine ? "" : dim ? "text-ink-3" : "text-ink"
           }`}
         >
-          {timeOpen ? "--:--" : formatTime(ride.departure_time)}
+          {timeOpen ? <Clock size={24} aria-hidden className="opacity-60" /> : formatTime(ride.departure_time)}
         </span>
         {/* Seats sit under the route, not beside it: beside it they leave a phone no room for the place names. */}
         <span className="min-w-0 flex-1 leading-[1.35]">
           <span className={`line-clamp-2 break-words text-[14px] font-semibold ${mine ? "" : "text-ink"}`}>{routeText}</span>
-          <span className={`block truncate text-[12px] ${mine ? "text-ink-2" : "text-ink-3"}`}>{sub}</span>
+          <span className={`block truncate text-[12px] ${toFillIn ? "font-semibold text-brand-text" : mine ? "text-ink-2" : "text-ink-3"}`}>{sub}</span>
           <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             {dotCount > 0 && dotCount <= 8 && (
               <span aria-hidden className="flex gap-1">
@@ -200,10 +177,10 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
               </span>
             )}
             <span className={`text-[12px] ${ride.is_full ? "font-semibold" : ""} text-ink-2`}>{seatsText}</span>
-            {/* Opened, the pill below says the same. */}
-            {goalText && !expanded && <span className={`text-[12px] font-semibold ${mine ? "text-ink" : goalTone}`}>{goalText}</span>}
+            {takeMore > 0 && <span className="text-[12px] font-semibold text-ink">neem nog {takeMore} mee</span>}
           </span>
         </span>
+        <ChevronDown size={16} aria-hidden className={`shrink-0 text-ink-3 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`} />
       </button>
       {quickJoin && !expanded && (
         // Under the ride on a phone, so the place names keep the whole width; beside it from 420 px.
@@ -215,9 +192,8 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
 
       <Collapse open={expanded}>
         <div className="mx-4 space-y-3 border-t-1.5 border-line pb-4 pt-3.5 text-[13px] text-ink-2">
-          {(showGuidance || statusPill || (ride.action_required && !isPast)) && (
+          {(statusPill || (ride.action_required && !isPast)) && (
             <div className="flex flex-wrap items-center gap-1.5">
-              {showGuidance && <LoadPill guidance={guidance!} />}
               {statusPill && (
                 <span className={`${PILL} ${statusPillClass}`}>
                   <Timer size={12} />
@@ -254,7 +230,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
             </div>
           ) : null}
 
-          {timeOpen && isMyRide && !viewer && !isPast && <FillInRide ride={ride} />}
+          {toFillIn && <FillInRide ride={ride} />}
           {!timeOpen && isMyRide && !viewer && canAct && !isPT &&
             (editing ? (
               <FillInRide ride={ride} onDone={() => setEditing(false)} />

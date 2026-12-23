@@ -54,32 +54,6 @@ export function defaultTransportView(trip: Trip, meals: Meal[], now: Date = getN
   return { direction: plan.direction, dayId };
 }
 
-/**
- * Drivers who have a ride one way but none the other, for the trip as a whole: the
- * people to nudge when everyone else already planned the way back. `have` is the
- * direction they did plan, `lack` the one they did not; riding along with somebody else that way is planned too. Names are compared through
- * `canonical`, so a driver under a former name is not counted twice; each is shown
- * under the name the ride has.
- */
-export function driversMissing(
-  rides: (Pick<Ride, "direction" | "driver"> & { passengers?: string[] })[],
-  have: Direction,
-  lack: Direction,
-  canonical: (name: string) => string = (n) => n.toLowerCase(),
-): string[] {
-  const covered = new Set(rides.filter((r) => r.direction === lack).flatMap((r) => [r.driver, ...(r.passengers ?? [])]).filter(Boolean).map(canonical));
-  const seen = new Set<string>();
-  const missing: string[] = [];
-  for (const r of rides) {
-    if (r.direction !== have || !r.driver) continue;
-    const key = canonical(r.driver);
-    if (covered.has(key) || seen.has(key)) continue;
-    seen.add(key);
-    missing.push(r.driver);
-  }
-  return missing.sort((a, b) => a.localeCompare(b, "nl"));
-}
-
 /** How you travel on a ride of yours, in a few words: "Jij rijdt", "Met Sam" or "Met het ov". A public transport ride
  * is a member's own journey (they are its "driver"), so it is never "Jij rijdt". */
 export function rideHow(ride: Pick<Ride, "driver" | "is_public_transport">, isMine: (name: string) => boolean): string {
