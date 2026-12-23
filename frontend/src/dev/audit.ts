@@ -42,6 +42,8 @@ function describe(el: Element): string {
 
 function visible(el: Element): boolean {
   const cs = getComputedStyle(el);
+  // Folded away: the browser still gives it a box, so it looked like text that was cut off.
+  if (el.closest("details:not([open])") && !el.closest("summary")) return false;
   if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return false;
   const r = el.getBoundingClientRect();
   if (r.width === 0 && r.height === 0) return false;

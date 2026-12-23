@@ -26,16 +26,17 @@ export const screens = [
   // ── The five tabs ──────────────────────────────────────────────────────────
   { name: "hub", path: "/" },
   { name: "agenda", path: "/calendar" },
-  { name: "agenda-link", path: "/calendar", steps: click(byText(/Zet in je agenda/)) },
-  { name: "agenda-recap", path: "/calendar", steps: click(byText(/^Maand$/)) },
+  { name: "agenda-link", path: "/calendar", steps: click(byText(/In je telefoonagenda/)) },
+  { name: "agenda-recap", path: "/calendar", steps: click(byText(/^Kalender$/)) },
   { name: "agenda-past", path: "/calendar", scenario: "past" },
   { name: "finance", path: "/finance" },
   { name: "crew", path: "/crew" },
-  { name: "crew-ping", path: "/crew", steps: click(byText(/^Locatie delen$/)) },
+  { name: "crew-ping", path: "/crew", scenario: "live", steps: click(byText(/^Locatie delen$/)) },
 
   // ── Money ──────────────────────────────────────────────────────────────────
   { name: "finance-ritkosten", path: "/finance", scenario: "live", steps: click(byText(/Jij reed/)) },
   { name: "finance-settle", path: "/finance?settle=st-1" },
+  { name: "finance-settle-lines", path: "/finance", steps: click(byText(/Betaal Sam/)) },
   { name: "finance-expense", path: "/finance?expense=e-1" },
   { name: "finance-add-expense", path: "/finance", steps: click(byText(/Uitgave toevoegen/)) },
 
@@ -75,9 +76,10 @@ export const screens = [
   { name: "meal-long-title", path: "/meals/m-escape" },
   { name: "meal-viewer", path: "/meals/m-escape", role: "viewer" },
   // m-game: you are not on the list, so the button is "Aanmelden". m-dinner: you are, so it is "Iemand aanmelden".
-  { name: "meal-rsvp-sheet", path: "/meals/m-game", steps: click(byText(/Iemand anders/)) },
-  { name: "meal-rsvp-other-sheet", path: "/meals/m-dinner", steps: click(byText(/Iemand anders/)) },
+  { name: "meal-rsvp-sheet", path: "/meals/m-game", steps: click(byText(/iemand anders/)) },
+  { name: "meal-rsvp-other-sheet", path: "/meals/m-dinner", steps: click(byText(/iemand anders/)) },
   { name: "meal-undo-toast", path: "/meals/m-dinner", steps: click(byText(/^\s*Afmelden$/)) },
+  { name: "meal-assign-sheet", path: "/meals/m-dinner", steps: click(byText(/Iemand indelen/)) },
   { name: "ride", path: "/rides/r-1" },
   { name: "ride-restaurant", path: "/rides/r-7" },
   { name: "ride-viewer", path: "/rides/r-1", role: "viewer" },
@@ -103,7 +105,7 @@ export const screens = [
   { name: "hub-announcements", path: "/", steps: click(byText(/\+1/)) },
   { name: "hub-account-menu", path: "/", steps: click(byLabel(/account|menu|profiel/i)) },
   { name: "hub-search", path: "/", steps: click(byLabel(/zoeken/i)) },
-  { name: "hub-story-viewer", path: "/", steps: click(byText(/^Vr|^Za|^Zo|^Do/)) },
+  { name: "hub-story-viewer", path: "/", scenario: "live", steps: click(byText(/^(Ma|Di|Wo|Do|Vr|Za|Zo) \d/)) },
 
   // ── What a read-only member and an admin see ──────────────────────────────
   { name: "hub-viewer", path: "/", role: "viewer" },
@@ -120,7 +122,7 @@ export const screens = [
   { name: "admin-users-selected", path: "/admin/users", role: "admin", steps: click(checkbox(/Selecteer /)) },
   { name: "admin-users-bulk-delete", path: "/admin/users", role: "admin", steps: then(click(checkbox(/Selecteer /)), click(byText(/^Verwijderen$/))) },
   { name: "admin-users-edit", path: "/admin/users", role: "admin", steps: click(byLabel(/bewerken$/i)) },
-  { name: "admin-users-placeholders", path: "/admin/users", role: "admin", steps: click(byText(/^Placeholders/)) },
+  { name: "admin-users-placeholders", path: "/admin/users", role: "admin", steps: click(byText(/^Tijdelijke leden/)) },
   { name: "admin-users-merge", path: "/admin/users", role: "admin", steps: click(byLabel(/samenvoegen met een lid$/i)) },
   {
     name: "admin-users-merge-preview", path: "/admin/users", role: "admin",

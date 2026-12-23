@@ -49,7 +49,8 @@ working (`router.tsx`, `config/routes.ts` → `legacy`).
 
 `pages/HubPage.tsx`. While a trip you are on is under way, your day comes straight under the stories (`HubToday.tsx`,
 the event page's "Vandaag" block with its two buttons first), above the trip card and as wide as it, and the shortcuts
-card is left out. Otherwise from the top (on a phone "Voor jou" comes after
+card is left out. The first two weeks after a trip you were on, a card "… zit erop" (`AfterTripCard.tsx`, `justOver` in `utils/trips.ts`)
+leads to its photos and its costs until you close it (kept on the device). Otherwise from the top (on a phone "Voor jou" comes after
 the trip, then the two ride buttons, a meal today and the shortcuts; from `xl` the trip, the ride buttons and a meal
 today are the left column and "Voor jou" with the shortcuts the right one):
 
@@ -77,6 +78,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - **Voor jou** (`ForYouPanel.tsx`, `utils/actionItems.ts`): what is yours to
   arrange for the next event you are signed up for: a missing ride, no dinner yet, driving costs to fill in (from the
   last day), expenses to settle and payments to confirm; other people without a ride only when your car has room.
+  Every line names the event or the activity it is about.
   Not signed up: just "Je bent nog niet aangemeld". Each item opens the place where you fix it. The Event tab opens the
   same event (one under way first), always on the page itself.
 - **Location ping**: tell the group where you are (see [Crew](#crew-and-profiles)).
@@ -86,12 +88,13 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 `pages/trip/`. One page per trip at `/trips/:tripId`; `tripId` is the trip's
 `multi_day_id`, or the day id for a single-day event (`utils/trips.ts`).
 
-- **On a phone, once you are signed up the ticket starts folded** to one line (`TripHeaderBar.tsx`: picture, title, date, how many go);
+- **On a phone, once you are signed up the ticket starts folded** to one line (`TripHeaderBar.tsx`: picture, title, date, how many go, and which days you go yourself, "Jij gaat: ma, di · Wijzigen");
   the arrow opens it in place, pushing the tiles down. **Instellingen › Weergave › Evenementkaart inklappen** (on by default,
   kept on the device) turns that off; from tablet width up it always starts open. Signing up or choosing days never folds it under your finger.
 - **On the day itself** a block without a heading sits under the card (`TodayBlock.tsx`, `utils/today.ts`), when today is a day you
-  signed up for: first "Ticket tonen" and "Locatie delen", then your rides of today, the meeting points, and one card with your room,
-  your activities of today and where the cars you have been in are parked (a **P**, "Jouw auto staat hier"); with a car
+  signed up for: first "Ticket tonen" ("Ticket toevoegen" while none is saved) and "Locatie delen", then **Vandaag**: your rides, the meeting points and
+  your activities in one list by time (an activity drops off three hours after it started). Your ride home on a later day has its own
+  heading ("Morgen"). **Handig** has your room and where the cars you have been in are parked (a **P**, "Jouw auto staat hier"); with a car
   ride and no saved spot also a "Parkeerplek opslaan" row. On that day the Hub drops the greeting, and the ride buttons
   come before the event card.
 - **Meeting points** (`Meetings.tsx`, `app/routers/meetings.py`) sit in that block: a time and a place for today,
@@ -200,7 +203,8 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   drive that direction that day; the ride itself then offers **"Rit verwijderen"**. It asks
   to confirm and warns when others have joined. `DELETE /api/rides/{id}` is for the driver
   or an admin; an admin also has a bin at the top of any ride's own page.
-- **Autoplanning** (Admin > Planning, `pages/admin/AdminPlanningPage.tsx`) is the admins' overview of the cars of a trip that is not over yet. Per day and
+- **Autoplanning** (Admin > Planning, `pages/admin/AdminPlanningPage.tsx`) is the admins' overview of the cars of a trip that is not over yet,
+  in the order it is worked through: the counts, who has no seat yet, adding a car, the cars, the visitors and last the map. Per day and
   direction it counts the people who travel (Heen, "Komen aan": whoever arrives that day; Terug, "Vertrekken": whoever leaves
   that day, so a late arrival or early departure lands on the right day; without a hotel everybody there that day, both
   ways, `utils/planning.ts`), the cars at the event that day
@@ -223,7 +227,9 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   they change and when the ride is deleted (not a category, so it does not depend on the chosen notifications; nothing for
   a ride of an earlier day).
 - **Restaurant rides** are created from a meal that needs transport and can have
-  several cars, each with its own seats (`RestaurantRideGroup.tsx`, `CarCard.tsx`). "Who has no car yet" is one
+  several cars, each with its own seats (`RestaurantRideGroup.tsx` in the Vervoer sheet, `RestaurantDetailActions.tsx` on the activity and ride page:
+  your own place with one button, then the cars, then who has none; "Iemand indelen" is one sheet that puts somebody in a car, lets them
+  drive or takes them out). Whoever starts driving leaves the car they were in, and a driver cannot ride along with somebody else (`routers/rides.py`). "Who has no car yet" is one
   function, `restaurantCarGaps` (`utils/restaurantCars.ts`), used by the Hub's Voor jou, the ride/meal page and the
   Vervoer sheet. It counts people, not names, so someone signed up under a rename or their Discord username is neither
   counted twice nor missed when they are in a car under another name.
@@ -328,8 +334,10 @@ the form is open; saving waits until nothing is queued.
 - An Android motion photo keeps its clip: the browser cuts it out of the original before compressing
   (`utils/motionPhoto.ts`), and the viewer shows an Afspelen button. A photo queued without reception is sent as a
   still. iPhone Live Photos reach the browser as a still only.
+- The Foto's tile opens a sheet (`TripPhotosSheet.tsx`, `?sheet=photos`) with every photo of the trip in a grid per day; a
+  tap opens the viewer at that photo, "Afspelen" plays the day.
 - Anyone can add photos to a day, from the Hub, the trip ticket or the Foto's
-  tile. Each is compressed in the browser (max 2560 px, JPEG 88 %), checked by the
+  sheet. Each is compressed in the browser (max 2560 px, JPEG 88 %), checked by the
   backend and stored in MinIO.
 - **HEIC photos** are taken too. Safari reads them and sends a JPG like any other photo; other browsers cannot, so
   they send the HEIC as it is (15 MB at most) and the backend stores it as an upright JPG of at most 2560 px without
@@ -479,8 +487,8 @@ lines (one person per line) and their share is the sum of them; what nobody tick
 `pages/CalendarPage.tsx`, `components/calendar/`.
 
 - **Komend** lists the trips that are not over, by month, one row each (`UpcomingList.tsx`): date, place, how many go.
-  A row opens the event page. "Ik ga mee" signs you up from the list (a sheet to pick the days on a trip of several days);
-  signing off is on the event page. The big card of a trip is on the Hub and the event page only.
+  A row opens the event page. "Ik ga mee" signs you up from the list; on a trip of several days that is every day, like on the event page, and a
+  sheet to take a day off opens with it. The big card of a trip is on the Hub and the event page only.
 - **Maand** looks back: days of past trips show their photos (grey when you did not
   go), and a past trip opens a look-back with who went and the rides and dinners.
 - Past trips are collected as stubs per year.
@@ -566,7 +574,7 @@ over trips, rides, meals, cosplays and crew. It filters the data the app already
 holds in its query cache, so opening it makes no requests.
 
 It also finds **actions** ("Acties": Locatie delen, Parkeerplek opslaan, Rit aanbieden,
-Etentje plannen, Hotelkamers, Cosplay toevoegen, Foto's, Kosten en afrekenen), matched on the
+Etentje plannen, Hotelkamers, Cosplay toevoegen, Foto's, Kosten en afrekenen, Instellingen, Meldingen), matched on the
 label and on aliases such as "lift" or "diner" (`utils/searchActions.ts`, where a new one is
 added). An action that belongs to a trip acts on the **current trip** (`currentTripId`, as the
 Event tab does) and names it on the card; ride and meal creation are left out once that trip is

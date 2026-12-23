@@ -12,7 +12,17 @@ All notable changes to Ankerd Con are documented here.
 - **Activity page:** the button that takes somebody out of a car says "Uit de auto"; "Afmelden" is only for the activity.
 - **Event tab:** always opens the page, not the sheet you had open last. "Parkeerplek opslaan" only shows on the day of
   your ride, and links to an event's photos go to its photos.
-- **Admin:** Tickets warns when tickets were bought that are on no payment request yet, and a price that is no amount is
+- **Event day on the Hub:** your rides, meeting points and activities are one list by time, with your room and the parked
+  car under it. After an event a card leads to its photos and costs.
+- **Activity page:** your own place in a car comes first, with one button; "Iemand indelen" puts somebody in a car in one
+  place. Whoever starts driving no longer keeps a seat in another car.
+- **Photos:** the Foto's tile opens all photos of the event per day.
+- **Financiën:** the amount at the top is the same as under Afrekenen, and paying somebody lists the expenses behind it.
+- **Signing up:** the event page always says which days you go. From the Agenda you are signed up for every day at once and
+  take off the ones you skip. Signing off while others ride with you is asked first.
+- **Smaller:** search finds Instellingen and Meldingen, a price that is no amount is refused for activities too, and
+  "Voor jou" says which event it is about. A change to an expense that fails halfway no longer leaves it half saved.
+- **Admin:** Autoplanning starts with who has no seat yet; the map is at the bottom. Tickets warns when tickets were bought that are on no payment request yet, and a price that is no amount is
   refused instead of saved as free. In Autoplanning taking somebody out of a car can be undone, and one finger scrolls
   past the map.
 
