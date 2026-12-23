@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getSettleUp,
   createSettlement,
+  askForPaymentRequest,
   markSettlementPaid,
   confirmSettlement,
   withdrawSettlement,
@@ -33,3 +34,6 @@ export const useCreateSettlement   = () => useSettlementMutation((p: CreateSettl
 export const useMarkSettlementPaid = () => useSettlementMutation((id: string) => markSettlementPaid(id));
 export const useConfirmSettlement  = () => useSettlementMutation((id: string) => confirmSettlement(id));
 export const useWithdrawSettlement = () => useSettlementMutation((id: string) => withdrawSettlement(id));
+
+/** Only sends a message, so nothing has to be refreshed. */
+export const useAskForPaymentRequest = () => useMutation({ mutationFn: askForPaymentRequest });

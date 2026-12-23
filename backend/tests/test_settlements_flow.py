@@ -467,3 +467,33 @@ def test_confirm_that_loses_the_race_to_a_withdrawal_is_refused(env, monkeypatch
     user["name"] = "Timo"
     assert client.post(f"/api/settlements/{s['id']}/confirm").status_code == 409
     assert shares(fake)[("Frekkel", 10.0)]["status"] == "pending"
+
+
+def test_asking_for_a_payment_request_sends_one_message_a_day(env, monkeypatch):
+    fake, client, user, dms = env
+    monkeypatch.setattr(settlements_router, "_asked", {})
+    add_expense(client, user, "Timo", 30, ["Timo", "Bob", "Frekkel"])  # Bob owes Timo 10
+    fake.db["profiles"][0]["email"] = "timo@example.com"
+    dms.clear()
+
+    # The one who is owed has nothing to ask, and nobody asks somebody they owe nothing.
+    assert client.post("/api/settlements/ask", json={"counterparty_id": "b"}).status_code == 400
+    user["name"] = "Bob"
+    assert client.post("/api/settlements/ask", json={"counterparty_id": "f"}).status_code == 400
+    assert dms == []
+
+    assert client.post("/api/settlements/ask", json={"counterparty_id": "t"}).status_code == 204
+    assert [d[0] for d in dms] == ["t"] and "Bob" in dms[0][1] and "10.00 EUR" in dms[0][1]
+    assert not fake.db.get("settlements")
+    r = client.post("/api/settlements/ask", json={"counterparty_id": "t"})
+    assert r.status_code == 429 and "Morgen" in r.json()["detail"] and len(dms) == 1
+
+
+def test_somebody_who_never_logged_in_cannot_be_asked(env, monkeypatch):
+    fake, client, user, dms = env
+    monkeypatch.setattr(settlements_router, "_asked", {})
+    add_expense(client, user, "Timo", 20, ["Timo", "Bob"])
+    dms.clear()
+    user["name"] = "Bob"
+    r = client.post("/api/settlements/ask", json={"counterparty_id": "t"})
+    assert r.status_code == 400 and "nog nooit ingelogd" in r.json()["detail"] and dms == []

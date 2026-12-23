@@ -56,3 +56,9 @@ class CreateSettlementRequest(BaseModel):
     request_url: str | None = Field(None, max_length=500)
     iban: str | None = Field(None, max_length=42)
     account_name: str | None = Field(None, max_length=70)
+
+
+class AskPaymentRequest(BaseModel):
+    """I owe somebody and want to know how to pay: who, and which currency."""
+    counterparty_id: str
+    currency: str = Field(default="EUR", pattern=r"^[A-Z]{3}$")

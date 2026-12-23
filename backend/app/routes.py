@@ -77,6 +77,7 @@ class SettlementRoutes:
     PREFIX = "/settlements"
     LIST = "/"
     DETAIL = "/{settlement_id}"
+    ASK = "/ask"  # POST: ask the one you owe for a payment request
     PAID = "/{settlement_id}/paid"
     CONFIRM = "/{settlement_id}/confirm"
 

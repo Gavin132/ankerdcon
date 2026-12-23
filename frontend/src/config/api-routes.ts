@@ -76,6 +76,7 @@ export const apiRoutes = {
   },
   settlements: {
     base:    "/api/settlements/",
+    ask:     "/api/settlements/ask",
     byId:    (id: string) => `/api/settlements/${id}`,
     paid:    (id: string) => `/api/settlements/${id}/paid`,
     confirm: (id: string) => `/api/settlements/${id}/confirm`,

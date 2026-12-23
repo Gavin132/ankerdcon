@@ -13,6 +13,7 @@ A payer can also start at "claimed" (they just paid), and a receiver can go
 straight to "confirmed" (cash in hand). Withdrawing a settlement before it's
 confirmed puts its shares back to open.
 """
+import time
 from datetime import datetime, UTC
 from urllib.parse import urlsplit
 
@@ -26,6 +27,7 @@ from app.core.logging import get_logger
 from app.core.paging import fetch_all
 from app.dependencies import get_current_user
 from app.models.settlement import (
+    AskPaymentRequest,
     CreateSettlementRequest,
     Settlement,
     SettleUpItem,
@@ -34,6 +36,7 @@ from app.models.settlement import (
 from app.routes import SettlementRoutes
 from app.services import notification_service
 from app.services.discord_bot import escape_markdown
+from app.services.profile_merge import is_placeholder
 from app.services.settle_up import (
     balance_between,
     build_name_resolver,
@@ -47,6 +50,10 @@ router = APIRouter(prefix=SettlementRoutes.PREFIX, tags=["settlements"])
 
 _DB_ERROR = "Databasefout. Probeer het opnieuw."
 _OPEN = ("requested", "claimed")
+# Asking for a payment request is one message a day per person. In memory, per process, like the limit on feedback:
+# enough to keep it from becoming nagging.
+_ASK_AGAIN_SECONDS = 24 * 3600
+_asked: dict[tuple[str, str, str], float] = {}
 # Confirmed settlements shown in the history, newest first.
 _HISTORY_LIMIT = 20
 
@@ -407,6 +414,49 @@ def create_settlement(
                 "Betaling bevestigd")
 
     return Settlement(**_with_names(row, names))
+
+
+@router.post(SettlementRoutes.ASK, status_code=status.HTTP_204_NO_CONTENT)
+def ask_for_request(
+    body: AskPaymentRequest,
+    background_tasks: BackgroundTasks,
+    current_user: str = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    """The one who owes asks for a payment request. Changes nothing in the books: it is one message."""
+    profiles = _profiles()
+    me = _me(profiles, current_user)["id"]
+    names = {p["id"]: p["name"] for p in profiles}
+    other = body.counterparty_id
+    if other not in names or other == me:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Kies iemand anders om mee af te rekenen.")
+    if _open_settlements_between(me, other, body.currency):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Er loopt al een afrekening tussen jullie. Rond die eerst af.")
+    bal = balance_between(pair_balances(_expenses_with_open_shares(), build_name_resolver(profiles)), me, other, body.currency)
+    if not bal or bal.amount_cents == 0 or bal.debtor_id != me:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Je bent {names[other]} niets schuldig.")
+    try:
+        profile = supabase.table(Tables.PROFILES).select("*").eq("id", other).execute().data
+    except Exception as e:
+        raise _db_error(f"fetch profile {other}", e)
+    if not profile or is_placeholder(profile[0]):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{names[other]} heeft nog nooit ingelogd en krijgt geen berichten. Vraag het zelf even.",
+        )
+
+    key = (me, other, body.currency)
+    now = time.monotonic()
+    if key in _asked and now - _asked[key] < _ASK_AGAIN_SECONDS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Je hebt {names[other]} vandaag al om een betaalverzoek gevraagd. Morgen kan het weer.",
+        )
+    _asked[key] = now
+    _dm(background_tasks, settings, other, M.DM_SETTLEMENT_ASKED.format(
+        debtor=escape_markdown(names[me]), amount=bal.amount_cents / 100, currency=escape_markdown(body.currency),
+        link_line=_link_line(settings),
+    ), "Betaalverzoek gevraagd")
 
 
 @router.post(SettlementRoutes.PAID)

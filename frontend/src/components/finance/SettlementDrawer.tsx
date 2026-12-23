@@ -9,6 +9,7 @@ import {
   useMarkSettlementPaid,
   useConfirmSettlement,
   useWithdrawSettlement,
+  useAskForPaymentRequest,
 } from "../../hooks/useSettlements";
 import { formatAmount, formatDate } from "../../utils/format";
 import { useExpenses } from "../../hooks/useExpenses";
@@ -81,7 +82,8 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
   const paid     = useMarkSettlementPaid();
   const confirm  = useConfirmSettlement();
   const withdraw = useWithdrawSettlement();
-  const busy = create.isPending || paid.isPending || confirm.isPending || withdraw.isPending;
+  const ask      = useAskForPaymentRequest();
+  const busy = create.isPending || paid.isPending || confirm.isPending || withdraw.isPending || ask.isPending;
 
   // null until the field is touched: it then shows the link shared into the app, or the one already on the bill.
   const [typedUrl, setTypedUrl]       = useState<string | null>(null);
@@ -165,15 +167,21 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       subtitle = `${covers} in één betaling`;
       body = (
         <Note>
-          {otherName} kan je een betaalverzoek sturen; dat komt dan hier te staan. Al betaald, via de bank of contant?
+          Vraag {otherName} om een betaalverzoek; dat komt dan hier te staan. Al betaald, via de bank of contant?
           Meld het, dan bevestigt {otherName} dat het binnen is.
         </Note>
       );
       footer = (
-        <Button className="w-full" loading={busy}
-          onClick={() => run(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "paid" }), `Gemeld; ${otherName} bevestigt het nog.`, "Kon de betaling niet melden.")}>
-          Ik heb betaald
-        </Button>
+        <div className="space-y-2">
+          <Button className="w-full" loading={busy}
+            onClick={() => run(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "paid" }), `Gemeld; ${otherName} bevestigt het nog.`, "Kon de betaling niet melden.")}>
+            Ik heb betaald
+          </Button>
+          <Button variant="soft" className="w-full" disabled={busy}
+            onClick={() => run(() => ask.mutateAsync({ counterparty_id: otherId, currency }), `${otherName} krijgt een bericht met je vraag.`, "Kon het niet vragen. Probeer het opnieuw.")}>
+            Vraag om een betaalverzoek
+          </Button>
+        </div>
       );
     } else {
       title = `Geld vragen aan ${otherName}`;

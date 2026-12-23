@@ -12,6 +12,11 @@ export async function createSettlement(payload: CreateSettlementRequest): Promis
   return data;
 }
 
+/** Asks the one you owe to send a payment request. */
+export async function askForPaymentRequest(payload: { counterparty_id: string; currency: string }): Promise<void> {
+  await apiClient.post(apiRoutes.settlements.ask, payload);
+}
+
 export async function markSettlementPaid(id: string): Promise<void> {
   await apiClient.post(apiRoutes.settlements.paid(id));
 }

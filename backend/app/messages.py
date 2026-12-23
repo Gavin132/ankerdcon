@@ -74,6 +74,7 @@ DM_MEAL_CREATED = "{emoji} **Nieuwe activiteit: {meal_name}**\n🕐 {time}{locat
 # Settling up — personal DMs to the other member of a settlement (not an
 # opt-in category; only the master "DM's toestaan" switch applies).
 DM_SETTLEMENT_REQUESTED = "💸 **{creditor} vraagt {amount:.2f} {currency} om jullie uitgaven te verrekenen**\n\nOpen de app om te betalen.{link_line}"
+DM_SETTLEMENT_ASKED = "🙋 **{debtor} wil je {amount:.2f} {currency} betalen**\n\nStuur een betaalverzoek (Tikkie of een andere betaallink) vanuit de app.{link_line}"
 DM_SETTLEMENT_PAID = "💸 **{debtor} zegt {amount:.2f} {currency} aan je betaald te hebben**\n\nKijk of het binnen is en bevestig het in de app.{link_line}"
 DM_SETTLEMENT_CONFIRMED = "✅ **{creditor} heeft je betaling van {amount:.2f} {currency} ontvangen**\nJullie staan weer quitte."
 DM_SETTLEMENT_CANCELLED = "↩️ **{name} heeft de afrekening van {amount:.2f} {currency} ingetrokken**\nWat openstond, staat weer open in de app.{link_line}"
