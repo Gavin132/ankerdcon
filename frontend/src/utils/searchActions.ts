@@ -5,7 +5,7 @@ import type { RouteAction } from "../hooks/useRouteAction";
  * what they'd call it ("ping", "lift", "diner") rather than by where it lives.
  * The matching is here, plain and testable; GlobalSearch decides where each one goes.
  */
-export type SearchActionId = "ping" | "parking" | "ride" | "meal" | "rooms" | "cosplay" | "photos" | "finance";
+export type SearchActionId = "ping" | "parking" | "ride" | "meal" | "rooms" | "cosplay" | "photos" | "finance" | "settings" | "notifications";
 
 export interface SearchActionDef {
   id: SearchActionId;
@@ -82,6 +82,20 @@ export const SEARCH_ACTIONS: readonly SearchActionDef[] = [
     label: "Kosten en afrekenen",
     hint: "Uitgaven toevoegen of verrekenen",
     aliases: ["geld", "betalen", "uitgave", "uitgaven", "afrekenen", "tikkie", "verrekenen", "bonnetje", "expense", "settle up", "schuld"],
+    needsTrip: false,
+  },
+  {
+    id: "settings",
+    label: "Instellingen",
+    hint: "Weergave, account en app",
+    aliases: ["donker", "donkere modus", "licht", "thema", "dark mode", "kleur", "databesparing", "uitloggen", "account", "wachtwoord", "settings"],
+    needsTrip: false,
+  },
+  {
+    id: "notifications",
+    label: "Meldingen",
+    hint: "Kies waarvoor je bericht krijgt",
+    aliases: ["notificaties", "herinneringen", "push", "berichten", "discord", "notifications"],
     needsTrip: false,
   },
 ];

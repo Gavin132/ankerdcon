@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { Search, X, CalendarDays, Car, Utensils, Sparkles, Users, Zap, MapPin, BedDouble, Camera, Wallet } from "lucide-react";
+import { Search, X, CalendarDays, Car, Utensils, Sparkles, Users, Zap, MapPin, BedDouble, Camera, Wallet, Bell, Settings } from "lucide-react";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useRides } from "../../hooks/useRides";
 import { useMeals } from "../../hooks/useMeals";
@@ -37,6 +37,8 @@ const ACTION_ICONS: Record<SearchActionId, typeof CalendarDays> = {
   cosplay: Sparkles,
   photos: Camera,
   finance: Wallet,
+  settings: Settings,
+  notifications: Bell,
 };
 
 interface ResultGroup {
@@ -112,6 +114,8 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
           const forTrip = a.needsTrip && currentTrip ? ` · ${currentTrip.title}` : "";
           let to: string = routes.finance;
           if (a.id === "ping" || a.id === "parking") to = routes.crew;
+          else if (a.id === "settings") to = routes.settings;
+          else if (a.id === "notifications") to = routes.notifications;
           else if (currentTrip) {
             to =
               a.id === "ride" ? routes.trip.view(currentTrip.id, "transport")

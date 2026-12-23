@@ -55,6 +55,7 @@ export function AdminPlanningPage() {
   const setPin = useSetPlanPin();
   const deletePin = useDeletePlanPin();
   const map = useRef<L.Map>(null);
+  const mapBox = useRef<HTMLDivElement>(null);
 
   // Only what is still to come: there is nothing to plan for a trip that is over.
   const trips = useMemo(() => buildTrips(events).filter((t) => !isTripOver(t)), [events]);
@@ -123,6 +124,7 @@ export function AdminPlanningPage() {
     // At the middle of what is on screen; the admin drags it from there.
     const c = map.current?.getCenter();
     if (!c) return;
+    mapBox.current?.scrollIntoView({ block: "center", behavior: "smooth" });
     setPin.mutate({ rideId, lat: c.lat, lng: c.lng }, { onError: () => toast("error", "Kon de auto niet op de kaart zetten. Probeer opnieuw.") });
   }
 
@@ -165,15 +167,41 @@ export function AdminPlanningPage() {
         </div>
       </div>
 
-      <PlanningMap
-        ref={map}
-        venue={venue}
-        cars={mapCars}
-        onMove={(rideId, lat, lng) => setPin.mutate({ rideId, lat, lng }, { onError: () => toast("error", "Kon de plek niet opslaan. Probeer opnieuw.") })}
-      />
-      <p className="text-xs text-ink-3">Zet een auto op de kaart en sleep hem naar waar hij vertrekt. De kaart wordt alleen hier getoond.{touchMap && " Verschuif de kaart met twee vingers."}</p>
+      {/* What needs doing first: who has no seat yet, then the cars. The map is to look at, so it comes last. */}
+      <section className="card-surface overflow-hidden">
+        <p className="section-label flex items-center gap-1.5 border-b-1.5 border-line px-4 py-3">
+          <Users size={14} /> Nog zonder plek ({plan.withoutSeat.length})
+        </p>
+        {plan.withoutSeat.length === 0 ? (
+          <p className="px-4 py-6 text-sm text-ink-2">{plan.travellers.length === 0 ? "Niemand reist op deze dag." : "Iedereen heeft een plek."}</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {plan.withoutSeat.map((p) => (
+              <li key={p.name} className="flex items-center gap-3 px-4 py-2.5">
+                <UserAvatar name={p.name} className="h-7 w-7 shrink-0 text-xs" />
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+                  <span className="max-w-full truncate text-sm text-ink">{p.name}</span>
+                  {findUser(users, p.name)?.discord_username && <span className="tag">Discord</span>}
+                </div>
+                <select
+                  aria-label={`${p.name} in een auto zetten`}
+                  className="input-field !w-32 shrink-0 !px-3 !py-2 text-sm"
+                  value=""
+                  disabled={carsWithRoom.length === 0}
+                  onChange={(e) => e.target.value && putIn(e.target.value, p.name)}
+                >
+                  <option value="">{carsWithRoom.length === 0 ? "Geen plek" : "In auto…"}</option>
+                  {carsWithRoom.map((r) => (
+                    <option key={r.id} value={r.id}>{r.driver} ({r.total_seats - r.passengers.length} vrij)</option>
+                  ))}
+                </select>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
-      {/* Under the map, where the thumb is: both add cars. */}
+      {/* Both add cars. */}
       <div className="grid gap-2.5 sm:grid-cols-2">
         <RegisterCarFor trip={trip} drivers={rides.filter((r) => r.vehicle_type === "Car" && trip.eventIds.includes(r.linked_event_id ?? "")).map((r) => r.driver)} />
         <button type="button" onClick={() => setCarCall(true)} className="btn-primary min-w-0 flex-1 gap-2 px-3">
@@ -230,39 +258,6 @@ export function AdminPlanningPage() {
         )}
       </section>
 
-      <section className="card-surface overflow-hidden">
-        <p className="section-label flex items-center gap-1.5 border-b-1.5 border-line px-4 py-3">
-          <Users size={14} /> Nog zonder plek ({plan.withoutSeat.length})
-        </p>
-        {plan.withoutSeat.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-ink-2">{plan.travellers.length === 0 ? "Niemand reist op deze dag." : "Iedereen heeft een plek."}</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {plan.withoutSeat.map((p) => (
-              <li key={p.name} className="flex items-center gap-3 px-4 py-2.5">
-                <UserAvatar name={p.name} className="h-7 w-7 shrink-0 text-xs" />
-                <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                  <span className="max-w-full truncate text-sm text-ink">{p.name}</span>
-                  {findUser(users, p.name)?.discord_username && <span className="tag">Discord</span>}
-                </div>
-                <select
-                  aria-label={`${p.name} in een auto zetten`}
-                  className="input-field !w-32 shrink-0 !px-3 !py-2 text-sm"
-                  value=""
-                  disabled={carsWithRoom.length === 0}
-                  onChange={(e) => e.target.value && putIn(e.target.value, p.name)}
-                >
-                  <option value="">{carsWithRoom.length === 0 ? "Geen plek" : "In auto…"}</option>
-                  {carsWithRoom.map((r) => (
-                    <option key={r.id} value={r.id}>{r.driver} ({r.total_seats - r.passengers.length} vrij)</option>
-                  ))}
-                </select>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       {visitors.length > 0 && (
         <section className="card-surface overflow-hidden">
           <p className="section-label border-b-1.5 border-line px-4 py-3">Komt later of gaat eerder weg</p>
@@ -278,6 +273,15 @@ export function AdminPlanningPage() {
         </section>
       )}
 
+      <div ref={mapBox} className="space-y-2">
+      <PlanningMap
+        ref={map}
+        venue={venue}
+        cars={mapCars}
+        onMove={(rideId, lat, lng) => setPin.mutate({ rideId, lat, lng }, { onError: () => toast("error", "Kon de plek niet opslaan. Probeer opnieuw.") })}
+      />
+      <p className="text-xs text-ink-3">Zet een auto op de kaart en sleep hem naar waar hij vertrekt. De kaart wordt alleen hier getoond.{touchMap && " Verschuif de kaart met twee vingers."}</p>
+      </div>
     </AdminPage>
   );
 }

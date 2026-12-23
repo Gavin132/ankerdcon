@@ -15,7 +15,7 @@ import { BadgeIcon } from "./BadgeIcon";
 import { DiscordIcon } from "./DiscordIcon";
 import { useUser } from "../../hooks/useUsers";
 import { useBadges } from "../../hooks/useBadges";
-import { parseEventDate } from "../../utils/date";
+import { parseEventDate, toDateKey, todayKey } from "../../utils/date";
 import { groupCalendarEntries, getGroupTitle, formatDateRange } from "../../utils/multiDay";
 import type { User, CalendarEvent } from "../../types";
 import { useBackClose } from "../../hooks/useBackClose";
@@ -97,7 +97,7 @@ export function UserProfilePopup({
       ? calendarEvents
           .filter((ev) => ev.participants.includes(u.name))
           .map((ev) => ({ ev, date: parseEventDate(ev.date) }))
-          .filter((x): x is { ev: CalendarEvent; date: Date } => x.date !== null)
+          .filter((x): x is { ev: CalendarEvent; date: Date } => x.date !== null && toDateKey(x.date) >= todayKey())
       : [];
   const userEventItems = groupCalendarEntries(userEventEntries);
   const visibleEventItems = userEventItems.slice(0, 3);
@@ -306,7 +306,7 @@ export function UserProfilePopup({
                       <div className="space-y-1.5">
                         {visibleEventItems.map((item) => {
                           const name = item.type === "single" ? item.ev.event_name : getGroupTitle(item.events);
-                          const dateLabel = item.type === "single" ? item.ev.date : formatDateRange(item.events.map((x) => x.date));
+                          const dateLabel = item.type === "single" ? formatDateRange([item.date]) : formatDateRange(item.events.map((x) => x.date));
                           const key = item.type === "single" ? item.ev.id : item.multiDayId;
                           return (
                             <div

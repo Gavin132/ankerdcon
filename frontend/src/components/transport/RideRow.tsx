@@ -307,7 +307,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                           Annuleren
                         </Button>
                         <Button size="sm" variant="danger" loading={deleteMutation.isPending} onClick={handleDelete}>
-                          <Trash2 size={14} /> Zeker weten?
+                          <Trash2 size={14} /> Ja, verwijderen
                         </Button>
                       </div>
                     </div>
