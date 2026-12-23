@@ -215,7 +215,9 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   of the cars with room), takes passengers out again, and registers a car, there and back without a time, for any profile
   (`RegisterCarFor.tsx`), also a placeholder: admins may name someone else as driver, see [acting-for-others.md](acting-for-others.md).
 - **Admins can ask in Discord** (button above the rides, under Vervoer) who brings a car: a channel message with buttons for 2 to 7
-  seats and one to take it back. A press registers or changes the clicker's car like the next item, nothing is stored about
+  seats, one to take it back, and "Ik zoek een lift", "Ik regel het zelf" and "Ik weet het nog niet". The lift and own-transport
+  answers are the ones of Vervoer, saved for the ways the clicker has no seat yet; the message counts who still looks for a lift, without names.
+  A seats press registers or changes the clicker's car like the next item, nothing is stored about
   the message, and it counts the cars and seats per day, there and back, as of the last press in Discord.
 - **"Snel aanmelden"** (the choice "Snel" of the "Rit aanbieden" form, while you drive nothing on the trip; "Met tijd en plek" is the ordinary form) asks only the seats and creates the rides on the days
   the driver is signed up for, all days when on none. With a hotel: Heen on the first of those days, Terug on the last.
@@ -323,8 +325,8 @@ a duplicate is counted once.
 `pages/trip/TripCosplayTab.tsx`, `components/cosplay/`, `backend/app/routers/cosplays.py`.
 A cosplay is a character (and series) worn by a member on one or more days of a
 trip, with **at most three** reference images (a link, or an upload). The sheet has
-a list, a filter (person, day, sort), a detail view and the create form, all
-inside one `TripSheet`. An image that cannot be uploaded is kept and retried while
+a list, a filter (person, day, sort), a detail view and one form to add or change a cosplay, all
+inside one `TripSheet`. The wearer (or an admin) can change everything but who wears it. An image that cannot be uploaded is kept and retried while
 the form is open; saving waits until nothing is queued.
 
 ## Photos and stories
@@ -447,7 +449,7 @@ members settle everything open between them in one payment:
 1. All open shares between the pair are **netted** into one amount per currency.
 2. The one who is owed asks for it by pasting a **payment-request link** (Tikkie,
    bunq, PayPal, Revolut, Klarna, or a big Dutch bank) and/or an **IBAN**, or the
-   one who owes says "ik heb betaald".
+   one who owes says "ik heb betaald". No request yet? "Vraag om een betaalverzoek" sends the other a message, once a day.
 3. The other gets a Discord DM. The payer taps "Ik heb betaald"; the receiver
    confirms it arrived, which settles every covered share, or says it did not,
    which reopens them. Cash can be marked received straight away.
@@ -504,7 +506,7 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   fresh location pings, plus — always, not only when someone's shared a position — the
   current trip's con location, hotel and each dinnerplan, as their own round pins (a
   glyph instead of an avatar). Pins within 20 m of each other share one marker, e.g. two
-  dinnerplans at the same restaurant.
+  dinnerplans at the same restaurant. On an event day the directory starts with who is there today.
 - A **location ping** is a zone or text and, when you allow it, GPS coordinates,
   stored on the profile and considered fresh for two hours. Pings within 20 m of each
   other share a pin.

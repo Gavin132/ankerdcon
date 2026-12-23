@@ -31,7 +31,7 @@ export const screens = [
   { name: "agenda-past", path: "/calendar", scenario: "past" },
   { name: "finance", path: "/finance" },
   { name: "crew", path: "/crew" },
-  { name: "crew-ping", path: "/crew", scenario: "live", steps: click(byText(/^Locatie delen$/)) },
+  { name: "crew-ping", path: "/crew", scenario: "live", steps: click(byText(/Locatie delen/)) },
 
   // ── Money ──────────────────────────────────────────────────────────────────
   { name: "finance-ritkosten", path: "/finance", scenario: "live", steps: click(byText(/Jij reed/)) },
@@ -61,6 +61,7 @@ export const screens = [
   { name: "trip-rooms-edit", path: `${TRIP}?sheet=rooms`, steps: click(byLabel(/216 bewerken/)) },
   { name: "trip-rooms-bulk", path: `${TRIP}?sheet=rooms`, steps: click(byText(/Meerdere/)), role: "admin" },
   { name: "trip-cosplay-form", path: `${TRIP}?sheet=cosplay`, steps: click(byText(/^Toevoegen$/)) },
+  { name: "trip-cosplay-edit", path: `${TRIP}?sheet=cosplay`, role: "admin", steps: then(click((p) => p.locator("[role=dialog] button.card-surface-hover")), click(byText(/^Wijzigen$/))) },
   { name: "trip-meal-form", path: TRIP, steps: click(byLabel(/Activiteit toevoegen/)) },
   { name: "trip-practical", path: TRIP, steps: click(byText(/^Info$/)) },
   // Signed up, so the card starts folded: what is inside it needs the arrow first.

@@ -1,6 +1,7 @@
-import { lazy, Suspense, useState } from "react";
+import { Fragment, lazy, Suspense, useState } from "react";
 import { Search, Users, X, BedDouble, Car, MapPin } from "lucide-react";
 import { motion } from "framer-motion";
+import { groupPeople } from "../utils/people";
 import { useMyNames, useUsers } from "../hooks/useUsers";
 import { useCalendar } from "../hooks/useCalendar";
 import { useMeals } from "../hooks/useMeals";
@@ -111,6 +112,17 @@ export function CrewPage() {
         );
       })
     : sorted;
+
+  // On an event day the people who are there come first: those are the ones you look for.
+  const todayDay = currentTrip && tripPhase(currentTrip) === "live" ? currentTrip.days.find((d) => toDateKey(d.date) === todayStr) : undefined;
+  const hereNames = new Set(todayDay ? groupPeople(todayDay.ev.participants, users).flatMap((p) => (p.user ? [p.user.name] : [])) : []);
+  const here = filtered.filter((u) => hereNames.has(u.name));
+  const groups = here.length > 0
+    ? [
+        { label: `Vandaag op ${currentTrip!.title}`, members: here },
+        { label: "Niet vandaag", members: filtered.filter((u) => !hereNames.has(u.name)) },
+      ].filter((g) => g.members.length > 0)
+    : [{ label: null, members: filtered }];
 
   function openPopup(u: User, e: React.MouseEvent<HTMLElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -260,7 +272,14 @@ export function CrewPage() {
             initial="hidden"
             animate="show"
           >
-            {filtered.map((u) => {
+            {groups.map((group) => (
+            <Fragment key={group.label ?? "all"}>
+            {group.label && (
+              <h2 className="col-span-full border-b border-line bg-sunken px-4 py-2 text-[12.5px] font-semibold text-ink-2">
+                {group.label} <span className="font-normal tabular-nums text-ink-3">· {group.members.length}</span>
+              </h2>
+            )}
+            {group.members.map((u) => {
               const badges = getUserBadges(u);
               const room = roomNumbers.get(u.name.toLowerCase());
               return (
@@ -307,6 +326,8 @@ export function CrewPage() {
                 </motion.button>
               );
             })}
+            </Fragment>
+            ))}
           </motion.div>
         )}
       </section>

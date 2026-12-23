@@ -22,6 +22,10 @@ All notable changes to Ankerd Con are documented here.
   take off the ones you skip. Signing off while others ride with you is asked first.
 - **Smaller:** search finds Instellingen and Meldingen, a price that is no amount is refused for activities too, and
   "Voor jou" says which event it is about. A change to an expense that fails halfway no longer leaves it half saved.
+- **Cosplay:** you can change a cosplay you added, not only delete it.
+- **Afrekenen:** "Vraag om een betaalverzoek" sends the one you owe a message, at most once a day.
+- **Discord:** the car message also has "Ik zoek een lift" and "Ik regel het zelf", the same answers as under Vervoer.
+- **Crew:** on an event day the people who are there today come first.
 - **Admin:** Autoplanning starts with who has no seat yet; the map is at the bottom. Tickets warns when tickets were bought that are on no payment request yet, and a price that is no amount is
   refused instead of saved as free. In Autoplanning taking somebody out of a car can be undone, and one finger scrolls
   past the map.

@@ -135,6 +135,7 @@ Best-effort throughout; neither resolving means no pin.
 | `GET /cosplays/` | member | all cosplays |
 | `POST /cosplays/` | member | add one (max 3 images) |
 | `POST /cosplays/images` | member | upload one image, returns its URL |
+| `PUT /cosplays/{id}` | owner | change everything but who wears it |
 | `DELETE /cosplays/{id}` | owner | remove |
 
 ### Stories (photos) — `/stories`
@@ -162,7 +163,7 @@ Best-effort throughout; neither resolving means no pin.
 | `POST /expenses/receipt` | member | upload the photo of a receipt, returns its `url` |
 | `GET /admin/parking`, `PUT` / `DELETE /admin/parking/{spot_id}` | admin | every saved parking spot of every trip; `PUT {lat, lng}` moves one (and sets `placed_by` to the admin), `DELETE` clears it (Admin > Parkeerplekken) |
 | `GET /admin/planning/pins`, `PUT` / `DELETE /admin/planning/pins/{ride_id}` | admin | where each car stands on the planning map (`ride_plan_pins`) |
-| `POST /discord/car-call/{trip_id}` | admin | post "who brings a car?" with a button per number of seats (2 to 7) in `DISCORD_POLL_CHANNEL_ID`; a press registers the clicker's car (`cc:<event id>:<seats\|unsure\|none>` through `/discord/interactions`); "Ik weet het nog niet" is remembered (`car_call_unsure`, v2.55) and counted in the message, never named |
+| `POST /discord/car-call/{trip_id}` | admin | post "who brings a car?" with a button per number of seats (2 to 7) in `DISCORD_POLL_CHANNEL_ID`; a press registers the clicker's car (`cc:<event id>:<seats\|lift\|self\|unsure\|none>` through `/discord/interactions`); "Ik weet het nog niet" is remembered (`car_call_unsure`, v2.55) and counted in the message, never named |
 | `GET /discord/car-call/{trip_id}/unsure` | admin | who answered "Ik weet het nog niet" and has not registered a car since; shown in the "Auto's vragen" sheet |
 | `POST /expenses/receipt/scan` | member | read the text of a receipt photo (one line per row); the app turns it into lines, total and date |
 | `PUT /expenses/{id}/items/{item_id}` | member | claim (`claim: true`) or give back a line of a receipt; your share becomes the sum of your lines |
@@ -175,6 +176,7 @@ Best-effort throughout; neither resolving means no pin.
 | --- | --- | --- |
 | `GET /settlements/` | member | what is open between you and each other member, plus your settlements |
 | `POST /settlements/` | member | start one: `action` is `paid`, `request` or `received`, with an optional `request_url` (an allowed payment provider) and `iban` |
+| `POST /settlements/ask` | the one who owes | one message to the other: "send me a payment request". Once a day per person (429); refused for somebody who never logged in |
 | `POST /settlements/{id}/paid` | the payer | "I paid" a request |
 | `POST /settlements/{id}/confirm` | the receiver | "I received it": settles every covered share |
 | `DELETE /settlements/{id}` | either party | withdraw, or say it never arrived. Not once confirmed. |
