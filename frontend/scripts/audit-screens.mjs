@@ -42,7 +42,7 @@ export const screens = [
 
   { name: "finance-add-expense-more", path: "/finance", steps: then(click(byText(/Uitgave toevoegen/)), click(byText(/Meer opties/))) },
 
-  { name: "finance-add-expense-tickets", path: "/finance", steps: then(click(byText(/Uitgave toevoegen/)), click(byText(/Tickets .* invullen/))) },
+  { name: "finance-add-expense-tickets", path: "/finance", steps: then(click(byText(/Uitgave toevoegen/)), click(byText(/Meer opties/)), click(byText(/Tickets .* invullen/))) },
 
   // ── A trip: the page and every sheet that opens over it ───────────────────
   { name: "trip", path: TRIP },
@@ -108,7 +108,7 @@ export const screens = [
   { name: "hub-announcements", path: "/", steps: click(byText(/\+1/)) },
   { name: "hub-account-menu", path: "/", steps: click(byLabel(/account|menu|profiel/i)) },
   { name: "hub-search", path: "/", steps: click(byLabel(/zoeken/i)) },
-  { name: "hub-story-viewer", path: "/", scenario: "live", steps: click(byText(/^(Ma|Di|Wo|Do|Vr|Za|Zo) \d/)) },
+  { name: "hub-story-viewer", path: "/", scenario: "live", steps: click(byText(/^(ma|di|wo|do|vr|za|zo) \d+$/)) },
 
   // ── What a read-only member and an admin see ──────────────────────────────
   { name: "hub-viewer", path: "/", role: "viewer" },
