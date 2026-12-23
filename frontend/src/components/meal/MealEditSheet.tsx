@@ -5,6 +5,7 @@ import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
 import { CategoryPicker } from "./CategoryPicker";
 import { useDeleteMeal, useMealCategories, useUpdateMeal } from "../../hooks/useMeals";
+import { parsePrice } from "../../utils/price";
 import { mealCategory } from "../../utils/mealCategory";
 import { toast } from "../../store/toast.store";
 import type { CalendarEvent, Meal } from "../../types";
@@ -55,7 +56,8 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
 
   // What is on screen follows the soort picked now, falling back to the one it has.
   const category = categories.find((c) => c.id === categoryId) ?? mealCategory(meal);
-  const canSave = name.trim().length > 0 && time.length > 0;
+  const badCost = category.has_cost && parsePrice(cost) === null;
+  const canSave = name.trim().length > 0 && time.length > 0 && !badCost;
 
   async function remove() {
     try {
@@ -78,7 +80,7 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
           time,
           location: location.trim(),
           maps_url: mapsUrl.trim() || null,
-          cost: category.has_cost && cost.trim() ? Number(cost.replace(",", ".")) : 0,
+          cost: category.has_cost ? parsePrice(cost) ?? 0 : 0,
           transport_needed: category.has_transport && transport,
           linked_event_id: linkedEventId || null,
           category_id: category.id || undefined,
@@ -136,9 +138,11 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
                   placeholder="0,00"
                   maxLength={100}
                   value={cost}
-                  onChange={(e) => setCost(e.target.value.replace(",", "."))}
+                  onChange={(e) => setCost(e.target.value)}
+                  aria-invalid={badCost}
                 />
               </div>
+              {badCost && <p role="alert" className="field-error">Vul een bedrag in, zoals 12,50.</p>}
             </div>
           )}
         </div>

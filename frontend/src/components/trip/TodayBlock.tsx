@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { BedDouble, Car, ChevronRight, MapPin, Ticket, Utensils } from "lucide-react";
 import { routes } from "../../config/routes";
@@ -8,8 +8,14 @@ import { isOwnName } from "../../utils/people";
 import { rideHow } from "../../utils/transportView";
 import { dayShort } from "../../utils/multiDay";
 import type { TodayPlan } from "../../utils/today";
-import { Meetings } from "./Meetings";
+import { daysBetween, toDateKey, todayKey } from "../../utils/date";
+import { visibleMeetings } from "../../utils/meetings";
+import { useMeetings } from "../../hooks/useMeetings";
+import { getNow } from "../../store/time.store";
+import { useLocalTicketsStore } from "../../store/localTickets.store";
+import { AddMeeting, MeetingRow } from "./Meetings";
 import type { Trip } from "../../utils/trips";
+import type { Ride } from "../../types";
 
 /** "07:15" of "2027-01-02 07:15:00"; empty when the stored value has no time. */
 const clock = (value: string) => value.slice(11, 16);
@@ -29,13 +35,11 @@ function Body({ lead, title, sub }: { lead: ReactNode; title: string; sub?: stri
   );
 }
 
-/** "Vanaf Utrecht Centraal", and for a ride on another day than today which day: "do 24 · Vanaf …". */
-function rideSub(r: { departure_time: string; start_location?: string | null }, otherDay: boolean): string | undefined {
-  const from = r.start_location ? `Vanaf ${r.start_location}` : undefined;
-  if (!otherDay) return from;
-  const date = new Date(r.departure_time.replace(" ", "T"));
-  const day = Number.isNaN(date.getTime()) ? "" : `${dayShort(date)} ${date.getDate()}`;
-  return [day, from].filter(Boolean).join(" · ") || undefined;
+/** The heading over a ride that leaves on a later day: "Morgen", or "do 24". */
+function laterDay(departure: string): string {
+  const date = new Date(departure.replace(" ", "T"));
+  if (Number.isNaN(date.getTime())) return "Later";
+  return daysBetween(todayKey(), toDateKey(date)) === 1 ? "Morgen" : `${dayShort(date)} ${date.getDate()}`;
 }
 
 /** The "P" of a parked car, like its pin on the crew map. */
@@ -47,107 +51,124 @@ function ParkingLead() {
   );
 }
 
+const CARD = "card-surface divide-y divide-line overflow-hidden";
+
 /**
- * On the day itself (Hub and event page), in the order it is needed at the gate: the ticket, your ride, the meeting
- * point, then your room, the activities and where the cars are parked. Hub and event page show the same block in
- * the same order. No heading: what is in it says well enough that it is about today.
+ * On the day itself (Hub and event page): the ticket, then everything of today in the order it happens (your ride, the
+ * meeting points, your activities), then your ride home under the day it leaves, and last what has no time: your room
+ * and where the cars are parked. Hub and event page show the same block; only the Hub says which trip it is.
  */
 export function TodayBlock({
-  trip, plan, myNames, onShowTicket,
+  trip, plan, myNames, onShowTicket, showTrip = false,
 }: {
   trip: Trip;
   plan: TodayPlan;
   myNames: string[];
   onShowTicket: () => void;
+  showTrip?: boolean;
 }) {
   const viewer = useIsViewer();
   const isMine = (name: string) => isOwnName(myNames, name);
+  const { data: allMeetings = [] } = useMeetings(trip.id);
+  const meetings = visibleMeetings(allMeetings, getNow());
+  const hydrate = useLocalTicketsStore((s) => s.hydrate);
+  const hasTicket = useLocalTicketsStore((s) => s.items.some((t) => t.eventId === trip.id));
+  useEffect(() => void hydrate(), [hydrate]);
   const roommates = plan.room?.occupants.filter((o) => !isMine(o)) ?? [];
   // A car you are in today and nobody has said where it stands.
   const canPark = !viewer && plan.rides.some((r) => !r.is_public_transport) && plan.spots.length === 0;
-  const later = plan.spots.length + (plan.room ? 1 : 0) + plan.meals.length + (canPark ? 1 : 0);
+  const room = plan.room ? plan.room.name || plan.room.room_number : null;
 
-  const actions = (
-    <div className="flex gap-2">
-      <button type="button" onClick={onShowTicket} className="btn-primary flex-1 px-3">
-        <Ticket size={16} />
-        Ticket tonen
-      </button>
-      {!viewer && (
-        <Link to={routes.crew} state={{ action: "ping" }} className="btn-soft flex-1 px-3">
-          <MapPin size={16} />
-          Locatie delen
-        </Link>
-      )}
-    </div>
+  const rideRow = (r: Ride) => (
+    <Link to={routes.ride.view(r.id)} className={ROW}>
+      <Body
+        lead={(r.time_known !== false && clock(r.departure_time)) || <Car size={20} />}
+        title={`${r.direction === "Inbound" ? "Heen" : "Terug"}: ${rideHow(r, isMine)}`}
+        sub={r.start_location ? `Vanaf ${r.start_location}` : undefined}
+      />
+    </Link>
   );
 
-  return (
-    <section aria-label="Vandaag" className="space-y-2">
-      {actions}
+  // One list by the clock; what has no time yet comes first, as it can be any moment.
+  const items: { key: string; at: string; row: ReactNode }[] = [
+    ...plan.rides.map((r) => ({ key: r.id, at: r.time_known === false ? "" : clock(r.departure_time), row: rideRow(r) })),
+    ...meetings.map((m) => ({ key: m.id, at: clock(m.meet_at), row: <MeetingRow trip={trip} meeting={m} /> })),
+    ...plan.meals.map((m) => ({
+      key: m.id,
+      at: clock(m.time),
+      row: (
+        <Link to={routes.meal.view(m.id)} className={ROW}>
+          <Body lead={clock(m.time) || <Utensils size={20} />} title={m.meal_name} sub={m.location || undefined} />
+        </Link>
+      ),
+    })),
+  ].sort((a, b) => a.at.localeCompare(b.at));
 
-      {(plan.rides.length > 0 || plan.rideHome) && (
-        <ul className="card-surface divide-y divide-line overflow-hidden">
-          {[...plan.rides, ...(plan.rideHome ? [plan.rideHome] : [])].map((r) => (
-            <li key={r.id}>
-              <Link to={routes.ride.view(r.id)} className={ROW}>
-                <Body
-                  lead={(r.time_known !== false && clock(r.departure_time)) || <Car size={20} />}
-                  title={`${r.direction === "Inbound" ? "Heen" : "Terug"}: ${rideHow(r, isMine)}`}
-                  sub={rideSub(r, r.id === plan.rideHome?.id)}
-                />
-              </Link>
-            </li>
-          ))}
-        </ul>
+  return (
+    <section aria-label="Vandaag" className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={onShowTicket} className="btn-primary flex-1 px-3">
+          <Ticket size={16} />
+          {hasTicket || viewer ? "Ticket tonen" : "Ticket toevoegen"}
+        </button>
+        {!viewer && (
+          <Link to={routes.crew} state={{ action: "ping" }} className="btn-soft flex-1 px-3">
+            <MapPin size={16} />
+            Locatie delen
+          </Link>
+        )}
+      </div>
+
+      {(items.length > 0 || !viewer) && (
+        <div>
+          <h2 className="section-label mb-1.5 truncate">Vandaag{showTrip && ` · ${trip.title}`}</h2>
+          <div className={CARD}>
+            {items.map(({ key, row }) => <div key={key}>{row}</div>)}
+            {!viewer && <AddMeeting trip={trip} first={meetings.length === 0} />}
+          </div>
+        </div>
       )}
 
-      <Meetings trip={trip} />
+      {plan.rideHome && (
+        <div>
+          <h2 className="section-label mb-1.5">{laterDay(plan.rideHome.departure_time)}</h2>
+          <div className={CARD}>{rideRow(plan.rideHome)}</div>
+        </div>
+      )}
 
-      {later > 0 && (
-        <ul className="card-surface divide-y divide-line overflow-hidden">
-          {plan.room && (
-            <li>
+      {(plan.room || plan.spots.length > 0 || canPark) && (
+        <div>
+          <h2 className="section-label mb-1.5">Handig</h2>
+          <div className={CARD}>
+            {plan.room && (
               <Link to={routes.trip.view(trip.id, "rooms")} className={ROW}>
                 <Body
-                  // Only a short number fits in front; a name or a long one goes in the title.
-                  lead={(plan.room.room_number ?? "").length > 0 && (plan.room.room_number ?? "").length <= 4 ? plan.room.room_number : <BedDouble size={20} />}
-                  title={plan.room.name || (plan.room.room_number ?? "").length > 4 ? `Jouw kamer: ${plan.room.name || plan.room.room_number}` : "Jouw kamer"}
+                  lead={<BedDouble size={20} />}
+                  title={room ? `Jouw kamer: ${room}` : "Jouw kamer"}
                   sub={roommates.length > 0 ? `Met ${roommates.join(", ")}` : undefined}
                 />
               </Link>
-            </li>
-          )}
-          {plan.meals.map((m) => (
-            <li key={m.id}>
-              <Link to={routes.meal.view(m.id)} className={ROW}>
-                <Body lead={clock(m.time) || <Utensils size={20} />} title={m.meal_name} sub={m.location || undefined} />
-              </Link>
-            </li>
-          ))}
-          {plan.spots.map((s) => {
-            // Who saved the spot only matters when it was not the driver.
-            const by = s.placed_by && s.placed_by !== s.driver ? ` · opgeslagen door ${isMine(s.placed_by) ? "jou" : s.placed_by}` : "";
-            return (
-              <li key={s.id}>
-                <a href={mapsUrl(`${s.lat},${s.lng}`)} target="_blank" rel="noopener noreferrer" className={ROW}>
+            )}
+            {plan.spots.map((s) => {
+              // Who saved the spot only matters when it was not the driver.
+              const by = s.placed_by && s.placed_by !== s.driver ? ` · opgeslagen door ${isMine(s.placed_by) ? "jou" : s.placed_by}` : "";
+              return (
+                <a key={s.id} href={mapsUrl(`${s.lat},${s.lng}`)} target="_blank" rel="noopener noreferrer" className={ROW}>
                   <Body
                     lead={<ParkingLead />}
                     title={isMine(s.driver) ? "Jouw auto staat hier" : `Auto van ${s.driver}`}
                     sub={`Open in Maps${by}`}
                   />
                 </a>
-              </li>
-            );
-          })}
-          {canPark && (
-            <li>
+              );
+            })}
+            {canPark && (
               <Link to={routes.crew} state={{ action: "parking" }} className={ROW}>
                 <Body lead={<ParkingLead />} title="Parkeerplek opslaan" sub="Zet waar de auto staat, dan vindt iedereen hem terug" />
               </Link>
-            </li>
-          )}
-        </ul>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );

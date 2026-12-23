@@ -1,7 +1,8 @@
+import { photoDays } from "../../utils/tripPhotos";
 import { useTransportAnswers } from "../../hooks/useRides";
 import { EmptyState } from "../common/EmptyState";
 import { getRideStatus, isTimeOpen } from "../../utils/rides";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { BedDouble, Camera, Car, ChevronRight, CloudSun, FileText, Image as ImageIcon, Info, Plus, Sparkles, Ticket as TicketIcon, Trash2, Upload, Utensils, Wallet } from "lucide-react";
 import { UserAvatar } from "../common/UserAvatar";
@@ -69,6 +70,7 @@ function MissingPeopleSheet({
   title,
   intro,
   people,
+  footer,
 }: {
   open: boolean;
   onClose: () => void;
@@ -76,10 +78,11 @@ function MissingPeopleSheet({
   title: string;
   intro: string;
   people: { name: string; detail?: string }[];
+  footer?: ReactNode;
 }) {
   const { data: users = [] } = useUsers();
   return (
-    <TripSheet open={open} onClose={onClose} title={title} subtitle={`${trip.title} · ${people.length} ${people.length === 1 ? "persoon" : "personen"}`}>
+    <TripSheet open={open} onClose={onClose} title={title} subtitle={`${trip.title} · ${people.length} ${people.length === 1 ? "persoon" : "personen"}`} footer={footer}>
       <p className="mb-3 text-[12.5px] text-ink-3">{intro}</p>
       <ul className="-mx-2 divide-y divide-line">
         {people.map(({ name, detail }) => {
@@ -307,7 +310,8 @@ export function FoodTile({ trip, phase, meals, myNames, wide }: { trip: Trip; ph
         onClose={() => setMissingOpen(false)}
         trip={trip}
         title="Nergens bij"
-        intro="Deze mensen gaan mee, maar doen nog nergens aan mee. Meld ze aan bij een activiteit, of plan er een."
+        intro="Deze mensen gaan mee, maar doen nog nergens aan mee. Meld ze aan bij een activiteit (tik erop, dan Voor iemand anders), of plan er een."
+        footer={!viewer && <button type="button" onClick={() => { setMissingOpen(false); setAddOpen(true); }} className="btn-primary w-full px-4"><Plus size={16} /> Activiteit toevoegen</button>}
         people={missingNames.map((name) => ({ name }))}
       />
     </TripTile>
@@ -417,31 +421,19 @@ const UPLOAD_BUTTON_CLASS = ADD_BUTTON_CLASS;
  */
 export function PhotosTile({ trip, phase, summary, onOpenDay, uploadDayId }: { trip: Trip; phase: TripPhase; summary?: Record<string, StoryDaySummary>; onOpenDay: (dayId: string, takenOn?: string | null) => void; uploadDayId?: string }) {
   const viewer = useIsViewer();
-  // A day of the event, and the days just before or after it that only have photos (`extra_days`: they are no event
-  // day, so they only exist here), in the order of the calendar.
-  const entries = trip.days
-    .flatMap((day) => {
-      const s = summary?.[day.ev.id];
-      const own = s && s.photo_count > 0 ? [{ key: day.ev.id, dayId: day.ev.id, takenOn: null as string | null, date: day.date, count: s.photo_count, preview: s.preview_url }] : [];
-      const around = (s?.extra_days ?? []).flatMap((x) => {
-        const date = parseEventDate(x.date);
-        return date ? [{ key: `${day.ev.id}@${x.date}`, dayId: day.ev.id, takenOn: x.date as string | null, date, count: x.photo_count, preview: x.preview_url }] : [];
-      });
-      return [...own, ...around];
-    })
-    .sort((a, b) => a.date.getTime() - b.date.getTime());
+  const entries = photoDays(trip, summary);
   const total = entries.reduce((sum, x) => sum + x.count, 0);
   const today = todayKey();
   const todayEntry = entries.find((x) => toDateKey(x.date) === today);
   const todayCount = todayEntry?.count ?? 0;
   const previews = entries.filter((x) => x.preview);
-  const primary = todayEntry ?? [...previews].reverse()[0];
 
   return (
     <TripTile
       icon={Camera}
       label="Foto's"
-      onOpen={total > 0 && primary ? () => onOpenDay(primary.dayId, primary.takenOn) : undefined}
+      to={total > 0 ? routes.trip.view(trip.id, "photos") : undefined}
+      sheet
       action={uploadDayId && !viewer && <StoryUploadButton eventDayId={uploadDayId} className={UPLOAD_BUTTON_CLASS} />}
       size={phase === "past" ? "full" : "wide"}
       compact={total === 0}

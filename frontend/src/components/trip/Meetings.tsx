@@ -5,7 +5,7 @@ import { Button } from "../common/Button";
 import { TripSheet } from "./TripSheet";
 import { SheetSection } from "./SheetSection";
 import { OptionalMark } from "../common/OptionalMark";
-import { useMeetingActions, useMeetings } from "../../hooks/useMeetings";
+import { useMeetingActions } from "../../hooks/useMeetings";
 import { useCurrentUser, useMyNames } from "../../hooks/useUsers";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import { askConfirm } from "../../store/confirm.store";
@@ -13,28 +13,20 @@ import { toast } from "../../store/toast.store";
 import { getNow } from "../../store/time.store";
 import { toDateKey, toDateTimeLocal } from "../../utils/date";
 import { isOwnName } from "../../utils/people";
-import { visibleMeetings } from "../../utils/meetings";
 import type { Trip } from "../../utils/trips";
 import type { Meeting, MeetingAnswer } from "../../types";
 
 
-/** The meeting points of today, inside the "Vandaag" block: where, when, who is coming, and setting a new one. */
-export function Meetings({ trip }: { trip: Trip }) {
-  const { data = [] } = useMeetings(trip.id);
-  const viewer = useIsViewer();
+/** The row under today's list that sets a meeting point (`first`: there is none yet, so it says what it is for). */
+export function AddMeeting({ trip, first }: { trip: Trip; first: boolean }) {
   const [adding, setAdding] = useState(false);
-  const meetings = visibleMeetings(data, getNow());
   const today = toDateKey(getNow());
   const dayId = (trip.days.find((d) => toDateKey(d.date) === today) ?? trip.days[0]).ev.id;
 
-  if (viewer && meetings.length === 0) return null;
-
   return (
     <>
-      <div className="card-surface divide-y divide-line overflow-hidden">
-        {meetings.map((m) => <MeetingRow key={m.id} trip={trip} meeting={m} />)}
         {/* With a meeting point already set, a second one is rare: a quiet line instead of a full row. */}
-        {!viewer && meetings.length === 0 && (
+        {first ? (
           <button type="button" onClick={() => setAdding(true)} className="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-sunken">
             <span className="flex w-14 shrink-0 justify-center text-ink"><Users size={20} /></span>
             <span className="min-w-0 flex-1">
@@ -43,19 +35,18 @@ export function Meetings({ trip }: { trip: Trip }) {
             </span>
             <ChevronRight size={16} className="shrink-0 text-ink-3" />
           </button>
-        )}
-        {!viewer && meetings.length > 0 && (
+        ) : (
           <button type="button" onClick={() => setAdding(true)} className="flex min-h-11 w-full items-center gap-1.5 px-3 py-2 pl-[68px] text-left text-[13px] font-semibold text-brand-text hover:bg-sunken">
             <Plus size={14} /> Nog een verzamelpunt
           </button>
         )}
-      </div>
       <NewMeetingSheet trip={trip} dayId={dayId} open={adding} onClose={() => setAdding(false)} />
     </>
   );
 }
 
-function MeetingRow({ trip, meeting }: { trip: Trip; meeting: Meeting }) {
+/** One meeting point: where, when, who is coming, and saying whether you are. */
+export function MeetingRow({ trip, meeting }: { trip: Trip; meeting: Meeting }) {
   const { myNames } = useMyNames();
   const { data: me } = useCurrentUser();
   const viewer = useIsViewer();

@@ -1,6 +1,10 @@
 import { useCurrentUser, useMyNames } from "./useUsers";
 import { useLeaveCalendarEventBulk, useRsvpCalendarEventBulk } from "./useCalendar";
+import { useRides } from "./useRides";
+import { askConfirm } from "../store/confirm.store";
 import { toastUndo } from "../store/toast.store";
+import { listNames } from "../utils/format";
+import { isOwnName } from "../utils/people";
 import { dayShort } from "../utils/multiDay";
 import type { Trip, TripDay } from "../utils/trips";
 
@@ -18,6 +22,7 @@ export function useTripRsvp() {
   const { data: me } = useCurrentUser();
   const rsvpMutation = useRsvpCalendarEventBulk();
   const leaveMutation = useLeaveCalendarEventBulk();
+  const { data: rides = [] } = useRides();
 
   /** Every name the signed-in user can appear under in `participants`. */
   const { myNames } = useMyNames();
@@ -57,9 +62,27 @@ export function useTripRsvp() {
     });
   }
 
+  /** Signing off leaves your ride standing with people in it, so that is said first. True to go on. */
+  async function sureAboutRides(dayIds: string[]): Promise<boolean> {
+    const riders = [...new Set(
+      rides
+        .filter((r) => r.vehicle_type === "Car" && r.direction !== "Restaurant" && dayIds.includes(r.linked_event_id ?? "") && isOwnName(myNames, r.driver))
+        .flatMap((r) => r.passengers)
+        .filter((p) => !isOwnName(myNames, p)),
+    )];
+    if (riders.length === 0) return true;
+    return askConfirm({
+      title: "Er rijdt nog iemand mee",
+      message: `${listNames(riders)} ${riders.length === 1 ? "rijdt" : "rijden"} met je mee. Je rit blijft staan als je je afmeldt: haal hem weg onder Vervoer als je niet meer rijdt.`,
+      confirmLabel: "Toch afmelden",
+      cancelLabel: "Annuleren",
+    });
+  }
+
   /** Sign yourself off every day of the trip, under whichever name you're listed. */
   async function leaveTrip(trip: Trip) {
     const removed = trip.days.map((d) => ({ id: d.ev.id, names: myNamesOn(d) })).filter((d) => d.names.length > 0);
+    if (!(await sureAboutRides(removed.map((d) => d.id)))) return;
     for (const d of removed) if (!(await leave(d.id, d.names))) return;
     toastUndo(`Afgemeld voor ${trip.title}`, () => {
       void (async () => { for (const d of removed) await rsvp(d.id, d.names); })();
@@ -72,6 +95,7 @@ export function useTripRsvp() {
     const label = `${dayShort(day.date)} ${day.date.getDate()}`;
     const listed = myNamesOn(day);
     if (listed.length > 0) {
+      if (!(await sureAboutRides([day.ev.id]))) return true;
       if (!(await leave(day.ev.id, listed))) return true;
       toastUndo(`Afgemeld voor ${label}`, () => void rsvp(day.ev.id, listed));
       return false;

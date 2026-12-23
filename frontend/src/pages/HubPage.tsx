@@ -21,6 +21,7 @@ import { InstallHint, useShowInstallHint } from "../components/common/InstallHin
 import { MealTodayCard } from "../components/hub/MealTodayCard";
 import { TicketShortcutCard } from "../components/hub/TicketShortcutCard";
 import { HubToday } from "../components/hub/HubToday";
+import { AfterTripCard } from "../components/hub/AfterTripCard";
 import { useTodayPlan } from "../hooks/useTodayPlan";
 import { StoryRing } from "../components/story/StoryRing";
 import { StoryViewer } from "../components/story/StoryViewer";
@@ -214,6 +215,9 @@ export function HubPage() {
               <HubToday trip={today.trip} plan={today.plan} />
             </motion.div>
           )}
+
+          {/* ── The trip that just ended: its photos and costs ── */}
+          {!today && !viewer && <AfterTripCard events={events ?? []} myNames={myNames} />}
 
           {/* ── Upcoming events carousel ───────────────────────────────── */}
           {upcomingItems.length > 0 && (

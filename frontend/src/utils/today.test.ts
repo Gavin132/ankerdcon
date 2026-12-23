@@ -50,6 +50,13 @@ describe("todayPlan", () => {
     expect(todayPlan(trip, { ...data, rides: [other] })!.rideHome).toBeUndefined();
   });
 
+  it("drops an activity three hours after it started", () => {
+    vi.setSystemTime(new Date(2027, 0, 2, 21, 59));
+    expect(todayPlan(trip, data)!.meals).toHaveLength(1);
+    vi.setSystemTime(new Date(2027, 0, 2, 22, 1));
+    expect(todayPlan(trip, data)!.meals).toHaveLength(0);
+  });
+
   it("is nothing on a day you are not signed up for", () => {
     vi.setSystemTime(new Date(2027, 0, 3, 9));
     expect(todayPlan(trip, data)).toBeUndefined();

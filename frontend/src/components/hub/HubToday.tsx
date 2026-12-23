@@ -15,6 +15,7 @@ export function HubToday({ trip, plan }: { trip: Trip; plan: TodayPlan }) {
       <TodayBlock
         trip={trip}
         plan={plan}
+        showTrip
         myNames={myNames}
         onShowTicket={() => setTicketOpen(true)}
       />

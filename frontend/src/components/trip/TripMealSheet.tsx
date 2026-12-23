@@ -1,3 +1,4 @@
+import { parsePrice } from "../../utils/price";
 import { useEffect, useState } from "react";
 import { CalendarPlus, MapPin } from "lucide-react";
 import { TripSheet } from "./TripSheet";
@@ -58,7 +59,8 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
   // Until someone picks one, the first soort (normally Eten) is selected.
   const category = categories.find((c) => c.id === categoryId) ?? defaultCategory(categories);
   const day = trip.days.find((d) => d.ev.id === dayId) ?? trip.days[0];
-  const canSave = name.trim().length > 0 && time.length > 0;
+  const badCost = category.has_cost && parsePrice(cost) === null;
+  const canSave = name.trim().length > 0 && time.length > 0 && !badCost;
 
   async function save() {
     if (!canSave) return;
@@ -67,7 +69,7 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
         meal_name: name.trim(),
         time: `${toDateKey(day.date)}T${time}`,
         ...splitWhere(where),
-        cost: category.has_cost ? cost.trim() || undefined : undefined,
+        cost: category.has_cost && cost.trim() ? String(parsePrice(cost) ?? 0) : undefined,
         transport_needed: category.has_transport && transport,
         linked_event_id: day.ev.id,
         category_id: category.id || undefined,
@@ -131,9 +133,11 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
                   placeholder="0,00"
                   maxLength={100}
                   value={cost}
-                  onChange={(e) => setCost(e.target.value.replace(",", "."))}
+                  onChange={(e) => setCost(e.target.value)}
+                  aria-invalid={badCost}
                 />
               </div>
+              {badCost && <p role="alert" className="field-error">Vul een bedrag in, zoals 12,50.</p>}
             </div>
           )}
         </div>

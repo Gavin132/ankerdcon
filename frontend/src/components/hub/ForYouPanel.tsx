@@ -89,7 +89,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
         tone: "bad",
         icon: <Bus size={16} />,
         title: `Je hebt nog geen ${meMissing.items.length === 2 ? "heen- en terugrit" : meMissing.items[0] === "Heen" ? "heenrit" : "terugrit"}`,
-        where: "Stap bij iemand in, of bied zelf een rit aan",
+        where: `${trip.title} · zeg hoe je gaat`,
         go: () => navigate(routes.trip.view(trip.id, "transport")),
       });
     }
@@ -105,7 +105,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
         tone: "calm",
         icon: <Bus size={16} />,
         title: `${othersMissing.length === 1 ? "1 persoon zoekt" : `${othersMissing.length} mensen zoeken`} nog een rit`,
-        where: `Je hebt nog ${free} ${free === 1 ? "plek" : "plekken"} vrij`,
+        where: `${trip.title} · jij hebt nog ${free} ${free === 1 ? "plek" : "plekken"}`,
         go: () => navigate(routes.trip.view(trip.id, "transport")),
       });
     }
@@ -158,8 +158,8 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
         key: `restaurant-${gap.id}`,
         tone: "calm",
         icon: <UtensilsCrossed size={16} />,
-        title: `${people(gap.unassigned.length)} geen auto naar het restaurant`,
-        where: `Vertrek ${formatTime(gap.departureTime)} · ${gap.location}`,
+        title: `${people(gap.unassigned.length)} nog geen auto`,
+        where: `${meals.find((m) => m.id === gap.linkedMealId)?.meal_name ?? gap.location} · vertrek ${formatTime(gap.departureTime)}`,
         go: () =>
           gap.linkedMealId
             ? navigate(routes.meal.view(gap.linkedMealId))
@@ -217,7 +217,9 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
   // A viewer can act on none of this.
   if (viewer) return null;
 
-  const shown = expanded ? items : items.slice(0, COLLAPSED_COUNT);
+  // A button that shows one more line takes the room of that line.
+  const collapsible = items.length > COLLAPSED_COUNT + 1;
+  const shown = expanded || !collapsible ? items : items.slice(0, COLLAPSED_COUNT);
   const hidden = items.length - shown.length;
 
   return (
@@ -254,7 +256,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
               </button>
             </li>
           ))}
-          {items.length > COLLAPSED_COUNT && (
+          {collapsible && (
             <li>
               <button
                 type="button"

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useCalendar, useHotelRooms } from "../../hooks/useCalendar";
@@ -35,6 +35,7 @@ import {
 } from "../../components/trip/TripTiles";
 import { buildTrips, daysUntil, tripInfo, tripOutliers, tripPhase, tripUploadDay, type Trip, type TripDay, type TripPhase } from "../../utils/trips";
 import { useTrip } from "./tripContext";
+import { TripPhotosSheet } from "../../components/trip/TripPhotosSheet";
 import { TripTransportSheet } from "./TripTransportTab";
 import { TripCosplaySheet } from "./TripCosplayTab";
 import { TripRoomsSheet } from "./TripRoomsTab";
@@ -95,15 +96,6 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [viewing, setViewing] = useState<{ dayId: string; takenOn: string | null } | null>(null);
-
-  // Photos have no sheet of their own: a link to them (?sheet=photos) brings their tile into view.
-  const photosRef = useRef<HTMLDivElement>(null);
-  const toPhotos = active && searchParams.get("sheet") === "photos";
-  useEffect(() => {
-    if (!toPhotos) return;
-    const t = window.setTimeout(() => photosRef.current?.firstElementChild?.scrollIntoView({ block: "center", behavior: "smooth" }), 350);
-    return () => window.clearTimeout(t);
-  }, [toPhotos]);
 
   const phase = tripPhase(trip);
   const info = tripInfo(trip);
@@ -194,7 +186,7 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
 
         {/* Dense flow fills the gaps a missing tile (no hotel, no con) would leave. */}
         <div className="grid grid-flow-dense grid-cols-2 gap-3 lg:grid-cols-4">
-          {order.map((id) => tiles[id] && <Fragment key={id}>{id === "photos" ? <div ref={photosRef} className="contents">{tiles[id]}</div> : tiles[id]}</Fragment>)}
+          {order.map((id) => tiles[id] && <Fragment key={id}>{tiles[id]}</Fragment>)}
         </div>
       </div>
 
@@ -296,6 +288,7 @@ export function TripOverviewTab() {
 
       {/* Every other part of the trip opens as a sheet over this page instead of its own route. */}
       <TripTransportSheet open={activeTab === "transport"} onClose={closeSheet} />
+      <TripPhotosSheet trip={trip} open={activeTab === "photos"} onClose={closeSheet} />
       {trip.hasCon && <TripCosplaySheet open={activeTab === "cosplay"} onClose={closeSheet} />}
       {trip.isHotel && <TripRoomsSheet open={activeTab === "rooms"} onClose={closeSheet} />}
     </div>

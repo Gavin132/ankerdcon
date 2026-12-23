@@ -1,6 +1,6 @@
 import type { CalendarEvent, HotelRoom, Meal, Ride, User, TransportAnswer } from "../types";
 import { groupPeople, isIn, type Person } from "./people";
-import { parseEventDate, toDateKey, todayKey } from "./date";
+import { daysBetween, parseEventDate, toDateKey, todayKey } from "./date";
 import { formatDateRange, groupCalendarEntries } from "./multiDay";
 import { isMealItem } from "./mealCategory";
 
@@ -193,6 +193,17 @@ export function currentTripId(events: CalendarEvent[], myNames: string[] = []): 
 /** True once the trip's last day is in the past. */
 export function isTripOver(trip: Trip): boolean {
   return toDateKey(trip.days[trip.days.length - 1].date) < todayKey();
+}
+
+/** How long after its last day a trip still gets its photos and costs on the Hub. */
+const JUST_OVER_DAYS = 14;
+
+/** The last trip you were on, for the two weeks after it. */
+export function justOver(events: CalendarEvent[], myNames: string[]): Trip | undefined {
+  const lastDay = (t: Trip) => toDateKey(t.days[t.days.length - 1].date);
+  return buildTrips(events)
+    .filter((t) => isTripOver(t) && daysBetween(lastDay(t), todayKey()) <= JUST_OVER_DAYS && t.participants.some((p) => myNames.includes(p)))
+    .sort((a, b) => lastDay(b).localeCompare(lastDay(a)))[0];
 }
 
 export type TripPhase = "upcoming" | "live" | "past";

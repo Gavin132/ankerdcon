@@ -1,6 +1,8 @@
 import { ChevronDown, Ticket } from "lucide-react";
 import { daysBetween, toDateKey, todayKey } from "../../utils/date";
 import { countOf } from "../../utils/format";
+import { dayShort } from "../../utils/multiDay";
+import { useIsViewer } from "../../hooks/useIsViewer";
 import { tripImage, tripPeople, type Trip, type TripPhase } from "../../utils/trips";
 import type { User } from "../../types";
 
@@ -14,10 +16,16 @@ interface Props {
 
 /** The event page's card folded to one line: which trip, when, and how many go. Tapping it opens the card. */
 export function TripHeaderBar({ trip, phase, users, myNames, onExpand }: Props) {
+  const viewer = useIsViewer();
   const image = tripImage(trip);
   const today = todayKey();
   const until = daysBetween(today, toDateKey(trip.days[0].date));
-  const myDays = trip.days.filter((d) => d.ev.participants.some((p) => myNames.includes(p))).length;
+  const mine = trip.days.filter((d) => d.ev.participants.some((p) => myNames.includes(p)));
+  // Whether you are going, and on which days: the days themselves are chosen in the opened card.
+  const myDays =
+    mine.length === 0 ? null
+    : trip.days.length === 1 ? (phase === "past" ? "Je was erbij" : "Je gaat mee")
+    : `${phase === "past" ? "Jij was er" : "Jij gaat"}: ${mine.length === trip.days.length ? "alle dagen" : mine.map((d) => dayShort(d.date)).join(", ")}`;
   const dayNumber = trip.days.findIndex((d) => toDateKey(d.date) === today) + 1;
   const when =
     phase === "past" ? "Geweest"
@@ -41,8 +49,13 @@ export function TripHeaderBar({ trip, phase, users, myNames, onExpand }: Props) 
         </span>
         <span className="block text-[12px] text-ink-3">
           {phase === "past" ? countOf(tripPeople(trip, users).length, "was erbij", "waren erbij") : countOf(tripPeople(trip, users).length, "gaat mee", "gaan mee")}
-          {myDays > 0 && myDays < trip.days.length && ` · jij ${myDays} van ${trip.days.length} dagen`}
         </span>
+        {myDays && (
+          <span className="mt-0.5 block text-[12.5px] font-semibold text-ink">
+            {myDays}
+            {phase !== "past" && !viewer && <span className="text-brand-text"> · Wijzigen</span>}
+          </span>
+        )}
       </span>
       <ChevronDown size={20} className="mr-1 shrink-0 text-ink-2" aria-label="Meer over dit evenement" />
     </button>

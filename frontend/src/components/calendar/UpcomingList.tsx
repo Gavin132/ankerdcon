@@ -87,7 +87,11 @@ export function UpcomingList({ trips, users, myNames, onJoin, onToggleDay }: Pro
                   ) : (
                     <button
                       type="button"
-                      onClick={() => (trip.days.length > 1 ? setPickingId(trip.id) : onJoin(trip))}
+                      onClick={() => {
+                        // Like on the event page: every day, and then you take off the ones you are not there.
+                        onJoin(trip);
+                        if (trip.days.length > 1) setPickingId(trip.id);
+                      }}
                       aria-label={`Ik ga mee naar ${trip.title}`}
                       className="btn-primary shrink-0 px-3"
                     >
@@ -104,13 +108,11 @@ export function UpcomingList({ trips, users, myNames, onJoin, onToggleDay }: Pro
       <TripSheet
         open={!!picking}
         onClose={() => setPickingId(null)}
-        title="Aanmelden"
+        title={pickedAny ? "Je gaat mee" : "Aanmelden"}
         subtitle={picking?.title}
         footer={
           <>
-            {!pickedAny && (
-              <p className="mb-2 text-center text-xs text-ink-3">Je bent nog niet aangemeld. Tik de dagen aan waarop je gaat.</p>
-            )}
+            <p className="mb-2 text-center text-xs text-ink-3">{pickedAny ? "Een dag niet? Tik erop om die weg te halen." : "Je bent nog niet aangemeld. Tik de dagen aan waarop je gaat."}</p>
             <button type="button" onClick={() => setPickingId(null)} className={`${pickedAny ? "btn-primary" : "btn-tonal"} w-full px-4`}>
               {pickedAny ? "Klaar" : "Toch niet aanmelden"}
             </button>
