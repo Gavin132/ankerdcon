@@ -35,7 +35,7 @@ export function AccountMenu({ variant = "avatar" }: AccountMenuProps) {
     .sort((a, b) => a!.display_order - b!.display_order) as typeof allBadges;
 
   const [open, setOpen] = useState(false);
-  const [avatarImgError, setAvatarImgError] = useState(false);
+  const [failedAvatar, setFailedAvatar] = useState<string>();
   const menuRef = useRef<HTMLDivElement>(null);
 
   // The back gesture closes the menu, not the page behind it.
@@ -94,7 +94,7 @@ export function AccountMenu({ variant = "avatar" }: AccountMenuProps) {
   const displayName = me?.name || "Gebruiker";
   const displayInitial = me?.name ? me.name.charAt(0).toUpperCase() : "-";
   const useInlineColor = me?.color && me.color.startsWith("#");
-  const showDiscordAvatar = !!me?.avatar_url && !avatarImgError;
+  const showDiscordAvatar = !!me?.avatar_url && me.avatar_url !== failedAvatar;
 
   function avatar(sizeClass: string) {
     return (
@@ -103,7 +103,7 @@ export function AccountMenu({ variant = "avatar" }: AccountMenuProps) {
         style={useInlineColor && !showDiscordAvatar ? { backgroundColor: me.color, backgroundImage: "none" } : undefined}
       >
         {showDiscordAvatar ? (
-          <img src={avatarSrc(me.avatar_url!, 40)} alt="" decoding="async" className="h-full w-full object-cover" onError={() => setAvatarImgError(true)} />
+          <img src={avatarSrc(me.avatar_url!, 40)} alt="" decoding="async" className="h-full w-full object-cover" onError={() => setFailedAvatar(me.avatar_url)} />
         ) : displayInitial}
       </span>
     );

@@ -310,14 +310,14 @@ function ViewProfile({
   nameStyle: React.CSSProperties;
   badges: Badge[];
 }) {
-  const [imgErr, setImgErr] = useState(false);
-  const hasAvatar = !!user.avatar_url && !imgErr;
+  const [failedAvatar, setFailedAvatar] = useState<string>();
+  const hasAvatar = !!user.avatar_url && user.avatar_url !== failedAvatar;
 
   return (
     <ProfileHead
       user={user}
       hasAvatar={hasAvatar}
-      onAvatarError={() => setImgErr(true)}
+      onAvatarError={() => setFailedAvatar(user.avatar_url)}
       avatarColorValue={displayColor}
       bannerStyle={bannerStyle}
       nameStyle={nameStyle}
@@ -431,13 +431,13 @@ export function ProfilePage() {
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const [dressUpOpen, setDressUpOpen] = useState(false);
-  const [avatarImgErr, setAvatarImgErr] = useState(false);
+  const [failedAvatar, setFailedAvatar] = useState<string>();
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
-  const hasAvatar = !!user?.avatar_url && !avatarImgErr;
+  const hasAvatar = !!user?.avatar_url && user.avatar_url !== failedAvatar;
 
   const userBadges = (user?.badge_ids ?? [])
     .map((id) => allBadges.find((b) => b.id === id))
@@ -539,7 +539,6 @@ export function ProfilePage() {
     if (!f) return;
     try {
       await uploadAvatarMutation.mutateAsync(await prepareAvatarFile(f));
-      setAvatarImgErr(false);
       toast("success", "Profielfoto bijgewerkt!");
     } catch (err) {
       toast("error", err instanceof Error && err.message ? err.message : "Kon profielfoto niet uploaden.");
@@ -741,7 +740,7 @@ export function ProfilePage() {
         <ProfileHead
           user={user}
           hasAvatar={hasAvatar}
-          onAvatarError={() => setAvatarImgErr(true)}
+          onAvatarError={() => setFailedAvatar(user?.avatar_url)}
           avatarColorValue={draftColor}
           bannerStyle={bannerStyle}
           nameStyle={nameStyle}

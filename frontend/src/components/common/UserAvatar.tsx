@@ -18,11 +18,12 @@ export function UserAvatar({
   style,
 }: UserAvatarProps) {
   const { data: users } = useUsers();
-  const [imgError, setImgError] = useState(false);
+  // The address that failed, not just that one did: a new picture gets its own chance.
+  const [failedUrl, setFailedUrl] = useState<string>();
 
   const user = userProp ?? users?.find((u) => u.name === name || u.discord_username === name || u.aliases?.includes(name));
   const useInlineColor = user?.color && user.color.startsWith("#");
-  const showImg = !!user?.avatar_url && !imgError;
+  const showImg = !!user?.avatar_url && user.avatar_url !== failedUrl;
 
   const sharedClass = `flex shrink-0 items-center justify-center rounded-full border-2 border-surface font-bold text-avatar-on ${className}`;
 
@@ -36,7 +37,7 @@ export function UserAvatar({
         decoding="async"
         className={`${sharedClass} object-cover`}
         style={style}
-        onError={() => setImgError(true)}
+        onError={() => setFailedUrl(user.avatar_url)}
       />
     );
   }

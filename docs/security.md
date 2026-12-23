@@ -38,9 +38,10 @@ access token. Every API request carries it; the backend (`app/dependencies.py`,
 4. Refuses deactivated profiles (403).
 
 Once found, `discord_id`, `discord_username`, `email` and `avatar_url` are backfilled
-when empty, never overwritten — except the avatar, which is also re-checked once a
-day (`avatar_synced_at`) and replaced when it differs, so a changed or since-broken
-avatar image heals itself on a later login instead of staying wrong forever.
+when empty, never overwritten — except the avatar. The bot asks Discord for
+the current picture every night (`services/avatar_refresh.py`), because the address of an old picture stops working
+and Supabase only knows the one from the last login. That one is used when the login is newer than the last check
+(`avatar_synced_at`). An uploaded picture (`avatar_custom`) is never replaced.
 
 Failures that say nothing about the token (Supabase unreachable, a dropped
 connection) are retried and end as **503**, not 401, so the app retries instead of

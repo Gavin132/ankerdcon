@@ -147,6 +147,7 @@ upload can never stall the API. See [minio-setup.md](minio-setup.md).
 | `check_and_send_reminders` | daily at 08:00 | event reminders 7 days, 1 day and on the day |
 | `check_and_send_ride_reminders` | every 5 minutes | "your car leaves at 09:00 from …", within the hour before departure |
 | `check_and_send_ticket_reminders` | every 15 minutes | "ticket sale opens in 24 hours" and "is open now" |
+| `refresh_discord_avatars` | daily at 05:00, and 30 seconds after a start | asks Discord for everyone's current picture (`services/avatar_refresh.py`); does nothing without a bot token |
 
 Notifications go three ways: a **shared webhook** post (an embed in the group's
 Discord channel), **personal DMs** through the bot, and **web push**

@@ -22,6 +22,8 @@ logger = get_logger(__name__)
 
 _DISCORD_API = "https://discord.com/api/v10"
 
+CDN = "https://cdn.discordapp.com/"
+
 _TIMEOUT = 5.0
 
 _MARKDOWN_SPECIALS = set("\\*_~`|>#-[]()<")
@@ -39,6 +41,16 @@ def escape_markdown(text: object) -> str:
 
 def _headers(bot_token: str) -> dict[str, str]:
     return {"Authorization": f"Bot {bot_token}"}
+
+
+def get_user(client: httpx.Client, bot_token: str, discord_id: str) -> httpx.Response:
+    """Discord's current public details of an account, whether or not it shares a server with the bot."""
+    return client.get(f"{_DISCORD_API}/users/{discord_id}", headers=_headers(bot_token))
+
+
+def avatar_url(discord_id: str, avatar_hash: str) -> str:
+    """Where a picture is. The same form a Discord login gives, so an unchanged picture stays the same address."""
+    return f"{CDN}avatars/{discord_id}/{avatar_hash}.{'gif' if avatar_hash.startswith('a_') else 'png'}"
 
 
 def _open_dm_channel(bot_token: str, discord_id: str) -> str | None:

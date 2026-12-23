@@ -90,6 +90,21 @@ def _avatar_stale(profile_row: dict) -> bool:
     return datetime.now(UTC) - synced > timedelta(seconds=_AVATAR_RESYNC_SECONDS)
 
 
+def _login_avatar_is_news(profile_row: dict, signed_in_at: datetime | None) -> bool:
+    """Whether the picture Supabase has may replace the stored one. Supabase's is from the last login with
+    that provider; a picture checked since then (services/avatar_refresh.py asks Discord itself) is newer, and
+    putting the login's back would bring back an address that no longer exists."""
+    if profile_row.get("avatar_custom"):
+        return False
+    if not signed_in_at or not profile_row.get("avatar_synced_at"):
+        return True
+    try:
+        synced = datetime.fromisoformat(str(profile_row["avatar_synced_at"]).replace("Z", "+00:00"))
+        return signed_in_at > synced
+    except (TypeError, ValueError):
+        return True
+
+
 def _strip_discriminator(name: str | None) -> str | None:
     """Discord retired the old username#discriminator format, but every migrated
     account was assigned discriminator "0" for backwards compatibility — the OAuth
@@ -207,9 +222,11 @@ class VerifiedIdentity:
     discord_username: str | None = None
     discord_display_name: str | None = None
     discord_avatar: str | None = None
+    discord_signed_in_at: datetime | None = None  # how old discord_avatar is
     email: str | None = None  # only set once Supabase has confirmed it
     email_display_name: str | None = None
     email_avatar: str | None = None
+    email_signed_in_at: datetime | None = None
 
 
 _identity_cache: dict[str, tuple[float, VerifiedIdentity | None]] = {}
@@ -249,9 +266,11 @@ def _verified_identity(user_id: str) -> VerifiedIdentity | None:
             discord_username=_strip_discriminator(discord_data.get("preferred_username") or discord_data.get("name")),
             discord_display_name=discord_data.get("full_name") or discord_data.get("name"),
             discord_avatar=discord_data.get("avatar_url") or discord_data.get("picture"),
+            discord_signed_in_at=getattr(discord, "last_sign_in_at", None),
             email=user.email.lower() if user.email and user.email_confirmed_at else None,
             email_display_name=other_data.get("full_name") or other_data.get("name"),
             email_avatar=other_data.get("avatar_url") or other_data.get("picture"),
+            email_signed_in_at=getattr(other, "last_sign_in_at", None),
         )
 
     with _identity_lock:
@@ -453,9 +472,8 @@ def _finalize_returning_user(profile_row: dict, user_id: str, settings: Settings
     Backfill only ever fills a field that is currently empty; it never
     overwrites one that already has a value, and it only uses what Supabase
     verified (see _verified_identity). The avatar is the one exception: it is
-    also re-checked periodically (_avatar_stale) and overwritten when Discord
-    or Google's current picture differs, so a changed or since-broken avatar
-    doesn't stay wrong or missing forever.
+    also re-checked periodically (_avatar_stale) and overwritten when a login
+    since then brought another picture (_login_avatar_is_news).
     """
     profile_name = profile_row["name"]
 
@@ -476,7 +494,7 @@ def _finalize_returning_user(profile_row: dict, user_id: str, settings: Settings
     # touched here — it's a member's own choice, not something to resync back
     # to whatever Discord/Google currently has.
     avatar_custom = bool(profile_row.get("avatar_custom"))
-    avatar_due = not avatar_custom and (not profile_row.get("avatar_url") or _avatar_stale(profile_row))
+    avatar_due = not avatar_custom and _avatar_stale(profile_row)
     if not missing and not avatar_due:
         return profile_name
 
@@ -493,7 +511,8 @@ def _finalize_returning_user(profile_row: dict, user_id: str, settings: Settings
             sync["email"] = identity.email
         if avatar_due:
             avatar = identity.discord_avatar or identity.email_avatar
-            if avatar and avatar != profile_row.get("avatar_url"):
+            signed_in_at = identity.discord_signed_in_at if identity.discord_avatar else identity.email_signed_in_at
+            if avatar and avatar != profile_row.get("avatar_url") and _login_avatar_is_news(profile_row, signed_in_at):
                 sync["avatar_url"] = avatar
             # Stamped whether or not it changed, so an unchanged avatar isn't
             # re-fetched from Supabase on every request either.
@@ -524,7 +543,7 @@ def _resolve_discord_user(identity: VerifiedIdentity, user_id: str, settings: Se
     discord_id = identity.discord_id
     assert discord_id  # the caller only routes verified Discord identities here
 
-    _select = "id, name, is_active, is_first_login, allow_dm, discord_id, avatar_url, avatar_custom, discord_username"
+    _select = "id, name, is_active, is_first_login, allow_dm, discord_id, avatar_url, avatar_custom, avatar_synced_at, discord_username"
     profile_row: dict | None = None
     profile_name: str | None = None
     _db_error = False
@@ -605,11 +624,12 @@ def _resolve_discord_user(identity: VerifiedIdentity, user_id: str, settings: Se
         if profile_row.get("discord_id") != discord_id:
             sync["discord_id"] = discord_id
         if (
-            not profile_row.get("avatar_custom")
-            and identity.discord_avatar
+            identity.discord_avatar
             and profile_row.get("avatar_url") != identity.discord_avatar
+            and _login_avatar_is_news(profile_row, identity.discord_signed_in_at)
         ):
             sync["avatar_url"] = identity.discord_avatar
+            sync["avatar_synced_at"] = datetime.now(UTC).isoformat()
         if identity.discord_username and profile_row.get("discord_username") != identity.discord_username:
             sync["discord_username"] = identity.discord_username
         if sync:
@@ -710,7 +730,7 @@ def _resolve_email_user(identity: VerifiedIdentity, user_id: str, settings: Sett
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    _select = "id, name, is_active, is_first_login, allow_dm, avatar_url, avatar_custom, email"
+    _select = "id, name, is_active, is_first_login, allow_dm, avatar_url, avatar_custom, avatar_synced_at, email"
     profile_row: dict | None = None
     profile_name: str | None = None
     _db_error = False
@@ -764,11 +784,13 @@ def _resolve_email_user(identity: VerifiedIdentity, user_id: str, settings: Sett
 
     try:
         if (
-            not profile_row.get("avatar_custom")
-            and identity.email_avatar
+            identity.email_avatar
             and profile_row.get("avatar_url") != identity.email_avatar
+            and _login_avatar_is_news(profile_row, identity.email_signed_in_at)
         ):
-            supabase.table("profiles").update({"avatar_url": identity.email_avatar}).eq("id", profile_row["id"]).execute()
+            supabase.table("profiles").update({
+                "avatar_url": identity.email_avatar, "avatar_synced_at": datetime.now(UTC).isoformat(),
+            }).eq("id", profile_row["id"]).execute()
     except Exception as e:
         logger.warning("Could not store the login's avatar: %s", e)
 
