@@ -233,9 +233,10 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   function, `restaurantCarGaps` (`utils/restaurantCars.ts`), used by the Hub's Voor jou, the ride/meal page and the
   Vervoer sheet. It counts people, not names, so someone signed up under a rename or their Discord username is neither
   counted twice nor missed when they are in a car under another name.
-- **Car loading advice** (Heen and Terug, per day): while somebody asks for a lift, the driver sees on their own ride how
-  many more to take so nobody is left behind ("neem nog 2 mee", `utils/carBalance.ts`). It counts who is in a car and who
-  asked for a lift, not everyone signed up: most of them never said they need one. Cars go in departure order; whatever an
+- **Car loading advice** (Heen and Terug, per day): the driver sees on their own ride how full to leave so nobody is left
+  behind ("doel: minstens 4 in de auto", then "doel gehaald"; the open ride says where the number comes from, `utils/carBalance.ts`).
+  It counts everyone signed up for that day except who said "Ik regel het zelf" or goes by public transport, not only who
+  pressed "Ik zoek een lift": few people do. Cars go in departure order; whatever an
   early car leaves without, the later ones have to take. With 11 people and three 5-seaters the first should take 3–4; if
   it leaves with 2 the second needs 4–5; if that one leaves with 4 the third has to be full.
   It is live advice and never blocks anyone: cars rarely leave on time, so nothing is locked in. Public transport and

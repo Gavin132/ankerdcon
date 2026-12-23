@@ -149,15 +149,18 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
       : new Set(tripAllRides.filter((r) => r.direction === direction).flatMap((r) => [r.driver, ...r.passengers]).filter(Boolean).map(canonicalName));
     const askMe = travelDay && !viewer && !!myCanon && going.has(myCanon) && !covered.has(myCanon);
     const myAnswer = answers.find((a) => a.direction === direction && canonicalName(a.user_name) === myCanon)?.answer ?? null;
-    // Who asked for a lift and has no seat yet: the only ones to make room for. Who said nothing may well come by train.
+    // Who asked for a lift and has no seat yet: the ones to name. Who said nothing still counts for the goal of each car (below).
     const looking = !travelDay
       ? []
       : answers
           .filter((x) => x.direction === direction && x.answer === "lift")
           .map((x) => x.user_name)
           .filter((n) => going.has(canonicalName(n)) && !covered.has(canonicalName(n)));
-    // How full each car should leave so that nobody who asked is left behind.
-    const plan = looking.length > 0 ? planDirection(all, looking, canonicalName) : null;
+    // How full each car should leave so nobody is left behind: everyone there that day, less who arranges it themselves.
+    const arranged = new Set(answers.filter((x) => x.direction === direction && x.answer === "self").map((x) => canonicalName(x.user_name)));
+    const there = (trip.days[dayIndex]?.ev.participants ?? [])
+      .filter((n) => !arranged.has(canonicalName(n)) || seated.has(canonicalName(n)));
+    const plan = direction !== "Restaurant" && !isTripOver(trip) ? planDirection(all, there, canonicalName) : null;
     return { all, active, past, canOffer, plan, looking, askMe, myAnswer, daily };
   }
 
@@ -206,7 +209,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
         key={ride.id}
         ride={ride}
         userNames={userNames}
-        guidance={readOnly ? undefined : plan?.cars.find((c) => c.rideId === ride.id)}
+        plan={readOnly ? null : plan}
         mine={isMine(ride)}
         expanded={expandedRideId === ride.id}
         onToggle={() => setExpandedRideId((prev) => (prev === ride.id ? null : ride.id))}

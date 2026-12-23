@@ -3,7 +3,7 @@ import { useClockTick } from "../../hooks/useClockTick";
 import { Link } from "react-router-dom";
 import { ParkedCarLink } from "../ride/ParkedCarLink";
 import { useParkedCar } from "../../hooks/useParkedCar";
-import { AlertCircle, ChevronDown, Clock, ParkingCircle, Plus, Timer, Trash2, UserMinus, Users } from "lucide-react";
+import { AlertCircle, ChevronDown, Clock, ParkingCircle, Plus, Target, Timer, Trash2, UserMinus, Users } from "lucide-react";
 import { Button } from "../common/Button";
 import { Collapse } from "../common/Collapse";
 import { SomeoneElseSheet } from "../common/SomeoneElseSheet";
@@ -17,7 +17,7 @@ import { formatCountdown, getRideStatus, isTimeOpen, rideLocationLabel } from ".
 import { toast } from "../../store/toast.store";
 import { routes } from "../../config/routes";
 import { useIsViewer } from "../../hooks/useIsViewer";
-import type { CarGuidance } from "../../utils/carBalance";
+import { carGoal, type CarPlan } from "../../utils/carBalance";
 import type { Ride } from "../../types";
 import { MINE_CLASS } from "./mine";
 import { FillInRide } from "./FillInRide";
@@ -38,8 +38,8 @@ function joinNames(names: string[]): string {
 interface RideRowProps {
   ride: Ride;
   userNames: string[];
-  /** How full this car should leave; only while somebody asks for a lift (see utils/carBalance.ts). */
-  guidance?: CarGuidance;
+  /** How full each car that way should leave, so its driver sees the goal (see utils/carBalance.ts). */
+  plan?: CarPlan | null;
   /** The signed-in member is in this ride, as driver or passenger. */
   mine: boolean;
   expanded: boolean;
@@ -52,7 +52,7 @@ interface RideRowProps {
  * One ride in the Vervoer sheet: time, driver and where from on a single line,
  * with the rest (who rides along, parking, getting in or out) one tap away.
  */
-export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, canDelete = false }: RideRowProps) {
+export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDelete = false }: RideRowProps) {
   const viewer = useIsViewer();
   const [othersOpen, setOthersOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -124,7 +124,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
       ? (ride.passengers.length === 0 ? "Nog niemand mee" : `${ride.passengers.length} mee`)
       : ride.is_full ? "Vol" : `${ride.seats_left} van ${ride.total_seats} vrij`;
   // How full the car should leave is advice for its driver; a passenger only needs to know whether there is a seat.
-  const takeMore = guidance?.status === "short" && canAct && !isPT && isMyRide ? guidance.low - guidance.load : 0;
+  const goal = plan && canAct && !isPT && isMyRide ? carGoal(plan, ride.id) : null;
   // Getting in is one tap on the row itself, so a newcomer does not have to know that a row opens.
   const quickJoin = canAct && !viewer && !mine && signup.canJoinSelf && !ride.is_full;
 
@@ -177,7 +177,7 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
               </span>
             )}
             <span className={`text-[12px] ${ride.is_full ? "font-semibold" : ""} text-ink-2`}>{seatsText}</span>
-            {takeMore > 0 && <span className="text-[12px] font-semibold text-ink">neem nog {takeMore} mee</span>}
+            {goal && <span className={`text-[12px] ${goal.met ? "text-ink-2" : "font-semibold text-ink"}`}>{goal.text}</span>}
           </span>
         </span>
         <ChevronDown size={16} aria-hidden className={`shrink-0 text-ink-3 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`} />
@@ -217,6 +217,13 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
                 : "Nog niemand stapt in"}
             </span>
           </div>
+
+          {goal && !goal.met && (
+            <div className="flex items-start gap-2">
+              <Target size={16} className="mt-px shrink-0 text-ink-3" />
+              <span>{goal.why}</span>
+            </div>
+          )}
 
           {/* The driver reads their own note; everybody else sees where the car was saved, and the note only until then. */}
           {!isMyRide && parkedSpot ? (
