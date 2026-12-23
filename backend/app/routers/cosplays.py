@@ -9,7 +9,7 @@ from app.core.database import supabase
 from app.core.logging import get_logger
 from app.core.uploads import clean_image, read_capped
 from app.dependencies import act_as, get_current_user, require_owner_or_admin
-from app.models.cosplay import Cosplay, CreateCosplayRequest
+from app.models.cosplay import Cosplay, CreateCosplayRequest, UpdateCosplayRequest
 from app.routes import CosplayRoutes
 
 logger = get_logger(__name__)
@@ -39,13 +39,28 @@ def list_cosplays(_: str = Depends(get_current_user)):
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
 
-@router.post(CosplayRoutes.LIST, status_code=status.HTTP_201_CREATED, response_model=Cosplay)
-def create_cosplay(body: CreateCosplayRequest, current_user: str = Depends(get_current_user)):
+def _require_a_day(body: UpdateCosplayRequest) -> None:
     if not body.linked_event_ids:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Selecteer minimaal één dag.",
         )
+
+
+def _require_own_cosplay(cosplay_id: str, current_user: str, refusal: str) -> None:
+    try:
+        row = supabase.table(Tables.COSPLAYS).select("user_name").eq("id", cosplay_id).execute()
+    except Exception as e:
+        logger.error("Failed to fetch cosplay %s: %s", cosplay_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not row.data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cosplay niet gevonden.")
+    require_owner_or_admin(current_user, row.data[0].get("user_name"), refusal)
+
+
+@router.post(CosplayRoutes.LIST, status_code=status.HTTP_201_CREATED, response_model=Cosplay)
+def create_cosplay(body: CreateCosplayRequest, current_user: str = Depends(get_current_user)):
+    _require_a_day(body)
     row = {**body.model_dump(), "user_name": act_as(current_user, body.user_name)}
     try:
         resp = supabase.table(Tables.COSPLAYS).insert(row).execute()
@@ -89,20 +104,23 @@ async def upload_cosplay_image(file: UploadFile = File(...), _: str = Depends(ge
     return await run_in_threadpool(_store_image, content)
 
 
+@router.put(CosplayRoutes.DETAIL, response_model=Cosplay)
+def update_cosplay(cosplay_id: str, body: UpdateCosplayRequest, current_user: str = Depends(get_current_user)):
+    _require_a_day(body)
+    _require_own_cosplay(cosplay_id, current_user, "Je kunt alleen je eigen cosplays wijzigen.")
+    try:
+        rows = supabase.table(Tables.COSPLAYS).update(body.model_dump()).eq("id", cosplay_id).execute().data
+    except Exception as e:
+        logger.error("Failed to update cosplay %s: %s", cosplay_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not rows:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cosplay niet gevonden.")
+    return rows[0]
+
+
 @router.delete(CosplayRoutes.DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def delete_cosplay(cosplay_id: str, current_user: str = Depends(get_current_user)):
-    try:
-        row = supabase.table(Tables.COSPLAYS).select("user_name").eq("id", cosplay_id).execute()
-    except Exception as e:
-        logger.error("Failed to fetch cosplay %s for delete: %s", cosplay_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not row.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cosplay niet gevonden.")
-    require_owner_or_admin(
-        current_user,
-        row.data[0].get("user_name"),
-        "Je kunt alleen je eigen cosplays verwijderen.",
-    )
+    _require_own_cosplay(cosplay_id, current_user, "Je kunt alleen je eigen cosplays verwijderen.")
 
     try:
         supabase.table(Tables.COSPLAYS).delete().eq("id", cosplay_id).execute()

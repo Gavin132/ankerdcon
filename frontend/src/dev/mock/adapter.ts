@@ -192,6 +192,7 @@ export function makeAdapter(fx: Fixtures, delayMs: number): AxiosAdapter {
       if (method === "post") signUp(fx, path, sent);
       meet(fx, method, path, sent);
       answerRide(fx, method, path, sent);
+      if (method === "put") fx.cosplays = fx.cosplays.map((c) => (path === `/api/cosplays/${c.id}` ? { ...c, ...sent } : c));
       const changed = method === "patch" ? path.match(/^\/api\/rides\/([^/]+)$/) : null;
       if (changed) {
         fx.rides = fx.rides.map((r) => {

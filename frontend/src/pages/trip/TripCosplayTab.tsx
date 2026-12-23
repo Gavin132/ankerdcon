@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useCosplays, useCreateCosplay, useDeleteCosplay } from "../../hooks/useCosplays";
+import { useCosplays, useCreateCosplay, useDeleteCosplay, useUpdateCosplay } from "../../hooks/useCosplays";
 import { uploadCosplayImage } from "../../services/cosplays.service";
 import { compressImage } from "../../utils/imageCompression";
 import { useUsers, useCurrentUser, useActingPermissions } from "../../hooks/useUsers";
@@ -30,6 +30,7 @@ import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { Segmented } from "../../components/common/Segmented";
 import { NamePicker } from "../../components/common/NamePicker";
+import { errorText } from "../../utils/errorText";
 import { toast } from "../../store/toast.store";
 import { ApiError } from "../../lib/api/client";
 import { listContainer } from "../../utils/motion";
@@ -90,6 +91,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
   const { data: currentUser }             = useCurrentUser();
 
   const createMutation = useCreateCosplay();
+  const updateMutation = useUpdateCosplay();
   const deleteMutation = useDeleteCosplay();
 
   const event = trip.days.find((d) => d.ev.id === id)?.ev;
@@ -175,12 +177,27 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } =
     useForm<CosplayForm>({ resolver: zodResolver(schema) });
 
+  // The cosplay the form changes; null while adding one.
+  const [editing, setEditing] = useState<Cosplay | null>(null);
+
   function openCreate() {
-    reset();
+    setEditing(null);
+    reset({ character_name: "", series: "", notes: "" });
     setSelectedUser(currentUser?.name ?? "");
     setWearerOpen(false);
     setSelectedDays(id ? [id] : []);
     setImages([{ mode: "url", url: "", uploading: false }]);
+    setView("form");
+  }
+
+  function openEdit(cosplay: Cosplay) {
+    setEditing(cosplay);
+    reset({ character_name: cosplay.character_name, series: cosplay.series ?? "", notes: cosplay.notes ?? "" });
+    setSelectedUser(cosplay.user_name);
+    setWearerOpen(false);
+    setSelectedDays(cosplay.linked_event_ids);
+    const urls = cosplay.inspo_images.length > 0 ? cosplay.inspo_images : [""];
+    setImages(urls.map((url) => ({ mode: "url", url, uploading: false })));
     setView("form");
   }
 
@@ -297,15 +314,26 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
       return;
     }
     const cleanImages = images.map((img) => img.url.trim()).filter(Boolean);
+    const payload = {
+      character_name: values.character_name,
+      series: values.series || undefined,
+      notes: values.notes || undefined,
+      inspo_images: cleanImages,
+      linked_event_ids: selectedDays,
+    };
+    if (editing) {
+      try {
+        await updateMutation.mutateAsync({ id: editing.id, payload });
+        setDetailCosplay({ ...editing, ...payload });
+        setView("detail");
+        toast("success", "Cosplay bijgewerkt!");
+      } catch (err) {
+        toast("error", errorText(err, "Kon de cosplay niet opslaan. Probeer opnieuw."));
+      }
+      return;
+    }
     try {
-      await createMutation.mutateAsync({
-        user_name: selectedUser,
-        character_name: values.character_name,
-        series: values.series || undefined,
-        notes: values.notes || undefined,
-        inspo_images: cleanImages,
-        linked_event_ids: selectedDays,
-      });
+      await createMutation.mutateAsync({ user_name: selectedUser, ...payload });
       setView("list");
       toast("success", `${values.character_name} toegevoegd!`);
     } catch {
@@ -339,7 +367,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     <Button
       type="submit"
       form="cosplay-create-form"
-      loading={isSubmitting || createMutation.isPending}
+      loading={isSubmitting || createMutation.isPending || updateMutation.isPending}
       className="w-full"
     >
       <Sparkles size={16} />
@@ -362,15 +390,15 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
       onClose={onClose}
       viewKey={view}
       guard={view === "form"}
-      onBack={view !== "list" ? () => setView("list") : undefined}
+      onBack={view !== "list" ? () => setView(view === "form" && editing ? "detail" : "list") : undefined}
       title={
-        view === "form" ? "Cosplay toevoegen"
+        view === "form" ? (editing ? "Cosplay wijzigen" : "Cosplay toevoegen")
         : view === "filter" ? "Filter & sorteren"
         : view === "detail" && detailCosplay ? detailCosplay.character_name
         : "Cosplay"
       }
       subtitle={
-        view === "form" ? "Laat zien wat je draagt!"
+        view === "form" ? (editing ? editing.character_name : "Laat zien wat je draagt!")
         : view === "filter" ? "Vind het cosplay dat je zoekt"
         : view === "detail" ? detailCosplay?.series ?? undefined
         : trip.title
@@ -385,7 +413,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
           />
         )
         : view === "detail" && detailCosplay ? (
-          <CosplayDetailFooter cosplay={detailCosplay} onDelete={handleDelete} deleteLoading={deleteMutation.isPending} />
+          <CosplayDetailFooter cosplay={detailCosplay} onEdit={() => openEdit(detailCosplay)} onDelete={handleDelete} deleteLoading={deleteMutation.isPending} />
         )
         : undefined
       }
@@ -449,7 +477,9 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
                   <div className="flex items-center gap-2">
                     {entry.mode === "url" ? (
                       <>
-                        <Image size={14} className="shrink-0 text-ink-3" />
+                        {/^https?:\/\//.test(entry.url)
+                          ? <img key={entry.url} src={entry.url} alt="" className="h-11 w-11 shrink-0 rounded-lg border border-line object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                          : <Image size={14} className="shrink-0 text-ink-3" />}
                         <input
                           className="input-field flex-1"
                           placeholder="https://i.imgur.com/… of Pinterest URL"
@@ -521,7 +551,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
             <textarea className="input-field resize-none" rows={3} placeholder="Extra info over je cosplay, progress updates…" maxLength={1000} {...register("notes")} />
           </SheetSection>
 
-          <SheetSection className="space-y-3">
+          {!editing && <SheetSection className="space-y-3">
             {wearerOpen || selectedUser !== (currentUser?.name ?? "") ? (
               <>
                 <p className={ST}>Wie draagt dit?</p>
@@ -533,7 +563,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
                 Voor iemand anders
               </button>
             )}
-          </SheetSection>
+          </SheetSection>}
         </form>
       ) : (
         <div>

@@ -21,10 +21,14 @@ class Cosplay(BaseModel):
 MAX_INSPO_IMAGES = 3
 
 
-class CreateCosplayRequest(BaseModel):
-    user_name: str
+class UpdateCosplayRequest(BaseModel):
+    """Everything but who wears it."""
     character_name: str = Field(max_length=100)
     series: str | None = Field(default=None, max_length=100)
     notes: str | None = Field(default=None, max_length=1000)
     inspo_images: list[RequiredImageUrl] = Field(default_factory=list, max_length=MAX_INSPO_IMAGES)
     linked_event_ids: list[str]
+
+
+class CreateCosplayRequest(UpdateCosplayRequest):
+    user_name: str

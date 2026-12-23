@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Sparkles, Calendar, ImageOff, ExternalLink, Trash2, X } from "lucide-react";
+import { Sparkles, Calendar, ImageOff, ExternalLink, Pencil, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "../common/Button";
@@ -181,13 +181,15 @@ export function CosplayDetailBody({ cosplay, events, users, onLeave: onClose }: 
   );
 }
 
-/** The delete button, shown only to the cosplayer themselves (or an admin). Returns null for anyone else. */
+/** Change and delete, shown only to the cosplayer themselves (or an admin). Returns null for anyone else. */
 export function CosplayDetailFooter({
   cosplay,
+  onEdit,
   onDelete,
   deleteLoading,
 }: {
   cosplay: Cosplay;
+  onEdit: () => void;
   onDelete: (id: string) => void;
   deleteLoading?: boolean;
 }) {
@@ -216,9 +218,15 @@ export function CosplayDetailFooter({
       </Button>
     </div>
   ) : (
-    <button type="button" className="btn-danger-soft w-full" onClick={handleDelete}>
-      <Trash2 size={14} />
-      Cosplay verwijderen
-    </button>
+    <div className="flex gap-2">
+      <button type="button" className="btn-danger-soft flex-1" onClick={handleDelete}>
+        <Trash2 size={14} />
+        Verwijderen
+      </button>
+      <Button className="flex-1" onClick={onEdit}>
+        <Pencil size={14} />
+        Wijzigen
+      </Button>
+    </div>
   );
 }

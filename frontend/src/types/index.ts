@@ -445,6 +445,8 @@ export interface CreateCosplayRequest {
   linked_event_ids: string[];
 }
 
+export type UpdateCosplayRequest = Omit<CreateCosplayRequest, "user_name">;
+
 export interface CreateMealRequest {
   meal_name: string;
   time: string;
