@@ -24,3 +24,14 @@ export function restaurantCarGaps(attendees: string[], drivers: RestaurantDriver
     hasPassengers: people.some((person) => !isIn(person, driving)),
   };
 }
+
+/** The car somebody drives or sits in, and the names they are in it under (an older name counts too). */
+export function carOfPerson(name: string, drivers: RestaurantDriver[], users: User[] = []): { car: RestaurantDriver; drives: boolean; names: string[] } | undefined {
+  const [person] = name ? groupPeople([name], users) : [];
+  if (!person) return undefined;
+  const isThem = (n: string) => person.identities.has(n.toLowerCase());
+  const own = drivers.find((d) => isThem(d.name));
+  if (own) return { car: own, drives: true, names: [own.name] };
+  const car = drivers.find((d) => d.passengers.some(isThem));
+  return car && { car, drives: false, names: car.passengers.filter(isThem) };
+}

@@ -95,6 +95,12 @@ export function formatDateRangeShort(first: Date, last: Date): string {
   return `${f(first, "d")} – ${f(last, "d MMM yyyy")}`;
 }
 
+/** "Timo, Els en Noor" */
+export function listNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`;
+}
+
 /** A count with its noun in the right form: countOf(1, "rit", "ritten") is "1 rit", countOf(3, ...) is "3 ritten". */
 export function countOf(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;

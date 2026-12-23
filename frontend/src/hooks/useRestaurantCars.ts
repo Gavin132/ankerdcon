@@ -2,6 +2,7 @@ import { useClaimSeat, useAssignToDriver, useLeaveSeat, useUnassignFromDriver } 
 import { useCancelRsvp, useRsvpMeal } from "./useMeals";
 import { useCurrentUser, useMyNames } from "./useUsers";
 import { toast, toastUndo } from "../store/toast.store";
+import { errorText } from "../utils/errorText";
 import { ownEntries } from "../utils/signup";
 import type { Meal, Ride } from "../types";
 
@@ -41,8 +42,8 @@ export function useRestaurantCars(ride: Ride, linkedMeal?: Meal) {
         names.length === 1 ? `${names[0]} rijdt mee met ${driverName}` : `${names.length} personen rijden mee met ${driverName}`,
       );
       return true;
-    } catch {
-      toast("error", "Kon niet toewijzen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon niet toewijzen. Probeer opnieuw."));
       return false;
     }
   }
@@ -68,8 +69,8 @@ export function useRestaurantCars(ride: Ride, linkedMeal?: Meal) {
     try {
       await assignMutation.mutateAsync({ id: ride.id, payload: { user_names: [name], driver_name: driverName } });
       return true;
-    } catch {
-      toast("error", "Kon niet toewijzen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon niet toewijzen. Probeer opnieuw."));
       return false;
     }
   }
@@ -84,8 +85,8 @@ export function useRestaurantCars(ride: Ride, linkedMeal?: Meal) {
     try {
       if (!wasOnMeal && linkedMeal) await rsvpMealMutation.mutateAsync({ id: linkedMeal.id, payload: { user_names: [name] } });
       if (!wasSeated) await claimMutation.mutateAsync({ id: ride.id, payload: { user_names: [name] } });
-    } catch {
-      toast("error", "Kon niet toewijzen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon niet toewijzen. Probeer opnieuw."));
       return;
     }
     if (!(await moveSelf(name, driverName))) return;

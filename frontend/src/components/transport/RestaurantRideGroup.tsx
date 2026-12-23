@@ -18,15 +18,10 @@ import { listItem } from "../../utils/motion";
 import { routes } from "../../config/routes";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import type { Meal, Ride, RestaurantDriver } from "../../types";
+import { listNames } from "../../utils/format";
 import { MINE_CLASS } from "./mine";
 
 /** The member's own car. Same blue as their row under Heen and Terug (RideRow). */
-
-/** "Timo, Els en Noor" */
-function listNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`;
-}
 
 interface CarRowProps {
   driver: RestaurantDriver;

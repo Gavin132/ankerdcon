@@ -402,6 +402,9 @@ def add_restaurant_driver(ride_id: str, body: RestaurantDriverRequest, current_u
     def add(drivers: list, _row: dict) -> list | None:
         if any(d.get("name") == user_name for d in drivers):
             return None
+        # Out of the car they were riding along in: nobody can be in two.
+        for d in drivers:
+            d["passengers"] = [p for p in d.get("passengers", []) if p != user_name]
         # The driver counts as one of their own seats, so a new car with 5
         # seats starts at 1/5 rather than 0/5.
         return drivers + [{"name": user_name, "seats": body.seats, "passengers": [user_name]}]
@@ -430,6 +433,10 @@ def assign_to_driver(ride_id: str, body: RestaurantAssignRequest, current_user: 
         new = [n for n in dict.fromkeys(names) if n not in target_driver.get("passengers", [])]
         if not new:
             return None
+        # Somebody who drives cannot also ride along: their own car (and whoever is in it) has to go first.
+        driving = next((d["name"] for d in drivers if d.get("name") in new and d is not target_driver), None)
+        if driving:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"{driving} rijdt zelf. Haal eerst die auto weg.")
         # Checked again on every retry, so two people cannot both take the last seat of a car.
         if len(target_driver.get("passengers", [])) + len(new) > (target_driver.get("seats") or 0):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Deze auto is vol.")

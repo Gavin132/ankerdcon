@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Clock, MapPin, Banknote, UserCheck, UserMinus, Users } from "lucide-react";
+import { Banknote, CheckCircle2, Clock, MapPin, UserCheck, Users } from "lucide-react";
 import { HeroActions, HeroButton } from "../common/HeroActions";
 import { HeroPeople } from "../common/HeroPeople";
 import { formatAmount, formatDateTime, titleCaseClass } from "../../utils/format";
@@ -69,8 +69,22 @@ export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick, onOthe
         </ul>
 
         {/* Who is coming and the sign-up: only for kinds of activity people sign up for (not the group photo).
-            "Aanmelden" (one tap, yourself) until you are on the list, then "Afmelden"; "Iemand anders" opens
-            the name picker (members may act for anyone). */}
+            First whether you are going, in words: "Aanmelden" (one tap, yourself) until you are on the list, then "Je gaat
+            mee" with "Afmelden" beside it. "Voor iemand anders" opens the name picker (members may act for anyone). */}
+        {category.has_signup && !viewer && onList !== null && (
+          <div className="mt-5">
+            {onList ? (
+              <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-hero-ink/10 py-1.5 pl-3.5 pr-1.5">
+                <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-hero-ink"><CheckCircle2 size={18} className="shrink-0" /> Je gaat mee</span>
+                <HeroButton quiet onClick={onCancelClick}>Afmelden</HeroButton>
+              </div>
+            ) : (
+              <button type="button" onClick={onRsvpClick} className="btn-primary w-full px-4 focus-visible:ring-hero-ink focus-visible:ring-offset-hero sm:w-auto">
+                <UserCheck size={16} /> Aanmelden
+              </button>
+            )}
+          </div>
+        )}
         {category.has_signup && (participants.length > 0 || !viewer) && (
           <HeroPeople names={participants} singular="mee" plural="mee">
             {!viewer && (
@@ -78,15 +92,6 @@ export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick, onOthe
                 <HeroButton quiet onClick={onOthersClick}>
                   <Users size={14} /> Voor iemand anders
                 </HeroButton>
-                {onList === null ? null : onList ? (
-                  <HeroButton quiet onClick={onCancelClick}>
-                    <UserMinus size={14} /> Afmelden
-                  </HeroButton>
-                ) : (
-                  <HeroButton onClick={onRsvpClick}>
-                    <UserCheck size={14} /> Aanmelden
-                  </HeroButton>
-                )}
               </HeroActions>
             )}
           </HeroPeople>
