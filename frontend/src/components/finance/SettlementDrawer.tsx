@@ -13,7 +13,7 @@ import {
 import { formatAmount, formatDate } from "../../utils/format";
 import { useExpenses } from "../../hooks/useExpenses";
 import { useMyNames } from "../../hooks/useUsers";
-import { billLink } from "../../utils/finance";
+import { amountLines, billLink } from "../../utils/finance";
 import { ownNames } from "../../utils/people";
 import { getNow } from "../../store/time.store";
 import { ShareTip } from "./ShareTip";
@@ -121,6 +121,9 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
   const otherNames = ownNames(users.find((u) => u.id === otherId), users);
   const bill       = billLink(expenses, myNames, otherNames.length ? otherNames : [otherName], currency, getNow());
   const requestUrl = typedUrl ?? initialRequestUrl ?? bill?.payment_url ?? "";
+
+  const lines = amountLines(expenses, myNames, otherNames.length ? otherNames : [otherName], currency, settlement?.id);
+  const adds = lines.length > 0 && Math.abs(Math.abs(lines.reduce((sum, l) => sum + l.amount, 0)) - amount) < 0.01;
 
   let title = "";
   let subtitle = "";
@@ -334,7 +337,28 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
 
   return (
     <TripSheet open={!!target} onClose={onClose} title={title} subtitle={subtitle || undefined} footer={footer ?? undefined}>
-      <SheetSection>{hero}</SheetSection>
+      <SheetSection>
+        {hero}
+        {/* Only when it adds up to the amount above: a list that does not is worse than none. */}
+        {adds && (
+          <ul className="mt-3 divide-y divide-line">
+            {lines.map(({ expense, amount: part }) => {
+              const theyPaid = part > 0;
+              return (
+                <li key={expense.id} className="flex items-baseline justify-between gap-3 py-2 text-[13px]">
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold text-ink">{expense.description}</span>
+                    <span className="block text-[12px] text-ink-3">{formatDate(expense.date)} · {theyPaid ? `${otherName} betaalde` : "jij betaalde"}</span>
+                  </span>
+                  <span className="shrink-0 font-mono tabular-nums text-ink-2">
+                    {theyPaid === iPay ? "" : "− "}{formatAmount(Math.abs(part), currency)}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </SheetSection>
       <SheetSection>{body}</SheetSection>
     </TripSheet>
   );

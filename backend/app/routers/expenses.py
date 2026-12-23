@@ -548,7 +548,24 @@ def update_expense(expense_id: str, body: CreateExpenseRequest, current_user: st
                 supabase.table(Tables.EXPENSE_SHARES).delete().in_("id", list(kept.values())).execute()
     except Exception as e:
         logger.error("Failed to update expense %s: %s", expense_id, e)
+        _put_back(old, old_shares)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
+def _put_back(old: dict, old_shares: list[dict]) -> None:
+    """An edit is several writes and stopped halfway: put the bill and its shares back as they were, or a new total
+    stays with the old split. Best effort: when the database is gone altogether there is nothing to do but log it."""
+    try:
+        supabase.table(Tables.EXPENSES).update({k: v for k, v in old.items() if k != "id"}).eq("id", old["id"]).execute()
+        if old_shares:
+            supabase.table(Tables.EXPENSE_SHARES).upsert(old_shares, on_conflict="id").execute()
+        kept = {s["id"] for s in old_shares}
+        now = supabase.table(Tables.EXPENSE_SHARES).select("id").eq("expense_id", old["id"]).execute().data
+        added = [s["id"] for s in now if s["id"] not in kept]
+        if added:
+            supabase.table(Tables.EXPENSE_SHARES).delete().in_("id", added).execute()
+    except Exception as e:
+        logger.error("Could not put expense %s back after a failed edit: %s", old["id"], e)
 
 
 @router.delete(ExpenseRoutes.DETAIL, status_code=status.HTTP_204_NO_CONTENT)

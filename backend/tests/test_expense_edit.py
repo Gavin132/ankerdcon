@@ -38,3 +38,20 @@ def test_only_the_payer_may_edit(env, monkeypatch):  # noqa: F811
     monkeypatch.setattr(dependencies, "supabase", fake)
     user["name"] = "Bob"
     assert client.put(url, json=_body(30, ["Timo", "Bob", "Frekkel"], "Mine now")).status_code == 403
+
+
+def test_an_edit_that_fails_halfway_leaves_the_bill_as_it_was(env, monkeypatch):  # noqa: F811
+    fake, client, user, url = _expense(env)
+    query_cls = type(fake.table("x"))
+    real_insert = query_cls.insert
+
+    def failing(self, payload):
+        if self.table == "expense_shares":
+            raise Exception("boom")
+        return real_insert(self, payload)
+
+    monkeypatch.setattr(query_cls, "insert", failing)
+    # Zoe is new in the split, and adding her is what fails: the total and Bob's share were already written by then.
+    assert client.put(url, json=_body(20, ["Timo", "Zoe"])).status_code == 503
+    assert fake.db["expenses"][0]["amount"] == 30
+    assert set(shares(fake)) == {("Timo", 10.0), ("Bob", 10.0), ("Frekkel", 10.0)}

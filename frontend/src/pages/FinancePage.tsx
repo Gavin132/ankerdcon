@@ -22,7 +22,7 @@ import { useCalendar } from "../hooks/useCalendar";
 import { concernsMember } from "../utils/expenses";
 import { buildTrip, tripIdOf, type Trip } from "../utils/trips";
 import { formatAmount } from "../utils/format";
-import { personalBalance } from "../utils/finance";
+import { personalBalance, settleTotals } from "../utils/finance";
 import { listContainer } from "../utils/motion";
 import type { Expense } from "../types";
 
@@ -146,7 +146,12 @@ export function FinancePage() {
 
   // ── Personal balance ─────────────────────────────────────────
   // By any of the member's own names: after a rename their old expenses and shares still carry the old one.
-  const { iOwe, othersOweMe } = useMemo(() => personalBalance(expenses, myNames), [expenses, myNames]);
+  // For everything together these are the amounts of Afrekenen below, so the two always agree; for one trip they are
+  // that trip's own shares, as a payment covers more than one trip.
+  const { iOwe, othersOweMe } = useMemo(() => {
+    const totals = tripFilter ? null : settleTotals(settleUp, me?.id);
+    return totals ? { iOwe: totals.pay, othersOweMe: totals.get } : personalBalance(expenses, myNames);
+  }, [tripFilter, settleUp, me?.id, expenses, myNames]);
 
   const allSettled = iOwe < 0.01 && othersOweMe < 0.01;
 
@@ -162,13 +167,9 @@ export function FinancePage() {
     );
   }
 
-  const net = othersOweMe - iOwe;
   const openTotal = iOwe + othersOweMe;
-  const netTone = Math.abs(net) < 0.01
-    ? "text-ink"
-    : net > 0
-      ? "text-ok"
-      : "text-bad";
+  // What you have to do comes first: one net amount hid that you still had to pay somebody.
+  const mustPay = iOwe >= 0.01;
 
   return (
     <div className="space-y-5 pb-20 md:pb-0">
@@ -245,12 +246,10 @@ export function FinancePage() {
               </div>
             ) : (
               <div className="flex flex-col gap-1.5 px-4 pb-[18px]">
-                <p className={`font-mono text-[32px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${netTone}`}>
-                  {/* A plus for money you get, a minus for money you owe; nothing when it evens out. */}
-                  {Math.abs(net) >= 0.01 && <span aria-hidden>{net > 0 ? "+" : "−"}</span>}
-                  {formatAmount(Math.abs(net))}
-                  <span className="sr-only">{net >= 0 ? " krijg je nog, alles bij elkaar" : " betaal je nog, alles bij elkaar"}</span>
+                <p className={`font-mono text-[32px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${mustPay ? "text-bad" : "text-ok"}`}>
+                  {formatAmount(mustPay ? iOwe : othersOweMe)}
                 </p>
+                <p className="text-[13px] text-ink-2">{mustPay ? "moet je nog betalen" : "krijg je nog"}</p>
 
                 <div className="mt-2 flex h-2.5 gap-[3px] overflow-hidden rounded-full bg-sunken" aria-hidden>
                   {othersOweMe > 0.01 && (
@@ -284,7 +283,7 @@ export function FinancePage() {
           </motion.section>
 
           {/* ── Settle up (across all trips) ─────────────────── */}
-          <SettleUpCard overview={settleUp} users={users} meId={me?.id} onOpen={setSettleTarget} className="order-2 xl:order-none" />
+          <SettleUpCard overview={settleUp} users={users} meId={me?.id} onOpen={setSettleTarget} filtered={!!tripFilter} className="order-2 xl:order-none" />
 
           {/* ── Ritkosten: what passengers owe the driver ────── */}
           <RideCostsCard tripFilter={tripFilter} className="order-3 xl:order-none" />

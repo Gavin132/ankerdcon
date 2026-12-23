@@ -15,6 +15,8 @@ interface Props {
   users: User[];
   meId: string | undefined;
   onOpen: (target: SettleTarget) => void;
+  /** The page is limited to one trip; this card never is, as a payment settles everything between two people. */
+  filtered?: boolean;
   /** Layout classes from the page (its order on a phone). */
   className?: string;
 }
@@ -46,7 +48,7 @@ function resolveUser(id: string, users: User[]) {
  * Afrekenen: one line per member you still owe or who owes you, netted over
  * every expense, plus the settlements under way. Hidden when nothing's open.
  */
-export function SettleUpCard({ overview, users, meId, onOpen, className = "" }: Props) {
+export function SettleUpCard({ overview, users, meId, onOpen, filtered = false, className = "" }: Props) {
   const [showAll, setShowAll] = useState(false);
   if (!overview) return null;
   const open = overview.settlements.filter((s) => s.status !== "confirmed");
@@ -65,7 +67,7 @@ export function SettleUpCard({ overview, users, meId, onOpen, className = "" }: 
         <HandCoins size={14} className="shrink-0 text-ink-3" />
         <p className="section-label">Afrekenen</p>
       </div>
-      <p className="px-4 pb-2 text-[12px] text-ink-3">Eén betaling per persoon, voor alle uitgaven samen.</p>
+      <p className="px-4 pb-2 text-[12px] text-ink-3">{filtered ? "Over al jullie uitgaven samen, niet alleen de keuze hierboven." : "Eén betaling per persoon, voor alle uitgaven samen."}</p>
 
       {(open.length > 0 || items.length > 0) && (
         <ul className="divide-y divide-line border-t border-line">
