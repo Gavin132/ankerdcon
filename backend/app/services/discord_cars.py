@@ -6,8 +6,9 @@ Pressing one registers the member's car like "Ik neem mijn auto mee" in the app,
 one they go home every night: a Heen and a Terug ride on each day. Time and starting point stay open. Pressing another
 number changes the seats and adds rides that are missing;
 "niet" takes the car back. "Ik weet het nog niet" notes the member in `car_call_unsure` (migration v2.55) until they pick one of
-the others; the message counts them. The message shows how many cars and seats there are (per day on a trip of more than one),
-and how many are unsure, never whose (admins see the names in the app). Needs DISCORD_BOT_TOKEN,
+the others; the message counts them. "Ik zoek een lift" and "Ik regel het zelf" are the answers members give under Vervoer
+(`transport_answers`, migration v2.57), for both ways at once. The message shows how many cars and seats there are (per day on
+a trip of more than one), and how many are unsure or look for a lift, never whose (admins see the names in the app). Needs DISCORD_BOT_TOKEN,
 DISCORD_PUBLIC_KEY and DISCORD_POLL_CHANNEL_ID (the same channel as the ticket polls).
 
 Nothing about the post is stored: the id of the trip is in each button, and a click says which message it was on. So the
@@ -30,6 +31,9 @@ _DISCORD_API = "https://discord.com/api/v10"
 SEATS = range(2, 8)
 NONE = "none"
 UNSURE = "unsure"
+LIFT = "lift"
+SELF = "self"
+ANSWERS = (LIFT, SELF)
 PREFIX = "cc"
 # The same time stand-in the app uses for "sometime that day" (utils/bringCar.ts).
 _SOMETIME = "23:59"
@@ -73,8 +77,85 @@ def _unsure_rows(event_id: str) -> list[str]:
 def unsure_names(event_id: str) -> list[str]:
     """The members who are still undecided: said so, and have not registered a car since."""
     days = trip_days(event_id)
-    drivers = {r["driver"] for r in _rides([d["id"] for d in days])}
-    return sorted(name for name in _unsure_rows(event_id) if name not in drivers)
+    # A car, or an answer given in the app since.
+    decided = {r["driver"] for r in _rides([d["id"] for d in days])} | {a["user_name"] for a in _answers(event_id)}
+    return sorted(name for name in _unsure_rows(event_id) if name not in decided)
+
+
+def _answers(event_id: str) -> list[dict[str, Any]]:
+    """What members said under Vervoer. Empty, not an error, while migration v2.57 has not been run."""
+    try:
+        return supabase.table(Tables.TRANSPORT_ANSWERS).select("user_name, direction, answer").eq("event_id", event_id).execute().data or []
+    except Exception as e:
+        logger.warning("Could not read the transport answers of %s: %s", event_id, e)
+        return []
+
+
+def _identities(profile: dict[str, Any], name: str) -> set[str]:
+    return {n.lower() for n in (name, profile.get("discord_username"), *(profile.get("aliases") or [])) if n}
+
+
+def _legs(days: list[dict[str, Any]], going: list[dict[str, Any]], is_hotel: bool) -> tuple[bool, list[tuple[str, dict[str, Any]]]]:
+    """The ways somebody travels who is there on `going`, and whether they go home every night (several days, no hotel)."""
+    daily = not is_hotel and len(days) > 1
+    if daily:
+        return True, [(direction, day) for day in going for direction in ("Inbound", "Outbound")]
+    return False, [("Inbound", going[0]), ("Outbound", going[-1])]
+
+
+def _seatless(identities: set[str], direction: str, days: list[dict[str, Any]], rides: list[dict[str, Any]], is_hotel: bool) -> bool:
+    """Whether somebody has no seat for (one of) their trips that way."""
+    going = [d for d in days if any(p.lower() in identities for p in (d.get("participants") or []))] or days
+    daily, legs = _legs(days, going, is_hotel)
+    mine = [r for r in rides if r["direction"] == direction and any(p.lower() in identities for p in (r.get("passengers") or []))]
+    return any(
+        way == direction and not any(not daily or r["linked_event_id"] == day["id"] for r in mine) for way, day in legs
+    )
+
+
+def _is_hotel(event_id: str) -> bool:
+    rows = supabase.table(Tables.EVENTS).select("*").eq("id", event_id).execute().data or [{}]
+    return bool(rows[0].get("is_hotel"))
+
+
+def _looking(event_id: str, days: list[dict[str, Any]], rides: list[dict[str, Any]]) -> int:
+    """How many people look for a lift and do not have one yet."""
+    asked = [a for a in _answers(event_id) if a["answer"] == LIFT]
+    if not asked:
+        return 0
+    names = sorted({a["user_name"] for a in asked})
+    profiles = {p["name"]: p for p in supabase.table(Tables.PROFILES).select("*").in_("name", names).execute().data or []}
+    is_hotel = _is_hotel(event_id)
+    return len({
+        a["user_name"] for a in asked
+        if _seatless(_identities(profiles.get(a["user_name"], {}), a["user_name"]), a["direction"], days, rides, is_hotel)
+    })
+
+
+def set_answer(member: str, event_id: str, answer: str) -> str:
+    """Notes that `member` looks for a lift or arranges it themselves, for the ways they have no seat yet."""
+    days = trip_days(event_id)
+    rides = _rides([d["id"] for d in days])
+    if any(r["driver"] == member for r in rides):
+        return "Je hebt al een auto opgegeven. Rijd je toch niet? Druk eerst op ‘Ik neem mijn auto niet mee’."
+    profile = (supabase.table(Tables.PROFILES).select("*").eq("name", member).execute().data or [{}])[0]
+    is_hotel = _is_hotel(event_id)
+    open_ways = [w for w in ("Inbound", "Outbound") if _seatless(_identities(profile, member), w, days, rides, is_hotel)]
+    if not open_ways:
+        return "Je hebt al een plek in een auto, heen en terug. Klopt dat niet meer? Stap dan uit in de app, onder Vervoer."
+    try:
+        supabase.table(Tables.TRANSPORT_ANSWERS).upsert(
+            [{"event_id": event_id, "user_name": member, "direction": w, "answer": answer} for w in open_ways],
+            on_conflict="event_id,user_name,direction",
+        ).execute()
+    except Exception as e:
+        logger.warning("Could not save the answer of %s on %s: %s", member, event_id, e)
+        raise CarCallError("Dit kan nog niet: een beheerder moet de database eerst bijwerken.")
+    _clear_unsure(member, event_id)
+    only = "" if len(open_ways) == 2 else " voor de heenweg" if open_ways == ["Inbound"] else " voor de terugweg"
+    if answer == LIFT:
+        return f"🙋 Genoteerd: je zoekt een lift{only}. Kijk in de app onder Vervoer of er al plek is, en stap daar in."
+    return f"👍 Genoteerd: je regelt het zelf{only}."
 
 
 def _clear_unsure(member: str, event_id: str) -> None:
@@ -97,6 +178,11 @@ def set_unsure(member: str, event_id: str) -> str:
     except Exception as e:
         logger.warning("Could not note that %s is unsure about a car on %s: %s", member, event_id, e)
         raise CarCallError("Dit kan nog niet: een beheerder moet de database eerst bijwerken.")
+    try:
+        # Not knowing takes the place of an earlier "lift" or "self".
+        supabase.table(Tables.TRANSPORT_ANSWERS).delete().eq("event_id", event_id).eq("user_name", member).execute()
+    except Exception as e:
+        logger.warning("Could not clear the answer of %s on %s: %s", member, event_id, e)
     return "👍 Genoteerd: je weet het nog niet. Druk later op een aantal plekken, of op ‘Ik neem mijn auto niet mee’."
 
 
@@ -114,7 +200,7 @@ def counts(event_id: str) -> dict[str, Any]:
             row[f"{way}_cars"] = len(cars)
             row[f"{way}_seats"] = sum(r.get("total_seats") or 0 for r in cars.values())
         per_day.append(row)
-    return {"people": len(people), "days": per_day, "unsure": len(unsure_names(event_id))}
+    return {"people": len(people), "days": per_day, "unsure": len(unsure_names(event_id)), "looking": _looking(event_id, days, rides)}
 
 
 def _cars(n: int, seats: int) -> str:
@@ -146,9 +232,10 @@ def car_message(event_name: str, c: dict[str, Any]) -> dict:
     people = "1 persoon gaat" if c["people"] == 1 else f"{c['people']} mensen gaan"
     lines = [
         f"## 🚗 {title}",
-        "Neem je je auto mee? Kies hieronder hoeveel plekken je hebt, **jezelf meegeteld**.",
+        "Neem je je auto mee? Kies hieronder hoeveel plekken je hebt, **jezelf meegeteld**. Rijd je niet? Laat dan weten hoe je komt.",
         "",
         *_car_lines(c["days"]),
+        *([f"**Zoeken nog een lift:** {c['looking']}"] if c.get("looking") else []),
         *([f"**Weten het nog niet:** {c['unsure']}"] if c.get("unsure") else []),
         "",
         f"-# {people} mee · tijd en vertrekpunt vul je later in de app in",
@@ -166,7 +253,9 @@ def _button_rows(event_id: str) -> list[list[dict]]:
     ]
     unsure = {"type": 2, "style": 2, "label": "Ik weet het nog niet", "custom_id": f"{PREFIX}:{event_id}:{UNSURE}"}
     drop = {"type": 2, "style": 4, "label": "Ik neem mijn auto niet mee", "custom_id": f"{PREFIX}:{event_id}:{NONE}"}
-    return [seats[:5], [*seats[5:], unsure, drop]]
+    lift = {"type": 2, "style": 3, "label": "Ik zoek een lift", "custom_id": f"{PREFIX}:{event_id}:{LIFT}"}
+    own = {"type": 2, "style": 2, "label": "Ik regel het zelf", "custom_id": f"{PREFIX}:{event_id}:{SELF}"}
+    return [seats[:5], seats[5:], [lift, own, unsure, drop]]
 
 
 def message_for(event_id: str) -> dict:
@@ -205,8 +294,7 @@ def refresh_car_call(bot_token: str, event_id: str, channel_id: str | None, mess
 def _member_days(member: str, days: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The days `member` is signed up for, under any of their names; the whole trip when on no day."""
     rows = supabase.table(Tables.PROFILES).select("*").eq("name", member).execute().data or [{}]
-    names = [member, rows[0].get("discord_username"), *(rows[0].get("aliases") or [])]
-    identities = {n.lower() for n in names if n}
+    identities = _identities(rows[0], member)
     return [d for d in days if any(p.lower() in identities for p in (d.get("participants") or []))] or days
 
 
@@ -235,12 +323,7 @@ def set_car(member: str, event_id: str, seats: int | None) -> str:
     event = supabase.table(Tables.EVENTS).select("*").eq("id", event_id).execute().data[0]
     venue = event.get("location") or ""
     going = _member_days(member, days)
-    # No hotel on a trip of several days: everybody drives home every night.
-    daily = not event.get("is_hotel") and len(days) > 1
-    if daily:
-        legs = [(direction, day) for day in going for direction in ("Inbound", "Outbound")]
-    else:
-        legs = [("Inbound", going[0]), ("Outbound", going[-1])]
+    daily, legs = _legs(days, going, bool(event.get("is_hotel")))
     for direction, day in legs:
         if any(r["direction"] == direction and (not daily or r["linked_event_id"] == day["id"]) for r in mine):
             continue

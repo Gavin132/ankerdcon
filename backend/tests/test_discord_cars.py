@@ -107,13 +107,15 @@ def test_a_broken_button_is_refused(env):
     assert fake.db["rides"] == []
 
 
-def test_an_admin_posts_the_message_with_six_buttons_a_not_yet_and_a_way_out(env):
+def test_an_admin_posts_the_message_with_every_button(env):
     _, client, _, calls = env
     assert client.post("/api/discord/car-call/d1").status_code == 204
     url, body = calls["post"][0]
     assert url.endswith("/channels/chan/messages")
     ids = [b["custom_id"] for row in body["components"] for b in row["components"]]
-    assert ids == [f"cc:e1:{n}" for n in range(2, 8)] + ["cc:e1:unsure", "cc:e1:none"]
+    assert ids == [f"cc:e1:{n}" for n in range(2, 8)] + ["cc:e1:lift", "cc:e1:self", "cc:e1:unsure", "cc:e1:none"]
+    # Discord takes five buttons in a row and five rows.
+    assert all(1 <= len(row["components"]) <= 5 for row in body["components"])
     assert "**za 12 jun:** geen auto’s" in body["content"] and "2 mensen gaan mee" in body["content"]
 
 
@@ -175,3 +177,60 @@ def test_deciding_ends_not_knowing_yet(env):
     press("unsure")
     press("none")
     assert fake.db["car_call_unsure"] == []
+
+
+def test_looking_for_a_lift_is_the_answer_under_vervoer_and_is_counted(env):
+    fake, _, press, calls = env
+    assert "je zoekt een lift." in press("lift")["data"]["content"]
+    assert [(a["user_name"], a["direction"], a["answer"]) for a in fake.db["transport_answers"]] == [
+        ("Sam", "Inbound", "lift"), ("Sam", "Outbound", "lift")]
+    content = calls["patch"][-1][1]["content"]
+    assert "**Zoeken nog een lift:** 1" in content and "Sam" not in content
+    # Changing your mind changes the answer, it does not add one.
+    assert "regelt het zelf" in press("self")["data"]["content"]
+    assert {a["answer"] for a in fake.db["transport_answers"]} == {"self"} and len(fake.db["transport_answers"]) == 2
+    assert "Zoeken nog een lift" not in calls["patch"][-1][1]["content"]
+
+
+def _seat(ride_id, direction, day, *people):
+    return {"id": ride_id, "driver": "Kim", "vehicle_type": "Car", "direction": direction, "linked_event_id": day,
+            "total_seats": 4, "passengers": ["Kim", *people]}
+
+
+def test_only_the_way_without_a_seat_is_asked_for(env):
+    fake, _, press, calls = env
+    fake.db["profiles"][0]["aliases"] = ["Sammie"]
+    fake.db["rides"] = [_seat("a", "Inbound", "d1", "Sammie")]
+    assert "voor de terugweg" in press("lift")["data"]["content"]
+    assert [a["direction"] for a in fake.db["transport_answers"]] == ["Outbound"]
+    # With a seat back as well nobody has to look any more.
+    fake.db["rides"].append(_seat("b", "Outbound", "d2", "Sam"))
+    assert "al een plek" in press("lift")["data"]["content"]
+    assert "Zoeken nog een lift" not in calls["patch"][-1][1]["content"]
+
+
+def test_without_a_hotel_a_seat_on_one_day_leaves_the_other_day_open(env):
+    fake, _, press, calls = env
+    fake.db["events"][0]["is_hotel"] = False
+    fake.db["rides"] = [_seat("a", "Inbound", "d1", "Sam"), _seat("b", "Outbound", "d1", "Sam")]
+    press("lift")
+    assert "**Zoeken nog een lift:** 1" in calls["patch"][-1][1]["content"]
+
+
+def test_a_driver_does_not_look_for_a_lift(env):
+    fake, _, press, _ = env
+    press("4")
+    assert "al een auto" in press("lift")["data"]["content"]
+    assert not fake.db.get("transport_answers")
+
+
+def test_an_answer_and_not_knowing_yet_replace_each_other(env):
+    fake, client, press, _ = env
+    press("unsure")
+    press("self")
+    assert fake.db["car_call_unsure"] == []
+    press("unsure")
+    assert fake.db["transport_answers"] == []
+    # Answered in the app afterwards: no longer undecided for the admins either.
+    fake.db["transport_answers"] = [{"event_id": "e1", "user_name": "Sam", "direction": "Inbound", "answer": "lift"}]
+    assert client.get("/api/discord/car-call/d1/unsure").json() == {"unsure": []}

@@ -57,11 +57,11 @@ def _member_of(discord_id: str) -> tuple[dict | None, str]:
 def _car(discord_id: str, custom_id: str, saved: list[str]) -> dict:
     """The answer to someone who pressed a seats button. `saved` gets the trip's id when a car changed."""
     parts = custom_id.split(":")
-    if len(parts) != 3 or parts[0] != discord_cars.PREFIX or not (parts[2] in (discord_cars.NONE, discord_cars.UNSURE) or parts[2].isdigit()):
+    words = (discord_cars.NONE, discord_cars.UNSURE, *discord_cars.ANSWERS)
+    if len(parts) != 3 or parts[0] != discord_cars.PREFIX or not (parts[2] in words or parts[2].isdigit()):
         return _tell("Deze knop werkt niet meer.")
     _, event_id, choice = parts
-    unsure = choice == discord_cars.UNSURE
-    seats = None if choice in (discord_cars.NONE, discord_cars.UNSURE) else int(choice)
+    seats = None if choice in words else int(choice)
     if seats is not None and seats not in discord_cars.SEATS:
         return _tell("Deze knop werkt niet meer.")
     member, problem = _member_of(discord_id)
@@ -69,7 +69,8 @@ def _car(discord_id: str, custom_id: str, saved: list[str]) -> dict:
         return _tell(problem)
     try:
         text = (
-            discord_cars.set_unsure(member["name"], event_id) if unsure
+            discord_cars.set_unsure(member["name"], event_id) if choice == discord_cars.UNSURE
+            else discord_cars.set_answer(member["name"], event_id, choice) if choice in discord_cars.ANSWERS
             else discord_cars.set_car(member["name"], event_id, seats)
         )
     except discord_cars.CarCallError as e:

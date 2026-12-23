@@ -162,7 +162,8 @@ Discord or the app.
 
 The same setup serves the car message: an admin presses "Vraag in Discord wie een auto meeneemt" under a trip's Vervoer
 (`services/discord_cars.py`). Its buttons register a car for whoever's Discord account is linked, like "Ik neem mijn auto mee". "Ik weet het nog niet" notes that the member has not decided: the message counts them, and an admin sees
-who in the "Auto's vragen" sheet (migration v2.55). Deciding (seats or "niet") removes them from that list.
+who in the "Auto's vragen" sheet (migration v2.55). "Ik zoek een lift" and "Ik regel het zelf" are the same answers as under
+Vervoer in the app (migration v2.57). Deciding (seats or "niet") removes them from that list.
 
 An application has one endpoint URL: use a second bot for beta if it should have its own polls.
 
