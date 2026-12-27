@@ -12,19 +12,19 @@ interface Props {
   plain?: boolean;
 }
 
-/** One on/off setting in a sheet: an optional icon, the name, an optional hint and the `Switch`. */
+/** One on/off setting in a sheet: an optional icon, the name, an optional hint and the `Switch`. The whole row switches it. */
 export function ToggleRow({ icon, label, hint, checked, onChange, plain }: Props) {
   const labelId = useId();
   return (
-    <div className={`flex items-center justify-between gap-3 ${plain ? "" : "rounded-xl border-1.5 border-line bg-paper px-4 py-3"}`}>
-      <div className="min-w-0">
-        <div className="flex items-center gap-2 text-ink-2">
+    <label className={`flex cursor-pointer items-center justify-between gap-3 ${plain ? "" : "rounded-xl border-1.5 border-line bg-paper px-4 py-3"}`}>
+      <span className="min-w-0">
+        <span className="flex items-center gap-2 text-ink-2">
           {icon}
           <span id={labelId} className="text-sm font-medium text-ink">{label}</span>
-        </div>
-        {hint && <p className="field-hint">{hint}</p>}
-      </div>
+        </span>
+        {hint && <span className="field-hint block">{hint}</span>}
+      </span>
       <Switch checked={checked} onChange={onChange} labelledBy={labelId} />
-    </div>
+    </label>
   );
 }
