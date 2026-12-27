@@ -66,14 +66,15 @@ export function BringCarFields({ car, canBoth }: {
 }) {
   return (
     <div className="space-y-3">
-      <p className="text-[13px] text-ink-2">
-        {car.made}
-        {" "}Tijd en vertrekpunt vul je later in.
-      </p>
       <SeatPicker value={car.seats} onChange={car.setSeats} />
       {car.leg && canBoth && (
         <ToggleRow label={car.leg === "Inbound" ? "Ik rijd ook terug" : "Ik rijd ook heen"} checked={car.both} onChange={() => car.setBoth(!car.both)} />
       )}
+      {/* Under the switch, because the switch changes it. */}
+      <p aria-live="polite" className="text-[13px] text-ink-2">
+        {car.made}
+        {" "}Tijd en vertrekpunt vul je later in.
+      </p>
     </div>
   );
 }
