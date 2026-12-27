@@ -96,16 +96,19 @@ use the app as another member, mainly for guest profiles that have no login.
 
 - Admin only. It refuses deactivated profiles and **other admins**.
 - The backend mints a token for that profile (`sub` = the profile id), signed **HS256**
-  with the server's own key (`core/impersonation.py`: derived from `IMPERSONATION_SECRET`, or from the service key when that is empty), valid **2 hours**. The frontend shows a banner while
+  with the server's own key (`core/impersonation.py`: derived from `IMPERSONATION_SECRET`, or from the service key when that is empty), valid **30 minutes**. The frontend shows a banner while
   it is active and clears its cached data on entering and leaving.
-- Every use is written to the server log with the admin and the target.
+- The token names the admin behind it (`act`). Every use, and every change made with it, is written to the server log
+  with the admin and the member ("Impersonation: admin … as …: POST /api/…").
+- What only the member may decide is refused (403) for such a token (`_THEIR_OWN` in `core/impersonation.py`, checked in
+  `get_current_user`, so for every route): settle-up requests and confirming or claiming payments, their name, linking or
+  unlinking Discord, their data export, asking to be deleted, and everything under `/api/admin`.
 
 What this is **not** protected against, and what is planned, is in
 [TODO.md](../TODO.md#harden-inloggen-als-gebruiker-admin-impersonation):
 
-- an impersonation session is **indistinguishable from the member**: whatever is done is
-  recorded as them and nothing stops sensitive actions (a payment request pointing at the
-  attacker's own bank link, renaming or unlinking an account);
+- in the app itself nothing shows that an admin did something: it is stored under the member's name, and only the
+  server log knows;
 - a token cannot be revoked before it expires.
 
 The risk is therefore a **hijacked admin account** or a **leaked secret**, not anything an

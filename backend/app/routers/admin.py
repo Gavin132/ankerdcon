@@ -273,7 +273,8 @@ def admin_impersonate_user(
         "aud": "authenticated",
         "role": "authenticated",
         "iat": now,
-        "exp": now + 2 * 60 * 60,  # 2 hours
+        "exp": now + impersonation.LIFETIME_SECONDS,
+        "act": {"sub": admin},  # who is really behind it (RFC 8693)
         "app_metadata": {
             "provider": "discord" if is_discord else "google",
             "providers": ["discord" if is_discord else "google"],

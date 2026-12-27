@@ -303,6 +303,10 @@ def _unique_profile_name(candidate: str) -> str:
 # looking records. An admin is never read-only, whatever the flag says.
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_THEIRS_ALONE = (
+    "Dit kan alleen {name} zelf doen. Je bent als {name} ingelogd: "
+    "betalingen, naam, koppelingen en het beheer werken dan niet."
+)
 _READ_ONLY = "Je account is alleen-lezen: je kunt de app bekijken, maar niets aanpassen."
 
 _VIEWER_WRITABLE: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = tuple(
@@ -361,8 +365,16 @@ def get_current_user(
     settings: Settings = Depends(get_settings),
 ) -> str:
     """The signed-in member's display name (see `_authenticate`), refused for a read-only member
-    when the request would change something."""
+    when the request would change something, and for an admin logged in as a member when it is
+    something only that member may do."""
     name = _authenticate(credentials, settings)
+    admin = impersonation.acting_admin(credentials.credentials)
+    if admin:
+        if impersonation.is_theirs_alone(request.method, request.url.path):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_THEIRS_ALONE.format(name=name))
+        if request.method not in _SAFE_METHODS:
+            # Everything is stored under the member's name, so this line is the only trace of who did it.
+            logger.warning("Impersonation: admin %s as %s: %s %s", admin, name, request.method, request.url.path)
     if not viewer_may_write(request.method, request.url.path) and _is_viewer(name):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_READ_ONLY)
     return name

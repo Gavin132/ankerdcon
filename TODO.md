@@ -40,24 +40,13 @@ been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up t
 
 ### Harden "Inloggen als gebruiker" (admin impersonation)
 
-Today an admin can mint a 2-hour token for any non-admin profile
-(`POST /api/admin/impersonate/{id}`). Only admins can use it, and nothing an
-ordinary member does can reach it, so the risk is a hijacked admin account or a
-leaked signing secret. What to change:
+An admin can mint a 30-minute token for any non-admin profile
+(`POST /api/admin/impersonate/{id}`). It names the admin behind it, and payments, name, login and the
+admin panel are refused ([docs/security.md](docs/security.md#log-in-as)). Only admins can use it, so the risk is a
+hijacked admin account or a leaked signing secret. What is left:
 
-- [ ] **Mark impersonation tokens.** Add a claim with the real admin's id (for
-      example `act`) so the backend can tell "an admin acting as Sam" from Sam.
-      Today they are indistinguishable.
-- [ ] **Refuse sensitive actions in a marked session:** creating, confirming or
-      withdrawing settle-up requests (payment links and IBANs), renaming a
-      profile, linking or unlinking a login, and every `/api/admin` endpoint.
-      This closes the worst case: acting as someone who is owed money and
-      sending their debtors a payment request that points at the attacker.
-- [ ] **Audit log.** A table with admin, target, time and what was done, shown
-      in the admin panel. Right now the only trace is one line in the server log,
-      and everything done while impersonating is recorded as the target.
-- [ ] **Shorter lifetime**, 30 minutes instead of 2 hours; there is no way to
-      revoke a token before it expires.
+- [ ] **Audit log in the app.** A table with admin, target, time and what was done, shown in the admin panel. Right now
+      it is only in the server log, and everything done this way is stored as the member's.
 - [ ] Optionally tell the impersonated member (Discord DM) when it happens.
 - [ ] Turn on two-factor authentication on the Discord and Google accounts the
       admins log in with. That is the real protection against a hijacked admin.

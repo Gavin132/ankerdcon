@@ -55,8 +55,9 @@ export function AdminImpersonatePage() {
       <div className="notice-warn flex items-start gap-2.5 p-4 text-sm text-ink">
         <ShieldAlert size={16} className="mt-0.5 shrink-0 text-warn" />
         <p>
-          Alles wat je doet terwijl je bent ingelogd als iemand anders (aanmeldingen, ritten, betalingen) gebeurt écht
-          en op hun naam. Gebruik &ldquo;Terug naar mijn account&rdquo; in de balk bovenaan om te stoppen.
+          Alles wat je doet terwijl je bent ingelogd als iemand anders (aanmeldingen, ritten, uitgaven) gebeurt écht
+          en op hun naam. Betalingen, hun naam en hun koppelingen kunnen alleen zij zelf aanpassen. Na 30 minuten ben je
+          weer jezelf, of eerder via &ldquo;Terug naar mijn account&rdquo; in de balk bovenaan.
         </p>
       </div>
 

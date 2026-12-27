@@ -722,7 +722,7 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
 | Betalingen | expenses and shares, including forcing a status. On a scanned receipt an admin searches who had each line, by name or nickname (not once that share is paid or in a settlement). What nobody has chosen on a "Zelf" bill counts as open |
 | Aankondigingen, Wat is nieuw | banners and release notes |
 | CDN | every file in the photo bucket, newest first (24 at a time, more as you scroll; videos load their first frame only near the screen), with its uploader (a receipt, under "Bonnen", with its payer; deleting one takes it off the expense); the "Uploaden" button puts an image or video there and gives a link to embed; the viewer's bin deletes a file after a question, whoever uploaded it; "Download … (zip)" saves the current selection (a feature, or one event for story photos) as one zip |
-| Inloggen als gebruiker | act as a member for two hours ([security.md](security.md#log-in-as)) |
+| Inloggen als gebruiker | act as a member for 30 minutes, except for payments, their name, their login and the admin panel ([security.md](security.md#log-in-as)) |
 | Tijdreis | set the app's clock to test live or finished trips |
 | Feedback | what members sent through Instellingen → Feedback geven, filtered by status (nieuw, gezien, opgelost); anonymous messages show "Anoniem" |
 | Schermen testen | preview the crash, unreachable, forbidden (Discord and Google), 404 and queued-upload screens |
