@@ -28,8 +28,10 @@ All notable changes to Ankerd Con are documented here.
 - **Afrekenen:** "Vraag om een betaalverzoek" sends the one you owe a message, at most once a day.
 - **Discord:** the car message also has "Ik zoek een lift" and "Ik regel het zelf", the same answers as under Vervoer.
 - **Crew:** on an event day the people who are there today come first.
+- **Admin > Inloggen als gebruiker** lasts 30 minutes, and payments, the member's name, their Discord link and the admin
+  panel are off while you are somebody else. The server log says which admin did what.
 - **Profile pictures** no longer disappear when somebody changes their picture on Discord: the new one shows up by itself
-  within a day.
+  within a day. Removing your own upload brings back the picture you have on Discord now.
 - **Admin:** Autoplanning starts with who has no seat yet; the map is at the bottom. Tickets warns when tickets were bought that are on no payment request yet, and a price that is no amount is
   refused instead of saved as free. In Autoplanning taking somebody out of a car can be undone, and one finger scrolls
   past the map.

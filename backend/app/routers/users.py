@@ -16,7 +16,7 @@ from app.core.uploads import clean_image, read_capped
 from app.dependencies import _is_admin, act_as, get_current_user, _strip_discriminator
 from app.models.user import CompleteOnboardingRequest, LocationPingRequest, UpdateNameRequest, UpdatePreferencesRequest, User
 from app.routes import UserRoutes
-from app.services import member_export, notification_service
+from app.services import avatar_refresh, member_export, notification_service
 from app.services.profile_merge import is_placeholder
 from app.services.notification_service import ADMIN_ONLY_CATEGORIES
 from app.services.discord_bot import escape_markdown
@@ -684,10 +684,10 @@ async def upload_avatar(file: UploadFile = File(...), current_user: str = Depend
 
 
 @router.delete(UserRoutes.AVATAR, status_code=status.HTTP_204_NO_CONTENT)
-def delete_avatar(current_user: str = Depends(get_current_user)) -> None:
-    """Remove a custom avatar, reverting to the Discord/Google picture (which
-    the next login's periodic resync fills back in, since avatar_url is now
-    empty)."""
+def delete_avatar(background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user)) -> None:
+    """Remove a custom avatar, reverting to the Discord/Google picture. Google's
+    comes from their login on the next request; Discord's is asked for now,
+    because the one from the login may be gone by then."""
     try:
         user_row = supabase.table(Tables.PROFILES).select("avatar_url, avatar_custom").eq("name", current_user).execute()
     except Exception as e:
@@ -710,6 +710,7 @@ def delete_avatar(current_user: str = Depends(get_current_user)) -> None:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
     _remove_banner_file(row.get("avatar_url"))
+    background_tasks.add_task(avatar_refresh.refresh_discord_avatar_of, current_user)
 
 
 @router.post(UserRoutes.BANNER, response_model=dict)

@@ -35,7 +35,7 @@ export function FillInRide({ ride, onDone }: { ride: Ride; onDone?: () => void }
           aria-label="Vertrekpunt"
           placeholder="Vertrekpunt"
           maxLength={200}
-          className="input-field min-w-0 flex-1"
+          className="input-field min-w-[8rem] flex-1"
           value={start}
           onChange={(e) => setStart(e.target.value)}
         />

@@ -115,6 +115,15 @@ def test_it_waits_when_discord_asks_and_stops_when_refused(run):
     assert updates == {} and asked == ["d-jams"]
 
 
+def test_one_member_can_be_refreshed_right_away(run, monkeypatch):
+    run([], {})
+    fake = FakeSupabase([_row("jams", avatar_url=None)])
+    monkeypatch.setattr(avatar_refresh, "supabase", fake)
+    monkeypatch.setattr(discord_bot, "get_user", lambda *_: httpx.Response(200, json={"avatar": "now"}))
+    avatar_refresh.refresh_discord_avatar_of("jams")
+    assert fake.updates["jams"]["avatar_url"] == f"{CDN}/d-jams/now.png"
+
+
 def test_without_a_bot_nothing_happens(run):
     assert run([_row("jams")], {}, token="") == ({}, [])
 
