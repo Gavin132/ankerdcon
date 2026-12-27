@@ -50,7 +50,7 @@ The backend logs to stdout (`docker logs <container>` or Portainer's log view).
 Levels to know:
 
 - `ERROR` with a table name: a database call failed, and the request returned 503.
-- `WARNING … Impersonation: admin X signed in as Y`: every "log in as".
+- `WARNING … Impersonation: admin X signed in as Y`: every "log in as" (also in the app, Admin → Inloggen als gebruiker → Logboek).
 - `WARNING … Auth: local token check failed`: real logins are falling back to asking Supabase
   (a missing `cryptography` package or a changed issuer). Everything still works but is slower.
 - `WARNING … Slow request: GET /api/x took 7.3s (status 200, 3 database calls in 6.8s, 4 other requests in progress)`: a

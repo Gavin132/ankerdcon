@@ -99,16 +99,19 @@ use the app as another member, mainly for guest profiles that have no login.
   with the server's own key (`core/impersonation.py`: derived from `IMPERSONATION_SECRET`, or from the service key when that is empty), valid **30 minutes**. The frontend shows a banner while
   it is active and clears its cached data on entering and leaving.
 - The token names the admin behind it (`act`). Every use, and every change made with it, is written to the server log
-  with the admin and the member ("Impersonation: admin … as …: POST /api/…").
+  with the admin and the member ("Impersonation: admin … as …: POST /api/…"). The logins and the changes that went
+  through are also kept in `impersonation_log` (v2.58, `services/impersonation_log.py`) and shown to all admins under
+  **Inloggen als gebruiker → Logboek**. A record that cannot be written never stops the request.
 - What only the member may decide is refused (403) for such a token (`_THEIR_OWN` in `core/impersonation.py`, checked in
   `get_current_user`, so for every route): settle-up requests and confirming or claiming payments, their name, linking or
-  unlinking Discord, their data export, asking to be deleted, and everything under `/api/admin`.
+  unlinking Discord, their data export, asking to be deleted, push (the admin's own phone would get the member's
+  messages), and everything under `/api/admin`.
 
 What this is **not** protected against, and what is planned, is in
 [TODO.md](../TODO.md#harden-inloggen-als-gebruiker-admin-impersonation):
 
-- in the app itself nothing shows that an admin did something: it is stored under the member's name, and only the
-  server log knows;
+- the member does not see that an admin did something: it is stored under the member's name, and only the Logboek
+  and the server log know;
 - a token cannot be revoked before it expires.
 
 The risk is therefore a **hijacked admin account** or a **leaked secret**, not anything an
@@ -174,7 +177,8 @@ thread that can never fail the login. Claiming a stub and an admin adding a prof
   everything. **If you change the inline `onload` in `frontend/index.html`, the hash in
   `_app_csp` must change with it**, or the fonts stop loading.
 - **CORS** only for `CORS_ORIGINS`.
-- **Rate limiting** per client IP (600 a minute, writes a quarter of that). Behind
+- **Rate limiting** per client IP (600 a minute, writes a quarter of that, and 60 for reads that go through the whole
+  photo bucket or build a zip: `_HEAVY_PATH` in `core/security.py`). Behind
   Cloudflare and the proxy the real IP is taken from `cf-connecting-ip`, but only when
   the request really comes from the proxy's private address, otherwise anyone could send
   a made-up IP with each request.

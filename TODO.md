@@ -18,6 +18,9 @@ the order they must be run, with the Supabase SQL editor; see
 [docs/deployment.md](docs/deployment.md#database-migrations) for how to check what has already
 been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up to v2.57 are done.)
 
+- [ ] Run `db/migrations/migration_v2.58_impersonation_log.sql`, before or after the deploy. Until then the Logboek under
+      Admin > Inloggen als gebruiker cannot be loaded and keeps nothing.
+
 - [ ] **When live gets the Discord buttons (polls and "who brings a car?")**, in this order:
       1. Invite the bot to the real server, with "View Channel" and "Send Messages" in the channel the polls go to.
       2. Live stack: set `DISCORD_PUBLIC_KEY` and `DISCORD_POLL_CHANNEL_ID` (the channel on the real server), and check
@@ -41,12 +44,10 @@ been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up t
 ### Harden "Inloggen als gebruiker" (admin impersonation)
 
 An admin can mint a 30-minute token for any non-admin profile
-(`POST /api/admin/impersonate/{id}`). It names the admin behind it, and payments, name, login and the
-admin panel are refused ([docs/security.md](docs/security.md#log-in-as)). Only admins can use it, so the risk is a
+(`POST /api/admin/impersonate/{id}`). It names the admin behind it, every change is in the Logboek, and payments,
+name, login, push and the admin panel are refused ([docs/security.md](docs/security.md#log-in-as)). Only admins can use it, so the risk is a
 hijacked admin account or a leaked signing secret. What is left:
 
-- [ ] **Audit log in the app.** A table with admin, target, time and what was done, shown in the admin panel. Right now
-      it is only in the server log, and everything done this way is stored as the member's.
 - [ ] Optionally tell the impersonated member (Discord DM) when it happens.
 - [ ] Turn on two-factor authentication on the Discord and Google accounts the
       admins log in with. That is the real protection against a hijacked admin.
@@ -56,8 +57,6 @@ hijacked admin account or a leaked signing secret. What is left:
 - [ ] Restrict payment-request links further, or let an admin edit the allowed
       provider list without a deploy (today it is a constant in
       `backend/app/services/settle_up.py`).
-- [ ] Rate-limit the expensive read endpoints separately (`/api/admin/cdn` lists
-      the whole bucket on every call).
 
 ## Product ideas
 

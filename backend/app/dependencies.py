@@ -373,8 +373,10 @@ def get_current_user(
         if impersonation.is_theirs_alone(request.method, request.url.path):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_THEIRS_ALONE.format(name=name))
         if request.method not in _SAFE_METHODS:
-            # Everything is stored under the member's name, so this line is the only trace of who did it.
+            # Everything is stored under the member's name: this line and the Logboek (services/impersonation_log.py,
+            # which reads the note once the request went through) say who did it.
             logger.warning("Impersonation: admin %s as %s: %s %s", admin, name, request.method, request.url.path)
+            request.state.impersonation = (admin, name)
     if not viewer_may_write(request.method, request.url.path) and _is_viewer(name):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_READ_ONLY)
     return name

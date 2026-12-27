@@ -7,6 +7,15 @@ from app.core.validation import ImageUrl, WebUrl
 from app.models.calendar import EventType
 
 
+class ImpersonationLogEntry(BaseModel):
+    """One thing an admin did while logged in as a member; `action` is it in words."""
+    id: int
+    at: str
+    admin_name: str
+    member_name: str
+    action: str
+
+
 class PlanPin(BaseModel):
     ride_id: str
     lat: float

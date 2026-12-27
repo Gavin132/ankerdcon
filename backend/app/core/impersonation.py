@@ -19,7 +19,7 @@ ISSUER = "ankerd-impersonation"
 LIFETIME_SECONDS = 30 * 60
 
 # An admin helps somebody out this way: signing up, a seat in a car, an expense. What only the member may decide stays
-# theirs: their payments, their name, their login and their data. The admin panel is for the admin's own account.
+# theirs: their payments, their name, their login, their data and which phones get their messages. The admin panel is for the admin's own account.
 _THEIR_OWN: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (method, re.compile(pattern))
     for method, pattern in (
@@ -28,6 +28,8 @@ _THEIR_OWN: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("write", r"^/api/users/name/?$"),
         ("write", r"^/api/users/me/(link-discord|discord|deletion-request)/?$"),
         ("any", r"^/api/users/me/export/?$"),
+        # The admin's own phone would get the member's messages.
+        ("write", r"^/api/push(/|$)"),
         ("any", r"^/api/admin(/|$)"),
     )
 )

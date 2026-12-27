@@ -57,6 +57,8 @@ const GETS: [RegExp, Handler][] = [
   [/^\/api\/admin\/event-groups$/, (_m, _q, fx) => [...new Set(fx.calendar.map((d) => d.event_group_id).filter(Boolean))].map((name, i) => ({ id: `g-${i}`, name, created_at: new Date().toISOString() }))],
   [/^\/api\/admin\/whitelist$/, (_m, _q, fx) => fx.whitelist],
   [/^\/api\/admin\/feedback$/, (_m, _q, fx) => fx.feedback],
+  [/^\/api\/admin\/impersonate-log$/, () => ["In een hotelkamer gezet", "Indeling van een auto naar een activiteit gewijzigd", "Aangemeld voor een evenement", "Ingelogd"]
+    .map((action, i) => ({ id: 9 - i, at: new Date(Date.now() - i * 60_000).toISOString(), admin_name: "Gavin", member_name: i === 1 ? "Bartholomeus van der Meulen-Verstappen" : "Noor", action }))],
   [/^\/api\/admin\/announcements$/, (_m, _q, fx) => fx.announcements],
   [/^\/api\/admin\/changelog$/, (_m, _q, fx) => fx.changelog],
   [/^\/api\/admin\/badges$/, (_m, _q, fx) => fx.badges],

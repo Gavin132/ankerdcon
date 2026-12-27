@@ -30,6 +30,7 @@ export const QUERY_KEYS = {
   adminUsers:  ["admin", "users"]  as const,
   /** What merging a placeholder into a member would move. Under `adminUsers`, so every change to the users drops it. */
   adminMergePreview: (sourceId: string, targetId: string) => ["admin", "users", "merge-preview", sourceId, targetId] as const,
+  adminImpersonationLog: ["admin", "impersonation-log"] as const,
   adminRides:  ["admin", "rides"]  as const,
   planPins:    ["admin", "plan-pins"] as const,
   adminParking: ["admin", "parking"] as const,

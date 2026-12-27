@@ -24,6 +24,7 @@ from app.core.logging import configure_logging, get_logger
 from app.core.security import add_security_headers, limit_body_size, rate_limit
 from app.routers import admin, admin_content, admin_media, announcements, badges, calendar, changelog, cosplays, discord_interactions, expenses, feedback, link_preview, meal_categories, meals, meetings, parking, push, ride_costs, rides, settlements, stories, ticket_polls, users, weather
 from app.services.avatar_refresh import refresh_discord_avatars
+from app.services.impersonation_log import record_changes
 from app.services.reminder_scheduler import (
     check_and_send_reminders,
     check_and_send_ride_reminders,
@@ -86,6 +87,7 @@ app = FastAPI(
 
 # Order matters: the last one added runs first. The headers middleware wraps
 # the others, so even a 413 or 429 gets the security headers.
+app.middleware("http")(record_changes())
 app.middleware("http")(prevent_double_saves())
 app.middleware("http")(rate_limit(settings))
 app.middleware("http")(limit_body_size())

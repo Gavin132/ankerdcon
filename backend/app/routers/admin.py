@@ -42,6 +42,7 @@ from app.models.admin import (
     UpdateEventDayRequest,
     EventGroup,
     CreateEventGroupRequest,
+    ImpersonationLogEntry,
     UpdateEventGroupRequest,
 )
 from app.models.parking import MoveParkingSpotRequest, ParkingSpot
@@ -57,7 +58,7 @@ from app.models.meal import Meal
 from app.models.rides import CreateRideRequest, Ride
 from app.models.user import User
 from app.routes import AdminRoutes
-from app.services import discord_bot, notification_service, profile_merge
+from app.services import discord_bot, impersonation_log, notification_service, profile_merge
 from app import messages as M
 from app.core.database import supabase
 
@@ -224,6 +225,16 @@ def admin_merge_user(source_id: str, body: MergeUserRequest, admin: str = Depend
     return MergeUserResult(dry_run=body.dry_run, **plan.summary())
 
 
+@router.get(AdminRoutes.IMPERSONATE_LOG, response_model=list[ImpersonationLogEntry])
+def admin_impersonation_log(_: str = Depends(get_admin_user)) -> list[dict]:
+    """The latest things admins did while logged in as somebody else, newest first."""
+    try:
+        return impersonation_log.latest()
+    except Exception as e:
+        logger.error("Failed to list the impersonation log (has migration v2.58 run?): %s", e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
 @router.post(AdminRoutes.IMPERSONATE)
 def admin_impersonate_user(
     user_id: str,
@@ -261,6 +272,7 @@ def admin_impersonate_user(
     if profile.get("is_admin") and profile["name"] != admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Je kunt niet inloggen als een andere admin.")
     logger.warning("Impersonation: admin %s signed in as %s (%s)", admin, profile["name"], profile["id"])
+    impersonation_log.record(admin, profile["name"], impersonation_log.LOGIN)
 
     # get_current_user resolves this token by `sub` alone (profiles.id), so it
     # works for guest profiles without any linked login too. The metadata only

@@ -159,6 +159,7 @@ export const screens = [
   { name: "admin-changelog", path: "/admin/changelog", role: "admin" },
   { name: "admin-changelog-edit", path: "/admin/changelog", role: "admin", steps: click(byLabel(/bewerken$/i)) },
   { name: "admin-impersonate", path: "/admin/impersonate", role: "admin" },
+  { name: "admin-impersonate-log", path: "/admin/impersonate", role: "admin", steps: click(byText(/^Logboek$/)) },
   { name: "admin-time-travel", path: "/admin/time-travel", role: "admin" },
   { name: "admin-screens", path: "/admin/screens", role: "admin" },
   { name: "status-crash", path: "/admin/screens", role: "admin", steps: click(byText(/Er ging iets mis/)) },

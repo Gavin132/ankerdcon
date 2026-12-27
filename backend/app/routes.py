@@ -193,6 +193,7 @@ class AdminRoutes:
     USER_BADGE = "/users/{user_id}/badges/{badge_id}"
     USER_MERGE = "/users/{source_id}/merge"
     IMPERSONATE = "/impersonate/{user_id}"
+    IMPERSONATE_LOG = "/impersonate-log"
 
     # Images (event covers, badges) — uploaded through the backend, never
     # straight from the browser to storage.

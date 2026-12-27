@@ -53,6 +53,7 @@ import {
   deleteAdminExpense,
   setAdminShareStatus,
   impersonateAdminUser,
+  getImpersonationLog,
   mergeAdminUser,
   type AdminCreateEventPayload,
   type AdminCreateEventDayPayload,
@@ -255,6 +256,11 @@ export function useAdminImpersonateUser() {
   return useMutation({
     mutationFn: (id: string) => impersonateAdminUser(id),
   });
+}
+
+/** Always asked again: it is opened to see what just happened. */
+export function useImpersonationLog() {
+  return useQuery({ queryKey: QUERY_KEYS.adminImpersonationLog, queryFn: getImpersonationLog, staleTime: 0 });
 }
 
 // ── Ride mutations ────────────────────────────────────────────────────────────

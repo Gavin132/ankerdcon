@@ -35,7 +35,7 @@ one place, `backend/app/routes.py`, and mirrored for the frontend in
   Supabase being unreachable is a **503**, never a 401, so a network blip does not
   log anyone out.
 - **Rate limit:** 600 requests per minute per client, a quarter of that for anything
-  that is not a GET (`RATE_LIMIT_PER_MINUTE`). The client is identified from
+  that is not a GET (`RATE_LIMIT_PER_MINUTE`), and 60 for the CDN list and the zip downloads. The client is identified from
   `cf-connecting-ip`, but only when the request comes from the reverse proxy.
 - **Upload limits:** the whole request may be at most 20 MB. Per file: story photos
   and cosplay images 15 MB, admin images 10 MB, banners 8 MB, avatars 5 MB. Images are decoded,
@@ -304,7 +304,7 @@ and description are left out. Only registered when the built frontend exists.
 | Area | Endpoints |
 | --- | --- |
 | Overview | `GET /admin/stats`, `GET /admin/cdn` (`?limit=&offset=&kind=&event=`: every file in the bucket, newest first; `event` narrows story photos to one event) |
-| Users | list (with `is_placeholder`), create (a stub for the whitelist), update, delete, bulk delete, bulk deactivate, `POST /admin/impersonate/{id}` ([security.md](security.md#log-in-as)), badges per user, `POST /admin/users/{id}/merge` (below) |
+| Users | list (with `is_placeholder`), create (a stub for the whitelist), update, delete, bulk delete, bulk deactivate, `POST /admin/impersonate/{id}` ([security.md](security.md#log-in-as)), `GET /admin/impersonate-log` (the latest 200 logins and changes: `{id, at, admin_name, member_name, action}`, `action` in Dutch), badges per user, `POST /admin/users/{id}/merge` (below) |
 | Whitelist | list, add, remove |
 | Feedback | `GET /admin/feedback` (newest first), `PUT /admin/feedback/{id}` (status `new`, `seen` or `done`), `DELETE /admin/feedback/{id}` |
 | Meal categories (`/admin/meal-categories`) | list, create, update (name, order, switches), delete (409 while in use) |

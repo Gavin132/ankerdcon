@@ -155,6 +155,21 @@ export async function impersonateAdminUser(id: string): Promise<ImpersonateRespo
   return data;
 }
 
+/** One thing an admin did while logged in as a member. */
+export interface ImpersonationLogEntry {
+  id: number;
+  at: string;
+  admin_name: string;
+  member_name: string;
+  /** In words, from the server. */
+  action: string;
+}
+
+export async function getImpersonationLog(): Promise<ImpersonationLogEntry[]> {
+  const { data } = await apiClient.get<ImpersonationLogEntry[]>(apiRoutes.admin.users.impersonateLog);
+  return data;
+}
+
 // ── Rides ─────────────────────────────────────────────────────────────────────
 
 export async function getAdminParking(): Promise<ParkingSpot[]> {
