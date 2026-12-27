@@ -13,6 +13,7 @@ import { useClaimSeat, useDeleteRide, useLeaveSeat, useRides } from "../../hooks
 import { ConfirmInline } from "./components/ConfirmInline";
 import { RegisterCarFor } from "./components/RegisterCarFor";
 import { useCalendar } from "../../hooks/useCalendar";
+import { useAskedTrip } from "../../hooks/useAskedTrip";
 import { useStoredState } from "../../hooks/useStoredState";
 import { toast, toastUndo } from "../../store/toast.store";
 import { buildTrips, isTripOver, tripPeople } from "../../utils/trips";
@@ -66,6 +67,7 @@ export function AdminPlanningPage() {
   const [carCall, setCarCall] = useState(false);
   const trip = trips.find((t) => t.id === (tripId ?? defaultTrip?.id)) ?? defaultTrip;
   const setTripId = (id: string) => setView({ tripId: id, dayIndex: 0, direction: "Inbound" });
+  useAskedTrip(setTripId);
   // The first day is for arriving; on the days after it the question is who goes home.
   const setDayIndex = (i: number) => setView({ ...view, dayIndex: i, direction: i === 0 ? "Inbound" : "Outbound" });
   const setDirection = (d: PlanDirection) => setView({ ...view, direction: d });
@@ -167,6 +169,15 @@ export function AdminPlanningPage() {
         </div>
       </div>
 
+      {/* Both add cars. Above the lists, which can be long, so they stay within reach. */}
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <RegisterCarFor trip={trip} drivers={rides.filter((r) => r.vehicle_type === "Car" && trip.eventIds.includes(r.linked_event_id ?? "")).map((r) => r.driver)} />
+        <button type="button" onClick={() => setCarCall(true)} className="btn-primary min-w-0 flex-1 gap-2 px-3">
+          <Car size={16} className="shrink-0" /> <span className="truncate">Vraag in Discord</span>
+        </button>
+        <CarCallSheet open={carCall} onClose={() => setCarCall(false)} tripId={trip.id} />
+      </div>
+
       {/* What needs doing first: who has no seat yet, then the cars. The map is to look at, so it comes last. */}
       <section className="card-surface overflow-hidden">
         <p className="section-label flex items-center gap-1.5 border-b-1.5 border-line px-4 py-3">
@@ -201,15 +212,6 @@ export function AdminPlanningPage() {
         )}
       </section>
 
-      {/* Both add cars. */}
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        <RegisterCarFor trip={trip} drivers={rides.filter((r) => r.vehicle_type === "Car" && trip.eventIds.includes(r.linked_event_id ?? "")).map((r) => r.driver)} />
-        <button type="button" onClick={() => setCarCall(true)} className="btn-primary min-w-0 flex-1 gap-2 px-3">
-          <Car size={16} className="shrink-0" /> <span className="truncate">Vraag in Discord</span>
-        </button>
-        <CarCallSheet open={carCall} onClose={() => setCarCall(false)} tripId={trip.id} />
-      </div>
-
       <section className="card-surface overflow-hidden">
         <p className="section-label flex items-center gap-1.5 border-b-1.5 border-line px-4 py-3"><Car size={14} /> Rijden {direction === "Inbound" ? "heen" : "terug"} ({plan.cars.length})</p>
         {plan.cars.length === 0 ? (
@@ -230,7 +232,7 @@ export function AdminPlanningPage() {
                     </p>
                   </div>
                   <div className="flex w-full gap-2 sm:w-auto">
-                    <button type="button" className="btn-primary flex-1" onClick={() => (pin ? deletePin.mutate(r.id) : place(r.id))}>
+                    <button type="button" className="btn-soft flex-1" onClick={() => (pin ? deletePin.mutate(r.id) : place(r.id))}>
                       <MapPin size={14} /> {pin ? "Van de kaart" : "Zet op kaart"}
                     </button>
                     <button type="button" className="btn-danger-soft px-3.5" aria-label={`Auto van ${r.driver} weghalen`} onClick={() => setRemoving(r.id)}>

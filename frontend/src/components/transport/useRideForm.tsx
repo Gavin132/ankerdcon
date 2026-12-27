@@ -289,7 +289,8 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
           {!restaurant && (
             <div className="mt-4">
               <SeatPicker
-                label="Hoeveel plekken heeft je auto?"
+                label={driverName && driverName !== currentUser?.name ? "Hoeveel plekken heeft de auto?" : "Hoeveel plekken heeft je auto?"}
+                forOther={!!driverName && driverName !== currentUser?.name}
                 value={Number(watch("total_seats")) || 5}
                 onChange={(n) => setValue("total_seats", n)}
               />

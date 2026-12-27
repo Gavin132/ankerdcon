@@ -60,7 +60,7 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
     if (!open) return;
     setExpandedRideId(null);
     if (days.length > 0) {
-      const plan = planQuickRide(days.map((d) => d.date));
+      const plan = planQuickRide(days.map((d) => d.date), undefined, event.event_type === "concert");
       setActiveDayId(dayForDateKey(days, plan.departure.slice(0, 10)));
     }
     if (initialDirection === "Outbound") {

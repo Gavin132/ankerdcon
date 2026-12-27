@@ -157,7 +157,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   Members ask around, so the sheet has a "Stem voor iemand anders" picker: choose a member and the choices and the withdraw button are theirs. While the vote is open the
   Ticket tile is a card of its own, full width and first, labelled "Ticketkeuze", with a bar per ticket and a "Kies je ticket" pill for whoever has not
   chosen; the sheet has the choices, who has not voted yet and, for admins, "Tickets zijn gekocht" (pick the buyer and the
-  ticket: one person buys for everyone) and "Stemming verwijderen". After that the vote is gone from the page: the tile is
+  ticket: one person buys for everyone) and "Poll verwijderen". After that the vote is gone from the page: the tile is
   a small "Gekocht door Sam" line and the sheet says so. Money is not kept here: the buyer adds an expense in Financiën.
   People are counted once even when they voted under two names (`utils/ticketPoll.ts`, `groupPeople`).
   The "Wie gaan er mee" list (`TripParticipants.tsx`) shows each person's ticket next to their days: the ticket they
@@ -191,11 +191,11 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   shows the saved spot and the parking info both, and an "Auto" card with the driver's car. **Your own ride is the blue row.**
   "Rit aanbieden" at the bottom is away while Heen or Terug asks how you travel: "Ik rijd" there is the same thing. The sheet opens on the day, and scrolls to the section, the
   Hub's "Rit aanbieden" and "Instappen" buttons would use (`utils/transportView.ts`, built on
-  `planQuickRide`): Heen before the trip and in the morning, Terug from 13:00, Heen on
+  `planQuickRide`): Heen before the trip and in the morning, Terug from 13:00 (a concert: Heen in the afternoon, Terug from 21:00), Heen on
   tomorrow's day from 20:00, Terug on the last day once it's over, and Eten instead of Terug
   when the trip has no hotel and a meal still to come needs a ride. That is only the starting
   point; it never moves while the sheet is open.
-- The driver counts as a passenger; "seats" are the seats for others. Claiming and
+- The driver counts as a passenger and takes one of the seats. Claiming and
   leaving a seat work for anyone, see [acting-for-others.md](acting-for-others.md).
 - **"Rit aanbieden"** (next to the day chips, Heen and Terug only) is gone once you already
   drive that direction that day; the ride itself then offers **"Rit verwijderen"**. It asks
@@ -294,7 +294,7 @@ a room.
 
 Who may do what: every member sees the rooms, creates one (many at once is for admins), **edits any room**
 (name, number, floor, notes, capacity and who sleeps in it, so they can put other members in or take them out)
-and signs someone up or off ("Ik slaap hier", "Verlaat kamer"). Only an admin deletes a room. A read-only member
+and signs someone up or off ("Ik slaap hier", or "Verhuis mij hierheen" when they already have a room; "Haal mij uit deze kamer"). Only an admin deletes a room. A read-only member
 (*kijker*) can do none of the writes. The names in a room have to be members, and a room cannot hold more people than
 its capacity. The rule is written down once, above the hotel routes in `backend/app/routers/calendar.py`
 (`update_hotel_room`); the sheet shows the pen to everyone who may use it and the bin to admins.
@@ -310,7 +310,7 @@ rooms for a while but never in none. The response says who moved (`moved`), and 
 ("Sam is verplaatst van kamer 12 naar kamer 4."); the room form says near the picker who will be moved.
 
 Rooms made before this rule can already hold somebody twice. Nothing is changed or migrated automatically: the Hotel
-sheet marks that person's name in each of those rooms ("Ook in kamer 12") and shows a warning above the rooms ("Sam
+sheet marks that person's name in each of those rooms ("Ook in kamer 12") and shows admins and the person themselves a warning above the rooms ("Sam
 staat in 2 kamers"). Picking a room for them again ("Ik slaap hier" or the form) takes them out of the other rooms
 (`peopleInSeveralRooms` in `utils/rooms.ts`). The numbers on top and the *zonder kamer* list count people, so
 a duplicate is counted once.
@@ -619,7 +619,7 @@ appear when the server cannot be reached, the member is not signed in, or the ap
 - **Vertrek** (`ride_reminder`): within the hour before a ride leaves, its driver and passengers get the time and
   pickup place, once per ride and again when the time changes. Not for a car without a time;
 - **Verzamelpunt** (`meeting_point`), when somebody sets one, to the others on that day;
-- **Ticketstemming** (`ticket_vote`), when an admin opens a ticket vote and when the tickets are bought; limited to the
+- **Ticket poll** (`ticket_vote`), when an admin opens a ticket vote and when the tickets are bought; limited to the
   trip's people by "Alleen mijn evenementen";
 - **Nieuwe gebruiker**, for admins only, see below;
 - the in-app **announcement banner** (stacked urgent first, then warning, then info, newest first within each; `utils/announcements.ts`) and **changelog banner** (both admin-written).
@@ -713,7 +713,7 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
 
 | Page | For |
 | --- | --- |
-| Dashboard | first "Te doen": new feedback, and for the next four events who has no ride or room yet and how many still have to pick in an open ticket vote, each a link to the place to fix it (`AdminTodoCard`). Then the upcoming events (with bulk sign-up), the counts and the growth chart |
+| Dashboard | first "Te doen": new feedback, and for the next four events who has no ride or room yet and how many still have to pick in an open ticket vote, each a link to the place to fix it (rides: Autoplanning, the vote: Tickets, both opened on that event with `?trip=`; `AdminTodoCard`). Then the upcoming events (with bulk sign-up), the counts and the growth chart |
 | Gebruikers, Toegangslijst | members and who may log in at all. A member is deactivated with the switch "Account actief" in the edit sheet (or in bulk from the selection strip). A profile nobody has logged in to has a "Placeholder" pill (and a filter), its edit sheet takes a Discord ID (so the first Discord login lands on it), and its row has "Voeg samen met…": a sheet where the admin picks the real member, reads what would move and confirms (`UserMergeSheet`, [security.md](security.md#placeholders-and-merging)) |
 | Ritten, Activiteiten | fix or remove anything, remove single passengers |
 | Evenementen, Groepen | trips and their days, series labels, bulk RSVP; "Aankomend" / "Geschiedenis" switches the list. The eye on a row opens the event in the app. Admins also get a pencil on every event page that opens the same edit form |

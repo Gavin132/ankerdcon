@@ -48,6 +48,8 @@ export function TripTile({ icon: Icon, label, to, onToggle, expanded, onOpen, sh
   // A half-width tile has no room for a pill beside its label (the label was cut to "K…"), so there it goes under it.
   const pillBelow = size === "small" && !!pill;
   const headerPill = pillBelow ? null : pill;
+  // With a button there as well, a phone has no room for the pill either ("ACTIVITEIT…"): under the label up to 420 px.
+  const pillFolds = !!headerPill && !!action;
 
   const header = (labelEl: ReactNode) => (
     <>
@@ -59,13 +61,13 @@ export function TripTile({ icon: Icon, label, to, onToggle, expanded, onOpen, sh
       {/* A label that is no button lets the tap through to the tile, or it looks tappable and does nothing. */}
       {(headerPill || action) && (
         <span className="pointer-events-none relative flex shrink-0 items-center gap-2 [&>a]:pointer-events-auto [&>button]:pointer-events-auto">
-          {headerPill}
+          {pillFolds ? <span className="flex max-[419px]:hidden [&>button]:pointer-events-auto">{headerPill}</span> : headerPill}
           {action}
         </span>
       )}
       {(to || onOpen) && !action && <ChevronRight size={16} className="shrink-0 text-ink-3 transition-colors group-hover:text-ink" />}
     </span>
-    {pillBelow && <span className="pointer-events-none relative self-start [&>button]:pointer-events-auto">{pill}</span>}
+    {(pillBelow || pillFolds) && <span className={`pointer-events-none relative self-start [&>button]:pointer-events-auto ${pillFolds ? "min-[420px]:hidden" : ""}`}>{pill}</span>}
     </>
   );
 

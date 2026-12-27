@@ -248,6 +248,7 @@ function RideDrawer({
             value={Number(watch("total_seats"))}
             onChange={(n) => setValue("total_seats", n, { shouldDirty: true })}
             label="Totaal aantal plekken in de auto"
+            forOther
           />
         )}
 

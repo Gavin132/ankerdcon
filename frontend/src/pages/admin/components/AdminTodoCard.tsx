@@ -55,7 +55,7 @@ function TripTodos({ trip, rides, meals, users }: { trip: Trip; rides: Ride[]; m
         {trip.title} <span className="font-normal text-ink-3">· {when}</span>
       </p>
       {noRide > 0 && (
-        <TodoLink to={routes.trip.view(trip.id, "transport")} icon={Car}>
+        <TodoLink to={`${routes.admin.planning}?trip=${encodeURIComponent(trip.id)}`} icon={Car}>
           {plural(noRide, "persoon heeft", "mensen hebben")} nog geen rit
         </TodoLink>
       )}
@@ -65,7 +65,7 @@ function TripTodos({ trip, rides, meals, users }: { trip: Trip; rides: Ride[]; m
         </TodoLink>
       )}
       {notVoted > 0 && (
-        <TodoLink to={routes.trip.view(trip.id)} icon={Ticket}>
+        <TodoLink to={`${routes.admin.tickets}?trip=${encodeURIComponent(trip.id)}`} icon={Ticket}>
           Ticketkeuze staat open: {plural(notVoted, "persoon heeft", "mensen hebben")} nog niet gekozen
         </TodoLink>
       )}

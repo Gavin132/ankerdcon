@@ -99,8 +99,9 @@ export function AdminParkingPage() {
                   onClick={() => map.current?.flyTo([r.lat, r.lng], 17)}
                 >
                   <span className="truncate text-sm font-semibold text-ink">Auto van {r.driver}</span>
-                  <span className="truncate text-xs text-ink-3">
-                    {r.trip} · gezet door {r.placedBy}{r.at ? ` · ${formatDateTime(r.at)}` : ""}{r.gone ? " · weggereden" : ""}
+                  {/* When it was saved comes first: that tells whether it can still be right. */}
+                  <span className="break-words text-xs text-ink-3">
+                    {r.at ? `${formatDateTime(r.at)} · ` : ""}{r.gone ? "weggereden · " : ""}{r.trip} · gezet door {r.placedBy}
                   </span>
                 </button>
                 <MapPin size={14} className="shrink-0 text-ink-3" aria-hidden />

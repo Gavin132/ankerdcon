@@ -110,7 +110,7 @@ _PUSH_TITLES: dict[str, str] = {
     NotificationCategory.MEAL_CREATED: "Nieuwe activiteit",
     NotificationCategory.FEEDBACK_SUBMITTED: "Nieuwe feedback",
     NotificationCategory.NEW_USER: "Nieuwe gebruiker",
-    NotificationCategory.TICKET_VOTE: "Ticketstemming",
+    NotificationCategory.TICKET_VOTE: "Ticket poll",
     NotificationCategory.ACCOUNT_DELETION: "Account verwijderen",
 }
 

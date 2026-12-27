@@ -47,7 +47,7 @@ export function QuickRideTiles({ event, restaurantMeal, rides = [] }: QuickRideT
   const groupDays = (event.multi_day_id ? allEvents.filter((e) => e.multi_day_id === event.multi_day_id) : [event])
     .map((e) => parseEventDate(e.date))
     .filter((d): d is Date => d !== null);
-  const plan = planQuickRide(groupDays);
+  const plan = planQuickRide(groupDays, undefined, event.event_type === "concert");
   const direction = plan.direction;
   const toHotel = direction === "Outbound";
   const isRestaurantLeg = toHotel && !!restaurantMeal;

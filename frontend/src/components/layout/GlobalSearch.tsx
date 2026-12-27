@@ -11,6 +11,7 @@ import { UserAvatar } from "../common/UserAvatar";
 import { EmptyState } from "../common/EmptyState";
 import { routes } from "../../config/routes";
 import { isBeforeToday } from "../../utils/date";
+import { formatDayShort } from "../../utils/format";
 import { rideSearchTitle } from "../../utils/rideSearch";
 import { buildTrip, buildTrips, cosplayTripId, currentTripId, isTripOver } from "../../utils/trips";
 import { matchSearchActions, type SearchActionId } from "../../utils/searchActions";
@@ -156,7 +157,8 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
         rows: rideRows.slice(0, MAX_PER_GROUP).map((r) => ({
           key: r.id,
           title: rideSearchTitle(r, meals, resolveDriverName(r.driver, users)),
-          subtitle: [r.start_location, r.end_location].filter(Boolean).join(" → "),
+          // A driver has a ride there and one back: the day and the event tell them apart.
+          subtitle: [formatDayShort(r.departure_time), events.find((e) => e.id === r.linked_event_id)?.event_name, [r.start_location, r.end_location].filter(Boolean).join(" → ")].filter(Boolean).join(" · "),
           to: routes.ride.view(r.id),
         })),
       });
@@ -263,7 +265,7 @@ export function GlobalSearch({ open, onClose }: { open: boolean; onClose: () => 
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Zoek in de app…"
-          className="h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3"
+          className="h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3 [&::-webkit-search-cancel-button]:hidden"
         />
         <button
           type="button"

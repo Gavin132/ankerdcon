@@ -9,6 +9,7 @@ import { GlobalSearch } from "./GlobalSearch";
 import { useSmartBack } from "../../hooks/useSmartBack";
 import { usePageHeaderStore } from "../../store/pageHeader.store";
 import { routes } from "../../config/routes";
+import { toast } from "../../store/toast.store";
 import { useIsViewer } from "../../hooks/useIsViewer";
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
@@ -31,14 +32,16 @@ function pageMeta(pathname: string) {
 function ViewerChip() {
   if (!useIsViewer()) return null;
   return (
-    <span
-      role="status"
+    // A tap says what it means: on a narrow phone only the eye is there, and a title does not show on a touch screen.
+    <button
+      type="button"
+      onClick={() => toast("info", "Je kunt alleen meekijken. Aanmelden en wijzigen staat voor jou uit; vraag een beheerder als dat niet klopt.")}
       title="Je kunt alleen meekijken"
-      className="flex shrink-0 items-center gap-1 rounded-full bg-sunken px-2 py-1 text-xs font-semibold text-ink-2"
+      className="hit-area flex shrink-0 items-center gap-1 rounded-full bg-sunken px-2 py-1 text-xs font-semibold text-ink-2"
     >
       <Eye size={14} aria-hidden />
       <span className="max-[399px]:sr-only">Alleen kijken</span>
-    </span>
+    </button>
   );
 }
 

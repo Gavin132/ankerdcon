@@ -74,7 +74,7 @@ export function SettleUpCard({ overview, users, meId, onOpen, filtered = false, 
           {open.map((s) => {
             const d = describeSettlement(s, meId);
             const later = waiting.filter((i) => i.counterparty_id === d.otherId && i.currency === s.currency);
-            const laterText = later.map((i) => ` · daarna nog ${formatAmount(i.amount, i.currency)}`).join("");
+            const laterText = later.map((i) => ` · nog ${formatAmount(i.amount, i.currency)} bij de volgende betaling`).join("");
             return (
               <FinanceRow
                 key={s.id}

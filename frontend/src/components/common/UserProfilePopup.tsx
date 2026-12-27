@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { routes } from "../../config/routes";
-import { Phone, MapPin, Pencil, CalendarDays, User as UserIcon, BedDouble, Car } from "lucide-react";
+import { Phone, MapPin, Pencil, CalendarDays, User as UserIcon, BedDouble, Car, X } from "lucide-react";
 import { CarLabel } from "./CarLabel";
 import { avatarColor, avatarSrc } from "../../utils/avatar";
 import { FONT_MAP, getBannerStyle, readableNameColor } from "../../utils/profile";
@@ -81,13 +81,16 @@ export function UserProfilePopup({
     : {};
 
   const room = u ? roomNumbers.get(u.name.toLowerCase()) : undefined;
+  // Said out loud, or somebody who needs to call keeps looking for it. Only once the whole profile is there.
+  const noPhone = !isOwn && !!fullUser && !fullUser.phone_number;
   const hasDetails = !!(
     room ||
     u?.phone_number ||
     u?.car_description ||
     u?.car_color ||
     isPingFresh(u?.live_location_ping) ||
-    u?.discord_username
+    u?.discord_username ||
+    noPhone
   );
 
   // Events this user is attending (future or ongoing), collapsed so a
@@ -140,7 +143,15 @@ export function UserProfilePopup({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.14 }}
           >
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden card-surface shadow-xl">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden card-surface shadow-xl">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Sluiten"
+                className="hit-area absolute right-2.5 top-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-surface text-ink"
+              >
+                <X size={16} />
+              </button>
               {/* Banner and body scroll together when they don't fit (someone going
                   to many events, a small phone); the profile button below stays put. */}
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -279,6 +290,9 @@ export function UserProfilePopup({
                               {u.phone_number}
                             </a>
                           </div>
+                        )}
+                        {noPhone && (
+                          <p className="text-[12px] text-ink-3">Geen telefoonnummer ingevuld</p>
                         )}
                         {isPingFresh(u?.live_location_ping) && (
                           <div className="flex items-center gap-2.5">

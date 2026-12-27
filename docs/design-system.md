@@ -373,7 +373,7 @@ Page head pattern (see `TripLayout`, `HubPage`):
 - Tablet (md): icon rail. Phone: bottom tab bar (`BottomNav.tsx`).
 - The top bar takes a page's own buttons through `HeaderAction`. A detail page (ride, activity, profile, settings) is
   inside the shell like a tab and names itself with `DetailTopbar`: title, chevron back, its buttons. No house icon.
-- A read-only member sees "Alleen kijken" as a chip in the top bar, not as an extra bar above the app.
+- A read-only member sees "Alleen kijken" as a chip in the top bar (a tap explains it), not as an extra bar above the app.
 - The admin time-travel tool (`TimeTravelControl`) lives in the chrome, never floating over content: a row at the bottom of the sidebar, an icon in the phone, detail and admin top bars.
 - Pages can use more room on wide screens (two columns from `xl` where it helps),
   but single-column pages should stay readable: cap long text blocks around `max-w-3xl`.

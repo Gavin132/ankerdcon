@@ -9,6 +9,9 @@ export const NIGHT_START_HOUR = 20;
 const HEADING_BACK_HOUR = 13;
 /** When "morgenochtend" is. */
 const MORNING_HOUR = 9;
+/** A concert is in the evening: people leave for it in the afternoon and drive home late. */
+const AFTERNOON_HOUR = 16;
+const EVENING_OVER_HOUR = 21;
 
 export interface QuickRidePlan {
   direction: Direction;
@@ -18,9 +21,9 @@ export interface QuickRidePlan {
   when: string;
 }
 
-function morningOf(day: Date): Date {
+function leavingFor(day: Date, evening: boolean): Date {
   const d = new Date(day);
-  d.setHours(MORNING_HOUR, 0, 0, 0);
+  d.setHours(evening ? AFTERNOON_HOUR : MORNING_HOUR, 0, 0, 0);
   return d;
 }
 
@@ -34,9 +37,12 @@ function morningOf(day: Date): Date {
  *   20:00 a ride to the event again tomorrow morning — if there is a
  *   tomorrow. After the last day it stays a ride back.
  *
+ * With `evening` (a concert) it is the afternoon instead of the morning, and only back from 21:00.
+ *
  * Only a *default*: the offer sheet still lets the user flip it.
  */
-export function planQuickRide(days: Date[], now: Date = getNow()): QuickRidePlan {
+export function planQuickRide(days: Date[], now: Date = getNow(), evening = false): QuickRidePlan {
+  const part = evening ? "middag" : "ochtend";
   const today = toDateKey(now);
   const sorted = days.filter((d) => !isNaN(d.getTime())).sort((a, b) => a.getTime() - b.getTime());
   const tomorrow = new Date(now);
@@ -47,18 +53,18 @@ export function planQuickRide(days: Date[], now: Date = getNow()): QuickRidePlan
     const isTomorrow = toDateKey(first) === toDateKey(tomorrow);
     return {
       direction: "Inbound",
-      departure: toDateTimeLocal(morningOf(first)),
-      when: isTomorrow ? "morgenochtend" : `${dayShort(first)} ${first.getDate()} ${monthShort(first)}, ochtend`,
+      departure: toDateTimeLocal(leavingFor(first, evening)),
+      when: isTomorrow ? `morgen${part}` : `${dayShort(first)} ${first.getDate()} ${monthShort(first)}, ${part}`,
     };
   }
 
   const hour = now.getHours();
   const hasTomorrow = sorted.some((d) => toDateKey(d) > today);
-  if (hour >= NIGHT_START_HOUR && hasTomorrow) {
-    return { direction: "Inbound", departure: toDateTimeLocal(morningOf(tomorrow)), when: "morgenochtend" };
+  if (!evening && hour >= NIGHT_START_HOUR && hasTomorrow) {
+    return { direction: "Inbound", departure: toDateTimeLocal(leavingFor(tomorrow, false)), when: "morgenochtend" };
   }
 
   const asap = new Date(now);
   asap.setMinutes(Math.ceil(asap.getMinutes() / 5) * 5, 0, 0);
-  return { direction: hour >= HEADING_BACK_HOUR ? "Outbound" : "Inbound", departure: toDateTimeLocal(asap), when: "nu" };
+  return { direction: hour >= (evening ? EVENING_OVER_HOUR : HEADING_BACK_HOUR) ? "Outbound" : "Inbound", departure: toDateTimeLocal(asap), when: "nu" };
 }

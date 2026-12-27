@@ -172,7 +172,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
   // Nearly everyone adds their own cosplay: picking somebody else waits behind a link at the end of the form.
   const [wearerOpen, setWearerOpen] = useState(false);
   const [selectedDays, setSelectedDays] = useState<string[]>(id ? [id] : []);
-  const [images, setImages]           = useState<ImageEntry[]>([{ mode: "url", url: "", uploading: false }]);
+  const [images, setImages]           = useState<ImageEntry[]>([{ mode: "file", url: "", uploading: false }]);
 
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } =
     useForm<CosplayForm>({ resolver: zodResolver(schema) });
@@ -186,7 +186,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     setSelectedUser(currentUser?.name ?? "");
     setWearerOpen(false);
     setSelectedDays(id ? [id] : []);
-    setImages([{ mode: "url", url: "", uploading: false }]);
+    setImages([{ mode: "file", url: "", uploading: false }]);
     setView("form");
   }
 
@@ -211,7 +211,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     setImages((prev) => prev.map((img, i) => (i === index ? { ...img, ...patch } : img)));
   }
   function addImage() {
-    setImages((prev) => (prev.length >= MAX_IMAGES ? prev : [...prev, { mode: "url", url: "", uploading: false }]));
+    setImages((prev) => (prev.length >= MAX_IMAGES ? prev : [...prev, { mode: "file", url: "", uploading: false }]));
   }
   function removeImage(index: number) {
     setImages((prev) => prev.filter((_, i) => i !== index));
@@ -470,7 +470,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
                 <div key={index} className="space-y-1.5">
                   <Segmented
                     label="Soort afbeelding"
-                    options={[{ value: "url", label: "Link" }, { value: "file", label: "Bestand" }]}
+                    options={[{ value: "file", label: "Bestand" }, { value: "url", label: "Link" }]}
                     value={entry.mode}
                     onChange={(m) => setImageField(index, { mode: m })}
                   />

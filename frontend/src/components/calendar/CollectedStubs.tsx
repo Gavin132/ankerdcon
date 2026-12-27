@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
@@ -30,6 +30,7 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
   const [pickedYear, setYear] = useState<number | null>(null);
   const year = pickedYear !== null && years.includes(pickedYear) ? pickedYear : years[0];
   const [openId, setOpenId] = useState<string | null>(null);
+  const openRef = useRef<HTMLDivElement>(null);
   const [viewDayId, setViewDayId] = useState<string | null>(null);
 
   const yearTrips = trips.filter((t) => t.days[0].date.getFullYear() === year);
@@ -125,11 +126,14 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
         {open && (
           <motion.div
             key={open.id}
+            ref={openRef}
+            // It opens under the row of stubs, which can be at the bottom of the screen.
+            onAnimationComplete={(to) => (to as { opacity?: number }).opacity === 1 && openRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="overflow-hidden"
+            className="scroll-mb-28 overflow-hidden"
           >
             <div className="space-y-3 rounded-xl bg-sunken p-4">
               <Link

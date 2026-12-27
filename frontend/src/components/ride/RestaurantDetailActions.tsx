@@ -309,7 +309,7 @@ export function RestaurantDetailActions({ ride, userNames, users, linkedMeal }: 
                 </button>
               )}
             </div>
-            {place?.to === "drive" && <div className="mt-4"><SeatPicker label="Totaal aantal plekken in de auto" value={otherSeats} onChange={setOtherSeats} /></div>}
+            {place?.to === "drive" && <div className="mt-4"><SeatPicker label="Totaal aantal plekken in de auto" forOther value={otherSeats} onChange={setOtherSeats} /></div>}
             {place && losing.length > 0 && <p className="mt-3 text-[13px] text-ink-2">{listNames(losing)} {losing.length === 1 ? "moet" : "moeten"} dan een andere auto zoeken.</p>}
             {place?.to === "none" && linkedMeal && <p className="mt-3 text-[13px] text-ink-2">Aangemeld voor de activiteit blijft {who} gewoon.</p>}
           </SheetSection>

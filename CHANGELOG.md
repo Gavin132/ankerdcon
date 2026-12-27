@@ -31,6 +31,13 @@ All notable changes to Ankerd Con are documented here.
 - **Admin > Inloggen als gebruiker** lasts 30 minutes, and payments, the member's name, their Discord link and the admin
   panel are off while you are somebody else, and so are push notifications. The new **Logboek** there says which admin did
   what as whom.
+- **Hotel:** "Verhuis mij hierheen" when you already have a room, and "Haal mij uit deze kamer" to leave it. The warning
+  that somebody is in two rooms is only for admins and that person.
+- **Concerts:** the Hub offers a ride in the afternoon instead of the morning, and the way home only from 21:00.
+- **Search** says on which day and for which event a ride is. **Crew:** a profile card has a close button and says when
+  somebody filled in no phone number. Adding a cosplay starts with a photo from your phone instead of a link.
+- **Admin:** "Te doen" opens Autoplanning and Tickets on the right event, marking a ticket by hand says so and can be
+  undone, and "ticket poll" is the word everywhere again.
 - **Switches** react to a tap anywhere on their row, not only on the switch itself.
 - **Profile pictures** no longer disappear when somebody changes their picture on Discord: the new one shows up by itself
   within a day. Removing your own upload brings back the picture you have on Discord now.

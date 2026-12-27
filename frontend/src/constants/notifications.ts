@@ -35,7 +35,7 @@ export const NOTIFICATION_CATEGORIES: NotificationCategoryDef[] = [
   { id: "ride_reminder", group: "plans", label: "Vertrek", description: "Een uur voordat een auto waarin je zit vertrekt, met tijd en vertrekplek." },
   { id: "meeting_point", group: "plans", label: "Verzamelpunt", description: "Wanneer iemand op de dag zelf een tijd en plek afspreekt." },
   { id: "expense_created", group: "plans", label: "Nieuwe uitgave", description: "Wanneer iemand een groepsuitgave toevoegt." },
-  { id: "ticket_vote", group: "plans", label: "Ticketstemming", description: "Wanneer een beheerder een stemming over de tickets opent en wanneer de tickets gekocht zijn." },
+  { id: "ticket_vote", group: "plans", label: "Ticket poll", description: "Wanneer een beheerder een poll over de tickets opent en wanneer de tickets gekocht zijn." },
   { id: "meal_created", group: "plans", label: "Nieuwe activiteit", description: "Wanneer iemand een activiteit plant, zoals een etentje of bowlen." },
   { id: "feedback_submitted", group: "admin", label: "Nieuwe feedback", description: "Wanneer iemand een bug, idee of opmerking instuurt. Alleen voor admins.", adminOnly: true },
   { id: "new_user", group: "admin", label: "Nieuwe gebruiker", description: "Wanneer iemand voor het eerst inlogt, zodat je weet wanneer er een profiel is om samen te voegen. Alleen voor admins.", adminOnly: true },

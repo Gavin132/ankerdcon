@@ -9,11 +9,12 @@ import { StartTicketVote, TicketBoughtView, TicketVoteView, choiceLabel } from "
 import { routes } from "../../config/routes";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useExpenses } from "../../hooks/useExpenses";
+import { useAskedTrip } from "../../hooks/useAskedTrip";
 import { useStoredState } from "../../hooks/useStoredState";
 import { useSetTicketMark, useTicketMarks, useTicketPoll } from "../../hooks/useTicketPoll";
 import { useUsers } from "../../hooks/useUsers";
 import { findUser } from "../../utils/people";
-import { toast } from "../../store/toast.store";
+import { toast, toastUndo } from "../../store/toast.store";
 import { formatAmount } from "../../utils/format";
 import { defaultTicketExpenseIds, ticketOverview, tripExpenses, type TicketRow } from "../../utils/ticketOverview";
 import { buildTrips, isTripOver, type Trip } from "../../utils/trips";
@@ -43,6 +44,7 @@ export function AdminTicketsPage() {
   const { data: expenses = [] } = useExpenses();
   const trips = useMemo(() => buildTrips(events).filter((t) => !isTripOver(t)), [events]);
   const [stored, setStored] = useStoredState<string | null>("ankerd:tickets:trip", null, (v): v is string | null => v === null || typeof v === "string");
+  useAskedTrip(setStored);
   const trip = trips.find((t) => t.id === stored) ?? trips[0];
   // The ticket requests: ticked by their description to begin with; the admin can correct it for what is on screen.
   const [picked, setPicked] = useState<Record<string, string[]>>({});
@@ -65,10 +67,18 @@ export function AdminTicketsPage() {
   const signedUp = overview.has.length + overview.missing.length;
   const toggle = (id: string) =>
     setPicked({ ...picked, [trip.id]: pickedIds.includes(id) ? pickedIds.filter((x) => x !== id) : [...pickedIds, id] });
-  const mark = (row: TicketRow, hasTicket: boolean | null) =>
+  const saveMark = (name: string, hasTicket: boolean | null, onSuccess?: () => void) =>
     setMark.mutate(
-      { name: row.person.name, hasTicket },
-      { onError: (e) => toast("error", e instanceof Error && e.message ? e.message : "Kon dit niet opslaan. Probeer opnieuw.") },
+      { name, hasTicket },
+      { onSuccess, onError: (e) => toast("error", e instanceof Error && e.message ? e.message : "Kon dit niet opslaan. Probeer opnieuw.") },
+    );
+  // The row jumps to the other list, so say where it went.
+  const mark = (row: TicketRow, hasTicket: boolean | null) =>
+    saveMark(row.person.name, hasTicket, () =>
+      toastUndo(
+        hasTicket === null ? `Het betaalverzoek bepaalt weer of ${row.person.name} een ticket heeft.` : `${row.person.name} staat nu bij ${hasTicket ? "Heeft een ticket" : "Nog geen ticket"}.`,
+        () => saveMark(row.person.name, row.mark ?? null),
+      ),
     );
   const boughtLabel = poll?.options.find((o) => o.id === poll.chosen_option)?.label;
   const choice = (row: TicketRow) => (poll ? choiceLabel(poll, row.choice) : null);
@@ -140,7 +150,7 @@ export function AdminTicketsPage() {
 
       <Block title={`Nog geen ticket (${overview.missing.length})`} empty={signedUp === 0 ? "Nog niemand aangemeld." : "Iedereen die is aangemeld staat op een ticketverzoek."}>
         {overview.missing.map((row) => (
-          <PersonRow key={row.person.name} row={row} sub={`Aangemeld als nr. ${row.joined} · ${daysLine(trip, row)}`}>
+          <PersonRow key={row.person.name} row={row} sub={`${daysLine(trip, row)} · als nr. ${row.joined} aangemeld`}>
             <span className="flex flex-col items-end gap-1">
               <span className="text-[12.5px] text-ink-2">{choice(row) ? `Koos: ${choice(row)}` : poll?.status === "open" ? "Nog niet gekozen" : null}</span>
               {row.mark === false ? (
@@ -155,7 +165,7 @@ export function AdminTicketsPage() {
 
       <Block title={`Heeft een ticket (${overview.has.length})`} empty="Nog niemand staat op een ticketverzoek.">
         {overview.has.map((row) => (
-          <PersonRow key={row.person.name} row={row} sub={`Aangemeld als nr. ${row.joined} · ${daysLine(trip, row)}${choice(row) ? ` · koos ${choice(row)}` : ""}`}>
+          <PersonRow key={row.person.name} row={row} sub={`${daysLine(trip, row)} · als nr. ${row.joined} aangemeld${choice(row) ? ` · koos ${choice(row)}` : ""}`}>
             <span className="flex flex-col items-end gap-1">
               {row.mark === true && <MarkButtons note="Zelf gezet: heeft een ticket" undo={() => mark(row, null)} />}
               {row.mark !== true && (
@@ -191,7 +201,7 @@ export function AdminTicketsPage() {
       )}
 
       <section className="card-surface space-y-3 p-4">
-        <p className="section-label">Ticketstemming</p>
+        <p className="section-label">Ticket poll</p>
         <PollSection trip={trip} poll={poll} />
       </section>
     </AdminPage>
@@ -241,7 +251,7 @@ function PersonRow({ row, sub, children }: { row: TicketRow; sub: string; childr
       <UserAvatar name={row.person.name} user={row.person.user} className="h-9 w-9 text-[13px]" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[14px] font-semibold text-ink">{row.person.name}</span>
-        <span className="block truncate text-[12.5px] text-ink-3">{sub}</span>
+        <span className="block break-words text-[12.5px] leading-snug text-ink-3">{sub}</span>
       </span>
       <span className="shrink-0 text-right">{children}</span>
     </li>

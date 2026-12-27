@@ -60,7 +60,7 @@ export function RegisterCarFor({ trip, drivers }: { trip: Trip; drivers: string[
             <p className="field-label">Wie rijdt?</p>
             <NamePicker options={users.map((u) => u.name)} value={name} onChange={setName} placeholder="Zoek naam…" />
           </div>
-          <SeatPicker value={seats} onChange={setSeats} label="Totaal aantal plekken in de auto" />
+          <SeatPicker value={seats} onChange={setSeats} label="Totaal aantal plekken in de auto" forOther />
         </SheetSection>
       </TripSheet>
     </>

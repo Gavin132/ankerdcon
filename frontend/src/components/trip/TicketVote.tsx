@@ -232,14 +232,16 @@ function AdminClose({ trip, poll }: { trip: Trip; poll: TicketPoll }) {
 
 function DeleteVote({ confirming, setConfirming, onDelete }: { confirming: boolean; setConfirming: (v: boolean) => void; onDelete: () => void }) {
   return confirming ? (
-    <div className="flex items-center justify-end gap-2">
-      <span className="mr-auto text-[12.5px] text-ink-2">De stemmen gaan verloren.</span>
-      <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>Annuleren</Button>
-      <Button size="sm" variant="danger" onClick={onDelete}>Verwijderen</Button>
+    <div className="space-y-2">
+      <p className="text-[13px] text-ink-2">De poll verwijderen? De stemmen gaan verloren.</p>
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>Annuleren</Button>
+        <Button size="sm" variant="danger" onClick={onDelete}>Verwijderen</Button>
+      </div>
     </div>
   ) : (
     <button type="button" onClick={() => setConfirming(true)} className="btn-ghost btn-compact w-full px-3.5">
-      <Trash2 size={14} /> Stemming verwijderen
+      <Trash2 size={14} /> Poll verwijderen
     </button>
   );
 }
@@ -333,13 +335,13 @@ export function StartTicketVote({ trip }: { trip: Trip }) {
       {options.length < 8 && (
         <button
           type="button"
-          className="btn-primary btn-compact w-full px-3.5"
+          className="btn-soft btn-compact w-full px-3.5"
           onClick={() => {
             setOptions((all) => [...all, { key: counter, label: "", price: "" }]);
             setCounter((c) => c + 1);
           }}
         >
-          <Plus size={14} /> Ticket toevoegen
+          <Plus size={14} /> Nog een ticketsoort
         </button>
       )}
       <Button className="w-full" onClick={submit} loading={open.isPending} disabled={!ready}>

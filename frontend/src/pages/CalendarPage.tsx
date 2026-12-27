@@ -1,5 +1,5 @@
 import { LoadFailed } from "../components/common/LoadFailed";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { CalendarDays, CalendarPlus, Copy, Check } from "lucide-react";
 import { UpcomingList } from "../components/calendar/UpcomingList";
@@ -26,6 +26,7 @@ import { env } from "../config/env";
 export function CalendarPage() {
   useTimeStore((s) => s.override); // re-render when the time-travel override changes
   const [calendarView, setCalendarView] = useState<"list" | "recap">("list");
+  const subscribeRef = useRef<HTMLDivElement>(null);
   const [subscribeOpen, setSubscribeOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [manageTripId, setManageTripId] = useState<string | null>(null);
@@ -142,11 +143,14 @@ export function CalendarPage() {
       <AnimatePresence>
         {subscribeOpen && (
           <motion.div
+            ref={subscribeRef}
+            // It opens under the last thing on the page, so below the screen.
+            onAnimationComplete={(to) => (to as { opacity?: number }).opacity === 1 && subscribeRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })}
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2, ease: "easeInOut" }}
-            className="overflow-hidden"
+            className="scroll-mb-28 overflow-hidden"
           >
             <div className="card-surface space-y-3 p-4">
               <p className="text-sm text-ink-2">

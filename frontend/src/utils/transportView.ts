@@ -35,7 +35,7 @@ export function defaultTransportView(trip: Trip, meals: Meal[], now: Date = getN
   const lastDay = trip.days[trip.days.length - 1];
   if (toDateKey(now) > toDateKey(lastDay.date)) return { direction: "Outbound", dayId: lastDay.ev.id };
 
-  const plan = planQuickRide(trip.days.map((d) => d.date), now);
+  const plan = planQuickRide(trip.days.map((d) => d.date), now, trip.days[0].ev.event_type === "concert");
   let dayId = dayForDateKey(trip.days, plan.departure.slice(0, 10));
   const mine = trip.days.filter((d) => myDayIds.includes(d.ev.id));
   if (mine.length > 0) {

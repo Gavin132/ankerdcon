@@ -220,7 +220,7 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
                           className={`${share.status === "claimed" ? "btn-primary" : "btn-soft"} btn-compact ml-auto px-3`}
                         >
                           <Check size={12} />
-                          {share.status === "claimed" ? "Ontvangen" : "Toch ontvangen?"}
+                          {share.status === "claimed" ? "Ontvangen" : "Al ontvangen"}
                         </button>
                       )}
                       {inSettlement && share.settlement_id && settlementIds.includes(share.settlement_id) && (

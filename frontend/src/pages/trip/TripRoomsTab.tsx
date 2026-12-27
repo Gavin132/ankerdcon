@@ -149,7 +149,7 @@ function RoomModal({
           </div>
           <div>
             <label className="field-label">
-              Capaciteit
+              Slaapplaatsen
             </label>
             <input
               type="number"
@@ -345,6 +345,8 @@ interface RoomCardProps {
   duplicates: RoomDuplicate[];
   /** Whether the member may change anything (not a read-only member): the pen and the sign-up buttons. */
   canEdit: boolean;
+  /** You already sleep in a room: choosing another one moves you. */
+  haveRoom: boolean;
   /** Only an admin deletes a room. */
   isAdmin: boolean;
   onEdit: (room: HotelRoom) => void;
@@ -361,6 +363,7 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
   myNames,
   duplicates,
   canEdit,
+  haveRoom,
   isAdmin,
   onEdit,
   onDelete,
@@ -507,11 +510,11 @@ const RoomCard = forwardRef<HTMLDivElement, RoomCardProps>(function RoomCard({
           {isMine ? (
             // Leaving is the exception, so it is a quiet link and not a button in the place of the main action.
             <button type="button" onClick={handleSelfLeave} disabled={isPending} className="hit-area text-[13px] font-semibold text-ink-2 hover:text-bad hover:underline">
-              {isPending ? "Bezig…" : "Ik slaap hier niet"}
+              {isPending ? "Bezig…" : "Haal mij uit deze kamer"}
             </button>
           ) : (
             <button type="button" onClick={handleSelfAssign} disabled={isPending} className="btn-primary w-full">
-              {isPending ? "Bezig…" : "Ik slaap hier"}
+              {isPending ? "Bezig…" : haveRoom ? "Verhuis mij hierheen" : "Ik slaap hier"}
             </button>
           )}
         </div>
@@ -559,6 +562,8 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
   const summary = tripRoomSummary(trip, rooms, users);
   const unassigned = tripRoomGaps(trip, rooms, users);
   const duplicates = peopleInSeveralRooms(rooms, users);
+  // For who can sort it out: an admin, or the person themselves. Others see it at the name, in the room.
+  const showDuplicates = isAdmin || duplicates.some((d) => myNames.some((n) => d.person.identities.has(n.toLowerCase())));
   const info = tripInfo(trip);
 
   if (!event) {
@@ -635,13 +640,13 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
         </p>
 
         {/* Rooms made before "a person sleeps in one room" can still hold somebody twice: say so, they fix it by picking a room again. */}
-        {duplicates.length > 0 && (
+        {duplicates.length > 0 && showDuplicates && (
           <div className="notice-warn flex items-start gap-3 px-4 py-3.5" role="status">
             <AlertCircle size={16} className="mt-0.5 shrink-0 text-warn" />
             <div className="min-w-0 flex-1">
               <p className="break-words text-sm font-semibold leading-tight text-warn">{duplicateNotice(duplicates)}</p>
               <p className="mt-1 text-[12.5px] leading-snug text-ink-2">
-                Tik bij de juiste kamer op Bewerken en kies {duplicates.length === 1 ? "die persoon" : "ze"} daar opnieuw: dan
+                Tik bij de juiste kamer op het potlood en kies {duplicates.length === 1 ? "die persoon" : "ze"} daar opnieuw: dan
                 {duplicates.length === 1 ? " verdwijnt die" : " verdwijnen ze"} uit de andere kamers.
               </p>
             </div>
@@ -685,6 +690,7 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
                   myNames={myNames}
                   duplicates={duplicates}
                   canEdit={canEdit}
+                  haveRoom={rooms.some((r) => r.occupants.some((n) => myNames.includes(n)))}
                   isAdmin={isAdmin}
                   onEdit={(r) => setModalRoom(r)}
                   onDelete={handleDelete}

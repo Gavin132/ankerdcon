@@ -73,7 +73,7 @@ export const ParkingAdminMap = forwardRef<L.Map, Props>(function ParkingAdminMap
               <div className="min-w-[170px] space-y-1.5 text-[13px] leading-snug">
                 <p className="font-semibold">Auto van {s.driver}</p>
                 <p className="text-ink-3">{s.trip}{s.gone ? " · weggereden" : ""}</p>
-                <button type="button" className="inline-flex items-center gap-1.5 py-1 font-semibold text-bad hover:underline" onClick={() => onDelete(s.id)}>
+                <button type="button" className="inline-flex items-center gap-1.5 py-2.5 font-semibold text-bad hover:underline" onClick={() => onDelete(s.id)}>
                   <Trash2 size={13} /> Parkeerplek wissen
                 </button>
               </div>
