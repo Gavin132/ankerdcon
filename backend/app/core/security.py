@@ -123,6 +123,11 @@ def _sweep(now: float) -> None:
         _hits.pop(key, None)
 
 
+# These go through the whole photo bucket, or build a zip, on every call.
+_HEAVY_PATH = re.compile(r"^/api/(admin/cdn(/download)?|stories/[^/]+/download-all|users/me/export)/?$")
+_HEAVY_PER_MINUTE = 60
+
+
 def rate_limit(settings: Settings):
     per_minute = settings.rate_limit_per_minute
     writes_per_minute = max(per_minute // 4, 1)
@@ -138,8 +143,9 @@ def rate_limit(settings: Settings):
         now = time.monotonic()
         _sweep(now)
         is_write = request.method not in ("GET", "HEAD", "OPTIONS")
-        key = f"{'w' if is_write else 'r'}:{_client_key(request)}"
-        limit = writes_per_minute if is_write else per_minute
+        is_heavy = not is_write and bool(_HEAVY_PATH.match(path))
+        key = f"{'w' if is_write else 'h' if is_heavy else 'r'}:{_client_key(request)}"
+        limit = writes_per_minute if is_write else min(_HEAVY_PER_MINUTE, per_minute) if is_heavy else per_minute
 
         hits = _hits.setdefault(key, deque())
         while hits and now - hits[0] > _WINDOW_SECONDS:
