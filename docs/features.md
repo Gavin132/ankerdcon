@@ -113,7 +113,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   Hub): the place (a Maps link), the hotel and, when the event has a website, a globe chip that says "Website"
   (short on purpose, so the chips fit on a phone; the address is the tooltip and the screen-reader label via `siteLabel`; only http(s) links, opens in a new tab). The date is the small line above the title on all three cards.
 - The line at the top of the ticket names what kind of trip it is: an admin can tag an event
-  **Con**, **Gathering** or **Concert** (`events.event_type` — Admin → Evenementen); untagged
+  **Con**, **Gathering** or **Concert** (`events.event_type` — the pencil on the event in Beheer); untagged
   falls back to "Con" when the trip has con programming (`has_con`) or "Reis" otherwise. Shown
   the same way on the Hub's upcoming-trip card.
 - A calendar button in the top bar, and "Andere evenementen" at the bottom, open a list of every
@@ -123,7 +123,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   switcher, going the other way round, glides the row to the trip. Only the trip in view and the two beside it are drawn
   (`TripOverviewPanel`), the rest are empty slides. A one-time pill (`SwipeHint.tsx`) points the swipe out
   the first time a device lands on a page it can actually swipe on, then never shows again (or
-  the moment a real swipe happens, whichever comes first). Admins also get a pencil to edit the event.
+  the moment a real swipe happens, whichever comes first). Admins also get a clipboard icon that opens this event in Beheer (`TripManageLink.tsx`).
 - Below it, in this order: **Nog doen** (`TripTodos.tsx`, `utils/tripTodos.ts`), what you still have to arrange yourself: a ticket to
   pick, a ride, a room. It is the only thing on the page with a warning colour. Then **Programma** (`TripProgram.tsx`,
   `utils/tripProgram.ts`): your own rides and every activity by the clock, per day, with the "+" that plans an activity; on the day
@@ -209,7 +209,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   drive that direction that day; the ride itself then offers **"Rit verwijderen"**. It asks
   to confirm and warns when others have joined. `DELETE /api/rides/{id}` is for the driver
   or an admin; an admin also has a bin at the top of any ride's own page.
-- **Autoplanning** (Admin > Planning, `pages/admin/AdminPlanningPage.tsx`) is the admins' overview of the cars of a trip that is not over yet,
+- **Autoplanning** (Beheer > an event > Vervoer, `pages/admin/AdminPlanningPage.tsx`) is the admins' overview of the cars of a trip that is not over yet,
   in the order it is worked through: the counts, who has no seat yet, adding a car, the cars, the visitors and last the map. Per day and
   direction it counts the people who travel (Heen, "Komen aan": whoever arrives that day; Terug, "Vertrekken": whoever leaves
   that day, so a late arrival or early departure lands on the right day; without a hotel everybody there that day, both
@@ -274,7 +274,7 @@ Whoever signed up gets a personal message when somebody else changes the time or
 
 - **Soort (category).** Each activity has a category (Eten, Activiteit, Groepsfoto, Spel,
   Con, Concert, ...) from the `meal_categories` table. Admins manage them under
-  Admin → Activiteiten → Categorieën: add, rename, reorder (the top one is preselected) and
+  Beheer → Inrichten → Categorieën: add, rename, reorder (the top one is preselected) and
   delete (refused while activities still use it). The backend sends a category along with each
   activity (`Meal.category`), so no screen needs a second request, and an activity without one
   behaves as before (`FALLBACK_CATEGORY` in `utils/mealCategory.ts`).
@@ -525,7 +525,7 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   not a guess from a name), otherwise the location text is geocoded via Nominatim/OpenStreetMap
   (the same free geocoder `LocationSearchInput.tsx` already uses). Best-effort throughout — no
   pin when neither resolves. A dinnerplan can carry its own Maps link (`maps_url`, set when
-  planning it); the con location and hotel (Admin → Evenementen) can too — useful for a venue
+  planning it); the con location and hotel (the pencil on the event in Beheer) can too — useful for a venue
   whose name geocodes unreliably or not at all (e.g. a hotel chain resolving to the wrong city).
 - **Parkeerplek**: where a driver's car is parked, as its own blue **P** pin — set from Crew ("Parkeerplek",
   next to "Locatie delen", offered on every day of an event you go to and on the day of your ride: for yourself, also without a ride, or
@@ -537,11 +537,11 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   once one's been planned, otherwise "Nog geen terugrit gepland." The pin itself lingers for 2
   hours after that ride's departure time, then drops off the map on its own. Nothing is deleted when that happens:
   the row stays (one per trip and driver) until somebody clears or replaces it, or an admin does under
-  **Admin > Parkeerplekken**. Who sees a spot is decided by the backend: the driver, everyone on one of that driver's
+  **Beheer > Alle lijsten > Parkeren**. Who sees a spot is decided by the backend: the driver, everyone on one of that driver's
   rides for the trip, and admins (`GET /parking/{trip_id}` filters), not the whole crew.
-- **Admin > Parkeerplekken** (`pages/admin/AdminParkingPage.tsx`) shows every saved spot of every trip on one map and
+- **Beheer > Alle lijsten > Parkeren** (`pages/admin/AdminParkingPage.tsx`) shows every saved spot of every trip on one map and
   as a list (who placed it and when; faded when the car has already left), to check and fix them: drag a pin to move
-  it, open it or use the bin to clear it; the select picks one event.
+  it, open it or use the bin to clear it; the select picks one event. The same page is under Vervoer > Parkeren of an event.
 - A **profile** has an avatar (from Discord/Google, or a member's own upload — see below),
   banner (colour or image), name font and colour,
   pronouns, bio, badges, aliases (former names), phone number, a **car** (a description of at most 40 characters
@@ -642,10 +642,10 @@ appear when the server cannot be reached, the member is not signed in, or the ap
 
 ### Nieuwe gebruiker (melding voor admins)
 
-An admin merges a placeholder profile into the real member by hand (Admin → Gebruikers), and needs to know when there
+An admin merges a placeholder profile into the real member by hand (Beheer → Leden), and needs to know when there
 is a new profile to merge. Under Instellingen → Meldingen → "Voor beheerders" an admin can switch on **Nieuwe gebruiker**:
-a message "{naam} heeft voor het eerst ingelogd. Is dit iemand van een placeholder? Voeg samen via Admin → Gebruikers."
-(a Discord DM with a link to Admin → Gebruikers when `APP_URL` is set, and/or a push that opens that page).
+a message "{naam} heeft voor het eerst ingelogd. Is dit iemand van een placeholder? Voeg samen via Beheer → Leden."
+(a Discord DM with a link to Beheer → Leden when `APP_URL` is set, and/or a push that opens that page).
 
 - **Off by default and admins only.** It is a notification category (`new_user`) like Nieuwe feedback: it sits in
   `profiles.notification_categories`, so there is no migration, and a profile starts without it. The row is not shown to
@@ -674,7 +674,7 @@ See [architecture.md](architecture.md#background-jobs-and-notifications) for the
 
 Someone who may look at the app but not take part: a parent, a partner, a friend who is not going. They
 still go on the whitelist (tick **Alleen kijken** on the entry, and whoever logs in through it gets a
-read-only account) or an admin switches **Alleen kijken** on a member under Gebruikers (`profiles.is_viewer`).
+read-only account) or an admin switches **Alleen kijken** on a member under Leden (`profiles.is_viewer`).
 
 - **The backend refuses every change** except their own account settings and marking a story seen
   (`get_current_user`, see [security.md](security.md#authorization)); an admin is never read-only.
@@ -710,11 +710,11 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
   only after a tap on "Video afspelen"), a **Discord** row that shows the linked account and, only while the login has another way
   in (`hooks/useLoginProviders.ts`), unlinks it (`unlinkDiscordAccount`: the browser unlinks the identity, which Supabase refuses for the
   last one, then `DELETE /users/me/discord` clears the profile), **Mijn gegevens** (**Mijn gegevens downloaden**: `GET /users/me/export`,
-  `services/member_export.py`; **Account laten verwijderen**: not done by the app, `POST /users/me/deletion-request` saves a message under Admin → Feedback and tells
-  every active admin by DM/push, which they cannot switch off; they delete the account in Admin → Gebruikers), the links (YouTube, Instagram, source code) and QR code to the app, the credits, **Wat is nieuw** (the changelog, under Feedback geven in App; it used to be in the
+  `services/member_export.py`; **Account laten verwijderen**: not done by the app, `POST /users/me/deletion-request` saves a message under Beheer → Feedback and tells
+  every active admin by DM/push, which they cannot switch off; they delete the account in Beheer → Leden), the links (YouTube, Instagram, source code) and QR code to the app, the credits, **Wat is nieuw** (the changelog, under Feedback geven in App; it used to be in the
   account menu, which is now only Mijn profiel, Instellingen, Beheer for admins and Uitloggen) and **Feedback geven**: a sheet where a member
   sends a bug, idea or remark (optionally anonymous, with no name stored) that admins read under
-  Admin → Feedback. Admins can also switch on **Nieuwe feedback** in their notification settings
+  Beheer → Feedback. Admins can also switch on **Nieuwe feedback** in their notification settings
   (category `feedback_submitted`, in `ADMIN_ONLY_CATEGORIES`): a DM or push per message, anonymous ones
   without a name; only an admin can choose it and a broadcast skips a profile that no longer is one.
   The same group, "Voor beheerders", holds **Nieuwe gebruiker** (category `new_user`, off by default, see
@@ -727,19 +727,37 @@ read-only account) or an admin switches **Alleen kijken** on a member under Gebr
 `pages/admin/`, `backend/app/routers/admin.py` (uploads and the CDN page in `admin_media.py`; announcements, feedback and the changelog in `admin_content.py`), routes under `/admin` and
 `/api/admin`. Admin-only, from the account menu.
 
+It is built around the event, because that is what an organiser arrives with. **`/admin` is the menu** (`AdminHomePage`): the
+event that is on or comes next with a number per kind of open point (each opens the names), the later events as a row each, and under
+"Algemeen" what is not about one event. On a phone there is no other menu: the arrow in the bar goes back. From lg the same list is
+the sidebar. The sections and their pages are `ADMIN_SECTIONS` in `pages/admin/constants.ts`; pages of one section are chips above
+the page (`AdminSectionTabs`). A test there fails when an admin page is reachable from nowhere.
+
+**An event** (`/admin/trip/{trip}`, `AdminTripPage`; `?tab=`, `?show=ride`) has the pencil (its data and days), the eye (open in the app)
+and five tabs. The name on top switches to another event, also one that is over. The tabs are the pages below, given a `trip`:
+
+| Tab | For |
+| --- | --- |
+| Mensen | "Wie moet nog wat" (the same list as on the event page, `useOpenPointsList`) and signing others up, for all days or one (`BulkSignUp`) |
+| Vervoer | Planning (Autoplanning), Ritten and Parkeren of this event; no planning once it is over |
+| Tickets | who has one, see Tickets below |
+| Geld | Betalingen of this event |
+| Meer | rooms (opens the app), its activities, deleting the event |
+
+**The pages:**
+
 | Page | For |
 | --- | --- |
-| Dashboard | first "Te doen": new feedback, and for the next four events who has no ride or room yet and how many still have to pick in an open ticket vote, each a link to the place to fix it (rides: Autoplanning, the vote: Tickets, both opened on that event with `?trip=`; `AdminTodoCard`). Then the upcoming events (with bulk sign-up), the counts and the growth chart |
-| Gebruikers, Toegangslijst | members and who may log in at all. A member is deactivated with the switch "Account actief" in the edit sheet (or in bulk from the selection strip). A profile nobody has logged in to has a "Placeholder" pill (and a filter), its edit sheet takes a Discord ID (so the first Discord login lands on it), and its row has "Voeg samen met…": a sheet where the admin picks the real member, reads what would move and confirms (`UserMergeSheet`, [security.md](security.md#placeholders-and-merging)) |
-| Ritten, Activiteiten | fix or remove anything, remove single passengers |
-| Evenementen, Groepen | trips and their days, series labels, bulk RSVP; "Aankomend" / "Geschiedenis" switches the list. The eye on a row opens the event in the app. Admins also get a pencil on every event page that opens the same edit form |
+| Leden, Toegang | members and who may log in at all, with the growth chart under the list. A member is deactivated with the switch "Account actief" in the edit sheet (or in bulk from the selection strip). A profile nobody has logged in to has a "Placeholder" pill (and a filter), its edit sheet takes a Discord ID (so the first Discord login lands on it), and its row has "Voeg samen met…": a sheet where the admin picks the real member, reads what would move and confirms (`UserMergeSheet`, [security.md](security.md#placeholders-and-merging)) |
+| Ritten, Activiteiten | of all events and without one: fix or remove anything, remove single passengers |
+| Evenementen, Groepen | trips and their days, series labels, selecting several at once; "Aankomend" / "Geschiedenis" switches the list. The name opens the event in Beheer, the eye in the app |
 | Badges | badge images and who has them |
 | Tickets | per event (`AdminTicketsPage`, `utils/ticketOverview.ts`; a warning on top when the vote says tickets were bought but people are on no request): the sign-ups split into who is on a ticket payment request and who is not, judged only by the expenses linked to the event whose description looks like tickets (ticked by default, an admin can change the pick on screen; nothing is stored). Names match as people (rename, Discord name, alias). A name on a request that matches no sign-up is listed apart. An admin can mark somebody as having a ticket (bought it themselves) or not by hand (`ticket_marks`, v2.56); that wins over the requests, and "Herstellen" gives the decision back to them. Shows the ticket vote choice per person and holds the vote controls |
-| Betalingen | expenses and shares, including forcing a status. On a scanned receipt an admin searches who had each line, by name or nickname (not once that share is paid or in a settlement). What nobody has chosen on a "Zelf" bill counts as open |
+| Betalingen | of all events and without one: expenses and shares, including forcing a status. On a scanned receipt an admin searches who had each line, by name or nickname (not once that share is paid or in a settlement). What nobody has chosen on a "Zelf" bill counts as open |
 | Aankondigingen, Wat is nieuw | banners and release notes |
-| CDN | every file in the photo bucket, newest first (24 at a time, more as you scroll; videos load their first frame only near the screen), with its uploader (a receipt, under "Bonnen", with its payer; deleting one takes it off the expense); the "Uploaden" button puts an image or video there and gives a link to embed; the viewer's bin deletes a file after a question, whoever uploaded it; "Download … (zip)" saves the current selection (a feature, or one event for story photos) as one zip |
-| Inloggen als gebruiker | act as a member for 30 minutes, except for payments, their name, their login, push and the admin panel; **Logboek** lists who did what as whom ([security.md](security.md#log-in-as)) |
+| Opslag | every file in the photo bucket, newest first (24 at a time, more as you scroll; videos load their first frame only near the screen), with its uploader (a receipt, under "Bonnen", with its payer; deleting one takes it off the expense); the "Uploaden" button puts an image or video there and gives a link to embed; the viewer's bin deletes a file after a question, whoever uploaded it; "Download … (zip)" saves the current selection (a feature, or one event for story photos) as one zip |
+| Inloggen als | act as a member for 30 minutes, except for payments, their name, their login, push and the admin panel; **Logboek** lists who did what as whom ([security.md](security.md#log-in-as)) |
 | Tijdreis | set the app's clock to test live or finished trips |
 | Feedback | what members sent through Instellingen → Feedback geven, filtered by status (nieuw, gezien, opgelost); anonymous messages show "Anoniem" |
-| Schermen testen | preview the crash, unreachable, forbidden (Discord and Google), 404 and queued-upload screens |
-| Preview: Onboarding | walk through onboarding without touching a profile. It renders the same `OnboardingFlow` (`pages/onboarding/`) as the real `OnboardingPage`, so it cannot drift; only saving (nothing) and the done button differ |
+| Schermen | preview the crash, unreachable, forbidden (Discord and Google), 404 and queued-upload screens |
+| Onboarding | walk through onboarding without touching a profile. It renders the same `OnboardingFlow` (`pages/onboarding/`) as the real `OnboardingPage`, so it cannot drift; only saving (nothing) and the done button differ |

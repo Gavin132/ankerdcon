@@ -68,7 +68,7 @@ one place, `backend/app/routes.py`, and mirrored for the frontend in
 | `POST /users/me/onboarding` | member | finish onboarding (same rule for admin-only notification categories) |
 | `POST /users/me/link-discord` | member | link a Discord account to a Google login |
 | `DELETE /users/me/discord` | member (also read-only) | forget the linked Discord account on the profile, after the browser has unlinked it from the login (`supabase.auth.unlinkIdentity`); 409 while Discord is still on the login, 400 when none is linked |
-| `POST /users/me/deletion-request` | member (also read-only) | ask for the account and data to be deleted: saved as a message under Admin → Feedback and sent to **every active admin** as a DM/push, whatever notifications they chose (`broadcast_category_dm(admins_always=True)`); at most 2 a day (429). The app does not delete anything itself |
+| `POST /users/me/deletion-request` | member (also read-only) | ask for the account and data to be deleted: saved as a message under Beheer → Feedback and sent to **every active admin** as a DM/push, whatever notifications they chose (`broadcast_category_dm(admins_always=True)`); at most 2 a day (429). The app does not delete anything itself |
 | `GET /users/me/export` | member | everything stored about you as one JSON download: profile (never the login hash), the days you go, your rides, activities, expenses and shares, cosplays, photos, ticket votes and feedback, found by every name you go by |
 | `POST /users/me/test-notification` | member | send yourself one message through your saved channel(s); 5 an hour |
 | `PUT /users/{id}/location` | member | set a location ping (for yourself, via `act_as`) |
@@ -161,7 +161,7 @@ Best-effort throughout; neither resolving means no pin.
 | `PUT /expenses/{id}` | payer (or admin) | change it. Text, date and event always; amount, currency, payer and split only while nobody else has paid or reported paying (409), and not at all while in an open settlement |
 | `DELETE /expenses/{id}` | owner | remove (refused with 409 while a share is in an open settlement) |
 | `POST /expenses/receipt` | member | upload the photo of a receipt, returns its `url` |
-| `GET /admin/parking`, `PUT` / `DELETE /admin/parking/{spot_id}` | admin | every saved parking spot of every trip; `PUT {lat, lng}` moves one (and sets `placed_by` to the admin), `DELETE` clears it (Admin > Parkeerplekken) |
+| `GET /admin/parking`, `PUT` / `DELETE /admin/parking/{spot_id}` | admin | every saved parking spot of every trip; `PUT {lat, lng}` moves one (and sets `placed_by` to the admin), `DELETE` clears it (Beheer > Alle lijsten > Parkeren) |
 | `GET /admin/planning/pins`, `PUT` / `DELETE /admin/planning/pins/{ride_id}` | admin | where each car stands on the planning map (`ride_plan_pins`) |
 | `POST /discord/car-call/{trip_id}` | admin | post "who brings a car?" with a button per number of seats (2 to 7) in `DISCORD_POLL_CHANNEL_ID`; a press registers the clicker's car (`cc:<event id>:<seats\|lift\|self\|unsure\|none>` through `/discord/interactions`); "Ik weet het nog niet" is remembered (`car_call_unsure`, v2.55) and counted in the message, never named |
 | `POST /admin/trips/{trip_id}/remind` | admin | personal message to people of this trip about what they still have to arrange: `{people: [{name, items}]}`, items `ticket`, `ride_there`, `ride_back`, `room`, `payment`. Answers `{sent, unreachable}` |

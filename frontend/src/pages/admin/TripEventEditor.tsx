@@ -1,13 +1,12 @@
 import { useAdminEventDays, useAdminEvents } from "../../hooks/useAdmin";
-import { EventEditDrawer } from "../../pages/admin/EventEditDrawer";
+import { EventEditDrawer } from "./EventEditDrawer";
 
 /**
- * The admin panel's event form, opened over an event page. Loaded only when an
- * admin taps the pencil (see TripEditButton), so members never download it.
+ * The event form for one trip, behind the pencil on its page in Beheer.
  * `eventIds` are the ids of the trip's days, which is how the trip's own event
  * is found among the admin list.
  */
-export default function TripEventEditor({ eventIds, onClose }: { eventIds: string[]; onClose: () => void }) {
+export function TripEventEditor({ eventIds, onClose }: { eventIds: string[]; onClose: () => void }) {
   const { data: events = [] } = useAdminEvents();
   const { data: days = [] } = useAdminEventDays();
 

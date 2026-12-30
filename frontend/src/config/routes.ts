@@ -1,5 +1,8 @@
 import type { TripTabId } from "../utils/trips";
 
+/** The tabs of an event in Beheer. */
+export type AdminTripTab = "people" | "transport" | "tickets" | "money" | "more";
+
 /**
  * Frontend route constants — no magic strings in navigate() or <Navigate>.
  * Use `.pattern` variants for react-router `path` props.
@@ -107,6 +110,14 @@ export const routes = {
 
   admin: {
     base:              "/admin",
+    /** Everything about one trip. `tab` is one of its tabs, `show` narrows "Wie moet nog wat" to one kind. */
+    trip: {
+      view: (tripId: string, tab?: AdminTripTab, show?: string) => {
+        const qs = new URLSearchParams({ ...(tab && tab !== "people" ? { tab } : {}), ...(show ? { show } : {}) }).toString();
+        return `/admin/trip/${encodeURIComponent(tripId)}${qs ? `?${qs}` : ""}`;
+      },
+      pattern: "/admin/trip/:tripId",
+    },
     users:             "/admin/users",
     rides:             "/admin/rides",
     planning:          "/admin/planning",

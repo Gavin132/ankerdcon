@@ -21,6 +21,7 @@ const checkbox = (re) => (page) => page.getByRole("checkbox", { name: re });
 const then = (...steps) => async (page) => { for (const step of steps) await step(page); };
 
 const TRIP = "/trips/trip-hmia";
+const ADMIN_TRIP = "/admin/trip/trip-hmia";
 
 export const screens = [
   // ── The five tabs ──────────────────────────────────────────────────────────
@@ -138,8 +139,16 @@ export const screens = [
   },
   { name: "admin-whitelist", path: "/admin/whitelist", role: "admin" },
   { name: "admin-rides", path: "/admin/rides", role: "admin" },
+  { name: "admin-trip", path: ADMIN_TRIP, role: "admin" },
+  { name: "admin-trip-rides-open", path: `${ADMIN_TRIP}?show=ride`, role: "admin" },
+  { name: "admin-trip-edit", path: ADMIN_TRIP, role: "admin", steps: click(byLabel(/Gegevens en dagen wijzigen/)) },
   { name: "admin-planning", path: "/admin/planning", role: "admin" },
+  { name: "admin-trip-rides", path: `${ADMIN_TRIP}?tab=transport`, role: "admin", steps: click(byText(/^Ritten \(/)) },
+  { name: "admin-trip-parking", path: `${ADMIN_TRIP}?tab=transport`, role: "admin", steps: click(byText(/^Parkeren \(/)) },
   { name: "admin-tickets", path: "/admin/tickets", role: "admin" },
+  { name: "admin-trip-money", path: `${ADMIN_TRIP}?tab=money`, role: "admin" },
+  { name: "admin-trip-more", path: `${ADMIN_TRIP}?tab=more`, role: "admin" },
+  { name: "admin-trip-gone", path: "/admin/trip/weg", role: "admin" },
   { name: "admin-parking", path: "/admin/parking", role: "admin" },
   { name: "admin-rides-edit", path: "/admin/rides", role: "admin", steps: click(byLabel(/bewerken$/i)) },
   { name: "admin-meals", path: "/admin/meals", role: "admin" },

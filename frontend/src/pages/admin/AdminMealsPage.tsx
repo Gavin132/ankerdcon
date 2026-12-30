@@ -15,6 +15,7 @@ import {
 } from "../../hooks/useAdmin";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useMealCategories } from "../../hooks/useMeals";
+import { defaultTripDayId, tripMeals, type Trip } from "../../utils/trips";
 import { AvatarStack } from "../../components/common/AvatarStack";
 import { AdminDrawer } from "./AdminDrawer";
 import { toast } from "../../store/toast.store";
@@ -62,8 +63,11 @@ type MealForm = z.infer<typeof mealSchema>;
 
 function MealDrawer({
   meal,
+  defaultEventId = "",
   onClose,
 }: {
+  /** The day a new activity starts on, inside an event's page. */
+  defaultEventId?: string;
   meal: Meal | "new" | null;
   onClose: () => void;
 }) {
@@ -91,7 +95,7 @@ function MealDrawer({
       maps_url: isEdit ? (meal.maps_url ?? "") : "",
       cost: isEdit ? meal.cost : 0,
       transport_needed: isEdit ? meal.transport_needed : false,
-      linked_event_id: isEdit ? (meal.linked_event_id ?? "") : "",
+      linked_event_id: isEdit ? (meal.linked_event_id ?? "") : defaultEventId,
       category_id: isEdit ? (meal.category_id ?? "") : "",
       website: isEdit ? (meal.website ?? "") : "",
       menu_url: isEdit ? (meal.menu_url ?? "") : "",
@@ -342,8 +346,10 @@ function MealDrawer({
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-export function AdminMealsPage() {
-  const { data: meals = [], isLoading } = useAdminMeals();
+/** All activities, or those of one event inside its page (`trip`). */
+export function AdminMealsPage({ trip }: { trip?: Trip }) {
+  const { data: allMeals = [], isLoading } = useAdminMeals();
+  const meals = trip ? tripMeals(allMeals, trip) : allMeals;
   const deleteMutation = useAdminDeleteMeal();
   const bulkDeleteMutation = useAdminBulkDeleteMeals();
   const [search, setSearch] = useState("");
@@ -403,8 +409,9 @@ export function AdminMealsPage() {
   }
 
   return (
-    <AdminPage>
+    <AdminPage embedded={!!trip}>
       <AdminPageHeader
+        embedded={!!trip}
         title="Activiteiten"
         subtitle={`${meals.length} ${meals.length === 1 ? "activiteit" : "activiteiten"}`}
         action={
@@ -535,6 +542,7 @@ export function AdminMealsPage() {
             : (drawer ?? "none")
         }
         meal={drawer}
+        defaultEventId={trip && defaultTripDayId(trip)}
         onClose={() => setDrawer(null)}
       />
     </AdminPage>

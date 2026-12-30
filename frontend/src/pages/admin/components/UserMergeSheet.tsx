@@ -24,7 +24,7 @@ function joinNl(parts: string[]): string {
 }
 
 /**
- * Admin › Gebruikers › "Samenvoegen met…": pick the real member a placeholder profile stands for, read what
+ * Beheer › Leden › "Samenvoegen met…": pick the real member a placeholder profile stands for, read what
  * would move (the preview is asked from the server, nothing changes yet) and confirm. The server decides
  * everything; this only shows it.
  */

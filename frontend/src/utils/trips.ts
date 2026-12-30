@@ -222,6 +222,13 @@ export function daysUntil(trip: Trip): number {
   return Math.max(0, Math.round((first - today) / 86_400_000));
 }
 
+/** "nu bezig", "morgen", "over 20 dagen" or "geweest". */
+export function tripWhen(trip: Trip): string {
+  if (isTripOver(trip)) return "geweest";
+  const days = daysUntil(trip);
+  return days === 0 ? "nu bezig" : days === 1 ? "morgen" : `over ${days} dagen`;
+}
+
 /**
  * The day a photo added right now lands in — never restricted by date: today's
  * day when the trip is on, otherwise the closest one (before the trip starts

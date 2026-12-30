@@ -32,7 +32,7 @@ import { AnimatedHeight } from "../../components/common/AnimatedHeight";
 import { todayPlan } from "../../utils/today";
 import { HeaderAction } from "../../components/layout/HeaderAction";
 import { ShareButton } from "../../components/common/ShareButton";
-import { TripEditButton } from "../../components/trip/TripEditButton";
+import { TripManageLink } from "../../components/trip/TripManageLink";
 import { TripSwitcher, TripSwitcherButton } from "../../components/trip/TripSwitcher";
 import { SwipeHint } from "../../components/trip/SwipeHint";
 import { Carousel } from "../../components/common/Carousel";
@@ -276,7 +276,7 @@ export function TripOverviewTab() {
       {/* No switcher icon up here: it was the Agenda tab's calendar icon, and swiping and "Andere evenementen" below
           already switch. */}
       <HeaderAction>
-        <TripEditButton trip={trip} />
+        <TripManageLink trip={trip} />
         <ShareButton onClick={onShare} />
       </HeaderAction>
 

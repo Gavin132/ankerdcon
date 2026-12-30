@@ -1,0 +1,164 @@
+import { useMemo } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { CalendarDays, CheckCircle2, ChevronRight, Plus } from "lucide-react";
+import { routes } from "../../config/routes";
+import { EmptyState } from "../../components/common/EmptyState";
+import { useAdminStats, useAdminUsers } from "../../hooks/useAdmin";
+import { useAdminAnnouncements } from "../../hooks/useAnnouncements";
+import { useAdminFeedback } from "../../hooks/useFeedback";
+import { useCalendar } from "../../hooks/useCalendar";
+import { useTripOpenPoints } from "../../hooks/useTripOpenPoints";
+import { useUsers } from "../../hooks/useUsers";
+import type { RouteActionState } from "../../hooks/useRouteAction";
+import { countOf } from "../../utils/format";
+import { matchesFilter, type OpenPointsFilter } from "../../utils/openPoints";
+import { buildTrips, isTripOver, tripPeople, tripWhen, type Trip } from "../../utils/trips";
+import { AdminPage } from "./components/AdminPage";
+import { AdminPageHeader } from "./components/AdminPageHeader";
+import { ADMIN_SECTIONS } from "./constants";
+
+const KINDS: { id: OpenPointsFilter; label: string }[] = [
+  { id: "ride", label: "zonder rit" },
+  { id: "ticket", label: "zonder ticket" },
+  { id: "room", label: "zonder kamer" },
+  { id: "payment", label: "met geld open" },
+];
+
+/** What is still open for an event, each with the place in Beheer that has the names. */
+function useOpenLines(trip: Trip) {
+  const { rows, isLoading, roomsMissing, notVoted } = useTripOpenPoints(trip);
+  const people = KINDS.map((k) => ({
+    ...k,
+    count: rows.filter((r) => r.items.some((i) => matchesFilter(i, k.id))).length,
+    to: routes.admin.trip.view(trip.id, "people", k.id),
+  })).filter((k) => k.count > 0);
+  const notes = [
+    ...(notVoted > 0 ? [{ text: `${notVoted} nog niet gestemd in de ticket poll`, to: routes.admin.trip.view(trip.id, "tickets") }] : []),
+    ...(roomsMissing ? [{ text: "nog geen kamers gemaakt", to: routes.trip.view(trip.id, "rooms") }] : []),
+  ];
+  return { people, notes, isLoading };
+}
+
+/** The first event: under way, or the next one. Every number leads to the names behind it. */
+function NextTrip({ trip }: { trip: Trip }) {
+  const { data: users = [] } = useUsers();
+  const { people, notes, isLoading } = useOpenLines(trip);
+  return (
+    <section className="card-surface overflow-hidden">
+      <Link to={routes.admin.trip.view(trip.id)} className="flex items-center gap-3 p-4 transition-colors hover:bg-sunken">
+        <span className="min-w-0 flex-1">
+          <span className="block break-words font-display text-[26px] font-extrabold uppercase leading-none text-ink">{trip.title}</span>
+          <span className="mt-1.5 block text-[13px] text-ink-2">{trip.dateRange} · {tripWhen(trip)} · {countOf(tripPeople(trip, users).length, "persoon", "mensen")}</span>
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-ink-3" />
+      </Link>
+      {isLoading ? (
+        <div className="m-4 mt-0 h-16 animate-pulse rounded-xl bg-sunken" />
+      ) : people.length === 0 && notes.length === 0 ? (
+        <p className="flex items-center gap-2 border-t-1.5 border-line px-4 py-3 text-sm text-ink-2"><CheckCircle2 size={16} className="shrink-0 text-ok" /> Alles is geregeld.</p>
+      ) : (
+        <>
+          {people.length > 0 && (
+            <div className="grid grid-cols-2 gap-px border-t-1.5 border-line bg-line sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
+              {people.map((k) => (
+                <Link key={k.id} to={k.to} className="flex items-baseline gap-2 bg-surface px-4 py-3 transition-colors last:odd:col-span-2 hover:bg-sunken sm:last:odd:col-span-1">
+                  <span className="font-display text-[28px] font-extrabold leading-none tabular-nums text-ink">{k.count}</span>
+                  <span className="text-[13px] text-ink-2">{k.label}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+          {notes.map((n) => (
+            <Link key={n.text} to={n.to} className="flex min-h-11 items-center gap-3 border-t border-line px-4 py-2.5 text-[13px] text-ink-2 transition-colors hover:bg-sunken">
+              <span className="min-w-0 flex-1 first-letter:uppercase">{n.text}</span>
+              <ChevronRight size={16} className="shrink-0 text-ink-3" />
+            </Link>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
+
+function TripRow({ trip }: { trip: Trip }) {
+  const { people, notes, isLoading } = useOpenLines(trip);
+  const open = [...people.map((k) => `${k.count} ${k.label}`), ...notes.map((n) => n.text)].join(", ");
+  return (
+    <Link to={routes.admin.trip.view(trip.id)} className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-sunken">
+      <CalendarDays size={18} className="shrink-0 text-ink-3" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-semibold text-ink">{trip.title}</span>
+        <span className="block text-[13px] leading-snug text-ink-2">{trip.dateRange}{isLoading ? "" : trip.participants.length === 0 ? " · nog niemand aangemeld" : ` · ${open || "alles is geregeld"}`}</span>
+      </span>
+      <ChevronRight size={16} className="shrink-0 text-ink-3" />
+    </Link>
+  );
+}
+
+/** Beheer opens here: your events with what is still open for each, and below them what is not about one event. */
+export function AdminHomePage() {
+  const navigate = useNavigate();
+  const { data: events = [], isLoading } = useCalendar();
+  const { data: users = [] } = useAdminUsers();
+  const { data: stats } = useAdminStats();
+  const { data: feedback = [] } = useAdminFeedback();
+  const { data: announcements = [] } = useAdminAnnouncements();
+  const [next, ...later] = useMemo(() => buildTrips(events).filter((t) => !isTripOver(t)), [events]);
+
+  const newFeedback = feedback.filter((f) => f.status === "new").length;
+  const live = announcements.filter((a) => a.active).length;
+  const notes: Record<string, string | undefined> = {
+    Leden: users.length > 0 ? `${users.filter((u) => u.is_active !== false).length}` : undefined,
+    Feedback: newFeedback > 0 ? `${newFeedback} nieuw` : undefined,
+    Aankondigingen: live > 0 ? `${live} aan` : undefined,
+  };
+  const hints: Record<string, string | undefined> = {
+    "Alle lijsten": stats && `${countOf(stats.events, "evenement", "evenementen")} (ook geweest), ${countOf(stats.rides, "rit", "ritten")}, ${countOf(stats.meals, "activiteit", "activiteiten")}, parkeren`,
+  };
+
+  return (
+    <AdminPage width="narrow">
+      <AdminPageHeader
+        title="Evenementen"
+        subtitle="Kies een evenement om alles ervan te regelen."
+        action={
+          <button type="button" onClick={() => navigate(routes.admin.events, { state: { action: "addEvent" } satisfies RouteActionState })} className="btn-primary gap-2 px-4">
+            <Plus size={16} /> Nieuw evenement
+          </button>
+        }
+      />
+
+      {isLoading ? (
+        <div className="h-44 animate-pulse rounded-2xl bg-sunken" />
+      ) : next ? (
+        <NextTrip trip={next} />
+      ) : (
+        <div className="card-surface"><EmptyState compact icon={<CalendarDays size={22} />} title="Geen aankomende evenementen" /></div>
+      )}
+
+      {later.length > 0 && (
+        <section aria-label="Later" className="card-surface divide-y divide-line overflow-hidden">
+          {later.map((t) => <TripRow key={t.id} trip={t} />)}
+        </section>
+      )}
+
+      {/* From lg these are in the sidebar as well. */}
+      <section aria-labelledby="admin-general" className="space-y-2">
+        <p id="admin-general" className="section-label">Algemeen</p>
+        <div className="card-surface divide-y divide-line overflow-hidden">
+          {ADMIN_SECTIONS.map(({ label, hint, icon: Icon, pages }) => (
+            <Link key={label} to={pages[0].path} className="flex min-h-14 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-sunken">
+              <Icon size={18} className="shrink-0 text-ink-3" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold text-ink">{label}</span>
+                <span className="block text-[13px] leading-snug text-ink-2">{hints[label] ?? hint}</span>
+              </span>
+              {notes[label] && <span className="pill pill-neutral shrink-0">{notes[label]}</span>}
+              <ChevronRight size={16} className="shrink-0 text-ink-3" />
+            </Link>
+          ))}
+        </div>
+      </section>
+    </AdminPage>
+  );
+}

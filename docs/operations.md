@@ -42,7 +42,7 @@ The home server is why response times on the status page look slow: see
   API calls. The number that matters is a phone on 4G in another city; test that from time to
   time.
 - **A screen that cannot load** shows a link to the status page (crash screen and "server
-  unreachable"). Preview them under Admin → Schermen testen.
+  unreachable"). Preview them under Beheer → Testen → Schermen.
 
 ## Logs
 
@@ -50,7 +50,7 @@ The backend logs to stdout (`docker logs <container>` or Portainer's log view).
 Levels to know:
 
 - `ERROR` with a table name: a database call failed, and the request returned 503.
-- `WARNING … Impersonation: admin X signed in as Y`: every "log in as" (also in the app, Admin → Inloggen als gebruiker → Logboek).
+- `WARNING … Impersonation: admin X signed in as Y`: every "log in as" (also in the app, Beheer → Leden → Inloggen als → Logboek).
 - `WARNING … Auth: local token check failed`: real logins are falling back to asking Supabase
   (a missing `cryptography` package or a changed issuer). Everything still works but is slower.
 - `WARNING … Slow request: GET /api/x took 7.3s (status 200, 3 database calls in 6.8s, 4 other requests in progress)`: a
@@ -93,8 +93,8 @@ Levels to know:
 ## Routine chores
 
 - Keep an eye on the reminder DMs around trips (daily 08:00 Dutch time, departures every 5 minutes, ticket checks every 15 minutes; both use Europe/Amsterdam, not the container's UTC).
-- After a trip, glance at Admin → CDN for files that should not be there.
-- When a member leaves: deactivate or delete them under Admin → Gebruikers and remove them from
+- After a trip, glance at Beheer → Inrichten → Opslag for files that should not be there.
+- When a member leaves: deactivate or delete them under Beheer → Leden and remove them from
   the whitelist.
 - Rotate the MinIO root password and the app's access key when in doubt; see
   [security.md](security.md#secrets).

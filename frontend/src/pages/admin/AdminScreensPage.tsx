@@ -55,8 +55,7 @@ export function AdminScreensPage() {
 
   return (
     <AdminPage width="narrow">
-      <AdminPageHeader
-        eyebrow="Testen"
+      <AdminPageHeader
         title="Schermen testen"
         subtitle="Bekijk de schermen die gebruikers zien als er iets misgaat. Knoppen in de preview doen niets echts."
       />

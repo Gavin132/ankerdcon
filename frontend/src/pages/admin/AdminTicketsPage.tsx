@@ -1,24 +1,19 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, ExternalLink, Ticket } from "lucide-react";
 import { AdminPage } from "./components/AdminPage";
-import { AdminPageHeader } from "./components/AdminPageHeader";
 import { EmptyState } from "../../components/common/EmptyState";
 import { UserAvatar } from "../../components/common/UserAvatar";
 import { StartTicketVote, TicketBoughtView, TicketVoteView, choiceLabel } from "../../components/trip/TicketVote";
 import { routes } from "../../config/routes";
-import { useCalendar } from "../../hooks/useCalendar";
 import { useExpenses } from "../../hooks/useExpenses";
-import { useAskedTrip } from "../../hooks/useAskedTrip";
-import { useStoredState } from "../../hooks/useStoredState";
 import { useSetTicketMark, useTicketMarks, useTicketPoll } from "../../hooks/useTicketPoll";
 import { useUsers } from "../../hooks/useUsers";
 import { findUser } from "../../utils/people";
 import { toast, toastUndo } from "../../store/toast.store";
 import { formatAmount } from "../../utils/format";
 import { defaultTicketExpenseIds, ticketOverview, tripExpenses, type TicketRow } from "../../utils/ticketOverview";
-import { buildTrips, isTripOver, type Trip } from "../../utils/trips";
-import { FS, L } from "./styles";
+import type { Trip } from "../../utils/trips";
 import type { ExpenseShare, TicketPoll } from "../../types";
 
 const SHARE_STATUS: Record<ExpenseShare["status"], { label: string; pill: string }> = {
@@ -35,30 +30,17 @@ function daysLine(trip: Trip, row: TicketRow): string {
 }
 
 /**
- * Admin > Tickets: for one event, who is signed up, who has a ticket (a line on a ticket payment request on the
+ * Beheer > an event > Tickets: who is signed up, who has a ticket (a line on a ticket payment request on the
  * Finance page), who has not, what everybody wants in the ticket vote, and the vote itself.
  */
-export function AdminTicketsPage() {
-  const { data: events = [] } = useCalendar();
+export function AdminTicketsPage({ trip }: { trip: Trip }) {
   const { data: users = [] } = useUsers();
   const { data: expenses = [] } = useExpenses();
-  const trips = useMemo(() => buildTrips(events).filter((t) => !isTripOver(t)), [events]);
-  const [stored, setStored] = useStoredState<string | null>("ankerd:tickets:trip", null, (v): v is string | null => v === null || typeof v === "string");
-  useAskedTrip(setStored);
-  const trip = trips.find((t) => t.id === stored) ?? trips[0];
   // The ticket requests: ticked by their description to begin with; the admin can correct it for what is on screen.
   const [picked, setPicked] = useState<Record<string, string[]>>({});
-  const { data: poll = null } = useTicketPoll(trip?.id ?? "", !!trip);
-  const { data: marks = [] } = useTicketMarks(trip?.id ?? "", !!trip);
-  const setMark = useSetTicketMark(trip?.id ?? "");
-
-  if (!trip) {
-    return (
-      <AdminPage>
-        <AdminPageHeader eyebrow="Planning" title="Tickets" subtitle="Er zijn geen komende evenementen." />
-      </AdminPage>
-    );
-  }
+  const { data: poll = null } = useTicketPoll(trip.id);
+  const { data: marks = [] } = useTicketMarks(trip.id);
+  const setMark = useSetTicketMark(trip.id);
 
   const candidates = tripExpenses(trip, expenses);
   const pickedIds = picked[trip.id] ?? defaultTicketExpenseIds(candidates);
@@ -84,16 +66,7 @@ export function AdminTicketsPage() {
   const choice = (row: TicketRow) => (poll ? choiceLabel(poll, row.choice) : null);
 
   return (
-    <AdminPage>
-      <AdminPageHeader eyebrow="Planning" title="Tickets" subtitle="Wie is aangemeld, wie heeft een ticket en wie nog niet." />
-
-      <div className="max-w-md">
-        <label className={L} htmlFor="tickets-trip">Evenement</label>
-        <select id="tickets-trip" className={FS} value={trip.id} onChange={(e) => setStored(e.target.value)}>
-          {trips.map((t) => <option key={t.id} value={t.id}>{t.title} · {t.dateRange}</option>)}
-        </select>
-      </div>
-
+    <AdminPage embedded>
       <div className="grid grid-cols-3 gap-3">
         <Stat label="Aangemeld" value={signedUp} />
         <Stat label="Met ticket" value={overview.has.length} />

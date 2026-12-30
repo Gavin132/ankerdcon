@@ -230,7 +230,7 @@ def broadcast_category_dm(
 
 def notify_new_user(bot_token: str, name: str, app_url: str = "") -> None:
     """Tell the admins who asked to hear about it that somebody logged in for the first time, so
-    they know there may be a placeholder profile to merge (Admin → Gebruikers). Category
+    they know there may be a placeholder profile to merge (Beheer → Leden). Category
     `new_user`: admins only, off by default; `broadcast_category_dm` skips anyone who is no
     longer an admin or active. Fire-and-forget, never raises.
     """

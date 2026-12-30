@@ -11,19 +11,20 @@ import { useAdminParking, useDeleteParkingSpot, useMoveParkingSpot } from "../..
 import { askConfirm } from "../../store/confirm.store";
 import { getNow } from "../../store/time.store";
 import { toast } from "../../store/toast.store";
-import { buildTrips } from "../../utils/trips";
+import { buildTrips, type Trip } from "../../utils/trips";
 import { carHasLeft, latestOutbound } from "../../utils/parkedCar";
 import { countOf, formatDateTime } from "../../utils/format";
 
-/** Admin > Parkeerplekken: every parking spot members saved, on one map, to move or clear. */
-export function AdminParkingPage() {
+/** Every parking spot members saved, on one map, to move or clear: of all events, or of one inside its page (`trip`). */
+export function AdminParkingPage({ trip: only }: { trip?: Trip }) {
   const { data: spots = [], isLoading } = useAdminParking();
   const { data: events = [] } = useCalendar();
   const { data: rides = [] } = useRides();
   const move = useMoveParkingSpot();
   const remove = useDeleteParkingSpot();
   const map = useRef<L.Map>(null);
-  const [tripId, setTripId] = useState("");
+  const [picked, setTripId] = useState("");
+  const tripId = only?.id ?? picked;
 
   const trips = useMemo(() => buildTrips(events), [events]);
   const tripTitle = (id: string) => trips.find((t) => t.id === id)?.title ?? "Evenement niet meer bekend";
@@ -69,14 +70,14 @@ export function AdminParkingPage() {
   }
 
   return (
-    <AdminPage>
+    <AdminPage embedded={!!only}>
       <AdminPageHeader
-        eyebrow="Planning"
+        embedded={!!only}
         title="Parkeerplekken"
         subtitle="Elke parkeerplek die leden hebben opgeslagen. Sleep een pin om hem te verplaatsen, of open hem om hem te wissen. Vervaagde pinnen zijn weggereden: leden zien ze niet meer."
       />
 
-      {spots.length > 0 && tripsWithSpots.length > 1 && (
+      {!only && spots.length > 0 && tripsWithSpots.length > 1 && (
         <select className="input-field sm:max-w-sm" value={tripId} onChange={(e) => setTripId(e.target.value)} aria-label="Evenement">
           <option value="">Alle evenementen</option>
           {tripsWithSpots.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}

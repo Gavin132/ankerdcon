@@ -16,6 +16,9 @@ All notable changes to Ankerd Con are documented here.
   does it.
 - **Vervoer:** your own rides are on top on every day of the trip, "Instappen" on the Hub lets you ask for a lift too, and a
   driver can take a passenger out. A parking spot can be saved on every day of the event.
+- **Admins: Beheer is rebuilt around the event.** It opens on your events with what is still open for each. An event has
+  everything together: Mensen, Vervoer, Tickets, Geld and Meer. What is not about one event is a short list below, so the
+  long menu is gone; every page is still there. The clipboard on the event page (it was a pencil) opens that event in Beheer.
 - **Admins: Wie moet nog wat** on the event page lists who still misses a ticket, ride, room or payment, and reminds them on
   Discord or copies their names.
 - **Hoe kom je er?** Under Vervoer you say *Ik rijd*, *Ik zoek een lift* or *Ik regel het zelf*. Others see who needs a

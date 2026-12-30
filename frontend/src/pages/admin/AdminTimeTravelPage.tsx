@@ -13,7 +13,6 @@ export function AdminTimeTravelPage() {
   return (
     <AdminPage width="narrow">
       <AdminPageHeader
-        eyebrow="Testen"
         title="Tijdreis"
         subtitle="Zet de tijd van de app om iets te testen"
       />

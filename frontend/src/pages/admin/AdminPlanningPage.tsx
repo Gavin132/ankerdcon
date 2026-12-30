@@ -1,8 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type L from "leaflet";
 import { Car, MapPin, Trash2, Users, X } from "lucide-react";
 import { AdminPage } from "./components/AdminPage";
-import { AdminPageHeader } from "./components/AdminPageHeader";
 import { PlanningMap, type PlanCar } from "./components/PlanningMap";
 import { CarCallSheet } from "./components/CarCallSheet";
 import { DayChips } from "../../components/trip/DayChips";
@@ -12,11 +11,9 @@ import { useAdminUsers, useDeletePlanPin, usePlanPins, useSetPlanPin } from "../
 import { useClaimSeat, useDeleteRide, useLeaveSeat, useRides } from "../../hooks/useRides";
 import { ConfirmInline } from "./components/ConfirmInline";
 import { RegisterCarFor } from "./components/RegisterCarFor";
-import { useCalendar } from "../../hooks/useCalendar";
-import { useAskedTrip } from "../../hooks/useAskedTrip";
 import { useStoredState } from "../../hooks/useStoredState";
 import { toast, toastUndo } from "../../store/toast.store";
-import { buildTrips, isTripOver, tripPeople } from "../../utils/trips";
+import { tripPeople, type Trip } from "../../utils/trips";
 import { distanceKm, planDay, stayNote, type PlanDirection } from "../../utils/planning";
 import { touchMap } from "../../utils/mapGestures";
 import { useTransportAnswers } from "../../hooks/useRides";
@@ -24,7 +21,6 @@ import { formatTime, countOf } from "../../utils/format";
 import { isTimeOpen } from "../../utils/rides";
 import { findUser } from "../../utils/people";
 import type { Ride } from "../../types";
-import { FS } from "./styles";
 
 const DIRECTIONS = [
   { value: "Inbound" as const, label: "Heen" },
@@ -41,9 +37,8 @@ const isPlanView = (v: unknown): v is PlanView => {
   return !!o && typeof o === "object" && (o.tripId === null || typeof o.tripId === "string") && Number.isInteger(o.dayIndex) && (o.direction === "Inbound" || o.direction === "Outbound");
 };
 
-/** Admin > Planning: who needs a ride on which day, the seats there are, and a map to put the cars on. */
-export function AdminPlanningPage() {
-  const { data: events = [] } = useCalendar();
+/** Beheer > an event > Vervoer: who needs a ride on which day, the seats there are, and a map to put the cars on. */
+export function AdminPlanningPage({ trip }: { trip: Trip }) {
   // The ride list the rest of the app uses, so putting somebody in a car shows at once and stays in step.
   const { data: rides = [] } = useRides();
   const claim = useClaimSeat();
@@ -58,28 +53,16 @@ export function AdminPlanningPage() {
   const map = useRef<L.Map>(null);
   const mapBox = useRef<HTMLDivElement>(null);
 
-  // Only what is still to come: there is nothing to plan for a trip that is over.
-  const trips = useMemo(() => buildTrips(events).filter((t) => !isTripOver(t)), [events]);
-  const defaultTrip = trips[0];
-  // The filters survive a reload of the tab; a trip that is gone falls back to the default one.
-  const [view, setView] = useStoredState<PlanView>("ankerd:planning", { tripId: null, dayIndex: 0, direction: "Inbound" }, isPlanView);
-  const { tripId, dayIndex, direction } = view;
+  // The day and direction survive a reload of the tab, for the trip they were chosen for.
+  const first: PlanView = { tripId: trip.id, dayIndex: 0, direction: "Inbound" };
+  const [stored, setView] = useStoredState<PlanView>("ankerd:planning", first, isPlanView);
+  const view = stored.tripId === trip.id ? stored : first;
+  const { dayIndex, direction } = view;
   const [carCall, setCarCall] = useState(false);
-  const trip = trips.find((t) => t.id === (tripId ?? defaultTrip?.id)) ?? defaultTrip;
-  const setTripId = (id: string) => setView({ tripId: id, dayIndex: 0, direction: "Inbound" });
-  useAskedTrip(setTripId);
   // The first day is for arriving; on the days after it the question is who goes home.
   const setDayIndex = (i: number) => setView({ ...view, dayIndex: i, direction: i === 0 ? "Inbound" : "Outbound" });
   const setDirection = (d: PlanDirection) => setView({ ...view, direction: d });
-  const { data: answers = [] } = useTransportAnswers(trip?.id ?? "");
-
-  if (!trip) {
-    return (
-      <AdminPage>
-        <AdminPageHeader eyebrow="Planning" title="Autoplanning" subtitle="Er zijn geen komende evenementen." />
-      </AdminPage>
-    );
-  }
+  const { data: answers = [] } = useTransportAnswers(trip.id);
 
   const day = Math.min(dayIndex, trip.days.length - 1);
   const plan = planDay(trip, rides, users, day, direction, answers);
@@ -134,17 +117,7 @@ export function AdminPlanningPage() {
   const number = "font-display text-[28px] font-extrabold leading-[0.95] tabular-nums text-ink";
 
   return (
-    <AdminPage>
-      <AdminPageHeader
-        eyebrow="Planning"
-        title="Autoplanning"
-        subtitle="Wie moet er heen of terug, hoeveel plekken zijn er, en waar staan de auto's. Alleen voor jullie eigen overzicht."
-      />
-
-      <div className="space-y-3">
-        <select aria-label="Evenement" className={FS} value={trip.id} onChange={(e) => setTripId(e.target.value)}>
-          {trips.map((t) => <option key={t.id} value={t.id}>{t.title} · {t.dateRange}</option>)}
-        </select>
+    <AdminPage embedded>
         <div className="flex flex-wrap items-center gap-3">
           <Segmented label="Richting" options={DIRECTIONS} value={direction} onChange={setDirection} />
           {trip.days.length > 1 && (
@@ -153,7 +126,6 @@ export function AdminPlanningPage() {
             </div>
           )}
         </div>
-      </div>
 
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         <div className={tile}><span className="label-quiet">{direction === "Inbound" ? "Komen aan" : "Vertrekken"}</span><span className={number}>{plan.travellers.length}</span></div>

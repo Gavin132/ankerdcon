@@ -52,6 +52,8 @@ function visible(el: Element): boolean {
   if (r.right <= 0) return false;
   // Not for a person to use right now (a carousel card out of view), so not for the layout check either.
   if (el.closest("[inert]")) return false;
+  // The chart library measures text in a span far off the screen; nobody sees it.
+  if (el.id === "recharts_measurement_span") return false;
   // A screen-reader-only helper, or something parked off screen on purpose.
   if (/\bsr-only\b/.test(typeof el.className === "string" ? el.className : "")) return false;
   return true;

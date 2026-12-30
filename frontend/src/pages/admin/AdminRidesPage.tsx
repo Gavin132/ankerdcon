@@ -16,6 +16,8 @@ import {
   useAdminBulkDeleteRides,
 } from "../../hooks/useAdmin";
 import { useCalendar } from "../../hooks/useCalendar";
+import { useMeals } from "../../hooks/useMeals";
+import { defaultTripDayId, isTripOver, tripRides, type Trip } from "../../utils/trips";
 import { parseEventDate, toDateKey, todayKey } from "../../utils/date";
 import { AvatarStack } from "../../components/common/AvatarStack";
 import { groupPeople } from "../../utils/people";
@@ -66,8 +68,11 @@ type RideForm = z.infer<typeof rideSchema>;
 
 function RideDrawer({
   ride,
+  defaultEventId = "",
   onClose,
 }: {
+  /** The day a new ride starts on, inside an event's page. */
+  defaultEventId?: string;
   ride: Ride | "new" | null;
   onClose: () => void;
 }) {
@@ -81,7 +86,7 @@ function RideDrawer({
   // Only events that have not happened yet, plus the one this ride is already linked to.
   const linkableEvents = allEvents.filter((ev) => {
     const day = parseEventDate(ev.date);
-    return !day || toDateKey(day) >= todayKey() || (isEdit && ev.id === ride.linked_event_id);
+    return !day || toDateKey(day) >= todayKey() || ev.id === (isEdit ? ride.linked_event_id : defaultEventId);
   });
   const open = ride !== null;
 
@@ -106,7 +111,7 @@ function RideDrawer({
       total_seats: isEdit ? ride.total_seats : 4,
       parking_info: isEdit ? ride.parking_info : "",
       action_required: isEdit ? ride.action_required : false,
-      linked_event_id: isEdit ? (ride.linked_event_id ?? "") : "",
+      linked_event_id: isEdit ? (ride.linked_event_id ?? "") : defaultEventId,
     },
   });
   const vehicleType = watch("vehicle_type");
@@ -300,8 +305,11 @@ function RideDrawer({
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-export function AdminRidesPage() {
-  const { data: rides = [], isLoading } = useAdminRides();
+/** All rides, or those of one event inside its page (`trip`). */
+export function AdminRidesPage({ trip }: { trip?: Trip }) {
+  const { data: allRides = [], isLoading } = useAdminRides();
+  const { data: meals = [] } = useMeals();
+  const rides = trip ? tripRides(allRides, meals, trip) : allRides;
   const { data: allUsers = [] } = useAdminUsers();
   const deleteMutation = useAdminDeleteRide();
   const bulkDeleteMutation = useAdminBulkDeleteRides();
@@ -366,16 +374,19 @@ export function AdminRidesPage() {
   }
 
   return (
-    <AdminPage>
+    <AdminPage embedded={!!trip}>
       <AdminPageHeader
+        embedded={!!trip}
         title="Ritten"
         subtitle={`${rides.length} ${rides.length === 1 ? "rit" : "ritten"} gepland`}
         action={
           <>
-            <button onClick={() => setCarCall(true)} className="btn-primary gap-2 px-4">
-              <Car size={16} />
-              Auto&apos;s vragen
-            </button>
+            {!(trip && isTripOver(trip)) && (
+              <button onClick={() => setCarCall(true)} className="btn-primary gap-2 px-4">
+                <Car size={16} />
+                Auto&apos;s vragen
+              </button>
+            )}
             <button
               onClick={() => setDrawer("new")}
               className="btn-primary gap-2 px-4"
@@ -512,7 +523,7 @@ export function AdminRidesPage() {
         />
       </div>
 
-      <CarCallSheet open={carCall} onClose={() => setCarCall(false)} />
+      <CarCallSheet open={carCall} onClose={() => setCarCall(false)} tripId={trip?.id} />
       <RideDrawer
         key={
           typeof drawer === "object" && drawer !== null
@@ -520,6 +531,7 @@ export function AdminRidesPage() {
             : (drawer ?? "none")
         }
         ride={drawer}
+        defaultEventId={trip && defaultTripDayId(trip)}
         onClose={() => setDrawer(null)}
       />
     </AdminPage>

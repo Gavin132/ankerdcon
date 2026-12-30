@@ -50,7 +50,6 @@ export function AdminImpersonatePage() {
   return (
     <AdminPage width="narrow">
       <AdminPageHeader
-        eyebrow="Testen"
         title="Inloggen als gebruiker"
         subtitle="Gebruik de app als iemand anders, handig voor gasten zonder eigen account"
       />

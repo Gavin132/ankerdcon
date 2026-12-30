@@ -34,6 +34,7 @@ import { useTableSelection } from "../../hooks/useTableSelection";
 import { useConfirmDiscard } from "../../hooks/useConfirmDiscard";
 import { askConfirm } from "../../store/confirm.store";
 import { EmptyState } from "../../components/common/EmptyState";
+import { UserGrowthCard } from "./components/UserGrowthCard";
 import { UserMergeSheet } from "./components/UserMergeSheet";
 import { countOf } from "../../utils/format";
 
@@ -506,7 +507,7 @@ export function AdminUsersPage() {
   return (
     <AdminPage>
       <AdminPageHeader
-        title="Gebruikers"
+        title="Leden"
         subtitle={`${activeCount} actief · ${users.length} totaal`}
         action={
           <button
@@ -704,6 +705,8 @@ export function AdminUsersPage() {
           onPage={setPage}
         />
       </div>
+
+      <UserGrowthCard users={users} />
 
       <UserCreateDrawer open={creating} onClose={() => setCreating(false)} />
 

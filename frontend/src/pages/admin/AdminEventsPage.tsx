@@ -25,6 +25,7 @@ import { AdminPagination } from "./components/AdminPagination";
 import { DeleteConfirmActions } from "./components/DeleteConfirmActions";
 import { AdminBulkBar } from "./components/AdminBulkBar";
 import { RowCheckbox } from "./components/RowCheckbox";
+import { useRouteAction } from "../../hooks/useRouteAction";
 import { useTableSelection } from "../../hooks/useTableSelection";
 import { countOf, formatDateRangeShort } from "../../utils/format";
 import { parseEventDate } from "../../utils/date";
@@ -82,6 +83,8 @@ export function AdminEventsPage() {
   const [groupFilter, setGroupFilter] = useState("All");
   const [page, setPage] = useState(0);
   const [drawerId, setDrawerId] = useState<string | "new" | null>(null);
+  // "Nieuw evenement" on the start page of Beheer.
+  useRouteAction("addEvent", () => setDrawerId("new"));
   // Holds the record just returned by the create mutation so the drawer can
   // switch straight into edit mode without waiting on the list query's
   // refetch — mutateAsync resolves before that refetch necessarily
@@ -340,7 +343,11 @@ export function AdminEventsPage() {
                             <CalendarDays size={14} />
                           </div>
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-ink">{ev.event_name}</p>
+                            {evDays[0] ? (
+                              <Link to={routes.admin.trip.view(evDays.length > 1 ? ev.id : evDays[0].id)} className="hit-area block truncate text-sm font-semibold text-ink hover:underline">{ev.event_name}</Link>
+                            ) : (
+                              <p className="truncate text-sm font-semibold text-ink">{ev.event_name}</p>
+                            )}
                             {ev.event_group_id && <span className="tag mt-0.5">{ev.event_group_id}</span>}
                             {/* On a phone the other columns are hidden; the row is these lines. */}
                             <p className="mt-0.5 text-xs text-ink-3 sm:hidden">{dateLabel} · {dayCount}</p>

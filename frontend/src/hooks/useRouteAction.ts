@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 /** What a navigation can ask the page it lands on to do (see `RouteActionState`). */
-export type RouteAction = "ping" | "parking" | "addMeal" | "openTicket" | "openInfo";
+export type RouteAction = "ping" | "parking" | "addMeal" | "openTicket" | "openInfo" | "addEvent";
 
 export interface RouteActionState {
   action: RouteAction;

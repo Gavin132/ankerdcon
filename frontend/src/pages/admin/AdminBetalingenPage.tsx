@@ -4,6 +4,8 @@ import { useExpenses } from "../../hooks/useExpenses";
 import { useAdminUpdateExpense, useAdminDeleteExpense, useAdminSetShareStatus } from "../../hooks/useAdmin";
 import { ReceiptLines } from "./components/ReceiptLines";
 import { unclaimedAmount } from "../../utils/expenses";
+import { tripExpenses } from "../../utils/ticketOverview";
+import type { Trip } from "../../utils/trips";
 import { useCalendar } from "../../hooks/useCalendar";
 import { UserAvatar } from "../../components/common/UserAvatar";
 import { formatAmount, formatDateShort } from "../../utils/format";
@@ -394,8 +396,10 @@ function isSettled(expense: Expense): boolean {
   return unclaimedAmount(expense) === 0 && expense.shares.length > 0 && expense.shares.every((s) => s.status === "confirmed");
 }
 
-export function AdminBetalingenPage() {
-  const { data: expenses = [], isLoading } = useExpenses();
+/** All expenses, or those of one event inside its page (`trip`). */
+export function AdminBetalingenPage({ trip }: { trip?: Trip }) {
+  const { data: allExpenses = [], isLoading } = useExpenses();
+  const expenses = trip ? tripExpenses(trip, allExpenses) : allExpenses;
   const { data: events = [] } = useCalendar();
   const setShareStatus = useAdminSetShareStatus();
   const updateExpense = useAdminUpdateExpense();
@@ -467,8 +471,8 @@ export function AdminBetalingenPage() {
   })();
 
   return (
-    <AdminPage>
-      <AdminPageHeader title="Betalingen" subtitle="Uitgaven en aandelen" />
+    <AdminPage embedded={!!trip}>
+      <AdminPageHeader embedded={!!trip} title="Betalingen" subtitle="Uitgaven en aandelen" />
 
       {/* Stats: one card, three cells (three full-width cards pushed the list off the screen) */}
       <div className="card-surface grid grid-cols-3 divide-x divide-line">
