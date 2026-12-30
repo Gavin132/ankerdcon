@@ -267,7 +267,7 @@ function ExpenseCard({
                 value={expense.linked_event_id ?? ""}
                 onChange={(e) => onSetEvent(expense.id, e.target.value || null)}
                 aria-label="Evenement van deze uitgave"
-                className="input-field !w-auto max-w-[220px]"
+                className="input-field !w-auto min-w-0 max-w-[220px]"
               >
                 <option value="">Geen evenement</option>
                 {events.map((ev) => (

@@ -136,7 +136,7 @@ export function RideCostsCard({ tripFilter, className = "" }: { tripFilter: stri
       >
         {paying && (
           <>
-            <p className="font-display text-[40px] font-extrabold leading-none tabular-nums text-ink">{formatAmount(paying.line.amount)}</p>
+            <p className="font-display text-[40px] font-extrabold leading-tight tabular-nums text-ink">{formatAmount(paying.line.amount)}</p>
             <p className="mt-2 text-[13px] leading-snug text-ink-2">
               Jouw deel van wat het rijden kostte. Je gaat naar {linkInfo(paying.url)?.host}: controleer daar het bedrag. {paying.line.driver} ziet
               de betaling in de eigen bank-app; hier blijft het bedrag staan.

@@ -152,16 +152,18 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
             <>
               <ul className="card-surface divide-y divide-line overflow-hidden">
                 {sheet.passengers.map((p) => (
-                  <li key={p.name} className="flex items-center gap-3 px-3.5 py-3">
-                    <input
-                      type="checkbox"
-                      checked={!skipped.includes(p.name)}
-                      onChange={() => setSkipped((s) => (s.includes(p.name) ? s.filter((n) => n !== p.name) : [...s, p.name]))}
-                      aria-label={`${p.name} om geld vragen`}
-                      className="h-5 w-5 shrink-0 accent-brand"
-                    />
-                    <UserAvatar name={p.name} user={resolve(p.name)} className="h-8 w-8 shrink-0 text-[12px]" />
-                    <p className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">{p.name}</p>
+                  <li key={p.name} className="flex items-center gap-3 px-3.5 py-1">
+                    <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={!skipped.includes(p.name)}
+                        onChange={() => setSkipped((s) => (s.includes(p.name) ? s.filter((n) => n !== p.name) : [...s, p.name]))}
+                        aria-label={`${p.name} om geld vragen`}
+                        className="h-5 w-5 shrink-0 accent-brand"
+                      />
+                      <UserAvatar name={p.name} user={resolve(p.name)} className="h-8 w-8 shrink-0 text-[12px]" />
+                      <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">{p.name}</span>
+                    </label>
                     <span className="font-mono text-[14px] font-semibold tabular-nums text-ink">{formatAmount(p.amount)}</span>
                     <button
                       type="button"

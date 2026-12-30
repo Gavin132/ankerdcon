@@ -176,7 +176,9 @@ export function audit(options: AuditOptions = {}): Finding[] {
       // A link inside a sentence is as big as its words; that is how links work.
       if (el instanceof HTMLAnchorElement && cs.display === "inline") continue;
       if (el instanceof HTMLInputElement && el.type === "file") continue;
-      const { w, h } = hitSize(el);
+      // A checkbox in its label is as big as the label: a tap anywhere on it counts.
+      const box = el instanceof HTMLInputElement && el.type === "checkbox" ? el.closest("label") : null;
+      const { w, h } = hitSize(box ?? el);
       if (w < minTap || h < minTap) {
         // Under 40 px is a real miss; 40 to 44 (a menu row, say) is close enough to mention but not to insist on.
         add({ kind: "small-tap-target", severity: Math.min(w, h) < 40 ? "warn" : "info", where: describe(el), text: sample || (el.getAttribute("aria-label") ?? ""), detail: `${Math.round(w)}×${Math.round(h)}px (at least ${minTap}×${minTap} is easy to hit)` });
