@@ -163,6 +163,7 @@ order, not the number in the title.
 | `migration_v2.51_ride_reminder` | `rides.reminded_at`, and the "Vertrek" notification for members who already chose some. Run before the deploy: without it no departure message is sent. |
 | `migration_v2.52_meeting_points` | `meeting_points` and `meeting_answers` tables, and the "Verzamelpunt" notification. Run before the deploy: without it a meeting point cannot be saved. |
 | `migration_v2.53_meeting_purpose` | `meeting_points.purpose`. Run before the deploy: without it a meeting point with a "waarvoor" cannot be saved. |
+| `migration_v2.60_ride_cost_paid` | `ride_costs.paid_names`: who the driver ticked off as paid. Before or after the deploy; until it is run ticking fails and nobody shows as paid. |
 | `migration_v2.59_booking_and_ride_link` | `events.hotel_booking_name`, `ride_costs.payment_url` and `ride_costs.asked_at`. **Run before the deploy**: without it saving an event and asking for ride costs fail. |
 | `migration_v2.58_impersonation_log` | `impersonation_log` table: what admins did while logged in as somebody else (the Logboek). Before or after the deploy; until it is run nothing is kept and the Logboek does not load. |
 | `migration_v2.57_transport_answers` | `transport_answers` table: "Ik zoek een lift" / "Ik regel het zelf" under Vervoer. Before or after the deploy; until it is run, choosing one fails. |
@@ -227,6 +228,7 @@ Run in the SQL editor:
 | v2.53 | `select 1 from information_schema.columns where table_name = 'meeting_points' and column_name = 'purpose'` returns a row |
 | v2.54 | `select 1 from information_schema.columns where table_name = 'profiles' and column_name = 'car_color'` returns a row |
 | v2.55 | `select to_regclass('public.car_call_unsure')` is not null |
+| v2.60 | `select 1 from information_schema.columns where table_name = 'ride_costs' and column_name = 'paid_names'` returns a row |
 | v2.59 | `select 1 from information_schema.columns where table_name = 'events' and column_name = 'hotel_booking_name'` returns a row |
 | v2.58 | `select to_regclass('public.impersonation_log')` is not null |
 | v2.57 | `select to_regclass('public.transport_answers')` is not null |

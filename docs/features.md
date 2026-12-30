@@ -105,7 +105,11 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - The **ticket** (`components/trip/TripTicket.tsx`) shows the trip, its days, who
   is going and a countdown. Tap a day to sign up or off. Somebody not on the trip yet gets an "Ik ga mee" button under
   the days (every day; untick the ones you skip) and a smaller countdown, so the question comes first; a day without
-  the con has a "reisdag" tag. "Toch niet? Afmelden" for a single day sits next to "Jij en 3 anderen". A title over 20
+  the con has a "reisdag" tag. "Afmelden" for the whole event sits next to "Jij en 3 anderen".
+- **Signing off frees nothing by itself**, so it is asked (`utils/signOff.ts` finds what is left, `hooks/useRelease.ts` asks and gives it up):
+  seats in cars that have not left, the own car (its riders go to another car with room, as with "Rit verwijderen"), activities on those days, and
+  the bed once no day of the trip is left. Signing off for an activity asks about the car to it. "Ongedaan maken" puts it all back, except
+  when a car was taken away. For somebody else, only an admin is asked about their car. A title over 20
   characters keeps its own case. Tap the avatars to see
   everyone by name (`TripParticipants.tsx`); that list has the "Iemand aanmelden" button (it sits next to the text
   when nobody is on the trip yet). The tilted "Je gaat mee" stamp is only on a trip that is under way or over; before it,
@@ -208,7 +212,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - **"Rit aanbieden"** (next to the day chips, Heen and Terug only) is gone once you already
   drive that direction that day; the ride itself then offers **"Rit verwijderen"**. It asks
   to confirm and warns when others have joined. `DELETE /api/rides/{id}` is for the driver
-  or an admin; an admin also has a bin at the top of any ride's own page.
+  or an admin; the driver and an admin also have a bin and a pencil ("Rit wijzigen", `FillInRide.tsx`) at the top of the ride's own page.
 - **Autoplanning** (Beheer > an event > Vervoer, `pages/admin/AdminPlanningPage.tsx`) is the admins' overview of the cars of a trip that is not over yet,
   in the order it is worked through: the counts, who has no seat yet, adding a car, the cars, the visitors and last the map. Per day and
   direction it counts the people who travel (Heen, "Komen aan": whoever arrives that day; Terug, "Vertrekken": whoever leaves
@@ -458,7 +462,7 @@ friends settle it anyway: **everyone pays the driver of the first ride they took
 5. Rides that are not in the app do not count. It is an **overview, not a ledger**: the driver sees who owes
    what (with a copy button for the amount) and asks for it with **Geld vragen**: a message to who is ticked, with an
    optional payment link that passengers can also open from their own line. One link does for everybody because the
-   shares are equal; another amount drops it. Who has paid is not kept, so the driver unticks them. Nothing is
+   shares are equal; another amount drops it. The driver ticks **Betaald** for who has paid (`ride_costs.paid_names`): they get no more messages and see it on their line. Nothing is
    booked, so it does not enter the balance or Afrekenen. Passengers see a line "Jij betaalt <driver>". A
    trip appears from its first day until 90 days after its last.
 
@@ -471,7 +475,7 @@ members settle everything open between them in one payment:
    one who owes says "ik heb betaald". No request yet? "Vraag om een betaalverzoek" sends the other a message, once a day.
 3. The other gets a Discord DM. The payer taps "Ik heb betaald"; the receiver
    confirms it arrived, which settles every covered share, or says it did not,
-   which reopens them. Cash can be marked received straight away.
+   which reopens them. Cash can be marked received straight away, and "ontvangen" can be taken back for 15 minutes.
 
 Asking someone for money starts with the link already on the newest bill of yours they still owe on (`billLink` in
 `utils/finance.ts`; not a Tikkie older than 14 days, which has run out), and it can be replaced.

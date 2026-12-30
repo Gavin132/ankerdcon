@@ -5,6 +5,21 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [Unreleased]
+- **Signing off** for an event, a day or an activity asks whether to also give up what is still yours there: your seat, your own car, your
+  activities and your bed. *Alles vrijgeven* does it in one tap, and drivers hear about it. "Afmelden" is now also there for events of several days.
+- **Betaald is easier to put right:** "Al ontvangen" can be undone, and when somebody says they paid there is "Niet ontvangen" next to
+  "Ontvangen". Amounts can be typed as "1.250,00", and a payment link no longer needs https.
+- **Ritkosten:** a driver ticks off who has paid. They get no more messages, and see that it is done.
+- **Your own ride can be changed** on its page: time, place, seats, destination and parking. The place can be saved before the time is known.
+- **Vandaag** also shows tomorrow's activities you take part in, and a meeting point can be set for after midnight.
+- **Weer** is always on the event page, also before there is a forecast. **Andere evenementen** shows the last five that are over, with
+  the rest behind "Toon nog 5", in a smaller sheet on a computer.
+- **The back gesture on Android** goes one step back inside a sheet, and no longer closes the app when two sheets close right after each other.
+- **Admins:** an event or one of its days can be moved to another date, with everybody's sign-ups, rides and activities. The map under
+  Vervoer has the list of cars next to it. A reminder says who did not get it and why. A car can be added for one way only.
+- **Two people changing the same thing at once** no longer undo each other's sign-up, seat or payment.
+- **Smaller:** a name typed but not picked is no longer dropped, a second tap of a double tap does not take your answer back, a new room or a
+  passenger taken out can be undone, and "escaperoom" finds "Escape room".
 - **Everything that opens over a page looks and works the same now:** more space, fewer lines, boxes and buttons. A list is plain
   rows and tapping one opens it in place. A form asks what is needed first; the rest is a row with its answer. "Opslaan" is never
   grey: it shows what is still missing. Deleting is always the last red row.

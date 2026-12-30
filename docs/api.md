@@ -95,7 +95,7 @@ one place, `backend/app/routes.py`, and mirrored for the frontend in
 | --- | --- | --- |
 | `GET /rides/` (`?direction=`) | member | rides |
 | `POST /rides/` | member | offer a ride; offering your own car gives up the seat you had that way that day |
-| `PATCH /rides/{id}` | owner | fill in or change `departure_time` and `start_location`, and `total_seats` when sent (400 below the number of people in the car); passengers get a message about a new time or place |
+| `PATCH /rides/{id}` | owner | fill in or change `departure_time` and `start_location`, and `total_seats`, `end_location` and `parking_info` when sent (400 below the number of people in the car). `time_known: false` on a ride without a time saves the rest and leaves the time open; passengers get a message about a new time or place |
 | `DELETE /rides/{id}` | owner | remove a ride; passengers get a message |
 | `POST /rides/{id}/remove` | owner, admin | take the car away and put passengers in other cars: `{moves: [{name, ride_id}]}`. Only cars the same way that day; all moves or none (409 when a car filled up, the ride then stays). Everyone hears where they are now |
 | `POST /rides/{id}/late` | in the car | `{minutes}`: tells the others in your car that you are later. Only on the day of the ride (400), nothing is stored |
@@ -166,12 +166,13 @@ Best-effort throughout; neither resolving means no pin.
 | `GET /admin/parking`, `PUT` / `DELETE /admin/parking/{spot_id}` | admin | every saved parking spot of every trip; `PUT {lat, lng}` moves one (and sets `placed_by` to the admin), `DELETE` clears it (Beheer > Alle lijsten > Parkeren) |
 | `GET /admin/planning/pins`, `PUT` / `DELETE /admin/planning/pins/{ride_id}` | admin | where each car stands on the planning map (`ride_plan_pins`) |
 | `POST /discord/car-call/{trip_id}` | admin | post "who brings a car?" with a button per number of seats (2 to 7) in `DISCORD_POLL_CHANNEL_ID`; a press registers the clicker's car (`cc:<event id>:<seats\|lift\|self\|unsure\|none>` through `/discord/interactions`); "Ik weet het nog niet" is remembered (`car_call_unsure`, v2.55) and counted in the message, never named |
-| `POST /admin/trips/{trip_id}/remind` | admin | personal message to people of this trip about what they still have to arrange: `{people: [{name, items}]}`, items `ticket`, `ride_there`, `ride_back`, `room`, `payment`. Answers `{sent, unreachable}` |
+| `POST /admin/trips/{trip_id}/remind` | admin | personal message to people of this trip about what they still have to arrange: `{people: [{name, items}]}`, items `ticket`, `ride_there`, `ride_back`, `room`, `payment`. Answers `{sent, unreachable, refused, problem}`: `refused` have their DMs closed, `problem` says what is wrong with the bot itself |
 | `GET /discord/car-call/{trip_id}/unsure` | admin | who answered "Ik weet het nog niet" and has not registered a car since; shown in the "Auto's vragen" sheet |
 | `POST /expenses/receipt/scan` | member | read the text of a receipt photo (one line per row); the app turns it into lines, total and date |
 | `PUT /expenses/{id}/items/{item_id}` | member | claim (`claim: true`) or give back a line of a receipt; your share becomes the sum of your lines |
 | `POST /expenses/shares/{id}/claim` | the one who owes | "I paid" |
 | `POST /expenses/shares/{id}/confirm` | the payer (or admin) | "I received it" |
+| `POST /expenses/shares/{id}/reopen` | the payer (or admin) | "not received", or taking "received" back: the share is open again |
 
 ### Settlements — `/settlements`
 
@@ -182,6 +183,7 @@ Best-effort throughout; neither resolving means no pin.
 | `POST /settlements/ask` | the one who owes | one message to the other: "send me a payment request". Once a day per person (429); refused for somebody who never logged in |
 | `POST /settlements/{id}/paid` | the payer | "I paid" a request |
 | `POST /settlements/{id}/confirm` | the receiver | "I received it": settles every covered share |
+| `POST /settlements/{id}/undo` | the receiver | take "I received it" back, within 15 minutes: the settlement and its shares are as before |
 | `DELETE /settlements/{id}` | either party | withdraw, or say it never arrived. Not once confirmed. |
 
 ### Content — `/badges`, `/announcements`, `/changelog`
@@ -287,7 +289,8 @@ one); the vote belongs to the event either way. Opening and buying send the `tic
 | --- | --- | --- |
 | `GET /ride-costs` | member | the member's ride costs: per trip as a driver (the sheet: the amount, who shares it, what each owes) and as a passenger (what they owe which driver) |
 | `PUT /ride-costs/{trip_id}` | driver | the driver's amount for the trip, all in one — `{amount}`; empty or 0 removes it; 404 without rides as driver there. Another amount drops the payment link |
-| `POST /ride-costs/{trip_id}/ask` | driver | `{names, payment_url?}`: sends these passengers what they owe, with the link (same providers as Afrekenen). Once a day per person, unless the link is new (429) |
+| `POST /ride-costs/{trip_id}/ask` | driver | `{names, payment_url?}`: sends these passengers what they owe, with the link (same providers as Afrekenen). Once a day per person, unless the link is new (429). Answers `{asked}`: who got it |
+| `PUT /ride-costs/{trip_id}/paid` | driver | `{name, paid}`: tick a passenger off as paid, or take it back |
 
 Amounts are worked out on the server (`app/services/ride_costs.py`): everyone pays the driver of the first
 ride they took to the trip, the amount shared equally. A driver sees their passengers' amounts, a passenger
@@ -313,7 +316,7 @@ and description are left out. Only registered when the built frontend exists.
 | Feedback | `GET /admin/feedback` (newest first), `PUT /admin/feedback/{id}` (status `new`, `seen` or `done`), `DELETE /admin/feedback/{id}` |
 | Meal categories (`/admin/meal-categories`) | list, create, update (name, order, switches), delete (409 while in use) |
 | Rides, meals | list, create, update, delete, bulk delete, remove one passenger or participant |
-| Events | list events and days, create, update, delete, add a day, update or delete a day, remove one participant, bulk RSVP, bulk delete, bulk set group |
+| Events | list events and days, create, update, delete, add a day, update or delete a day, `POST /admin/events/{id}/move` (`{first_date}`: every day by as much, with the rides and activities on them), remove one participant, bulk RSVP, bulk delete, bulk set group |
 | Hotel rooms | list, delete (editing is for every member, see Calendar) |
 | Event groups | list, create, update, delete, bulk delete |
 | Badges | list, create, update, delete, reorder |
