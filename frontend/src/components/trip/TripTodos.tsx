@@ -11,7 +11,7 @@ export function TripTodos({ tripId, todos, onTicket }: { tripId: string; todos: 
   const row = "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sunken";
   return (
     <section aria-label="Nog doen">
-      <h2 className="mb-2 text-[15px] font-semibold text-ink">Nog doen</h2>
+      <h2 className="lg:flex lg:min-h-9 lg:items-center mb-2 text-[15px] font-semibold text-ink">Nog doen</h2>
       <ul className="card-surface divide-y divide-line overflow-hidden">
         {todos.map((todo) => {
           const Icon = ICON[todo.id];

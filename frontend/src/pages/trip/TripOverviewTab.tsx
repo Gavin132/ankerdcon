@@ -17,6 +17,7 @@ import { routes } from "../../config/routes";
 import { TripTicket } from "../../components/trip/TripTicket";
 import { TripHeaderBar } from "../../components/trip/TripHeaderBar";
 import { TripProgram } from "../../components/trip/TripProgram";
+import { tripProgram } from "../../utils/tripProgram";
 import { TripTile } from "../../components/trip/TripTile";
 import { OpenPointsSheet } from "../../components/trip/OpenPointsSheet";
 import { openPoints } from "../../utils/openPoints";
@@ -125,6 +126,8 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
   }
 
   const todos = active ? tripTodos(trip, { rides, meals, rooms, users, answers, poll: ticketPoll, myNames }) : [];
+  // With nothing planned a column for the programme is mostly air: on a computer the parts then take the width, two beside each other.
+  const sparse = !today && tripProgram(trip, { rides, meals, myNames, today }).length === 0;
   const openRows = active && me?.is_admin ? openPoints(trip, { users, rides, meals, rooms, answers, expenses, marks }) : null;
   const hasPhotos = photoDays(trip, storySummary).length > 0;
 
@@ -182,13 +185,13 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
         </AnimatedHeight>
 
         {/* First what is yours to do, then the event by the clock, then a row per part of it. From lg the rows sit beside it. */}
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2 lg:items-start">
-          <div className={`space-y-5 ${phase === "past" ? "max-lg:order-last" : ""}`}>
+        <div className={`grid grid-cols-[minmax(0,1fr)] gap-5 lg:items-start ${sparse ? "" : "lg:grid-cols-2"}`}>
+          <div className={`space-y-5 ${sparse && todos.length > 0 ? "lg:grid lg:grid-cols-2 lg:items-start lg:gap-5 lg:space-y-0" : ""} ${phase === "past" ? "max-lg:order-last" : ""}`}>
             <TripTodos tripId={trip.id} todos={todos} onTicket={() => setTicketOpen("all")} />
             {today && <TodayBlock trip={trip} plan={today} myNames={myNames} onShowTicket={() => setTicketOpen("mine")} />}
             <TripProgram trip={trip} active={active} phase={phase} rides={rides} meals={meals} myNames={myNames} today={today} />
           </div>
-          <section aria-label="Over dit evenement" className="card-surface divide-y divide-line overflow-hidden">
+          <section aria-label="Over dit evenement" className={`card-surface divide-y divide-line overflow-hidden ${sparse ? "lg:grid lg:grid-cols-2 lg:gap-px lg:divide-y-0 lg:bg-line lg:[&>*:last-child:nth-child(odd)]:col-span-2 lg:[&>*]:bg-surface" : ""}`}>
             {openRows && (openRows.length > 0 || phase !== "past") && (
               <TripTile
                 icon={ListChecks}

@@ -111,7 +111,7 @@ export function TripTicket({
   return (
     <article className="ticket-notch relative grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-hero border-2 border-outline bg-surface md:grid-cols-[200px_minmax(0,1fr)_168px] lg:grid-cols-[240px_minmax(0,1fr)_188px]">
       {/* ── Cover ── */}
-      <div className={`relative overflow-hidden bg-hero md:h-auto md:min-h-[280px] ${image ? "h-28 sm:h-52" : "h-16"}`}>
+      <div className={`relative overflow-hidden bg-hero md:h-auto ${trip.days.length > 1 || description ? "md:min-h-[280px]" : "md:min-h-[200px]"} ${image ? "h-28 sm:h-52" : "h-16"}`}>
         {image ? (
           <img src={image} alt="" className={`absolute inset-0 h-full w-full object-cover ${phase === "past" ? "saturate-50" : ""}`} />
         ) : (
@@ -222,7 +222,7 @@ export function TripTicket({
         )}
 
         {/* A multi-day trip has its button under the day boxes; a single day has it here. */}
-        {phase !== "past" && !viewer && !going && (
+        {phase !== "past" && !viewer && !going && trip.days.length === 1 && (
           <div className="flex flex-col items-end gap-2 md:items-stretch">
             <button type="button" onClick={onJoin} className="btn-primary px-4">
               <Ticket size={16} />
