@@ -274,7 +274,7 @@ Whoever signed up gets a personal message when somebody else changes the time or
 
 - **Soort (category).** Each activity has a category (Eten, Activiteit, Groepsfoto, Spel,
   Con, Concert, ...) from the `meal_categories` table. Admins manage them under
-  Beheer → Inrichten → Categorieën: add, rename, reorder (the top one is preselected) and
+  Beheer → Groepen en categorieën → Categorieën: add, rename, reorder (the top one is preselected) and
   delete (refused while activities still use it). The backend sends a category along with each
   activity (`Meal.category`), so no screen needs a second request, and an activity without one
   behaves as before (`FALLBACK_CATEGORY` in `utils/mealCategory.ts`).
@@ -741,25 +741,24 @@ It is built around the event, because that is what an organiser arrives with. **
 event that is on or comes next with a number per kind of open point (each opens the names), the later events as a row each, the events
 that are over while people still have to pay (`unpaidAfter`), and under
 "Algemeen" what is not about one event. On a phone there is no other menu: the arrow in the bar goes back. From lg the same list is
-the sidebar. The sections and their pages are `ADMIN_SECTIONS` in `pages/admin/constants.ts`; pages of one section are chips above
-the page (`AdminSectionTabs`). A test there fails when an admin page is reachable from nowhere.
+the sidebar. The sections and their pages are `ADMIN_SECTIONS` in `pages/admin/constants.ts`; in a section with more pages the title
+of the page switches between them (`AdminHead`). How the pages are built: [design-system.md](design-system.md#beheer). A test there fails when an admin page is reachable from nowhere.
 
-**An event** (`/admin/trip/{trip}`, `AdminTripPage`; `?tab=`, `?show=ride`) has the pencil (its data and days), the eye (open in the app)
-and five tabs. The name on top switches to another event, also one that is over. The tabs are the pages below, given a `trip`:
+**An event** (`/admin/trip/{trip}`, `AdminTripPage`; `?tab=`, `?show=ride`) has five tabs. The name on top switches to another event, also one that is over. The tabs are the pages below, given a `trip`:
 
 | Tab | For |
 | --- | --- |
-| Mensen | "Wie moet nog wat" (the same list as on the event page, `useOpenPointsList`) and signing others up, for all days or one (`BulkSignUp`) |
-| Vervoer | Planning (Autoplanning), Ritten and Parkeren of this event; no planning once it is over |
+| Mensen | "Wie moet nog wat" (the same list as on the event page, `utils/openPoints.ts`), reminding them, and signing others up, for all days or one (`BulkSignUp`) |
+| Vervoer | Planning per direction and day: who has no seat yet, the cars, and rows to the map, who leaves later or earlier, all rides and the parking spots |
 | Tickets | who has one, see Tickets below |
 | Geld | Betalingen of this event |
-| Meer | rooms (opens the app), its activities, deleting the event |
+| Meer | its data and days (`EventEditDrawer`, where it is also deleted), rooms, its activities, open in the app |
 
 **The pages:**
 
 | Page | For |
 | --- | --- |
-| Leden, Toegang | members and who may log in at all, with the growth chart under the list. A member is deactivated with the switch "Account actief" in the edit sheet (or in bulk from the selection strip). A profile nobody has logged in to has a "Placeholder" pill (and a filter), its edit sheet takes a Discord ID (so the first Discord login lands on it), and its row has "Voeg samen met…": a sheet where the admin picks the real member, reads what would move and confirms (`UserMergeSheet`, [security.md](security.md#placeholders-and-merging)) |
+| Leden, Toegang | members and who may log in at all, with the growth chart under the list. A member is deactivated with the switch "Account actief" in the edit sheet (or in bulk through Opties → Selecteren). A profile nobody has logged in to says "Placeholder" (and has a filter), its edit sheet takes a Discord ID (so the first Discord login lands on it), and its row has "Voeg samen met…": a sheet where the admin picks the real member, reads what would move and confirms (`UserMergeSheet`, [security.md](security.md#placeholders-and-merging)) |
 | Ritten, Activiteiten | of all events and without one: fix or remove anything, remove single passengers |
 | Evenementen, Groepen | trips and their days, series labels, selecting several at once; "Aankomend" / "Geschiedenis" switches the list. The name opens the event in Beheer, the eye in the app |
 | Badges | badge images and who has them |

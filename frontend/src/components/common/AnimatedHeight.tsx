@@ -18,7 +18,8 @@ export function AnimatedHeight({ children }: { children: ReactNode }) {
 
   return (
     <div style={{ height }} className="overflow-hidden transition-[height] duration-300 ease-out motion-reduce:transition-none">
-      <div ref={inner}>{children}</div>
+      {/* flow-root: a margin at the top or bottom counts in the height, instead of being cut off. */}
+      <div ref={inner} className="flow-root pt-px">{children}</div>
     </div>
   );
 }

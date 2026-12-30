@@ -26,11 +26,11 @@ function formatOverride(d: Date): string {
  *
  * Lives in the app chrome instead of floating over content: `sidebar` is a row
  * at the bottom of the desktop sidebar (icon only on the tablet rail), `icon`
- * a top-bar button. Both turn amber while a time override is active. Renders
+ * a top-bar button, `button` the one on Admin › Tijdreis. The first two turn amber while a time override is active. Renders
  * nothing unless the widget is switched on (Admin › Tijdreis) and the
  * user is an admin.
  */
-export function TimeTravelControl({ variant }: { variant: "sidebar" | "icon" }) {
+export function TimeTravelControl({ variant, onlyWhenOn }: { variant: "sidebar" | "icon" | "button"; /** Hidden while the app runs on the real time. */ onlyWhenOn?: boolean }) {
   const { data: me } = useCurrentUser();
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const widgetEnabled = useTimeStore((s) => s.widgetEnabled);
@@ -39,7 +39,9 @@ export function TimeTravelControl({ variant }: { variant: "sidebar" | "icon" }) 
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(() => toLocalInputValue(override ?? new Date()));
 
-  if (!isAuthenticated || !widgetEnabled || !me?.is_admin) return null;
+  // The button on Admin › Tijdreis is always there; the clock in a bar can be switched off, but not while time is overridden there.
+  if (!isAuthenticated || !me?.is_admin) return null;
+  if (onlyWhenOn ? !override : variant !== "button" && !widgetEnabled) return null;
 
   function openPanel() {
     setDraft(toLocalInputValue(override ?? new Date()));
@@ -62,7 +64,9 @@ export function TimeTravelControl({ variant }: { variant: "sidebar" | "icon" }) 
 
   return (
     <>
-      {variant === "sidebar" ? (
+      {variant === "button" ? (
+        <Button onClick={openPanel} className="w-full">{override ? "Andere tijd kiezen" : "Tijd kiezen"}</Button>
+      ) : variant === "sidebar" ? (
         <button
           type="button"
           onClick={openPanel}

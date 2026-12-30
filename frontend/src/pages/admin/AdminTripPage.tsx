@@ -1,31 +1,33 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { BedDouble, CalendarDays, ChevronDown, ChevronRight, Eye, Pencil, Trash2 } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronDown } from "lucide-react";
 import { routes, type AdminTripTab } from "../../config/routes";
 import { EmptyState } from "../../components/common/EmptyState";
 import { Segmented } from "../../components/common/Segmented";
-import { useOpenPointsList } from "../../components/trip/useOpenPointsList";
+import { UserAvatar } from "../../components/common/UserAvatar";
+import { OpenPointsSheet } from "../../components/trip/OpenPointsSheet";
+import { SheetDanger } from "../../components/trip/SheetDanger";
+import { SheetRow } from "../../components/trip/SheetRow";
 import { useAdminDeleteEvent, useAdminEventDays, useAdminParking } from "../../hooks/useAdmin";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useCosplays } from "../../hooks/useCosplays";
 import { useMeals } from "../../hooks/useMeals";
-import { useRides } from "../../hooks/useRides";
 import { useTripOpenPoints } from "../../hooks/useTripOpenPoints";
 import { useUsers } from "../../hooks/useUsers";
-import { askConfirm } from "../../store/confirm.store";
 import { toast } from "../../store/toast.store";
 import { errorText } from "../../utils/errorText";
 import { countOf } from "../../utils/format";
-import type { OpenPointsFilter } from "../../utils/openPoints";
-import { buildTrip, buildTrips, isTripOver, tripPeople, tripRides, tripWhen, type Trip } from "../../utils/trips";
+import { OPEN_POINT_FILTERS, openPointsLine, peopleMissing, type OpenPointsFilter } from "../../utils/openPoints";
+import { buildTrip, buildTrips, isTripOver, tripMeals, tripPeople, type Trip } from "../../utils/trips";
 import { AdminBetalingenPage } from "./AdminBetalingenPage";
 import { AdminMealsPage } from "./AdminMealsPage";
 import { AdminParkingPage } from "./AdminParkingPage";
-import { AdminPlanningPage } from "./AdminPlanningPage";
+import { AdminPlanningPage, type TransportView } from "./AdminPlanningPage";
 import { AdminRidesPage } from "./AdminRidesPage";
 import { AdminTicketsPage } from "./AdminTicketsPage";
 import { TripEventEditor } from "./TripEventEditor";
 import { AdminPage } from "./components/AdminPage";
+import { AdminBack, AdminPick, AdminRows } from "./components/AdminRows";
 import { BulkSignUp } from "./components/BulkSignUp";
 
 const TABS: { value: AdminTripTab; label: string }[] = [
@@ -38,63 +40,87 @@ const TABS: { value: AdminTripTab; label: string }[] = [
 
 const SHOWS: OpenPointsFilter[] = ["ride", "ticket", "room", "payment"];
 
-/** Who still has to do what, and signing others up. */
+/** Who still has to do what, to remind them, and signing others up. */
 function PeopleTab({ trip, show }: { trip: Trip; show: string | null }) {
   const { rows, isLoading } = useTripOpenPoints(trip);
-  const { list, actions } = useOpenPointsList(trip, rows, SHOWS.find((s) => s === show));
+  const [chosen, setChosen] = useState<OpenPointsFilter>(SHOWS.find((s) => s === show) ?? "all");
+  const [reminding, setReminding] = useState(false);
+  /** Tapped in the list: the message goes to them alone, unless others are ticked too. */
+  const [who, setWho] = useState<string | null>(null);
+  const remind = (name: string | null) => { setWho(name); setReminding(true); };
+  const [adding, setAdding] = useState(false);
+  // Nobody misses it (any more): show everything instead of an empty list.
+  const filter = peopleMissing(rows, chosen).length > 0 ? chosen : "all";
+  const shown = peopleMissing(rows, filter);
+  const options = OPEN_POINT_FILTERS.map((f) => ({ value: f.id, count: peopleMissing(rows, f.id).length, name: f.id === "all" ? "Alles wat mist" : f.label })).filter((o) => o.count > 0);
+
   return (
-    <div className="space-y-5">
-      <section className="card-surface space-y-3 p-4">
-        <p className="section-label">Wie moet nog wat</p>
-        {isLoading ? <div className="h-40 animate-pulse rounded-xl bg-sunken" /> : <>{actions}{list}</>}
-      </section>
-      {!isTripOver(trip) && <BulkSignUp trip={trip} />}
+    <div className="space-y-6">
+      {isLoading ? <div className="h-40 animate-pulse rounded-xl bg-sunken" /> : rows.length === 0 ? (
+        <p className="flex items-center gap-2 text-[15px] text-ink-2"><CheckCircle2 size={18} className="shrink-0 text-ok" /> Niemand hoeft nog iets te regelen.</p>
+      ) : (
+        <>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="flex min-w-0 items-baseline gap-2.5">
+                <span className="font-display text-[40px] font-extrabold leading-none tabular-nums text-ink">{shown.length}</span>
+                <span className="text-[15px] text-ink-2">{shown.length === 1 ? "moet nog iets" : "moeten nog iets"}</span>
+              </p>
+              <button type="button" onClick={() => remind(null)} className="btn-primary shrink-0 px-4">Herinneren</button>
+            </div>
+            {options.length > 2 && (
+              <AdminPick label="Wat er mist" value={filter} onChange={setChosen} options={options.map((o) => ({ value: o.value, label: `${o.name} (${o.count})` }))} />
+            )}
+          </div>
+          <AdminRows>
+            {shown.map((r) => (
+              <SheetRow key={r.person.name} lead={<UserAvatar name={r.person.name} user={r.person.user} className="h-9 w-9 text-xs" />} title={r.person.name} sub={openPointsLine(r)} onClick={() => remind(r.person.name)} />
+            ))}
+          </AdminRows>
+        </>
+      )}
+      {!isTripOver(trip) && <AdminRows><SheetRow title="Anderen aanmelden" sub="Voor alle dagen, of voor één dag" onClick={() => setAdding(true)} /></AdminRows>}
+
+      <OpenPointsSheet open={reminding} onClose={() => setReminding(false)} trip={trip} rows={rows} title="Wie krijgt een bericht?" only={filter} onlyPerson={who} />
+      <BulkSignUp trip={trip} open={adding} onClose={() => setAdding(false)} />
     </div>
   );
 }
 
-type TransportView = "planning" | "rides" | "parking";
+const TRANSPORT_VIEWS: TransportView[] = ["planning", "map", "visitors", "rides", "parking"];
 
-/** The planning of a trip that is over has nothing left to plan: then it is only the rides and the parking spots. */
-function TransportTab({ trip }: { trip: Trip }) {
+/** The planning, and what opens from it (`view` in the address, so "back" returns). An event that is over has nothing left to plan. */
+function TransportTab({ trip, view, onView }: { trip: Trip; view: string | null; onView: (view: string | null) => void }) {
   const over = isTripOver(trip);
-  const [view, setView] = useState<TransportView>(over ? "rides" : "planning");
-  const { data: rides = [] } = useRides();
-  const { data: meals = [] } = useMeals();
   const { data: spots = [] } = useAdminParking();
-  const options: { value: TransportView; label: string }[] = [
-    ...(over ? [] : [{ value: "planning" as const, label: "Planning" }]),
-    { value: "rides", label: `Ritten (${tripRides(rides, meals, trip).length})` },
-    { value: "parking", label: `Parkeren (${spots.filter((s) => s.trip_id === trip.id).length})` },
-  ];
+  const parked = spots.filter((s) => s.trip_id === trip.id).length;
+  const home = over ? "rides" : "planning";
+  const shown = TRANSPORT_VIEWS.find((v) => v === view) ?? home;
+  const open = (v: TransportView) => onView(v === home ? null : v);
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Vervoer">
-        {options.map((o) => (
-          <button key={o.value} type="button" aria-pressed={view === o.value} onClick={() => setView(o.value)} className={`chip ${view === o.value ? "chip-on" : "chip-off"}`}>{o.label}</button>
-        ))}
-      </div>
-      {view === "planning" ? <AdminPlanningPage trip={trip} /> : view === "rides" ? <AdminRidesPage trip={trip} /> : <AdminParkingPage trip={trip} />}
+    <div className="space-y-4">
+      {shown !== home && <AdminBack label="Vervoer" onClick={() => onView(null)} />}
+      {shown === "rides" ? (
+        <>
+          <AdminRidesPage trip={trip} />
+          {over && <AdminRows><SheetRow title="Parkeerplekken" right={parked} onClick={() => open("parking")} /></AdminRows>}
+        </>
+      ) : shown === "parking" ? <AdminParkingPage trip={trip} />
+        : <AdminPlanningPage trip={trip} view={shown} onView={open} parkedCars={parked} />}
     </div>
   );
 }
 
-function MoreTab({ trip }: { trip: Trip }) {
+function MoreTab({ trip, view, onView, onEdit }: { trip: Trip; view: string | null; onView: (view: string | null) => void; onEdit: () => void }) {
   const navigate = useNavigate();
   const { data: days = [] } = useAdminEventDays();
+  const { data: meals = [] } = useMeals();
+  const { data: cosplays = [] } = useCosplays();
   const remove = useAdminDeleteEvent();
   const eventId = days.find((d) => trip.eventIds.includes(d.id))?.event_id;
 
   async function deleteTrip() {
     if (!eventId) return;
-    const ok = await askConfirm({
-      title: `${trip.title} verwijderen?`,
-      message: "Het evenement en alle dagen verdwijnen voor iedereen. Dit kan niet ongedaan worden gemaakt.",
-      confirmLabel: "Verwijderen",
-      cancelLabel: "Annuleren",
-      destructive: true,
-    });
-    if (!ok) return;
     try {
       await remove.mutateAsync(eventId);
       toast("success", `${trip.title} verwijderd.`);
@@ -104,25 +130,32 @@ function MoreTab({ trip }: { trip: Trip }) {
     }
   }
 
-  return (
-    <div className="space-y-5">
-      {trip.isHotel && (
-        <Link to={routes.trip.view(trip.id, "rooms")} className="card-surface-hover flex min-h-14 items-center gap-3 px-4 py-3">
-          <BedDouble size={18} className="shrink-0 text-ink-3" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold text-ink">Kamers</span>
-            <span className="block text-[13px] text-ink-2">Opent de kamers in de app</span>
-          </span>
-          <ChevronRight size={16} className="shrink-0 text-ink-3" />
-        </Link>
-      )}
-      <section className="space-y-3">
-        <p className="section-label">Activiteiten</p>
+  if (view === "activities") {
+    return (
+      <div className="space-y-4">
+        <AdminBack label="Meer" onClick={() => onView(null)} />
         <AdminMealsPage trip={trip} />
-      </section>
-      <button type="button" onClick={() => void deleteTrip()} disabled={!eventId || remove.isPending} className="btn-danger-soft w-full">
-        <Trash2 size={16} /> Evenement verwijderen
-      </button>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-6">
+      <AdminRows>
+        <SheetRow title="Gegevens en dagen" sub="Naam, plek, tickets, praktische info" onClick={onEdit} />
+        <SheetRow title="Activiteiten" right={tripMeals(meals, trip).length} onClick={() => onView("activities")} />
+        {trip.hasCon && <SheetRow title="Cosplays" sub="Opent in de app" right={cosplays.filter((c) => c.linked_event_ids.some((id) => trip.eventIds.includes(id))).length} to={routes.trip.view(trip.id, "cosplay")} />}
+        {trip.isHotel && <SheetRow title="Kamers" sub="Opent in de app" to={routes.trip.view(trip.id, "rooms")} />}
+        <SheetRow title="Bekijken in de app" to={routes.trip.view(trip.id)} />
+      </AdminRows>
+      <div className="card-surface overflow-hidden px-5">
+        <SheetDanger
+          label="Evenement verwijderen"
+          title={`${trip.title} verwijderen?`}
+          message="Het evenement en alle dagen verdwijnen voor iedereen. Dit kan niet ongedaan worden gemaakt."
+          disabled={!eventId || remove.isPending}
+          onConfirm={() => void deleteTrip()}
+        />
+      </div>
     </div>
   );
 }
@@ -134,7 +167,6 @@ export function AdminTripPage() {
   const navigate = useNavigate();
   const { data: events = [], isLoading } = useCalendar();
   const { data: users = [] } = useUsers();
-  const { data: cosplays = [] } = useCosplays();
   const [editing, setEditing] = useState(false);
   const trip = useMemo(() => buildTrip(events, tripId), [events, tripId]);
   const all = useMemo(() => buildTrips(events), [events]);
@@ -150,7 +182,8 @@ export function AdminTripPage() {
     );
   }
 
-  const outfits = cosplays.filter((c) => c.linked_event_ids.some((id) => trip.eventIds.includes(id))).length;
+  // A part of a tab is a step further: "back" returns to the tab.
+  const setView = (view: string | null) => setParams(view ? { tab, view } : { tab }, { replace: !view });
   const past = all.filter(isTripOver).reverse();
 
   return (
@@ -180,12 +213,9 @@ export function AdminTripPage() {
             </select>
           </div>
           <p className="mt-2 text-[13px] text-ink-2">
-            {trip.dateRange} · {tripWhen(trip)} · {countOf(tripPeople(trip, users).length, "persoon", "mensen")}
-            {outfits > 0 && ` · ${countOf(outfits, "cosplay", "cosplays")}`}
+            {trip.dateRange} · {countOf(tripPeople(trip, users).length, "persoon", "mensen")}
           </p>
         </div>
-        <Link to={routes.trip.view(trip.id)} className="icon-btn shrink-0" aria-label="Bekijken in de app" title="Bekijken in de app"><Eye size={16} /></Link>
-        <button type="button" onClick={() => setEditing(true)} className="icon-btn shrink-0" aria-label="Gegevens en dagen wijzigen" title="Gegevens en dagen wijzigen"><Pencil size={16} /></button>
       </div>
 
       <Segmented
@@ -199,10 +229,10 @@ export function AdminTripPage() {
 
       <div key={`${trip.id}-${tab}-${params.get("show") ?? ""}`}>
         {tab === "people" ? <PeopleTab trip={trip} show={params.get("show")} />
-          : tab === "transport" ? <TransportTab trip={trip} />
+          : tab === "transport" ? <TransportTab trip={trip} view={params.get("view")} onView={setView} />
           : tab === "tickets" ? <AdminTicketsPage trip={trip} />
           : tab === "money" ? <AdminBetalingenPage trip={trip} />
-          : <MoreTab trip={trip} />}
+          : <MoreTab trip={trip} view={params.get("view")} onView={setView} onEdit={() => setEditing(true)} />}
       </div>
 
       {editing && <TripEventEditor eventIds={trip.eventIds} onClose={() => setEditing(false)} />}

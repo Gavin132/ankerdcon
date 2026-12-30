@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { Copy, Check, ExternalLink, Info } from "lucide-react";
+import { Copy, Check } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { SheetRow, SheetRows } from "../trip/SheetRow";
 import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
-import { UserAvatar } from "../common/UserAvatar";
 import {
   useCreateSettlement,
   useMarkSettlementPaid,
@@ -49,31 +49,27 @@ function CopyField({ label, value, display }: { label: string; value: string; di
     });
   }
   return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+    <li className="flex min-h-[52px] items-center justify-between gap-3 px-5 py-2.5">
       <div className="min-w-0">
-        <p className="text-[12px] font-semibold text-ink-3">{label}</p>
-        <p className="truncate font-mono text-[13.5px] font-semibold tabular-nums text-ink">{display ?? value}</p>
+        <p className="text-[13px] text-ink-2">{label}</p>
+        <p className="truncate font-mono text-[15px] font-semibold tabular-nums text-ink">{display ?? value}</p>
       </div>
       <button
         type="button"
         onClick={copy}
-        className="btn-primary btn-compact shrink-0 gap-1 px-3"
+        className="btn-soft btn-compact shrink-0 gap-1 px-3"
         aria-label={`${label} kopiëren`}
       >
         {copied ? <Check size={14} /> : <Copy size={14} />}
         {copied ? "Gekopieerd" : "Kopiëren"}
       </button>
-    </div>
+    </li>
   );
 }
 
+/** The one line of help a settlement needs. */
 function Note({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="flex items-start gap-2 rounded-xl bg-sunken px-3 py-2.5 text-[12.5px] leading-relaxed text-ink-2">
-      <Info size={14} className="mt-0.5 shrink-0 text-ink-3" />
-      <span>{children}</span>
-    </p>
-  );
+  return <p className="text-[13px] leading-snug text-ink-2">{children}</p>;
 }
 
 /** Pay, request, confirm or withdraw one settle-up payment, depending on its state and your side of it. */
@@ -89,12 +85,15 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
   const [typedUrl, setTypedUrl]       = useState<string | null>(null);
   const [iban, setIban]               = useState("");
   const [accountName, setAccountName] = useState("");
+  // Pressed "Verzoek sturen" with nothing filled in: only then does the form say so.
+  const [tried, setTried] = useState(false);
 
   const targetKey = target?.kind === "item" ? `${target.item.counterparty_id}-${target.item.currency}` : target?.settlement.id;
   useEffect(() => {
     setTypedUrl(null);
     setIban("");
     setAccountName("");
+    setTried(false);
   }, [targetKey, initialRequestUrl]);
 
   const { data: expenses = [] } = useExpenses();
@@ -133,18 +132,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
   let footer: React.ReactNode = null;
 
   const hero = (
-    <div className="flex items-center justify-between card-surface gap-3 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <UserAvatar name={otherName} user={users.find((u) => u.id === otherId)} className="h-10 w-10 shrink-0 text-sm" />
-        <div className="min-w-0">
-          <p className="section-label">{iPay ? "Aan" : "Van"}</p>
-          <p className="truncate text-sm font-semibold text-ink">{otherName}</p>
-        </div>
-      </div>
-      <p className="shrink-0 font-mono text-[26px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink">
-        {formatAmount(amount, currency)}
-      </p>
-    </div>
+    <p className="font-display text-[40px] font-extrabold leading-tight tabular-nums text-ink">{formatAmount(amount, currency)}</p>
   );
 
   // ── Nothing started yet ─────────────────────────────────────────
@@ -154,7 +142,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       title = `Afrekenen met ${otherName}`;
       body = <Note>Er loopt al een betaling met {otherName}. Rond die eerst af; dit bedrag komt bij de volgende.</Note>;
     } else if (item.direction === "even") {
-      title = `Met ${otherName}: jullie staan gelijk`;
+      title = `Gelijk met ${otherName}`;
       body = <Note>Wat jullie elkaar schuldig zijn valt precies tegen elkaar weg ({covers}). Streep het weg, dan staat het niet meer open.</Note>;
       footer = (
         <Button className="w-full" loading={busy}
@@ -167,8 +155,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       subtitle = `${covers} in één betaling`;
       body = (
         <Note>
-          Vraag {otherName} om een betaalverzoek; dat komt dan hier te staan. Al betaald, via de bank of contant?
-          Meld het, dan bevestigt {otherName} dat het binnen is.
+          Al betaald, via de bank of contant? Meld het, dan bevestigt {otherName} dat het binnen is.
         </Note>
       );
       footer = (
@@ -201,12 +188,14 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
               value={requestUrl}
               onChange={(e) => setTypedUrl(e.target.value)}
             />
-            {linkProblem ? (
+            {tried && !canSend && !linkProblem ? (
+              <p className="field-error" role="alert">Vul een betaallink of je IBAN in.</p>
+            ) : linkProblem ? (
               <p className="field-error font-medium">{linkProblem}</p>
             ) : requestUrl && requestUrl === bill?.payment_url ? (
               <p className="field-hint">Overgenomen van “{bill.description}”. Vraagt die link een ander bedrag dan {formatAmount(amount, currency)}, plak dan een andere.</p>
             ) : (
-              <p className="field-hint">Maak in je bank-app een betaalverzoek van {formatAmount(amount, currency)} (Tikkie, bunq, PayPal, Revolut, Klarna, ING, Rabo, ABN AMRO, SNS, ASN, RegioBank, Knab) en plak de link hier.</p>
+              <p className="field-hint">Maak in je bank-app een betaalverzoek van {formatAmount(amount, currency)} en plak de link hier.</p>
             )}
             {!requestUrl && <ShareTip />}
           </div>
@@ -230,14 +219,14 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       );
       footer = (
         <div className="space-y-2">
-          <Button className="w-full" loading={busy} disabled={!canSend}
-            onClick={() => run(() => create.mutateAsync({
+          <Button className="w-full" loading={busy}
+            onClick={() => !canSend ? setTried(true) : run(() => create.mutateAsync({
               counterparty_id: otherId, currency, action: "request",
               request_url: requestUrl.trim() || undefined, iban: iban.trim() || undefined, account_name: accountName.trim() || undefined,
             }), `Verzoek verstuurd naar ${otherName}.`, "Kon het verzoek niet versturen.")}>
             Verzoek sturen
           </Button>
-          <Button variant="ghost" className="w-full" disabled={busy}
+          <Button variant="soft" className="w-full" disabled={busy}
             onClick={() => run(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "received" }), "Betaald.", "Kon niet bijwerken. Probeer het opnieuw.")}>
             Al ontvangen
           </Button>
@@ -257,23 +246,11 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
 
     const howToPay = (
       <div className="space-y-3">
-        {s.request_url && link && (
-          <a
-            href={s.request_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-primary flex w-full items-center justify-center gap-2 px-4"
-          >
-            <ExternalLink size={16} />
-            Betalen via {link.provider ?? "betaallink"}
-            <span className="font-mono text-[12px] font-medium opacity-80">({link.host})</span>
-          </a>
-        )}
-        <div className="card-surface divide-y divide-line overflow-hidden">
+        <SheetRows label="Betaalgegevens">
           {s.iban && <CopyField label="IBAN" value={s.iban} display={formatIban(s.iban)} />}
           {s.iban && s.account_name && <CopyField label="Op naam van" value={s.account_name} />}
           <CopyField label="Bedrag" value={s.amount.toFixed(2).replace(".", ",")} display={formatAmount(s.amount, s.currency)} />
-        </div>
+        </SheetRows>
       </div>
     );
 
@@ -283,15 +260,22 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       body = (
         <div className="space-y-4">
           {howToPay}
-          <Note>Controleer het bedrag in je bank-app. Betaald? Meld het hieronder.</Note>
+          <Note>{link ? `Je gaat naar ${link.host}. ` : ""}Controleer het bedrag in je bank-app en meld het hier als je betaald hebt.</Note>
         </div>
       );
       footer = (
-        // The payment comes first: with a link, that is the main button and reporting it the quiet one.
-        <Button variant={link ? "soft" : "primary"} className="w-full" loading={busy}
-          onClick={() => run(() => paid.mutateAsync(s.id), `Gemeld; ${d.other} bevestigt het nog.`, "Kon de betaling niet melden.")}>
-          Ik heb betaald
-        </Button>
+        <div className="space-y-2">
+          {s.request_url && link && (
+            <a href={s.request_url} target="_blank" rel="noopener noreferrer" className="btn-primary flex w-full items-center justify-center px-4">
+              Betalen via {link.provider ?? link.host}
+            </a>
+          )}
+          {/* The payment comes first: with a link, that is the main button and reporting it the quiet one. */}
+          <Button variant={link ? "soft" : "primary"} className="w-full" loading={busy}
+            onClick={() => run(() => paid.mutateAsync(s.id), `Gemeld; ${d.other} bevestigt het nog.`, "Kon de betaling niet melden.")}>
+            Ik heb betaald
+          </Button>
+        </div>
       );
     } else if (s.status === "requested") {
       body = (
@@ -308,7 +292,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
             onClick={() => run(() => confirm.mutateAsync(s.id), "Ontvangen, staat als betaald.", "Kon niet bevestigen. Probeer het opnieuw.")}>
             Ontvangen
           </Button>
-          <Button variant="ghost" className="w-full" disabled={busy}
+          <Button variant="soft" className="w-full" disabled={busy}
             onClick={() => run(() => withdraw.mutateAsync(s.id), "Verzoek ingetrokken.", "Kon het verzoek niet intrekken.")}>
             Verzoek intrekken
           </Button>
@@ -326,7 +310,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
             onClick={() => run(() => confirm.mutateAsync(s.id), "Ontvangen, staat als betaald.", "Kon niet bevestigen. Probeer het opnieuw.")}>
             Ontvangen bevestigen
           </Button>
-          <Button variant="ghost" className="w-full" disabled={busy}
+          <Button variant="soft" className="w-full" disabled={busy}
             onClick={() => run(() => withdraw.mutateAsync(s.id), `${d.other} krijgt bericht dat het nog niet binnen is.`, "Kon niet bijwerken.")}>
             Niet ontvangen
           </Button>
@@ -335,9 +319,9 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
     } else {
       body = <Note>{d.other} moet nog bevestigen dat het bedrag binnen is.</Note>;
       footer = (
-        <Button variant="ghost" className="w-full" loading={busy}
+        <Button variant="soft" className="w-full" loading={busy}
           onClick={() => run(() => withdraw.mutateAsync(s.id), "Melding ingetrokken.", "Kon niet intrekken.")}>
-          Toch niet betaald — intrekken
+          Toch niet betaald
         </Button>
       );
     }
@@ -349,25 +333,22 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
         {hero}
         {/* Only when it adds up to the amount above: a list that does not is worse than none. */}
         {adds && (
-          <ul className="mt-3 divide-y divide-line">
+          <SheetRows className="mt-3" label="Waar het bedrag uit bestaat">
             {lines.map(({ expense, amount: part }) => {
               const theyPaid = part > 0;
               return (
-                <li key={expense.id} className="flex items-baseline justify-between gap-3 py-2 text-[13px]">
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold text-ink">{expense.description}</span>
-                    <span className="block text-[12px] text-ink-3">{formatDate(expense.date)} · {theyPaid ? `${otherName} betaalde` : "jij betaalde"}</span>
-                  </span>
-                  <span className="shrink-0 font-mono tabular-nums text-ink-2">
-                    {theyPaid === iPay ? "" : "− "}{formatAmount(Math.abs(part), currency)}
-                  </span>
-                </li>
+                <SheetRow
+                  key={expense.id}
+                  title={expense.description}
+                  sub={`${formatDate(expense.date)} · ${theyPaid ? `${otherName} betaalde` : "jij betaalde"}`}
+                  right={`${theyPaid === iPay ? "" : "− "}${formatAmount(Math.abs(part), currency)}`}
+                />
               );
             })}
-          </ul>
+          </SheetRows>
         )}
       </SheetSection>
-      <SheetSection>{body}</SheetSection>
+      <SheetSection className="!mt-6">{body}</SheetSection>
     </TripSheet>
   );
 }

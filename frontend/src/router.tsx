@@ -62,7 +62,6 @@ const AdminBetalingenPage = lazyPage(() => import("./pages/admin/AdminBetalingen
 const AdminTripPage = lazyPage(() => import("./pages/admin/AdminTripPage"), "AdminTripPage");
 const AdminAnnouncementsPage = lazyPage(() => import("./pages/admin/AdminAnnouncementsPage"), "AdminAnnouncementsPage");
 const AdminChangelogPage = lazyPage(() => import("./pages/admin/AdminChangelogPage"), "AdminChangelogPage");
-const AdminImpersonatePage = lazyPage(() => import("./pages/admin/AdminImpersonatePage"), "AdminImpersonatePage");
 const AdminFeedbackPage = lazyPage(() => import("./pages/admin/AdminFeedbackPage"), "AdminFeedbackPage");
 const AdminCdnPage = lazyPage(() => import("./pages/admin/AdminCdnPage"), "AdminCdnPage");
 const AdminParkingPage = lazyPage(() => import("./pages/admin/AdminParkingPage"), "AdminParkingPage");
@@ -175,7 +174,7 @@ export const router = createBrowserRouter([
                   { path: routes.admin.tickets,     element: <AdminTripTabRedirect tab="tickets" /> },
                   { path: routes.admin.announcements, element: <AdminAnnouncementsPage /> },
                   { path: routes.admin.changelog, element: <AdminChangelogPage /> },
-                  { path: routes.admin.impersonate, element: <AdminImpersonatePage /> },
+                  { path: routes.legacy.impersonate, element: <LegacyRedirect to={routes.admin.users} /> },
                   { path: routes.admin.timeTravel, element: <AdminTimeTravelPage /> },
                   { path: routes.admin.screens, element: <AdminScreensPage /> },
                   { path: routes.admin.cdn, element: <AdminCdnPage /> },

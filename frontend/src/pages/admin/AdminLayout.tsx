@@ -3,7 +3,6 @@ import { Outlet, useLocation } from "react-router-dom";
 import { AdminSidebar } from "./components/AdminSidebar";
 import { AdminTopbar } from "./components/AdminTopbar";
 import { AdminPage } from "./components/AdminPage";
-import { AdminSectionTabs } from "./components/AdminSectionTabs";
 
 // Keeps the sidebar/topbar mounted while an admin page's chunk loads,
 // instead of the navigation bubbling to the app's top-level Suspense and
@@ -44,7 +43,6 @@ export function AdminLayout() {
         <AdminTopbar onToggleDesktop={() => setCollapsed((v) => !v)} />
         {/* A page of its own starts at its top, not where the last one was scrolled to. */}
         <main key={pathname} className="flex-1 overflow-y-auto">
-          <AdminSectionTabs />
           <Suspense fallback={<AdminTabFallback />}>
             <Outlet />
           </Suspense>

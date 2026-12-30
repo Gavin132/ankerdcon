@@ -284,52 +284,6 @@
     right: min(0px, calc((100% - 44px) / 2));
   }
 
-  /* A data table that turns into a list of cards on a phone: no sideways scrolling to reach the edit and delete
-     buttons. Put it on the <table>, `cell-main` on the cell that names the row (it takes the first line) and
-     `cell-actions` on the cell with the buttons (pushed to the right). Cells with `hidden` stay hidden. */
-  @media (max-width: 639px) {
-    .stack-table,
-    .stack-table tbody {
-      display: block;
-      width: 100%;
-    }
-    .stack-table thead {
-      display: none;
-    }
-    .stack-table tbody tr {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem 0.75rem;
-      padding: 0.75rem 1rem;
-    }
-    .stack-table tbody td:not(.hidden) {
-      display: block;
-      width: auto;
-      padding: 0;
-      border: 0;
-    }
-    .stack-table tbody td[colspan] {
-      flex: 1 1 100%;
-      padding: 0;
-    }
-    .stack-table .cell-main {
-      flex: 1 1 0;
-      min-width: 0;
-    }
-    .stack-table .cell-main p {
-      max-width: none;
-    }
-    .stack-table .cell-actions {
-      flex-shrink: 0;
-      margin-left: auto;
-    }
-    /* "Verwijderen? Annuleren Verwijderen" (ConfirmInline) is wide: it gets a line of its own. */
-    .stack-table .cell-actions:has([data-confirm]) {
-      flex: 1 1 100%;
-    }
-  }
-
   /* Square icon-only button (back, close, edit, delete): 36 px to look at, 44 px to hit. */
   .icon-btn {
     @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-2 transition-colors hover:bg-sunken hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-text disabled:opacity-40;
@@ -394,6 +348,23 @@
   /* The label above a group ("Voor jou", "Deze week"), in plain sentence case. */
   .section-label {
     @apply text-[13px] font-semibold text-ink-2 first-letter:uppercase;
+  }
+
+  /* Text in a sheet: a heading is ink and bigger, a label above a field is light, so a form is not a stack of bold lines. */
+  .sheet-body .section-label { @apply text-base leading-snug text-ink; }
+  .sheet-body .field-label { @apply text-[13px] font-normal; }
+  .input-field[data-missing] { @apply border-bad-line bg-bad-soft; }
+
+  /* Rows in a sheet (<SheetRows>): a hairline between two equal rows, inside the margins, never around them. */
+  .sheet-rows > li { position: relative; }
+  .sheet-rows > li + li::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 1.25rem;
+    right: 1.25rem;
+    height: 1px;
+    background-color: rgb(var(--line));
   }
 
   /* The quieter sibling of `.section-label`: kickers above a title and table headers. */

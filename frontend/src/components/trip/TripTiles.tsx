@@ -1,13 +1,13 @@
 import { photoDays } from "../../utils/tripPhotos";
 import { useTransportAnswers } from "../../hooks/useRides";
-import { EmptyState } from "../common/EmptyState";
 import { useEffect, useRef, useState } from "react";
-import { BedDouble, Camera, Car, CloudSun, FileText, Image as ImageIcon, Info, Sparkles, Ticket as TicketIcon, Trash2, Upload, Wallet } from "lucide-react";
+import { BedDouble, Camera, Car, CloudSun, FileText, Image as ImageIcon, Info, Sparkles, Ticket as TicketIcon, Trash2, Wallet } from "lucide-react";
 import { Segmented } from "../common/Segmented";
 import { StartTicketVote, TicketBars, TicketBoughtView, TicketVoteView, choiceLabel } from "./TicketVote";
-import { OutlierRow } from "./Outliers";
+import { OutlierList } from "./Outliers";
 import { TicketViewer } from "./TicketViewer";
-import { Button } from "../common/Button";
+import { askConfirm } from "../../store/confirm.store";
+import { SheetRows } from "./SheetRow";
 import { StoryUploadButton } from "../story/StoryUploadButton";
 import { DayChips } from "./DayChips";
 import { TripSheet } from "./TripSheet";
@@ -276,20 +276,16 @@ export function PracticalSheet({ open, onClose, info, trip }: { open: boolean; o
   const hasLinks = !!(info.website || info.ticket_url || info.ticket_sale_start || (info.ticket_types?.length ?? 0) > 0);
   return (
     <TripSheet open={open} onClose={onClose} title="Info" subtitle={trip.title}>
-      {hasRows && <EventPractical event={info} bare />}
-      {hasRows && outliers.length > 0 && <div className="h-px bg-line" />}
-      {outliers.length > 0 && (
-        <div className="py-3.5">
-          <p className="section-label">Niet alle dagen erbij</p>
-          <ul className="mt-1.5 space-y-1">
-            {outliers.map((o) => (
-              <OutlierRow key={o.name} outlier={o} />
-            ))}
-          </ul>
-        </div>
-      )}
-      {hasLinks && (hasRows || outliers.length > 0) && <div className="h-px bg-line" />}
-      {hasLinks && <EventLinks event={info} bare />}
+      <div className="space-y-8">
+        {hasRows && <EventPractical event={info} />}
+        {outliers.length > 0 && (
+          <div>
+            <p className="section-label">Niet alle dagen erbij</p>
+            <OutlierList outliers={outliers} />
+          </div>
+        )}
+        {hasLinks && <EventLinks event={info} />}
+      </div>
     </TripSheet>
   );
 }
@@ -339,7 +335,9 @@ export function TicketTile({ trip, poll, onOpen }: { trip: Trip; poll?: TicketPo
 
 /** One saved ticket: a thumbnail for an image, an icon for a PDF, tap to open full-screen. */
 function TicketRow({ ticket, onView, onDelete, onThumb }: { ticket: LocalTicket; onView: () => void; onDelete: () => void; onThumb: (thumb: Blob | null) => void }) {
-  const [confirming, setConfirming] = useState(false);
+  async function askDelete() {
+    if (await askConfirm({ title: "Ticket verwijderen?", message: "Hij staat alleen op dit toestel, dus weg is weg.", confirmLabel: "Verwijderen", cancelLabel: "Annuleren", destructive: true })) onDelete();
+  }
   // The link opens the file itself (a URL costs nothing until it is opened); the list only ever draws the small copy.
   // Made in an effect, with the clean-up beside it: a URL made while rendering is revoked by a remount (React's strict mode
   // does one in development) and the picture stays broken.
@@ -390,14 +388,14 @@ function TicketRow({ ticket, onView, onDelete, onThumb }: { ticket: LocalTicket;
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13.5px] font-semibold text-ink">{ticket.fileName || "Ticket"}</span>
-        <span className="block text-[12px] text-ink-3">{formatBytes(ticket.size)} · tik om te bekijken</span>
+        <span className="block truncate text-[15px] font-semibold text-ink">{ticket.fileName || "Ticket"}</span>
+        <span className="block text-[13px] text-ink-2">{formatBytes(ticket.size)}</span>
       </span>
     </>
   );
 
   return (
-    <div className="flex items-center gap-3 rounded-xl border-1.5 border-line px-3 py-2.5">
+    <li className="flex min-h-[52px] items-center gap-3 px-5 py-2.5">
       {/* A picture opens over the whole screen; a PDF is left to the phone's own viewer. */}
       {isImage ? (
         <button type="button" onClick={onView} className="flex min-w-0 flex-1 items-center gap-3 text-left">
@@ -408,26 +406,10 @@ function TicketRow({ ticket, onView, onDelete, onThumb }: { ticket: LocalTicket;
           {row}
         </a>
       )}
-      {confirming ? (
-        <span className="flex shrink-0 items-center gap-1.5">
-          <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
-            Annuleren
-          </Button>
-          <Button size="sm" variant="danger" onClick={onDelete}>
-            Verwijderen
-          </Button>
-        </span>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setConfirming(true)}
-          aria-label="Verwijderen"
-          className="icon-btn"
-        >
-          <Trash2 size={16} />
-        </button>
-      )}
-    </div>
+      <button type="button" onClick={() => void askDelete()} aria-label={`${ticket.fileName || "Ticket"} verwijderen`} className="icon-btn">
+        <Trash2 size={16} />
+      </button>
+    </li>
   );
 }
 
@@ -515,6 +497,11 @@ export function TicketSheet({
             onChange={setView}
           />
         ) : undefined}
+        footer={shown === "mine" && (
+          <label htmlFor="ticket-file" className={`${mine.length === 0 ? "btn-primary" : "btn-soft"} flex w-full cursor-pointer items-center justify-center px-4`}>
+            {mine.length === 0 ? "Ticket toevoegen" : "Nog een ticket"}
+          </label>
+        )}
       >
         {shown === "buy" && (
           <>
@@ -525,11 +512,6 @@ export function TicketSheet({
         )}
         {shown === "mine" && (
           <>
-            <div className="mb-4 flex items-start gap-2.5 rounded-xl border-1.5 border-line bg-sunken px-3.5 py-3 text-xs leading-relaxed text-ink-2">
-              <TicketIcon size={14} className="mt-0.5 shrink-0 text-ink-3" />
-              <p>Alleen op dit toestel opgeslagen, niet in de cloud, niet zichtbaar voor anderen (ook niet voor beheerders).</p>
-            </div>
-
             <input
               ref={fileInput}
               id="ticket-file"
@@ -538,25 +520,17 @@ export function TicketSheet({
               className="sr-only"
               onChange={(e) => void handleFile(e.target.files?.[0])}
             />
-            <label
-              htmlFor="ticket-file"
-              className="mb-4 flex cursor-pointer items-center justify-center gap-2 rounded-xl border-1.5 border-dashed border-line px-4 py-4 text-sm font-semibold text-ink transition-colors hover:border-ink-3"
-            >
-              <Upload size={16} className="text-ink-3" />
-              Ticket toevoegen (foto of PDF)
-            </label>
-
-            {error && <p className="mb-4 text-sm text-bad" role="alert">{error}</p>}
-
-            {mine.length === 0 ? (
-              <EmptyState compact icon={<TicketIcon size={22} />} title="Nog geen ticket toegevoegd" />
-            ) : (
-              <div className="space-y-2">
+            {mine.length > 0 && (
+              <SheetRows label="Bewaarde tickets" className="mb-4">
                 {mine.map((t) => (
                   <TicketRow key={t.id} ticket={t} onView={() => setViewing(t.id)} onDelete={() => remove(t.id)} onThumb={(thumb) => setThumb(t.id, thumb)} />
                 ))}
-              </div>
+              </SheetRows>
             )}
+            <p className="text-[15px] leading-relaxed text-ink-2">
+              {mine.length === 0 && "Bewaar hier een foto of pdf van je ticket. "}Alleen jij ziet hem: hij blijft op dit toestel.
+            </p>
+            {error && <p className="field-error" role="alert">{error}</p>}
           </>
         )}
       </TripSheet>

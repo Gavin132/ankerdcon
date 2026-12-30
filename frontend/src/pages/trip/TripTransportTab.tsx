@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Car, ChevronDown, History } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { Button } from "../../components/common/Button";
+import { Collapse } from "../../components/common/Collapse";
+import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
 import { TripSheet } from "../../components/trip/TripSheet";
 import { DayChips } from "../../components/trip/DayChips";
 import { BringCarFields, useBringCar } from "../../components/transport/BringCar";
@@ -19,17 +21,12 @@ import { getRideStatus, isTimeOpen } from "../../utils/rides";
 import { planDirection } from "../../utils/carBalance";
 import { useTimeStore } from "../../store/time.store";
 import { goesHomeDaily, isTripOver, tripRides } from "../../utils/trips";
-import { defaultTransportView, isTravelDay, needsAWay, rideHow } from "../../utils/transportView";
+import { defaultTransportView, dayOfDirection, directionOfDay, isTravelDay, needsAWay, rideHow } from "../../utils/transportView";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import { useTrip } from "./tripContext";
 import type { Direction, Ride } from "../../types";
 import { toast } from "../../store/toast.store";
 import { errorText } from "../../utils/errorText";
-
-const container = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.05 } },
-};
 
 const SECTION_LABEL: Record<Direction, string> = {
   Inbound: "Heen",
@@ -219,106 +216,73 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     );
   }
 
-  // A con day after the first of a hotel trip: everyone has to get from the hotel to the event again.
   const activeIndex = trip.days.findIndex((d) => d.ev.id === activeDayId);
-  const shuttleDay = trip.isHotel && activeIndex > 0 && trip.days[activeIndex].ev.has_con !== false;
 
   function renderSection(direction: Direction) {
     const { active, past, plan, looking, askMe, myAnswer, daily, canOffer } = sectionOf(direction);
     const isEten = direction === "Restaurant";
     const others = looking.filter((n) => !isMyName(n));
-    const count = active.length + (isTripOver(trip) ? past.length : isEten ? mealsWithoutRide.length : 0);
     // Once the trip is over everything has left: the rides are the list then, not something folded away under it.
     const over = isTripOver(trip);
     const historyShown = over || historyOpen.includes(direction);
+    const rows = isEten ? active.length + mealsWithoutRide.length : active.length;
+    const travel = !isEten && !over && isTravelDay(trip, activeIndex, direction as "Inbound" | "Outbound");
+    // Nobody goes that way on this day: no heading over nothing.
+    if (rows === 0 && past.length === 0 && others.length === 0 && !askMe && !travel) return null;
+    const list = (of: Ride[], readOnly: boolean) =>
+      isEten ? of.map((ride) => <RestaurantRideGroup key={ride.id} ride={ride} userNames={userNames} />) : of.map((ride) => renderRow(ride, plan, readOnly));
     return (
-      <section key={direction} ref={(el) => { sectionRefs.current[direction] = el; }} className="scroll-mt-2 space-y-2.5">
-        <h3 className="flex items-baseline justify-between gap-2.5 text-[12.5px] font-semibold text-ink-3">
-          {SECTION_LABEL[direction]}
-          {count > 0 && (
-            <span className="font-normal">
-              {count} {isEten ? (count === 1 ? "activiteit" : "activiteiten") : count === 1 ? "rit" : "ritten"}
-            </span>
-          )}
-        </h3>
+      <section key={direction} ref={(el) => { sectionRefs.current[direction] = el; }} className="scroll-mt-2">
+        <h3 className="section-label mb-2">{SECTION_LABEL[direction]}</h3>
 
         {askMe && (
-          <MyWay
-            direction={direction as "Inbound" | "Outbound"}
-            answer={myAnswer}
-            everyDay={daily && trip.days.length > 1}
-            onDrive={canOffer ? () => openCreate(direction, activeDayId, direction as "Inbound" | "Outbound") : undefined}
-            onAnswer={(answer) => setAnswer.mutate(
-              { direction: direction as "Inbound" | "Outbound", answer },
-              { onError: (e) => toast("error", errorText(e, "Kon je antwoord niet opslaan. Probeer opnieuw.")) },
-            )}
-          />
+          <div className="mb-3">
+            <MyWay
+              direction={direction as "Inbound" | "Outbound"}
+              answer={myAnswer}
+              everyDay={daily && trip.days.length > 1}
+              onDrive={canOffer ? () => openCreate(direction, activeDayId, direction as "Inbound" | "Outbound") : undefined}
+              onAnswer={(answer) => setAnswer.mutate(
+                { direction: direction as "Inbound" | "Outbound", answer },
+                { onError: (e) => toast("error", errorText(e, "Kon je antwoord niet opslaan. Probeer opnieuw.")) },
+              )}
+            />
+          </div>
         )}
 
         {/* Not yourself: the button you chose already says so. */}
         {others.length > 0 && (
-          <p className="text-[12.5px] leading-snug text-ink-2">
+          <p className="mb-2 text-[13px] leading-snug text-ink-2">
             <span className="font-semibold text-ink">{others.length === 1 ? "Zoekt een lift:" : "Zoeken een lift:"}</span> {others.join(", ")}
           </p>
         )}
 
-        {isEten ? (
-          active.length === 0 && mealsWithoutRide.length === 0 ? (
-            over ? (past.length === 0 && <p className="py-1 text-xs text-ink-3">Geen activiteit met vervoer op deze dag.</p>)
-              : <p className="py-1 text-xs text-ink-3">{past.length > 0 ? "Alle ritten zijn al vertrokken." : "Nog geen activiteit met vervoer op deze dag."}</p>
-          ) : (
-            <motion.div className="space-y-2.5" variants={container} initial="hidden" animate="show">
-              {mealsWithoutRide.map((m) => <RestaurantMealPrompt key={m.id} meal={m} />)}
-              {active.map((ride) => <RestaurantRideGroup key={ride.id} ride={ride} userNames={userNames} />)}
-            </motion.div>
-          )
-        ) : active.length === 0 ? (
-          others.length > 0 || (over && past.length > 0) ? null : (
-            <p className="py-1 text-xs text-ink-3">
-              {over ? "Geen ritten op deze dag."
-                : past.length > 0 ? "Alle ritten zijn al vertrokken."
-                : shuttleDay && direction === "Inbound"
-                ? "Nog geen rit van het hotel. Spreek een vertrektijd af met je chauffeur en laat die hier zetten."
-                : !isTravelDay(trip, activeIndex, direction as "Inbound" | "Outbound") ? (direction === "Inbound" ? "Niemand reist op deze dag heen." : "Niemand reist op deze dag terug.")
-                : "Nog geen rit."}
-            </p>
-          )
-        ) : (
-          <div className="space-y-2.5">{active.map((ride) => renderRow(ride, plan))}</div>
+        {rows > 0 ? (
+          <SheetRows label={SECTION_LABEL[direction]}>
+            {isEten && mealsWithoutRide.map((m) => <RestaurantMealPrompt key={m.id} meal={m} />)}
+            {list(active, false)}
+          </SheetRows>
+        ) : !over && !askMe && others.length === 0 && (
+          <p className="text-[15px] text-ink-2">
+            {past.length > 0 ? "Alle ritten zijn al vertrokken." : "Nog geen rit."}
+          </p>
         )}
 
         {past.length > 0 && (
-          <div>
-            {!over && <button
-              type="button"
-              onClick={() => setHistoryOpen((v) => (v.includes(direction) ? v.filter((d) => d !== direction) : [...v, direction]))}
-              aria-expanded={historyShown}
-              className="flex min-h-[40px] items-center gap-2 text-[13px] font-semibold text-ink-2 hover:text-ink"
-            >
-              <History size={14} />
-              Geschiedenis <span className="font-mono tabular-nums">({past.length})</span>
-              <ChevronDown size={14} className={`transition-transform duration-200 ${historyShown ? "rotate-180" : ""}`} />
-            </button>}
-            <AnimatePresence initial={false}>
-              {historyShown && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="overflow-hidden"
-                >
-                  {isEten ? (
-                    <div className={`space-y-2.5 ${over ? "" : "mt-2 opacity-60"}`}>
-                      {past.map((ride) => <RestaurantRideGroup key={ride.id} ride={ride} userNames={userNames} />)}
-                    </div>
-                  ) : (
-                    <div className={`space-y-2.5 ${over ? "" : "mt-2"}`}>{past.map((ride) => renderRow(ride, plan, true))}</div>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <>
+            {!over && (
+              <button
+                type="button"
+                onClick={() => setHistoryOpen((v) => (v.includes(direction) ? v.filter((d) => d !== direction) : [...v, direction]))}
+                aria-expanded={historyShown}
+                className="flex min-h-11 items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"
+              >
+                {past.length} al vertrokken
+                <ChevronDown size={14} className={`transition-transform duration-200 ${historyShown ? "rotate-180" : ""}`} />
+              </button>
+            )}
+            <Collapse open={historyShown}><SheetRows label="Al vertrokken">{list(past, true)}</SheetRows></Collapse>
+          </>
         )}
       </section>
     );
@@ -334,10 +298,13 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   // "Ik rijd" there is the same thing.
   const sections = (["Inbound", "Outbound"] as const).map((direction) => ({ direction, ...sectionOf(direction) }));
   const offerDirections: Direction[] = sections.filter((s) => s.canOffer).map((s) => s.direction);
+  // On the first day of a hotel trip people go there, on the last they go back; else what the time of day says.
+  const meant = directionOfDay(trip, activeDayId, startDirection);
+  const offered = offerDirections.includes(meant) ? meant : offerDirections[0];
   const listFooter =
     offerDirections.length > 0 && !sections.some((s) => s.askMe) ? (
-      <Button variant="soft" className="w-full" onClick={() => openCreate(offerDirections.includes(startDirection) ? startDirection : offerDirections[0], activeDayId)}>
-        <Car size={16} /> Rit aanbieden
+      <Button variant="soft" className="w-full" onClick={() => openCreate(offered, dayOfDirection(trip, activeDayId, offered))}>
+        Rit aanbieden
       </Button>
     ) : undefined;
 
@@ -355,6 +322,8 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     scrollToSection(ride.direction, 250);
   }
 
+  const shownSections = [renderSection("Inbound"), renderSection("Outbound"), showEten && renderSection("Restaurant")].filter(Boolean);
+
   return (
     <TripSheet
       open={open}
@@ -363,49 +332,44 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
       guard={view === "form"}
       onBack={view === "form" ? () => setView("list") : undefined}
       title={view === "form" ? form.title : "Vervoer"}
-      subtitle={view === "form" ? (quick ? "Alleen het aantal plekken is nodig" : form.subtitle) : `${trip.title} · ${trip.dateRange}`}
       headerExtra={view === "list" && trip.days.length > 1 ? (
         <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
+      ) : view === "form" && bringCarShown && !form.restaurant ? (
+        // Only while you drive nothing on this trip yet: two ways into the same "Rit aanbieden".
+        <Segmented
+          fill
+          label="Hoe wil je je rit aanbieden?"
+          value={way}
+          onChange={setWay}
+          options={[{ value: "quick", label: "Snel" }, { value: "single", label: "Met tijd en plek" }]}
+        />
       ) : undefined}
       footer={view === "form" ? (quick ? (
         <Button className="w-full" loading={bringCar.pending} onClick={bringCar.register}>Auto aanbieden</Button>
       ) : form.footer) : listFooter}
     >
       {view === "form" ? (
-        <div className="space-y-4">
-          {/* Only while you drive nothing on this trip yet: two ways into the same "Rit aanbieden". */}
-          {bringCarShown && !form.restaurant && (
-            <Segmented
-              fill
-              label="Hoe wil je je rit aanbieden?"
-              value={way}
-              onChange={setWay}
-              options={[{ value: "quick", label: "Snel" }, { value: "single", label: "Met tijd en plek" }]}
-            />
-          )}
-          {quick ? <BringCarFields car={bringCar} canBoth={!iDrive(bringCar.leg === "Inbound" ? "Outbound" : "Inbound")} /> : form.body}
-        </div>
+        quick ? <BringCarFields car={bringCar} canBoth={!iDrive(bringCar.leg === "Inbound" ? "Outbound" : "Inbound")} /> : form.body
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-8">
           {showMyLegs && (
-            <ul className="divide-y divide-line border-y border-line">
+            <SheetRows label="Jouw ritten">
               {myLegs.map((ride) => (
-                <li key={ride.id}>
-                  <button type="button" onClick={() => openMyLeg(ride)} className="flex min-h-11 w-full items-center gap-3 text-left text-[13.5px] transition-colors hover:bg-sunken">
-                    <span className="w-11 shrink-0 text-ink-3">{SECTION_LABEL[ride.direction]}</span>
-                    <span className="min-w-0 flex-1 truncate font-semibold text-ink">{rideHow(ride, isMyName)}</span>
-                    <span className="shrink-0 tabular-nums text-ink-2">
-                      {dayShort(new Date(departureTime(ride)))} {isTimeOpen(ride) ? "tijd volgt" : ride.departure_time.replace("T", " ").slice(11, 16)}
-                    </span>
-                  </button>
-                </li>
+                <SheetRow
+                  key={ride.id}
+                  mine
+                  lead={<span className="w-[50px] shrink-0 text-[13px] text-ink-2">{SECTION_LABEL[ride.direction]}</span>}
+                  title={rideHow(ride, isMyName)}
+                  right={`${dayShort(new Date(departureTime(ride)))} ${isTimeOpen(ride) ? "tijd volgt" : ride.departure_time.replace("T", " ").slice(11, 16)}`}
+                  onClick={() => openMyLeg(ride)}
+                />
               ))}
-            </ul>
+            </SheetRows>
           )}
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeDayId}
-              className="space-y-6"
+              className="space-y-8"
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
@@ -417,9 +381,9 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                 </div>
               ) : (
                 <>
-                  {renderSection("Inbound")}
-                  {renderSection("Outbound")}
-                  {showEten && renderSection("Restaurant")}
+                  {shownSections.length > 0 ? shownSections : (
+                    <p className="text-[15px] text-ink-2">{isTripOver(trip) ? "Geen ritten op deze dag." : "Op deze dag reist nog niemand heen of terug."}</p>
+                  )}
                 </>
               )}
             </motion.div>

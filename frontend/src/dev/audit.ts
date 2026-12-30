@@ -13,7 +13,7 @@
 export type Severity = "error" | "warn" | "info";
 
 export interface Finding {
-  kind: "clipped-text" | "clipped-box" | "offscreen" | "page-scrolls-sideways" | "small-tap-target" | "small-text" | "broken-image" | "truncated";
+  kind: "clipped-text" | "clipped-box" | "offscreen" | "page-scrolls-sideways" | "strip-scrolls-sideways" | "small-tap-target" | "small-text" | "broken-image" | "truncated";
   severity: Severity;
   /** A short path to the element, enough to find it in the code. */
   where: string;
@@ -133,6 +133,14 @@ export function audit(options: AuditOptions = {}): Finding[] {
   const viewport = document.documentElement.clientWidth;
   if (document.documentElement.scrollWidth > viewport + 1) {
     add({ kind: "page-scrolls-sideways", severity: "error", where: "html", text: "", detail: `the page is ${document.documentElement.scrollWidth}px wide in a ${viewport}px screen` });
+  }
+  // Beheer has no strips to swipe through: what does not fit goes in a sheet, a select or on the next line.
+  if (location.pathname.startsWith("/admin")) {
+    for (const el of document.querySelectorAll<HTMLElement>("main *, [role=dialog] *")) {
+      if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) {
+        add({ kind: "strip-scrolls-sideways", severity: "error", where: describe(el), text: "", detail: `${el.scrollWidth}px of content in ${el.clientWidth}px` });
+      }
+    }
   }
 
   for (const el of Array.from(document.body.querySelectorAll("*"))) {

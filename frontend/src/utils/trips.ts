@@ -388,3 +388,9 @@ export function tripRoomSummary(trip: Trip, rooms: HotelRoom[], users: User[] = 
   const seats = rooms.length > 0 && rooms.every((r) => r.capacity != null) ? rooms.reduce((sum, r) => sum + (r.capacity ?? 0), 0) : null;
   return { rooms: rooms.length, seats, people, assigned };
 }
+
+/** The nights of the stay as a range, "di 17 – do 19 nov": the hotel days, or the whole trip when none is marked. */
+export function stayRange(trip: Trip): string {
+  const stay = trip.days.filter((d) => d.ev.is_hotel);
+  return formatDateRange((stay.length > 0 ? stay : trip.days).map((d) => d.date));
+}

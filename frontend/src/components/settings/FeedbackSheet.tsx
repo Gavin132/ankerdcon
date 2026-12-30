@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Send } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
@@ -21,11 +20,14 @@ export function FeedbackSheet({ open, onClose }: { open: boolean; onClose: () =>
   const [kind, setKind] = useState<FeedbackKind>("bug");
   const [message, setMessage] = useState("");
   const [anonymous, setAnonymous] = useState(false);
+  const [tried, setTried] = useState(false);
   const submit = useSubmitFeedback();
 
   // A draft survives a failed send and a closed sheet; only a sent message clears it.
   useEffect(() => {
-    if (open) submit.reset();
+    if (!open) return;
+    submit.reset();
+    setTried(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -34,7 +36,11 @@ export function FeedbackSheet({ open, onClose }: { open: boolean; onClose: () =>
   const hint = FEEDBACK_KINDS.find((k) => k.id === kind)?.hint;
 
   async function send() {
-    if (!canSend) return;
+    if (!canSend) {
+      setTried(true);
+      document.getElementById("feedback-message")?.focus();
+      return;
+    }
     try {
       await submit.mutateAsync({ kind, message: trimmed, anonymous });
       toast("success", "Bedankt voor je feedback!");
@@ -53,10 +59,8 @@ export function FeedbackSheet({ open, onClose }: { open: boolean; onClose: () =>
       onClose={onClose}
       guard
       title="Feedback geven"
-      subtitle="Een bug, idee of iets anders"
       footer={
-        <Button onClick={send} loading={submit.isPending} disabled={!canSend} className="w-full">
-          <Send size={16} />
+        <Button onClick={send} loading={submit.isPending} className="w-full">
           Versturen
         </Button>
       }
@@ -84,19 +88,21 @@ export function FeedbackSheet({ open, onClose }: { open: boolean; onClose: () =>
           <label htmlFor="feedback-message" className="field-label">Je bericht</label>
           <textarea
             id="feedback-message"
-            className="input-field resize-none"
+            className={`input-field resize-none ${tried && !canSend ? "input-invalid" : ""}`}
             rows={6}
             maxLength={MAX}
             placeholder={hint}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
           />
-          <p className="mt-1 text-right font-mono text-[12px] tabular-nums text-ink-3">{trimmed.length} / {MAX}</p>
+          {tried && !canSend && <p className="field-error" role="alert">Schrijf iets meer: minstens {MIN} tekens.</p>}
+          {/* The counter only matters near the end. */}
+          {trimmed.length > MAX * 0.8 && <p className="mt-1 text-right text-[13px] tabular-nums text-ink-2">{trimmed.length} / {MAX}</p>}
         </div>
         </SheetSection>
 
         <SheetSection>
-        <label htmlFor="feedback-anonymous" className="flex cursor-pointer items-start gap-2.5 text-sm text-ink-2">
+        <label htmlFor="feedback-anonymous" className="flex cursor-pointer items-start gap-2.5 text-[15px] text-ink-2">
           <input
             id="feedback-anonymous"
             type="checkbox"
@@ -106,8 +112,8 @@ export function FeedbackSheet({ open, onClose }: { open: boolean; onClose: () =>
           />
           <span>
             <span className="font-semibold text-ink">Anoniem versturen</span>
-            <span className="block text-[12.5px] text-ink-3">
-              Zonder je naam: de beheerders zien niet van wie het komt, dus je krijgt ook geen reactie.
+            <span className="block text-[13px] text-ink-2">
+              Zonder je naam. We kunnen dan niet reageren.
             </span>
           </span>
         </label>

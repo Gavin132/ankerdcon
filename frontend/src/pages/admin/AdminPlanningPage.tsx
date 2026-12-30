@@ -1,33 +1,31 @@
 import { useRef, useState } from "react";
 import type L from "leaflet";
-import { Car, MapPin, Trash2, Users, X } from "lucide-react";
-import { AdminPage } from "./components/AdminPage";
-import { PlanningMap, type PlanCar } from "./components/PlanningMap";
-import { CarCallSheet } from "./components/CarCallSheet";
-import { DayChips } from "../../components/trip/DayChips";
-import { Segmented } from "../../components/common/Segmented";
 import { UserAvatar } from "../../components/common/UserAvatar";
-import { useAdminUsers, useDeletePlanPin, usePlanPins, useSetPlanPin } from "../../hooks/useAdmin";
 import { RemoveCarSheet } from "../../components/ride/RemoveCarSheet";
-import { needsRehoming } from "../../utils/rehome";
-import { useClaimSeat, useDeleteRide, useLeaveSeat, useRides } from "../../hooks/useRides";
-import { ConfirmInline } from "./components/ConfirmInline";
-import { RegisterCarFor } from "./components/RegisterCarFor";
+import { SheetDanger } from "../../components/trip/SheetDanger";
+import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
+import { TripSheet } from "../../components/trip/TripSheet";
+import { useAdminUsers, useDeletePlanPin, usePlanPins, useSetPlanPin } from "../../hooks/useAdmin";
+import { useClaimSeat, useDeleteRide, useLeaveSeat, useRides, useTransportAnswers } from "../../hooks/useRides";
 import { useStoredState } from "../../hooks/useStoredState";
 import { toast, toastUndo } from "../../store/toast.store";
-import { tripPeople, type Trip } from "../../utils/trips";
-import { distanceKm, planDay, stayNote, type PlanDirection } from "../../utils/planning";
-import { touchMap } from "../../utils/mapGestures";
-import { useTransportAnswers } from "../../hooks/useRides";
-import { formatTime, countOf } from "../../utils/format";
-import { isTimeOpen } from "../../utils/rides";
-import { findUser } from "../../utils/people";
 import type { Ride } from "../../types";
+import { countOf, dayLabel, formatTime } from "../../utils/format";
+import { touchMap } from "../../utils/mapGestures";
+import { findUser, groupPeople } from "../../utils/people";
+import { distanceKm, planDay, stayNote, type PlanDirection } from "../../utils/planning";
+import { needsRehoming } from "../../utils/rehome";
+import { isTimeOpen } from "../../utils/rides";
+import { tripPeople, tripRides, type Trip } from "../../utils/trips";
+import { useMeals } from "../../hooks/useMeals";
+import { RideDrawer } from "./AdminRidesPage";
+import { AdminPick, AdminRows } from "./components/AdminRows";
+import { CarCallSheet } from "./components/CarCallSheet";
+import { ParticipantList } from "./components/ParticipantList";
+import { PlanningMap, type PlanCar } from "./components/PlanningMap";
+import { RegisterCarFor } from "./components/RegisterCarFor";
 
-const DIRECTIONS = [
-  { value: "Inbound" as const, label: "Heen" },
-  { value: "Outbound" as const, label: "Terug" },
-];
+export type TransportView = "planning" | "map" | "visitors" | "rides" | "parking";
 
 interface PlanView {
   tripId: string | null;
@@ -39,233 +37,246 @@ const isPlanView = (v: unknown): v is PlanView => {
   return !!o && typeof o === "object" && (o.tripId === null || typeof o.tripId === "string") && Number.isInteger(o.dayIndex) && (o.direction === "Inbound" || o.direction === "Outbound");
 };
 
-/** Beheer > an event > Vervoer: who needs a ride on which day, the seats there are, and a map to put the cars on. */
-export function AdminPlanningPage({ trip }: { trip: Trip }) {
+/**
+ * Beheer > an event > Vervoer: for one way on one day, who has no seat yet and which cars there are. A tap on a person or a car
+ * does the rest. The map, everybody's own days, all rides and the parking spots are one row each, and open instead of this.
+ */
+export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Trip; view: "planning" | "map" | "visitors"; onView: (view: TransportView) => void; parkedCars: number }) {
   // The ride list the rest of the app uses, so putting somebody in a car shows at once and stays in step.
   const { data: rides = [] } = useRides();
+  const { data: meals = [] } = useMeals();
   const claim = useClaimSeat();
   const leave = useLeaveSeat();
   const remove = useDeleteRide();
-  // The ride whose car is about to be removed, waiting for the yes.
-  const [removing, setRemoving] = useState<string | null>(null);
-  // The same with people in it: they get another car first. Kept while the sheet closes.
-  const [leavingCar, setLeavingCar] = useState<Ride[]>([]);
-  const [leavingOpen, setLeavingOpen] = useState(false);
   const { data: users = [] } = useAdminUsers();
   const { data: pins = [] } = usePlanPins();
   const setPin = useSetPlanPin();
   const deletePin = useDeletePlanPin();
+  const { data: answers = [] } = useTransportAnswers(trip.id);
   const map = useRef<L.Map>(null);
-  const mapBox = useRef<HTMLDivElement>(null);
+
+  // Whose seat or which car the sheet is about; kept while it slides away.
+  const [seatFor, setSeatFor] = useState("");
+  const [seatOpen, setSeatOpen] = useState(false);
+  const [carId, setCarId] = useState("");
+  const [carOpen, setCarOpen] = useState(false);
+  const [editing, setEditing] = useState<Ride | null>(null);
+  // A car with people in it: they get another car first.
+  const [leavingCar, setLeavingCar] = useState<Ride[]>([]);
+  const [leavingOpen, setLeavingOpen] = useState(false);
+  const [carCall, setCarCall] = useState(false);
 
   // The day and direction survive a reload of the tab, for the trip they were chosen for.
-  const first: PlanView = { tripId: trip.id, dayIndex: 0, direction: "Inbound" };
-  const [stored, setView] = useStoredState<PlanView>("ankerd:planning", first, isPlanView);
-  const view = stored.tripId === trip.id ? stored : first;
-  const { dayIndex, direction } = view;
-  const [carCall, setCarCall] = useState(false);
-  // The first day is for arriving; on the days after it the question is who goes home.
-  const setDayIndex = (i: number) => setView({ ...view, dayIndex: i, direction: i === 0 ? "Inbound" : "Outbound" });
-  const setDirection = (d: PlanDirection) => setView({ ...view, direction: d });
-  const { data: answers = [] } = useTransportAnswers(trip.id);
+  const [stored, setStored] = useStoredState<PlanView>("ankerd:planning", { tripId: trip.id, dayIndex: 0, direction: "Inbound" }, isPlanView);
+  const last = trip.days.length - 1;
+  // Every way on every day that somebody travels or drives; the way there on the first day and back on the last always.
+  const legs = trip.days.flatMap((d, dayIndex) => (["Inbound", "Outbound"] as const).map((direction) => {
+    const plan = planDay(trip, rides, users, dayIndex, direction, answers);
+    return { key: `${direction}-${dayIndex}`, dayIndex, direction, plan, name: `${direction === "Inbound" ? "Heen" : "Terug"}, ${dayLabel(d.date)}` };
+  })).filter((l) => l.plan.travellers.length > 0 || l.plan.cars.length > 0 || (l.direction === "Inbound" ? l.dayIndex === 0 : l.dayIndex === last));
+  const leg = (stored.tripId === trip.id && legs.find((l) => l.dayIndex === stored.dayIndex && l.direction === stored.direction)) || legs[0];
+  const { plan, direction } = leg;
 
-  const day = Math.min(dayIndex, trip.days.length - 1);
-  const plan = planDay(trip, rides, users, day, direction, answers);
   const pinOf = new Map(pins.map((p) => [p.ride_id, p]));
   const venue = trip.locationCoords ? { lat: trip.locationCoords.latitude, lng: trip.locationCoords.longitude, label: trip.title } : null;
   const mapCars: PlanCar[] = plan.cars.flatMap((r) => {
     const pin = pinOf.get(r.id);
     return pin ? [{ rideId: r.id, label: r.driver, seats: r.total_seats, lat: pin.lat, lng: pin.lng }] : [];
   });
-  const shortBy = plan.spare < 0 ? -plan.spare : 0;
-  const people = tripPeople(trip, users);
-  const visitors = people.map((person) => ({ person, note: stayNote(trip, person) })).filter((x) => x.note);
+  const visitors = tripPeople(trip, users).map((person) => ({ person, note: stayNote(trip, person) })).filter((x) => x.note);
 
-  const carsWithRoom = plan.cars.filter((r) => r.passengers.length < r.total_seats);
+  const nameOf = (s: string) => findUser(users, s)?.name ?? s;
+  const free = (r: Ride) => Math.max(0, r.total_seats - r.passengers.length);
+  const withRoom = plan.cars.filter((r) => free(r) > 0);
+  const timeOf = (r: Ride) => (isTimeOpen(r) ? "Tijd volgt" : formatTime(r.departure_time));
+  const others = (r: Ride) => groupPeople(r.passengers, users).map((p) => p.name).filter((n) => n !== nameOf(r.driver));
   const failed = (text: string) => ({ onError: (e: unknown) => toast("error", e instanceof Error && e.message ? e.message : text) });
-  const putIn = (rideId: string, name: string) => claim.mutate({ id: rideId, payload: { user_name: name } }, failed("Kon niemand in de auto zetten. Probeer opnieuw."));
-  const nameOf = (stored: string) => findUser(users, stored)?.name ?? stored;
-  const takeOut = (ride: Ride, name: string) =>
-    leave.mutate({ id: ride.id, payload: { user_name: name } }, {
-      ...failed("Kon niet uit de auto halen. Probeer opnieuw."),
-      onSuccess: () => toastUndo(`${nameOf(name)} zit niet meer bij ${nameOf(ride.driver)} in de auto.`, () => putIn(ride.id, name)),
+  const putIn = (ride: Ride, name: string) =>
+    claim.mutate({ id: ride.id, payload: { user_name: name } }, {
+      ...failed("Kon niemand in de auto zetten. Probeer opnieuw."),
+      onSuccess: () => toast("success", `${nameOf(name)} rijdt mee met ${nameOf(ride.driver)}.`),
     });
+  function takeOut(ride: Ride, name: string) {
+    // The list shows people by their own name; the ride may have them under another.
+    const as = ride.passengers.find((p) => nameOf(p) === name) ?? name;
+    leave.mutate({ id: ride.id, payload: { user_name: as } }, {
+      ...failed("Kon niet uit de auto halen. Probeer opnieuw."),
+      onSuccess: () => toastUndo(`${name} zit niet meer bij ${nameOf(ride.driver)} in de auto.`, () => putIn(ride, as)),
+    });
+  }
+
+  const car = rides.find((r) => r.id === carId);
+  const carPin = car && pinOf.get(car.id);
+  const away = carPin && venue ? Math.round(distanceKm(carPin, venue)) : null;
 
   /** Every ride of this driver's car on the trip: somebody who does not come after all drives neither way. */
   const carOf = (driver: string) =>
     rides.filter((r) => r.vehicle_type === "Car" && r.direction !== "Restaurant" && trip.eventIds.includes(r.linked_event_id ?? "") && nameOf(r.driver) === nameOf(driver));
-  function askRemove(ride: Ride) {
-    const car = carOf(ride.driver);
-    if (!car.some(needsRehoming)) {
-      setRemoving(ride.id);
-      return;
-    }
-    setLeavingCar(car);
-    setLeavingOpen(true);
-  }
+  const mustRehome = !!car && carOf(car.driver).some(needsRehoming);
 
   async function removeCar(driver: string) {
+    if (mustRehome) {
+      setCarOpen(false);
+      setLeavingCar(carOf(driver));
+      setLeavingOpen(true);
+      return;
+    }
     try {
       for (const ride of carOf(driver)) await remove.mutateAsync(ride.id);
       toast("success", `De auto van ${driver} is weggehaald.`);
-      setRemoving(null);
+      setCarOpen(false);
     } catch (e) {
       toast("error", e instanceof Error && e.message ? e.message : "Kon de auto niet weghalen. Probeer opnieuw.");
     }
   }
 
-  function place(rideId: string) {
-    // At the middle of what is on screen; the admin drags it from there.
-    const c = map.current?.getCenter();
-    if (!c) return;
-    mapBox.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-    setPin.mutate({ rideId, lat: c.lat, lng: c.lng }, { onError: () => toast("error", "Kon de auto niet op de kaart zetten. Probeer opnieuw.") });
+  function toggleOnMap(ride: Ride) {
+    if (pinOf.has(ride.id)) {
+      deletePin.mutate(ride.id, failed("Kon de auto niet van de kaart halen. Probeer opnieuw."));
+      return;
+    }
+    // Next to the event (or in the middle of the country); the admin drags it from there.
+    const at = venue ? { lat: venue.lat + 0.04, lng: venue.lng } : { lat: 52.1, lng: 5.3 };
+    setPin.mutate({ rideId: ride.id, ...at }, {
+      ...failed("Kon de auto niet op de kaart zetten. Probeer opnieuw."),
+      onSuccess: () => { setCarOpen(false); onView("map"); },
+    });
   }
 
-  const tile = "card-surface flex min-w-0 flex-col gap-2.5 p-3.5";
-  const number = "font-display text-[28px] font-extrabold leading-[0.95] tabular-nums text-ink";
+  if (view === "map") {
+    return (
+      <div className="space-y-3">
+        <p className="text-[15px] font-semibold text-ink">{leg.name}</p>
+        <PlanningMap
+          ref={map}
+          venue={venue}
+          cars={mapCars}
+          onMove={(rideId, lat, lng) => setPin.mutate({ rideId, lat, lng }, failed("Kon de plek niet opslaan. Probeer opnieuw."))}
+        />
+        <p className="text-[13px] text-ink-2">
+          {mapCars.length === 0 ? "Tik in de lijst op een auto en kies \"Zet op kaart\"." : "Sleep een auto naar waar die vertrekt."}{touchMap && " Verschuif de kaart met twee vingers."}
+        </p>
+      </div>
+    );
+  }
 
+  if (view === "visitors") {
+    return (
+      <AdminRows label="Later of eerder weg">
+        {visitors.map(({ person, note }) => (
+          <SheetRow key={person.name} lead={<UserAvatar name={person.name} className="h-9 w-9 text-xs" />} title={person.name} sub={note} />
+        ))}
+      </AdminRows>
+    );
+  }
+
+  const short = plan.withoutSeat.length;
   return (
-    <AdminPage embedded>
-        <div className="flex flex-wrap items-center gap-3">
-          <Segmented label="Richting" options={DIRECTIONS} value={direction} onChange={setDirection} />
-          {trip.days.length > 1 && (
-            <div className="min-w-0 flex-1">
-              <DayChips days={trip.days} value={trip.days[day].ev.id} onChange={(id) => setDayIndex(Math.max(0, trip.days.findIndex((d) => d.ev.id === id)))} />
-            </div>
-          )}
-        </div>
-
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <div className={tile}><span className="label-quiet">{direction === "Inbound" ? "Komen aan" : "Vertrekken"}</span><span className={number}>{plan.travellers.length}</span></div>
-        <div className={tile}>
-          <span className="label-quiet">Auto&apos;s</span>
-          <span className={number}>{plan.there}</span>
-          {plan.leaving > 0 && plan.leaving < plan.there && <span className="text-xs text-ink-2">{plan.leaving} naar huis vandaag</span>}
-        </div>
-        <div className={tile}><span className="label-quiet">Plekken</span><span className={number}>{plan.seats}</span></div>
-        <div className={tile}>
-          <span className="label-quiet">{shortBy > 0 ? "Tekort" : "Over"}</span>
-          <span className={`${number} ${shortBy > 0 ? "text-bad" : "text-ok"}`}>{shortBy > 0 ? shortBy : plan.spare}</span>
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <AdminPick
+          label="Heen of terug, en welke dag"
+          value={leg.key}
+          onChange={(key) => { const l = legs.find((x) => x.key === key); if (l) setStored({ tripId: trip.id, dayIndex: l.dayIndex, direction: l.direction }); }}
+          options={legs.map((l) => ({ value: l.key, label: l.plan.withoutSeat.length > 0 ? `${l.name} (${l.plan.withoutSeat.length} zonder plek)` : l.name }))}
+        >
+          {leg.name}
+        </AdminPick>
+        <div>
+          <p className="flex items-baseline gap-2.5">
+            {short > 0 && <span className="font-display text-[40px] font-extrabold leading-none tabular-nums text-ink">{short}</span>}
+            <span className="text-[15px] text-ink-2">{plan.travellers.length === 0 ? "Niemand reist dan." : short === 0 ? "Iedereen heeft een plek." : "nog zonder plek"}</span>
+          </p>
+          <p className="mt-1 text-[13px] text-ink-2">{countOf(plan.travellers.length, "persoon", "mensen")} · {countOf(plan.cars.length, "auto", "auto's")} · {countOf(plan.seats, "plek", "plekken")}</p>
         </div>
       </div>
 
       {/* Both add cars. Above the lists, which can be long, so they stay within reach. */}
-      <div className="grid gap-2.5 sm:grid-cols-2">
+      <div className="grid gap-2 min-[360px]:grid-cols-2">
         <RegisterCarFor trip={trip} drivers={rides.filter((r) => r.vehicle_type === "Car" && trip.eventIds.includes(r.linked_event_id ?? "")).map((r) => r.driver)} />
-        <button type="button" onClick={() => setCarCall(true)} className="btn-primary min-w-0 flex-1 gap-2 px-3">
-          <Car size={16} className="shrink-0" /> <span className="truncate">Vraag in Discord</span>
-        </button>
-        <CarCallSheet open={carCall} onClose={() => setCarCall(false)} tripId={trip.id} />
+        <button type="button" onClick={() => setCarCall(true)} className="btn-primary min-w-0 px-2">Vraag in Discord</button>
       </div>
 
-      {/* What needs doing first: who has no seat yet, then the cars. The map is to look at, so it comes last. */}
-      <section className="card-surface overflow-hidden">
-        <p className="section-label flex items-center gap-1.5 border-b-1.5 border-line px-4 py-3">
-          <Users size={14} /> Nog zonder plek ({plan.withoutSeat.length})
-        </p>
-        {plan.withoutSeat.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-ink-2">{plan.travellers.length === 0 ? "Niemand reist op deze dag." : "Iedereen heeft een plek."}</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {plan.withoutSeat.map((p) => (
-              <li key={p.name} className="flex items-center gap-3 px-4 py-2.5">
-                <UserAvatar name={p.name} className="h-7 w-7 shrink-0 text-xs" />
-                <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                  <span className="max-w-full truncate text-sm text-ink">{p.name}</span>
-                  {findUser(users, p.name)?.discord_username && <span className="tag">Discord</span>}
-                </div>
-                <select
-                  aria-label={`${p.name} in een auto zetten`}
-                  className="input-field !w-32 shrink-0 !px-3 !py-2 text-sm"
-                  value=""
-                  disabled={carsWithRoom.length === 0}
-                  onChange={(e) => e.target.value && putIn(e.target.value, p.name)}
-                >
-                  <option value="">{carsWithRoom.length === 0 ? "Geen plek" : "In auto…"}</option>
-                  {carsWithRoom.map((r) => (
-                    <option key={r.id} value={r.id}>{r.driver} ({r.total_seats - r.passengers.length} vrij)</option>
-                  ))}
-                </select>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="card-surface overflow-hidden">
-        <p className="section-label flex items-center gap-1.5 border-b-1.5 border-line px-4 py-3"><Car size={14} /> Rijden {direction === "Inbound" ? "heen" : "terug"} ({plan.cars.length})</p>
-        {plan.cars.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-ink-2">Nog geen auto&apos;s {direction === "Inbound" ? "heen" : "terug"} op deze dag.</p>
-        ) : (
-          <ul className="divide-y divide-line">
-            {plan.cars.map((r) => {
-              const pin = pinOf.get(r.id);
-              const away = pin && venue ? Math.round(distanceKm(pin, venue)) : null;
-              return (
-                <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
-                  <UserAvatar name={r.driver} className="h-8 w-8 shrink-0 text-sm" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-ink">{r.driver}</p>
-                    <p className="text-xs text-ink-2">
-                      {countOf(r.passengers.length, "persoon", "personen")} van {r.total_seats} plekken · {isTimeOpen(r) ? "Tijd volgt" : formatTime(r.departure_time)}
-                      {r.start_location ? ` · ${r.start_location}` : ""}{away !== null ? ` · ${away} km van het evenement` : ""}
-                    </p>
-                  </div>
-                  <div className="flex w-full gap-2 sm:w-auto">
-                    <button type="button" className="btn-soft flex-1" onClick={() => (pin ? deletePin.mutate(r.id) : place(r.id))}>
-                      <MapPin size={14} /> {pin ? "Van de kaart" : "Zet op kaart"}
-                    </button>
-                    <button type="button" className="btn-danger-soft px-3.5" aria-label={`Auto van ${r.driver} weghalen`} onClick={() => askRemove(r)}>
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                  {removing === r.id && (
-                    <div className="w-full">
-                      <ConfirmInline question={`Auto van ${r.driver} weghalen, heen en terug?`} confirmLabel="Weghalen" isPending={remove.isPending} onConfirm={() => removeCar(r.driver)} onCancel={() => setRemoving(null)} />
-                    </div>
-                  )}
-                  {r.passengers.some((n) => n !== r.driver) && (
-                    <div className="flex w-full flex-wrap gap-1.5">
-                      {r.passengers.filter((n) => n !== r.driver).map((n) => (
-                        <button key={n} type="button" onClick={() => takeOut(r, n)} aria-label={`${n} uit de auto halen`} className="chip chip-off gap-1">
-                          {n} <X size={12} />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      {visitors.length > 0 && (
-        <section className="card-surface overflow-hidden">
-          <p className="section-label border-b-1.5 border-line px-4 py-3">Komt later of gaat eerder weg</p>
-          <ul className="divide-y divide-line">
-            {visitors.map(({ person, note }) => (
-              <li key={person.name} className="flex items-center gap-3 px-4 py-2.5">
-                <UserAvatar name={person.name} className="h-7 w-7 shrink-0 text-xs" />
-                <span className="min-w-0 flex-1 truncate text-sm text-ink">{person.name}</span>
-                <span className="text-right text-xs text-ink-2">{note}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {short > 0 && (
+        <AdminRows label="Nog zonder plek">
+          {plan.withoutSeat.map((p) => (
+            <SheetRow
+              key={p.name}
+              lead={<UserAvatar name={p.name} className="h-9 w-9 text-xs" />}
+              title={p.name}
+              right={withRoom.length > 0 ? <span className="font-semibold text-brand-text">Kies auto</span> : "Geen plek"}
+              onClick={withRoom.length > 0 ? () => { setSeatFor(p.name); setSeatOpen(true); } : undefined}
+            />
+          ))}
+        </AdminRows>
       )}
 
-      <div ref={mapBox} className="space-y-2">
-      <PlanningMap
-        ref={map}
-        venue={venue}
-        cars={mapCars}
-        onMove={(rideId, lat, lng) => setPin.mutate({ rideId, lat, lng }, { onError: () => toast("error", "Kon de plek niet opslaan. Probeer opnieuw.") })}
-      />
-      <p className="text-xs text-ink-3">Zet een auto op de kaart en sleep hem naar waar hij vertrekt. De kaart wordt alleen hier getoond.{touchMap && " Verschuif de kaart met twee vingers."}</p>
-      </div>
+      {plan.cars.length > 0 && (
+        <AdminRows label={direction === "Inbound" ? "Auto's heen" : "Auto's terug"}>
+          {plan.cars.map((r) => (
+            <SheetRow
+              key={r.id}
+              lead={<UserAvatar name={r.driver} className="h-9 w-9 text-xs" />}
+              title={nameOf(r.driver)}
+              sub={[timeOf(r), others(r).length > 0 ? `met ${others(r).join(", ")}` : "nog niemand mee"].join(" · ")}
+              right={free(r) > 0 ? `${free(r)} vrij` : "vol"}
+              onClick={() => { setCarId(r.id); setCarOpen(true); }}
+            />
+          ))}
+        </AdminRows>
+      )}
+
+      <AdminRows>
+        <SheetRow title="Kaart" sub="Waar de auto's vertrekken" onClick={() => onView("map")} />
+        {visitors.length > 0 && <SheetRow title="Later of eerder weg" right={visitors.length} onClick={() => onView("visitors")} />}
+        <SheetRow title="Alle ritten" right={tripRides(rides, meals, trip).length} onClick={() => onView("rides")} />
+        <SheetRow title="Parkeerplekken" right={parkedCars} onClick={() => onView("parking")} />
+      </AdminRows>
+
+      <TripSheet open={seatOpen} onClose={() => setSeatOpen(false)} title={`Auto voor ${seatFor}`} subtitle={leg.name}>
+        <SheetRows label="Auto's met plek">
+          {withRoom.map((r) => (
+            <SheetRow
+              key={r.id}
+              lead={<UserAvatar name={r.driver} className="h-9 w-9 text-xs" />}
+              title={nameOf(r.driver)}
+              sub={[timeOf(r), r.start_location].filter(Boolean).join(" · ")}
+              right={`${free(r)} vrij`}
+              onClick={() => { putIn(r, seatFor); setSeatOpen(false); }}
+            />
+          ))}
+        </SheetRows>
+      </TripSheet>
+
+      <TripSheet
+        open={carOpen && !!car}
+        onClose={() => setCarOpen(false)}
+        title={car ? nameOf(car.driver) : ""}
+        subtitle={car && [timeOf(car), car.start_location, away !== null && `${away} km van het evenement`].filter(Boolean).join(" · ")}
+      >
+        {car && (
+          <div className="space-y-8">
+            <ParticipantList participants={others(car)} label="Rijden mee" removeLabel="Eruit halen" isPending={leave.isPending} onRemove={(n) => takeOut(car, n)} />
+            <SheetRows>
+              <SheetRow title="Rit wijzigen" sub="Tijd, plek en aantal plekken" onClick={() => { setCarOpen(false); setEditing(car); }} />
+              <SheetRow title={carPin ? "Van de kaart" : "Zet op kaart"} onClick={() => toggleOnMap(car)} />
+            </SheetRows>
+            <SheetDanger
+              label="Auto weghalen"
+              title={`Auto van ${nameOf(car.driver)} weghalen?`}
+              message="De auto verdwijnt heen en terug."
+              confirmLabel="Weghalen"
+              direct={mustRehome}
+              disabled={remove.isPending}
+              onConfirm={() => void removeCar(car.driver)}
+            />
+          </div>
+        )}
+      </TripSheet>
+
+      <RideDrawer key={editing?.id ?? "none"} ride={editing} onClose={() => setEditing(null)} />
+      <CarCallSheet open={carCall} onClose={() => setCarCall(false)} tripId={trip.id} />
       <RemoveCarSheet rides={leavingCar} open={leavingOpen} onClose={() => setLeavingOpen(false)} />
-    </AdminPage>
+    </div>
   );
 }

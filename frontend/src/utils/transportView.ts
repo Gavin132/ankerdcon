@@ -23,6 +23,19 @@ export function isTravelDay(trip: Trip, dayIndex: number, direction: "Inbound" |
   return goesHomeDaily(trip) || dayIndex === (direction === "Inbound" ? 0 : trip.days.length - 1);
 }
 
+/** The way a new ride on this day goes: with a hotel there on the first day and back on the last, else what was meant. */
+export function directionOfDay(trip: Trip, dayId: string | undefined, meant: Direction): Direction {
+  const index = trip.days.findIndex((d) => d.ev.id === dayId);
+  if (meant === "Restaurant" || trip.days.length < 2 || goesHomeDaily(trip)) return meant;
+  return index === 0 ? "Inbound" : index === trip.days.length - 1 ? "Outbound" : meant;
+}
+
+/** The other way round: the day a ride that way leaves, when the open day is not one for it (back on the last day, not on the first). */
+export function dayOfDirection(trip: Trip, dayId: string, direction: Direction): string {
+  if (directionOfDay(trip, dayId, direction) === direction) return dayId;
+  return trip.days[direction === "Outbound" ? trip.days.length - 1 : 0].ev.id;
+}
+
 /**
  * What the Vervoer sheet opens on: the same direction and day the Hub's
  * "Rit aanbieden" / "Meerijden" tiles use (see `planQuickRide`), and like those

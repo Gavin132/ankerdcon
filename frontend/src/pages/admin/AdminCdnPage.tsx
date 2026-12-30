@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, HardDrive, Loader2, Play, Plus, Trash2, UploadCloud, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, HardDrive, Loader2, Play, SlidersHorizontal, Trash2, UploadCloud, X } from "lucide-react";
 import { useBackClose } from "../../hooks/useBackClose";
 import { AdminPage } from "./components/AdminPage";
-import { AdminPageHeader } from "./components/AdminPageHeader";
+import { AdminHead } from "./components/AdminHead";
+import { AdminFilter } from "./components/AdminList";
+import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
+import { TripSheet } from "../../components/trip/TripSheet";
 import { L } from "./styles";
-import { Segmented } from "../../components/common/Segmented";
 import { askConfirm } from "../../store/confirm.store";
 import { deleteCdnFile, downloadCdnZip, getAdminCdn, quickUpload, type QuickUploadResult } from "../../services/admin.service";
 import { useAdminEvents } from "../../hooks/useAdmin";
@@ -45,6 +47,7 @@ export function AdminCdnPage() {
   const [downloaded, setDownloaded] = useState<number | null>(null);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [options, setOptions] = useState(false);
   const qc = useQueryClient();
   const { data: events = [] } = useAdminEvents();
 
@@ -115,55 +118,42 @@ export function AdminCdnPage() {
 
   const kindOptions = [
     { value: "all", label: "Alles" },
-    ...Object.keys(data?.counts ?? {}).map((k) => ({
-      value: k,
-      label: (
-        <>
-          {KIND_LABEL[k] ?? k}
-          <span className="font-mono text-xs opacity-70">{data?.counts[k]}</span>
-        </>
-      ),
-      ariaLabel: `${KIND_LABEL[k] ?? k}, ${countOf(data?.counts[k] ?? 0, "bestand", "bestanden")}`,
-    })),
+    ...Object.entries(data?.counts ?? {}).map(([k, n]) => ({ value: k, label: `${KIND_LABEL[k] ?? k} (${n})` })),
   ];
 
   return (
-    <AdminPage>
-      <AdminPageHeader
-        title="Opslag"
-        subtitle="Elk bestand in de foto-bucket, nieuwste eerst. Kijk of er niets tussen staat dat er niet hoort."
-        action={
-          <>
-            <button
-              type="button"
+    <AdminPage width="wide">
+      <AdminHead title="Opslag">
+        <button type="button" className="icon-btn !h-11 !w-11" aria-label="Opties" title="Opties" onClick={() => setOptions(true)}><SlidersHorizontal size={18} /></button>
+        <button type="button" onClick={() => setUploading(true)} className="btn-primary shrink-0 px-4">Uploaden</button>
+      </AdminHead>
+
+      <TripSheet open={uploading} onClose={() => setUploading(false)} title="Uploaden" subtitle="Geeft een link om te delen">
+        <QuickUpload onUploaded={() => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminCdn })} />
+      </TripSheet>
+
+      <TripSheet open={options} onClose={() => setOptions(false)} title="Opties">
+        <div className="space-y-8">
+          <AdminFilter label="Soort bestand" options={kindOptions} value={kind ?? "all"} onChange={(v) => pickKind(v === "all" ? null : v)} />
+          {kind === "story" && (
+            <div>
+              <label htmlFor="cdn-event" className={L}>Evenement</label>
+              <select id="cdn-event" value={eventId ?? ""} onChange={(e) => pickEvent(e.target.value || null)} className="input-field">
+                <option value="">Alle evenementen</option>
+                {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.event_name}</option>)}
+              </select>
+            </div>
+          )}
+          <SheetRows>
+            <SheetRow
+              title={downloading ? "Bezig met downloaden…" : `${scope.charAt(0).toUpperCase()}${scope.slice(1)} downloaden`}
+              sub={downloading ? formatBytes(downloaded ?? 0) : tooBig ? `Meer dan ${formatBytes(data?.download_limit_bytes ?? 0)}: kies eerst een soort${kind === "story" ? " of een evenement" : ""}` : "Als zip"}
               onClick={() => void downloadAll()}
               disabled={downloading || tooBig || !data || data.total === 0}
-              title={tooBig ? "Te veel voor één zip: kies eerst een onderdeel of evenement." : `${scope.charAt(0).toUpperCase()}${scope.slice(1)} downloaden als zip`}
-              className="btn-primary px-4 disabled:opacity-50"
-            >
-              {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-              {downloading ? `Bezig… ${formatBytes(downloaded ?? 0)}` : `${scope.charAt(0).toUpperCase()}${scope.slice(1)} downloaden (zip)`}
-            </button>
-            <button
-              type="button"
-              onClick={() => setUploading((v) => !v)}
-              aria-expanded={uploading}
-              className="btn-primary px-4"
-            >
-              {uploading ? <X size={16} /> : <Plus size={16} />}
-              {uploading ? "Sluiten" : "Uploaden"}
-            </button>
-          </>
-        }
-      />
-
-      {uploading && (
-        <QuickUpload
-          onUploaded={() => {
-            qc.invalidateQueries({ queryKey: QUERY_KEYS.adminCdn });
-          }}
-        />
-      )}
+            />
+          </SheetRows>
+        </div>
+      </TripSheet>
 
       {isError ? (
         <div className="card-surface p-5 text-sm text-bad">
@@ -171,41 +161,14 @@ export function AdminCdnPage() {
         </div>
       ) : (
         <>
-          <p className="flex items-center gap-1.5 font-mono text-xs tabular-nums text-ink-3">
-            <HardDrive size={14} />
-            {data ? `${countOf(data.total, "bestand", "bestanden")} · ${formatBytes(data.total_size)}` : "…"}
-            {data?.capped && " (afgekapt)"}
+          <p className="flex items-center justify-between gap-3 text-[13px] tabular-nums text-ink-2">
+            <span className="min-w-0">
+              {kind && `${KIND_LABEL[kind] ?? kind}${eventId ? `, ${events.find((e) => e.id === eventId)?.event_name ?? "evenement"}` : ""}: `}
+              {data ? `${countOf(data.total, "bestand", "bestanden")}, ${formatBytes(data.total_size)}` : "…"}
+              {data?.capped && " (afgekapt)"}
+            </span>
+            {kind && <button type="button" onClick={() => pickKind(null)} className="hit-area shrink-0 font-semibold text-brand-text hover:underline">Wissen</button>}
           </p>
-
-          <Segmented
-            label="Soort bestand"
-            scroll
-            options={kindOptions}
-            value={kind ?? "all"}
-            onChange={(v) => pickKind(v === "all" ? null : v)}
-          />
-
-          {kind === "story" && (
-            <div className="sm:max-w-sm">
-              <label htmlFor="cdn-event" className={L}>Per evenement</label>
-              <select
-                id="cdn-event"
-                value={eventId ?? ""}
-                onChange={(e) => pickEvent(e.target.value || null)}
-                className="input-field"
-              >
-                <option value="">Alle evenementen</option>
-                {events.map((ev) => (
-                  <option key={ev.id} value={ev.id}>{ev.event_name}</option>
-                ))}
-              </select>
-            </div>
-          )}
-          {tooBig && (
-            <p className="text-xs text-ink-3">
-              Dit is meer dan {formatBytes(data?.download_limit_bytes ?? 0)}, te veel voor één zip. Kies een onderdeel{kind === "story" ? " of een evenement" : ""} en download die apart.
-            </p>
-          )}
 
           {isLoading ? (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
@@ -411,7 +374,7 @@ function QuickUpload({ onUploaded }: { onUploaded: () => void }) {
   const busy = progress !== null;
   const pct = Math.round((progress ?? 0) * 100);
   return (
-    <div className="card-surface space-y-3 p-4">
+    <div className="space-y-3">
       <input ref={input} id="quick-upload-file" type="file" accept={ACCEPT} className="sr-only" onChange={(e) => void send(e.target.files?.[0])} />
       <label
         htmlFor="quick-upload-file"

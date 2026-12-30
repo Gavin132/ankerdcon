@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SharedDetails } from "./SharedLinkSheet";
 import { ShareTip } from "./ShareTip";
 import { TicketImport } from "./TicketImport";
@@ -12,11 +12,10 @@ import { z } from "zod";
 import { X, Plus } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { joinNames } from "../../utils/rooms";
-import { SheetSection } from "../trip/SheetSection";
-import { OptionalMark } from "../common/OptionalMark";
+import { ClosedRow } from "../trip/ClosedRow";
+import { SheetRows } from "../trip/SheetRow";
 import { Button } from "../common/Button";
 import { CurrencySelect } from "../common/CurrencySelect";
-import { MoreOptions } from "../common/MoreOptions";
 import { NamePicker } from "../common/NamePicker";
 import { EventPicker } from "../common/EventPicker";
 import { useCalendar } from "../../hooks/useCalendar";
@@ -56,7 +55,6 @@ const SPLIT_MODES: { id: SplitMode; label: string; hint: string }[] = [
 ];
 
 const SL = "field-label";
-const ST = "section-label";
 
 // ── Main component ────────────────────────────────────────────────────────────
 interface Props {
@@ -71,9 +69,11 @@ interface Props {
   initialPaymentUrl?: string;
   /** The amount and reason that came with that link. */
   initialDetails?: SharedDetails;
+  /** The delete row of an existing expense, last in the form. */
+  danger?: ReactNode;
 }
 
-export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense, initialPaymentUrl, initialDetails }: Props) {
+export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense, initialPaymentUrl, initialDetails, danger }: Props) {
   const { data: users = [] } = useUsers();
   const { actable } = useActingPermissions();
   const { data: events = [] } = useCalendar();
@@ -85,6 +85,9 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const updateMutation = useUpdateExpense();
   // Once someone else has paid (or said so), the backend only takes a change of the text, date and event.
   const moneyFixed = !!expense?.shares.some((s) => s.participant !== expense.paid_by && s.status !== "pending");
+
+  // The amounts of a bill people fill in themselves follow their own rules, which the backend checks.
+  const locked = moneyFixed && !expense?.open_split;
 
   // ── Split state ───────────────────────────────────────────────
   const [splitMode, setSplitMode]             = useState<SplitMode>("gelijk");
@@ -101,8 +104,14 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const [paymentUrl, setPaymentUrl]           = useState("");
   const [receiptUrl, setReceiptUrl]           = useState("");
   const [receiptRows, setReceiptRows]         = useState<ReceiptRow[]>([]);
-  const [moreOpen, setMoreOpen]               = useState(false);
+  /** The row that is open; the others show their answer. */
+  const [row, setRow]                         = useState<string | null>(null);
+  const toggleRow = (key: string) => setRow((now) => (now === key ? null : key));
+  /** "Uitgave opslaan" was pressed too early: from then on the footer says what is missing. */
+  const [tried, setTried]                     = useState(false);
   const [eventChosen, setEventChosen]         = useState(false);
+  /** Brought back after a reload: typed before, so closing asks first although nothing was typed since. */
+  const [fromDraft, setFromDraft]             = useState(false);
   // The people are filled in from the event until somebody picks them by hand.
   const participantsTouched = useRef(false);
   const pickParticipants = (names: string[]) => {
@@ -139,6 +148,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     restored.current = true;
     const draft = loadExpenseDraft();
     if (!draft) return;
+    setFromDraft(true);
     reset(draft.form as FormValues);
     setSplitMode(draft.splitMode as SplitMode);
     setSplitParticipants(draft.splitParticipants);
@@ -157,7 +167,6 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     if (!open) return;
     if (initialPaymentUrl) {
       setPaymentUrl(initialPaymentUrl);
-      setMoreOpen(true);
     }
     if (initialDetails?.amount) {
       setValue("amount", initialDetails.amount);
@@ -262,21 +271,20 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const nobodyElse   = !expense && splitMode === "gelijk" && splitParticipants.length === 1 && splitParticipants[0] === watch("paid_by");
   const splitValid   = !nobodyElse && totalAmount > 0 && (open_split || (shares.length > 0 && splitMatches)) && !linkProblem && !receiptOver;
   const splitHint =
+    linkProblem ? linkProblem :
     open_split ? (totalAmount <= 0 ? "Vul eerst het bedrag in." : receiptOver ? "De onderdelen zijn samen meer dan het totaal." : null) :
     totalAmount <= 0     ? "Vul eerst het bedrag in." :
+    splitMode === "vast" && splitParticipants.length > 0 && shares.length === 0 ? "Vul in hoeveel iedereen betaalt." :
     shares.length === 0  ? "Kies wie er meebetalen." :
     nobodyElse           ? "Kies wie er nog meer meebetalen." :
     !splitMatches        ? `De verdeling (${formatAmount(sharesSum, currency)}) moet precies ${formatAmount(totalAmount, currency)} zijn.` :
     null;
 
-  // Opened by itself when something in there is wrong, or is one of the few things that can still change.
-  const moreShown = moreOpen || !!linkProblem || !!errors.date || moneyFixed;
+  // Said under the people; the footer only says what has no field of its own.
+  const peopleProblem = (splitMode !== "gelijk" && splitMode !== "vast") || !tried ? null
+    : splitParticipants.length === 0 ? "Kies wie er meebetalen." : nobodyElse ? "Kies wie er nog meer meebetalen." : null;
+
   const day = watch("date") ?? "";
-  const moreSummary = [
-    day === todayKey() ? "Vandaag" : formatDayShort(day),
-    currency !== "EUR" ? currency : null,
-    paymentUrl ? "met betaallink" : null,
-  ].filter(Boolean).join(" · ");
 
   // ── Actions ───────────────────────────────────────────────────
   function addManualRow() {
@@ -294,6 +302,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   /** The ticket vote as this bill: everyone their own ticket's price, typed in as amounts so they can be changed. */
   function importTickets(trip: Trip, bill: TicketBill, buyer: string | null) {
     setSplitMode("handmatig");
+    setRow(null);
     setFromTickets(true);
     setOrderCostsStr("");
     setManualRows(bill.shares);
@@ -323,8 +332,10 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setPaymentUrl("");
     setReceiptUrl("");
     setReceiptRows([]);
-    setMoreOpen(false);
+    setRow(null);
+    setTried(false);
     setEventChosen(false);
+    setFromDraft(false);
     participantsTouched.current = false;
   }
 
@@ -361,13 +372,13 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
 
   const footer = (
     <div className="space-y-2">
-      {splitHint && <p className="text-center text-xs text-ink-3">{splitHint}</p>}
+      {splitHint && !peopleProblem && totalAmount > 0 && (tried || (totalAmount > 0 && shares.length > 0 && !splitMatches)) && <p role="status" className="text-center text-[13px] font-semibold text-warn">{splitHint}</p>}
       {/* The people sit above the fold's end: say who gets a bill next to the button that sends it. */}
       {!splitHint && splitMode === "gelijk" && (
-        <p className="line-clamp-2 text-center text-xs text-ink-2">Verdeeld over {joinNames(splitParticipants.map((n) => (n === me ? "jou" : n)))}</p>
+        <p className="line-clamp-2 text-center text-[13px] text-ink-2">Verdeeld over {joinNames(splitParticipants.map((n) => (n === me ? "jou" : n)))}</p>
       )}
-      <Button type="submit" form="create-expense-form" loading={isSubmitting} disabled={!splitValid} className="w-full">
-        Uitgave opslaan
+      <Button type="submit" form="create-expense-form" loading={isSubmitting} className="w-full">
+        {expense ? "Opslaan" : "Uitgave opslaan"}
       </Button>
     </div>
   );
@@ -377,14 +388,22 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
       open={open}
       onClose={handleClose}
       guard
+      dirty={fromDraft}
       stacked={!!expense}
-      title={expense ? "Uitgave aanpassen" : "Uitgave toevoegen"}
-      subtitle={moneyFixed ? "Er is al betaald: alleen omschrijving, datum en evenement" : undefined}
+      title={expense ? "Uitgave wijzigen" : "Uitgave toevoegen"}
       footer={footer}
     >
       <form
         id="create-expense-form"
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={handleSubmit(
+          (values) => {
+            if (splitValid) return onSubmit(values);
+            setTried(true);
+            if (linkProblem) setRow("link");
+            else document.getElementById("expense-people")?.scrollIntoView({ block: "center" });
+          },
+          (wrong) => { setTried(true); if (wrong.paid_by) setRow("payer"); else if (wrong.date) setRow("date"); },
+        )}
         // Enter (Go on a phone) in a field closes the keyboard; only the button saves, as people are still to be picked.
         onKeyDown={(e) => {
           if (e.key !== "Enter" || e.defaultPrevented || !(e.target instanceof HTMLInputElement)) return;
@@ -393,8 +412,9 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
         }}
       >
 
-        {/* ── What is needed, in the order you know it: how much, what for, who paid, who shares. ── */}
-        <SheetSection className="space-y-4">
+        {/* ── What is needed, in the order you know it: how much, what for, who shares. ── */}
+        <div className="space-y-4">
+          {moneyFixed && <p className="text-[13px] text-ink-2">Er is al betaald: alleen omschrijving, datum, evenement en betaallink kunnen nog anders.</p>}
           <div>
             <label className={SL} htmlFor="expense-amount">Bedrag</label>
             <div className="flex gap-2">
@@ -404,7 +424,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                 inputMode="decimal"
                 step="0.01"
                 min="0"
-                className={`input-field flex-1 ${errors.amount ? "input-invalid" : ""}`}
+                readOnly={locked}
+                className={`input-field flex-1 ${errors.amount ? "input-invalid" : ""} ${locked ? "bg-sunken" : ""}`}
                 placeholder="0,00"
                 {...register("amount")}
               />
@@ -413,6 +434,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                 <span className="flex shrink-0 items-center rounded-xl bg-sunken px-3 font-mono text-sm font-semibold text-ink-2">{currency}</span>
               )}
             </div>
+            {errors.amount && <p className={ERR}>Vul dit nog in.</p>}
             {/* A payment request often asks for one person's part, and this field is the whole bill. */}
             {!!initialDetails?.amount && totalAmount === initialDetails.amount && (
               <p className="field-hint">Uit de gedeelde link. Is dit het hele bedrag, en niet het deel van één persoon?</p>
@@ -427,39 +449,167 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               placeholder="Bijv. Parkeerkosten Jaarbeurs"
               maxLength={120} {...register("description")}
             />
+            {errors.description && <p className={ERR}>Vul dit nog in.</p>}
           </div>
 
-          <div>
-            <p className={SL}>Betaald door</p>
-            <NamePicker
-              options={actable(userNames)}
-              value={watch("paid_by") ?? ""}
-              onChange={(name) => setValue("paid_by", name, { shouldValidate: true })}
-              color="sky"
-              placeholder="Zoek naam…"
-              invalid={!!errors.paid_by}
-            />
-          </div>
-
-          {/* In sight, not under "Meer opties": it is filled in for you, and a wrong guess puts the cost with another event. */}
-          <div>
-            <p className={SL}>Evenement <OptionalMark /></p>
-            <EventPicker
-              events={events}
-              value={watch("linked_event_id") || undefined}
-              onChange={(id) => {
-                setEventChosen(true);
-                setValue("linked_event_id", id ?? "", { shouldDirty: true });
+          {splitMode === "zelf" && (
+            <ReceiptEditor
+              url={receiptUrl}
+              onUrl={setReceiptUrl}
+              rows={receiptRows}
+              onRows={setReceiptRows}
+              currency={currency}
+              total={totalAmount}
+              onUseSum={(sum) => setValue("amount", sum, { shouldValidate: true })}
+              onRead={({ total, date }) => {
+                // Only a new expense without an amount yet: an existing one keeps what it says.
+                if (expense || totalRef.current > 0) return;
+                if (total) {
+                  setValue("amount", total, { shouldValidate: true, shouldDirty: true });
+                  toast("success", `Totaal ${formatAmount(total, currency)} ingevuld van de bon.`);
+                }
+                if (date) setValue("date", date);
               }}
-              placeholder="Zoek een evenement…"
             />
-          </div>
-        </SheetSection>
+          )}
 
-        {/* ── Verdeling ─────────────────────────────────────── */}
-        <SheetSection className="space-y-3">
-          <p className={ST}>Verdeling</p>
+          {splitMode === "gelijk" && (
+            <div className="space-y-3">
+              <ParticipantsField options={userNames} value={splitParticipants} onChange={pickParticipants} trip={linkedTrip} tripNames={tripNames} problem={peopleProblem} />
+              {splitParticipants.length > 0 && totalAmount > 0 && (
+                  <p className="text-[13px] tabular-nums text-ink-2">
+                    {formatAmount(totalAmount, currency)} ÷ {splitParticipants.length} = {" "}
+                    <span className="font-semibold text-ink">
+                      {formatAmount(Math.floor(Math.round(totalAmount * 100) / splitParticipants.length) / 100, currency)}
+                      {Math.round(totalAmount * 100) % splitParticipants.length !== 0 &&
+                        ` of ${formatAmount((Math.floor(Math.round(totalAmount * 100) / splitParticipants.length) + 1) / 100, currency)}`}
+                      {" "}per persoon
+                    </span>
+                  </p>
+              )}
+            </div>
+          )}
 
+          {splitMode === "vast" && (
+            <div className="space-y-3">
+              <ParticipantsField options={userNames} value={splitParticipants} onChange={pickParticipants} trip={linkedTrip} tripNames={tripNames} problem={peopleProblem} />
+              <div>
+                <label className={SL}>Bedrag per persoon</label>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0"
+                  className="input-field"
+                  placeholder="0,00"
+                  value={fixedAmountStr}
+                  onChange={(e) => setFixedAmountStr(e.target.value)}
+                />
+              </div>
+              {splitParticipants.length > 0 && parseFloat(fixedAmountStr) > 0 && (
+                <p className={`text-[13px] tabular-nums ${Math.abs(remaining) < 0.01 ? "text-ok" : "text-warn"}`}>
+                    {splitParticipants.length} × {formatAmount(parseFloat(fixedAmountStr), currency)} = {formatAmount(sharesSum, currency)}
+                    {Math.abs(remaining) >= 0.01 && ` · verschil: ${formatAmount(Math.abs(remaining), currency)}`}
+                  </p>
+              )}
+            </div>
+          )}
+
+          {splitMode === "handmatig" && (
+            <div className="space-y-3">
+              {fromTickets && (
+                <div>
+                  <label className={SL} htmlFor="expense-order-costs">Bestelkosten, alle bestellingen samen</label>
+                  <input
+                    id="expense-order-costs"
+                    type="number"
+                    inputMode="decimal"
+                    step="0.01"
+                    min="0"
+                    className="input-field"
+                    placeholder="0,00"
+                    value={orderCostsStr}
+                    onChange={(e) => setOrderCostsStr(e.target.value)}
+                  />
+                  <p className="field-hint">
+                    {orderCosts > 0 && manualRows.length > 0
+                      ? `${formatAmount(Math.floor(Math.round(orderCosts * 100) / manualRows.length) / 100, currency)} per persoon, al bij de bedragen hieronder opgeteld.`
+                      : "Servicekosten en dergelijke. Iedereen betaalt er evenveel van."}
+                  </p>
+                </div>
+              )}
+              {/* Existing rows */}
+              {manualRows.length > 0 && (
+                <div className="divide-y divide-line">
+                  {manualRows.map((row, i) => (
+                    <div key={i} className="flex min-h-11 items-center gap-3">
+                      <UserAvatar
+                        name={row.participant}
+                        user={resolveUser(row.participant)}
+                        className="h-8 w-8 text-[10px] shrink-0"
+                      />
+                      <span className="flex-1 truncate text-[15px] font-semibold text-ink">
+                        {row.participant}
+                      </span>
+                      <span className="shrink-0 text-[15px] tabular-nums text-ink">
+                        {formatAmount(shares[i]?.amount ?? row.amount, currency)}
+                      </span>
+                      {!locked && <button type="button" onClick={() => removeManualRow(i)} aria-label={`${row.participant} verwijderen`} className="hit-area ml-1 flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-bad-soft hover:text-bad">
+                        <X size={14} />
+                      </button>}
+                    </div>
+                  ))}
+                  {/* Running total */}
+                  <p className={`text-[13px] tabular-nums ${Math.abs(remaining) < 0.01 ? "text-ok" : "text-ink-2"}`}>
+                      Totaal: {formatAmount(sharesSum, currency)}
+                      {totalAmount > 0 && Math.abs(remaining) >= 0.01 && ` · restant: ${formatAmount(remaining, currency)}`}
+                      {Math.abs(remaining) < 0.01 && " · volledig verdeeld"}
+                    </p>
+                </div>
+              )}
+
+              {/* Add row */}
+              {!locked && <div>
+                <label className={SL}>Persoon toevoegen</label>
+                <div className="space-y-2">
+                  <NamePicker
+                    options={manualAvailable}
+                    value={manualName}
+                    onChange={setManualName}
+                    color="sky"
+                    placeholder="Kies naam…"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      step="0.01"
+                      min="0"
+                      className="input-field flex-1"
+                      placeholder={`Bedrag (${currency})`}
+                      value={manualAmountStr}
+                      onChange={(e) => setManualAmountStr(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addManualRow())}
+                    />
+                    <button
+                      type="button"
+                      onClick={addManualRow}
+                      aria-label="Persoon toevoegen"
+                      className="btn-soft w-12 shrink-0 px-0"
+                    >
+                      <Plus size={16} />
+                    </button>
+                  </div>
+                </div>
+              </div>}
+            </div>
+          )}
+        </div>
+
+        {/* The rest is filled in for you: a row with its answer, that opens to change it. */}
+        <SheetRows className="mt-5" label="Gegevens">
+          {!locked && <ClosedRow label="Verdeling" answer={SPLIT_MODES.find((m) => m.id === splitMode)?.label} open={row === "split"} onToggle={() => toggleRow("split")}>
+          {!expense && <TicketImport events={events} users={users} eventId={watch("linked_event_id")} onImport={importTickets} />}
           <div role="radiogroup" aria-label="Verdeling" className="overflow-hidden rounded-xl border-1.5 border-line">
             {/* An existing expense cannot move between "everyone fills in their own" and a split made up front. */}
             {SPLIT_MODES.filter((m) => !expense || (m.id === "zelf") === !!expense.open_split).map((m) => {
@@ -499,187 +649,35 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               );
             })}
           </div>
-
-          {splitMode === "zelf" && (
-            <p className="text-[13px] text-ink-2">Wat niemand invult, blijft voor de betaler.</p>
-          )}
-
-          {splitMode === "zelf" && (
-            <ReceiptEditor
-              url={receiptUrl}
-              onUrl={setReceiptUrl}
-              rows={receiptRows}
-              onRows={setReceiptRows}
-              currency={currency}
-              total={totalAmount}
-              onUseSum={(sum) => setValue("amount", sum, { shouldValidate: true })}
-              onRead={({ total, date }) => {
-                // Only a new expense without an amount yet: an existing one keeps what it says.
-                if (expense || totalRef.current > 0) return;
-                if (total) {
-                  setValue("amount", total, { shouldValidate: true, shouldDirty: true });
-                  toast("success", `Totaal ${formatAmount(total, currency)} ingevuld van de bon.`);
-                }
-                if (date) setValue("date", date);
-              }}
+          </ClosedRow>}
+          {!locked && <ClosedRow label="Betaald door" answer={watch("paid_by") === me ? "Jij" : watch("paid_by")} emptyLabel="Kiezen" open={row === "payer"} onToggle={() => toggleRow("payer")}>
+            <NamePicker
+              options={actable(userNames)}
+              value={watch("paid_by") ?? ""}
+              onChange={(name) => setValue("paid_by", name, { shouldValidate: true })}
+              color="sky"
+              placeholder="Zoek naam…"
+              invalid={!!errors.paid_by}
             />
-          )}
-
-          {/* ── Gelijk verdeeld ── */}
-          {splitMode === "gelijk" && (
-            <div className="space-y-3">
-              <ParticipantsField options={userNames} value={splitParticipants} onChange={pickParticipants} trip={linkedTrip} tripNames={tripNames} />
-              {splitParticipants.length > 0 && totalAmount > 0 && (
-                <div className="rounded-xl bg-sunken px-3 py-2.5">
-                  <p className="font-mono text-[12px] tabular-nums text-ink-2">
-                    {formatAmount(totalAmount, currency)} ÷ {splitParticipants.length} = {" "}
-                    <span className="font-semibold text-ink">
-                      {formatAmount(Math.floor(Math.round(totalAmount * 100) / splitParticipants.length) / 100, currency)}
-                      {Math.round(totalAmount * 100) % splitParticipants.length !== 0 &&
-                        ` of ${formatAmount((Math.floor(Math.round(totalAmount * 100) / splitParticipants.length) + 1) / 100, currency)}`}
-                      {" "}per persoon
-                    </span>
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ── Vaste prijs ── */}
-          {splitMode === "vast" && (
-            <div className="space-y-3">
-              <ParticipantsField options={userNames} value={splitParticipants} onChange={pickParticipants} trip={linkedTrip} tripNames={tripNames} />
-              <div>
-                <label className={SL}>Bedrag per persoon</label>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min="0"
-                  className="input-field"
-                  placeholder="0,00"
-                  value={fixedAmountStr}
-                  onChange={(e) => setFixedAmountStr(e.target.value)}
-                />
-              </div>
-              {splitParticipants.length > 0 && parseFloat(fixedAmountStr) > 0 && (
-                <div className={`p-3 ${Math.abs(remaining) < 0.01 ? "notice-ok" : "notice-warn"}`}>
-                  <p className={`font-mono text-[12px] font-semibold tabular-nums ${Math.abs(remaining) < 0.01 ? "text-ok" : "text-warn"}`}>
-                    {splitParticipants.length} × {formatAmount(parseFloat(fixedAmountStr), currency)} = {formatAmount(sharesSum, currency)}
-                    {Math.abs(remaining) >= 0.01 && ` · verschil: ${formatAmount(Math.abs(remaining), currency)}`}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ── Handmatig ── */}
-          {splitMode === "handmatig" && (
-            <div className="space-y-3">
-              {fromTickets && (
-                <div>
-                  <label className={SL} htmlFor="expense-order-costs">Bestelkosten, alle bestellingen samen</label>
-                  <input
-                    id="expense-order-costs"
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0"
-                    className="input-field"
-                    placeholder="0,00"
-                    value={orderCostsStr}
-                    onChange={(e) => setOrderCostsStr(e.target.value)}
-                  />
-                  <p className="field-hint">
-                    {orderCosts > 0 && manualRows.length > 0
-                      ? `${formatAmount(Math.floor(Math.round(orderCosts * 100) / manualRows.length) / 100, currency)} per persoon, al bij de bedragen hieronder opgeteld.`
-                      : "Servicekosten en dergelijke. Iedereen betaalt er evenveel van."}
-                  </p>
-                </div>
-              )}
-              {/* Existing rows */}
-              {manualRows.length > 0 && (
-                <div className="space-y-1.5">
-                  {manualRows.map((row, i) => (
-                    <div key={i} className="flex items-center card-surface gap-2 px-3 py-2">
-                      <UserAvatar
-                        name={row.participant}
-                        user={resolveUser(row.participant)}
-                        className="h-6 w-6 text-[9px] shrink-0"
-                      />
-                      <span className="flex-1 truncate text-[13px] font-semibold text-ink">
-                        {row.participant}
-                      </span>
-                      <span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-ink">
-                        {formatAmount(shares[i]?.amount ?? row.amount, currency)}
-                      </span>
-                      <button type="button" onClick={() => removeManualRow(i)} aria-label={`${row.participant} verwijderen`} className="hit-area ml-1 flex h-7 w-7 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-bad-soft hover:text-bad">
-                        <X size={14} />
-                      </button>
-                    </div>
-                  ))}
-                  {/* Running total */}
-                  <div className={`p-3 ${Math.abs(remaining) < 0.01 ? "notice-ok" : "rounded-xl bg-sunken"}`}>
-                    <p className={`font-mono text-[12px] font-semibold tabular-nums ${Math.abs(remaining) < 0.01 ? "text-ok" : "text-ink-2"}`}>
-                      Totaal: {formatAmount(sharesSum, currency)}
-                      {totalAmount > 0 && Math.abs(remaining) >= 0.01 && ` · restant: ${formatAmount(remaining, currency)}`}
-                      {Math.abs(remaining) < 0.01 && " · volledig verdeeld"}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Add row */}
-              <div>
-                <label className={SL}>Persoon toevoegen</label>
-                <div className="space-y-2">
-                  <NamePicker
-                    options={manualAvailable}
-                    value={manualName}
-                    onChange={setManualName}
-                    color="sky"
-                    placeholder="Kies naam…"
-                  />
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      step="0.01"
-                      min="0"
-                      className="input-field flex-1"
-                      placeholder={`Bedrag (${currency})`}
-                      value={manualAmountStr}
-                      onChange={(e) => setManualAmountStr(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addManualRow())}
-                    />
-                    <button
-                      type="button"
-                      onClick={addManualRow}
-                      disabled={!manualName || !manualAmountStr}
-                      aria-label="Persoon toevoegen"
-                      className="btn-secondary w-12 shrink-0 px-0"
-                    >
-                      <Plus size={16} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </SheetSection>
-
-        <SheetSection>
-          <MoreOptions open={moreShown} onToggle={() => setMoreOpen(!moreShown)} summary={moreSummary}>
-          {/* Tickets from the event's ticket vote: a shortcut to "Per persoon invullen", so it sits with the split. */}
-          {!expense && <TicketImport events={events} users={users} eventId={watch("linked_event_id")} onImport={importTickets} />}
-          <div>
-            <label className={SL} htmlFor="expense-date">Datum</label>
+          </ClosedRow>}
+          <ClosedRow label="Evenement" answer={events.find((e) => e.id === linkedEventId)?.event_name} emptyLabel="Geen" open={row === "event"} onToggle={() => toggleRow("event")}>
+            <EventPicker
+              events={events}
+              value={watch("linked_event_id") || undefined}
+              onChange={(id) => {
+                setEventChosen(true);
+                setValue("linked_event_id", id ?? "", { shouldDirty: true });
+              }}
+              placeholder="Zoek een evenement…"
+            />
+          </ClosedRow>
+          <ClosedRow label="Datum" answer={day === todayKey() ? "Vandaag" : formatDayShort(day)} open={row === "date"} onToggle={() => toggleRow("date")}>
             <input id="expense-date" type="date" className={`input-field ${errors.date ? "input-invalid" : ""}`} {...register("date")} />
-          </div>
-          <div>
-          <label className={SL} htmlFor="expense-link">Betaallink <OptionalMark /></label>
+          </ClosedRow>
+          <ClosedRow label="Betaallink" answer={paymentUrl && (linkProblem ? "Klopt niet" : "Ingevuld")} open={row === "link"} onToggle={() => toggleRow("link")}>
           <input
             id="expense-link"
+            aria-label="Betaallink"
             type="url"
             inputMode="url"
             className="input-field"
@@ -694,15 +692,12 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
             <p className="field-hint">Bijv. een Tikkie. Wie meebetaalt ziet de link bij de uitgave.</p>
           )}
           {!expense && !paymentUrl && <ShareTip />}
-          </div>
-
-          <div>
-            <label className={SL} htmlFor="expense-currency">Valuta</label>
+          </ClosedRow>
+          {!locked && <ClosedRow label="Valuta" answer={currency} open={row === "currency"} onToggle={() => toggleRow("currency")}>
             <CurrencySelect id="expense-currency" code={currency} {...register("currency")} />
-          </div>
-
-          </MoreOptions>
-        </SheetSection>
+          </ClosedRow>}
+        </SheetRows>
+        {danger && <div className="mt-8">{danger}</div>}
       </form>
     </TripSheet>
   );

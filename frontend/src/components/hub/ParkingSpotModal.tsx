@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Crosshair, MapPinned } from "lucide-react";
+import { Check, Crosshair } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
@@ -74,10 +74,13 @@ export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers, own
     );
   }
 
+  // Pressed too early: only then does the form say what is missing.
+  const [tried, setTried] = useState(false);
+  useEffect(() => setTried(false), [open]);
   const canSubmit = !!driver && !!coords;
 
   async function submit() {
-    if (!canSubmit) return;
+    if (!canSubmit) { setTried(true); return; }
     try {
       await setMutation.mutateAsync({ driver, lat: coords!.lat, lng: coords!.lng });
       toast("success", `Parkeerplek van ${driver} opgeslagen.`);
@@ -92,17 +95,8 @@ export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers, own
       open={open}
       onClose={onClose}
       title="Parkeerplek"
-      subtitle="Laat zien waar de auto staat"
       footer={
-        <>
-          {coords && !driver && manageableDrivers.length > 0 && (
-            <p className="mb-2 text-center text-xs text-ink-3">Kies eerst wiens auto het is.</p>
-          )}
-          <Button onClick={submit} loading={setMutation.isPending} disabled={!canSubmit} className="w-full">
-            <MapPinned size={16} />
-            Opslaan
-          </Button>
-        </>
+        manageableDrivers.length > 0 && <Button onClick={submit} loading={setMutation.isPending} className="w-full">Opslaan</Button>
       }
     >
       <SheetSection>
@@ -126,9 +120,7 @@ export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers, own
             ))}
           </div>
         )}
-        <p className="mt-2 text-xs text-ink-3">
-          Je eigen auto, of die van iemand met wie je meerijdt.
-        </p>
+        {tried && !driver && <p className="field-error" role="alert">Kies wiens auto het is.</p>}
       </SheetSection>
 
       <SheetSection>
@@ -145,12 +137,13 @@ export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers, own
               </button>
             </div>
           ) : (
-            <Button type="button" onClick={locate} loading={locating} className="w-full">
+            <Button type="button" variant="soft" onClick={locate} loading={locating} className="w-full">
               <Crosshair size={16} />
               Mijn locatie gebruiken
             </Button>
           )}
-          {geoError && <p className="mt-2 text-xs text-bad">{geoError}</p>}
+          {geoError ? <p className="field-error">{geoError}</p>
+            : tried && !coords && <p className="field-error" role="alert">Gebruik eerst je locatie, terwijl je bij de auto staat.</p>}
       </SheetSection>
     </TripSheet>
   );

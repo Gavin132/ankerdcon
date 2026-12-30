@@ -1,6 +1,6 @@
 import { parsePrice } from "../../utils/price";
-import { useEffect, useState } from "react";
-import { CalendarPlus, MapPin } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { MapPin } from "lucide-react";
 import { TripSheet } from "./TripSheet";
 import { SheetSection } from "./SheetSection";
 import { splitWhere } from "../../utils/whereField";
@@ -12,6 +12,7 @@ import { defaultCategory } from "../../utils/mealCategory";
 import { toast } from "../../store/toast.store";
 import { toDateKey, todayKey } from "../../utils/date";
 import type { Trip } from "../../utils/trips";
+import { showMissing } from "../../utils/missingField";
 import { ToggleRow } from "../common/ToggleRow";
 
 interface TripMealSheetProps {
@@ -35,6 +36,7 @@ function defaultDayId(trip: Trip): string {
  */
 export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
   const createMutation = useCreateMeal();
+  const formRef = useRef<HTMLDivElement>(null);
   const { data: categories = [] } = useMealCategories();
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -63,7 +65,10 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
   const canSave = name.trim().length > 0 && time.length > 0 && !badCost;
 
   async function save() {
-    if (!canSave) return;
+    if (!canSave) {
+      if (!showMissing(formRef.current)) document.getElementById("meal-cost")?.focus();
+      return;
+    }
     try {
       await createMutation.mutateAsync({
         meal_name: name.trim(),
@@ -90,17 +95,18 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
       subtitle={trip.title}
       headerExtra={categories.length === 0 ? undefined : <CategoryPicker hideLabel categories={categories} value={category.id} onChange={(c) => setCategoryId(c.id)} />}
       footer={
-        <Button onClick={save} loading={createMutation.isPending} disabled={!canSave} className="w-full">
-          <CalendarPlus size={16} />
+        <Button onClick={save} loading={createMutation.isPending} className="w-full">
           Activiteit opslaan
         </Button>
       }
     >
+      <div ref={formRef}>
       <SheetSection className="space-y-4">
         <div>
           <label htmlFor="meal-name" className="field-label">{category.is_meal ? "Wat gaan we eten?" : "Wat gaan we doen?"}</label>
           <input
             id="meal-name"
+            aria-required
             className="input-field"
             placeholder={category.is_meal ? "Pizza" : "Bowlen of groepsfoto"}
             maxLength={80}
@@ -119,7 +125,7 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
         <div className={category.has_cost ? "grid grid-cols-2 gap-3" : "max-w-[150px]"}>
           <div>
             <label htmlFor="meal-time" className="field-label">Tijd</label>
-            <input id="meal-time" type="time" className="input-field" value={time} onChange={(e) => setTime(e.target.value)} />
+            <input id="meal-time" type="time" aria-required className="input-field" value={time} onChange={(e) => setTime(e.target.value)} />
           </div>
           {category.has_cost && (
             <div>
@@ -171,6 +177,7 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
           />
         </SheetSection>
       )}
+      </div>
     </TripSheet>
   );
 }

@@ -19,18 +19,18 @@ function TripRow({ trip, current, going, onPick }: { trip: Trip; current: boolea
         to={routes.trip.view(trip.id)}
         onClick={onPick}
         aria-current={current ? "page" : undefined}
-        className={`flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-sunken active:bg-sunken ${current ? "bg-sunken" : ""}`}
+        className={`flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-sunken active:bg-sunken ${current ? "bg-brand-soft" : ""}`}
       >
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[14.5px] font-semibold text-ink">{trip.title}</span>
-          <span className="mt-0.5 block truncate font-mono text-[12px] text-ink-3">
+          <span className="block truncate text-[15px] font-semibold text-ink">{trip.title}</span>
+          <span className="mt-0.5 block truncate text-[13px] text-ink-2">
             {trip.dateRange}
             {trip.location ? ` · ${trip.location}` : ""}
           </span>
         </span>
-        {current && <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[12px] font-semibold text-brand-text">Dit evenement</span>}
+        {current && <span className="shrink-0 text-[13px] font-semibold text-brand-text">Dit evenement</span>}
         {!current && PHASE_LABEL[phase] && <span className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-[12px] font-semibold text-brand-on">{PHASE_LABEL[phase]}</span>}
-        {going && !current && <span className="shrink-0 text-[12px] font-semibold text-ink-3">Jij gaat mee</span>}
+        {going && !current && <span className="shrink-0 text-[13px] text-ink-2">Jij gaat mee</span>}
         <ChevronRight size={16} className="shrink-0 text-ink-3" />
       </Link>
     </li>
@@ -53,19 +53,19 @@ export function TripSwitcher({ open, onClose, currentId, myNames }: { open: bool
   const pastShown = showAllPast ? past : past.slice(0, PAST_SHOWN);
 
   return (
-    <TripSheet open={open} onClose={onClose} title="Evenementen" subtitle="Kies een ander evenement">
+    <TripSheet open={open} onClose={onClose} title="Evenementen">
       {ahead.length > 0 && (
         <section>
           <p className="section-label mb-1">Nu en binnenkort</p>
-          <ul className="-mx-2 divide-y divide-line">
+          <ul className="sheet-rows -mx-5">
             {ahead.map((t) => <TripRow key={t.id} trip={t} current={t.id === currentId} going={goingTo(t)} onPick={onClose} />)}
           </ul>
         </section>
       )}
       {past.length > 0 && (
-        <section className={ahead.length > 0 ? "mt-5" : ""}>
+        <section className={ahead.length > 0 ? "mt-8" : ""}>
           <p className="section-label mb-1">Geweest</p>
-          <ul className="-mx-2 divide-y divide-line">
+          <ul className="sheet-rows -mx-5">
             {pastShown.map((t) => <TripRow key={t.id} trip={t} current={t.id === currentId} going={goingTo(t)} onPick={onClose} />)}
           </ul>
           {past.length > PAST_SHOWN && !showAllPast && (

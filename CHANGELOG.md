@@ -5,6 +5,15 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [Unreleased]
+- **Everything that opens over a page looks and works the same now:** more space, fewer lines, boxes and buttons. A list is plain
+  rows and tapping one opens it in place. A form asks what is needed first; the rest is a row with its answer. "Opslaan" is never
+  grey: it shows what is still missing. Deleting is always the last red row.
+- **Admins: Beheer is much calmer.** Every page is a title with one button and a list; tapping a row opens it. Filters, selecting and rare
+  actions are behind "Opties", and nothing scrolls sideways any more. **Opslag** and **Wat is nieuw** are pages of their own.
+- **An expense somebody already paid for** only lets you change what still can: description, date, event and payment link. Deleting it is at
+  the bottom of "Wijzigen". A half-filled expense that came back after a reload asks before it is thrown away.
+- **Admins:** tap a person in Mensen to remind only them, or a parking spot to clear it. Activities are in date order.
+- **An empty new expense** no longer comes back after a reload, and "Rit aanbieden" picks the way that fits the day.
 - **Event page:** calmer. What you still have to arrange is on top ("Nog doen"), then the programme by the clock with your
   rides and all activities, then a plain list: Vervoer, Hotel, Info and the rest. The Event tab goes back to the event you
   were just looking at.

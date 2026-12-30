@@ -109,6 +109,8 @@ export function RestaurantDetailActions({ ride, userNames, users, linkedMeal }: 
 
   // ── Somebody else ───────────────────────────────────────────────
   const [otherOpen, setOtherOpen] = useState(false);
+  // Pressed too early: only then does the sheet say what is missing.
+  const [tried, setTried] = useState(false);
   const [who, setWho] = useState("");
   /** The driver whose car they go in, "drive" for a car of their own, "none" for no car. */
   const [place, setPlace] = useState<{ to: "car"; driver: string } | { to: "drive" } | { to: "none" } | null>(null);
@@ -120,6 +122,7 @@ export function RestaurantDetailActions({ ride, userNames, users, linkedMeal }: 
   const canLeave = !!whoNow || (!linkedMeal && groupPeople(attendees, users).some((p) => p.name === who));
 
   function openOther(name = "") {
+    setTried(false);
     setWho(name);
     setPlace(null);
     setOtherSeats(usualSeats);
@@ -127,7 +130,7 @@ export function RestaurantDetailActions({ ride, userNames, users, linkedMeal }: 
   }
 
   async function saveOther() {
-    if (!who || !place) return;
+    if (!who || !place) { setTried(true); return; }
     // A list may still have them under an older name: act on that one, or they would be on it twice.
     const stored = groupPeople(attendees, users).find((p) => p.name === who)?.names ?? [who];
     try {
@@ -263,7 +266,7 @@ export function RestaurantDetailActions({ ride, userNames, users, linkedMeal }: 
         onClose={() => setDriveOpen(false)}
         title="Ik kan rijden"
         subtitle={linkedMeal?.meal_name}
-        footer={<Button onClick={driveSelf} loading={busy} className="w-full"><Car size={16} /> Auto aanbieden</Button>}
+        footer={<Button onClick={driveSelf} loading={busy} className="w-full">Auto aanbieden</Button>}
       >
         <SheetSection><SeatPicker value={seats} onChange={setSeats} /></SheetSection>
       </TripSheet>
@@ -274,13 +277,14 @@ export function RestaurantDetailActions({ ride, userNames, users, linkedMeal }: 
         title="Iemand indelen"
         subtitle={linkedMeal?.meal_name}
         footer={
-          <Button onClick={saveOther} loading={busy} disabled={!who || !place} className="w-full">
-            {!who ? "Kies een naam" : !place ? "Kies een plek" : place.to === "car" ? `${who} rijdt mee met ${place.driver}` : place.to === "drive" ? `${who} rijdt zelf` : nowDrives ? `Auto van ${who} weghalen` : `${who} uit de auto`}
+          <Button onClick={saveOther} loading={busy} className="w-full">
+            {!who || !place ? "Opslaan" : place.to === "car" ? `${who} rijdt mee met ${place.driver}` : place.to === "drive" ? `${who} rijdt zelf` : nowDrives ? `Auto van ${who} weghalen` : `${who} uit de auto`}
           </Button>
         }
       >
         <SheetSection>
-          <NamePicker options={everyone} value={who} onChange={(n) => { setWho(n); setPlace(null); }} color="sky" />
+          <NamePicker options={everyone} value={who} onChange={(n) => { setWho(n); setPlace(null); setTried(false); }} color="sky" invalid={tried && !who} />
+          {tried && !who && <p className="field-error" role="alert">Kies eerst een naam.</p>}
         </SheetSection>
         {who && (
           <SheetSection>
@@ -309,6 +313,7 @@ export function RestaurantDetailActions({ ride, userNames, users, linkedMeal }: 
                 </button>
               )}
             </div>
+            {tried && !place && <p className="field-error" role="alert">Kies een andere plek voor {who}.</p>}
             {place?.to === "drive" && <div className="mt-4"><SeatPicker label="Totaal aantal plekken in de auto" forOther value={otherSeats} onChange={setOtherSeats} /></div>}
             {place && losing.length > 0 && <p className="mt-3 text-[13px] text-ink-2">{listNames(losing)} {losing.length === 1 ? "moet" : "moeten"} dan een andere auto zoeken.</p>}
             {place?.to === "none" && linkedMeal && <p className="mt-3 text-[13px] text-ink-2">Aangemeld voor de activiteit blijft {who} gewoon.</p>}

@@ -415,7 +415,7 @@ the beta's `HOST_PORT`.
 5. Work through the check-list:
 
    - [ ] the Hub loads after login
-   - [ ] **Beheer → Inrichten → Opslag** lists files (proves the MinIO key can list) and **Uploaden** works
+   - [ ] **Beheer → Opslag** lists files (proves the MinIO key can list) and **Uploaden** works
    - [ ] a test meal or ride notification reaches you as a Discord DM (needs the bot invited)
    - [ ] the backend log has no `ERROR` lines: `docker logs ankerdcon`
    - [ ] Agenda → "Abonneren" gives a link that opens in a calendar app
@@ -450,7 +450,7 @@ old image again.
 | Saving anything fails with a foreign-key or not-null error | a migration has not been run, or the database was built from an incomplete schema |
 | Saving fails with "permission denied for table" | the `service_role` grants in [1b](#1b-the-database) are missing |
 | Nobody gets DMs | `DISCORD_BOT_TOKEN` is empty, or the bot is not on the members' server |
-| Photo upload fails; Beheer → Inrichten → Opslag shows an error | MinIO unreachable from the container, wrong key, or the key cannot list the bucket ([minio-setup.md](minio-setup.md)) |
+| Photo upload fails; Beheer → Opslag shows an error | MinIO unreachable from the container, wrong key, or the key cannot list the bucket ([minio-setup.md](minio-setup.md)) |
 | Uploading a video gives HTTP 413 | the proxy's `client_max_body_size` is below 100M |
 | Everyone shares one rate limit / gets 429 | the proxy is not on a private address, so the forwarded client address is ignored |
 

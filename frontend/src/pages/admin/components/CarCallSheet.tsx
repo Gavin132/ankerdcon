@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Car } from "lucide-react";
 import { TripSheet } from "../../../components/trip/TripSheet";
 import { SheetSection } from "../../../components/trip/SheetSection";
 import { Button } from "../../../components/common/Button";
@@ -46,10 +45,9 @@ export function CarCallSheet({ open, onClose, tripId: fixedTripId }: { open: boo
       open={open}
       onClose={onClose}
       title="Auto's vragen in Discord"
-      subtitle="Wie neemt een auto mee?"
       footer={
         <Button className="w-full" onClick={post} loading={busy} disabled={!chosen}>
-          <Car size={16} /> Plaats in Discord
+          Plaats in Discord
         </Button>
       }
     >

@@ -106,6 +106,8 @@ export const routes = {
     stories:       "/stories",
     eventHotel:    "/events/:id/hotel",
     eventCosplays: "/events/:id/cosplays",
+    /** "Inloggen als" is in the sheet of a member now. */
+    impersonate:   "/admin/impersonate",
   },
 
   admin: {
@@ -132,7 +134,6 @@ export const routes = {
     announcements:     "/admin/announcements",
     changelog:         "/admin/changelog",
     previewOnboarding: "/admin/preview/onboarding",
-    impersonate:       "/admin/impersonate",
     timeTravel:        "/admin/time-travel",
     screens:           "/admin/screens",
     cdn:               "/admin/cdn",

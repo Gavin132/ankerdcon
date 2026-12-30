@@ -53,3 +53,12 @@ export function toDateTimeLocal(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+
+/** What is still coming first, in the order it happens; what is over after it, the latest first. */
+export function nextFirst<T>(items: T[], timeOf: (item: T) => string): T[] {
+  const today = todayKey();
+  const at = (item: T) => timeOf(item).replace(" ", "T");
+  const ahead = items.filter((i) => at(i).slice(0, 10) >= today).sort((a, b) => at(a).localeCompare(at(b)));
+  const past = items.filter((i) => at(i).slice(0, 10) < today).sort((a, b) => at(b).localeCompare(at(a)));
+  return [...ahead, ...past];
+}

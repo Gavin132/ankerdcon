@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../../components/common/Button";
 import { DayChips } from "../../../components/trip/DayChips";
 import { NamePicker } from "../../../components/common/NamePicker";
 import { useAdminBulkRsvpEvent, useAdminUsers } from "../../../hooks/useAdmin";
@@ -6,9 +7,10 @@ import { toast } from "../../../store/toast.store";
 import { countOf } from "../../../utils/format";
 import { groupPeople, isIn } from "../../../utils/people";
 import type { Trip } from "../../../utils/trips";
+import { AdminDrawer } from "../AdminDrawer";
 
 /** Signs other people up for the whole event, or for one day of it. */
-export function BulkSignUp({ trip }: { trip: Trip }) {
+export function BulkSignUp({ trip, open, onClose }: { trip: Trip; open: boolean; onClose: () => void }) {
   const { data: users = [] } = useAdminUsers();
   const bulkRsvp = useAdminBulkRsvpEvent();
   const [dayId, setDayId] = useState<string | null>(null);
@@ -22,32 +24,37 @@ export function BulkSignUp({ trip }: { trip: Trip }) {
   const picked = selected.filter((n) => options.includes(n));
 
   async function submit() {
+    if (picked.length === 0) {
+      toast("error", "Kies eerst wie je wilt aanmelden.");
+      return;
+    }
     try {
       for (const day of days) {
         const missing = picked.filter((n) => !isOn(n, day.ev.participants));
         if (missing.length > 0) await bulkRsvp.mutateAsync({ dayId: day.ev.id, userNames: missing });
       }
-      toast("success", `${countOf(picked.length, "persoon", "personen")} aangemeld.`);
+      toast("success", `${countOf(picked.length, "persoon", "mensen")} aangemeld.`);
       setSelected([]);
+      onClose();
     } catch {
       toast("error", "Kon niet iedereen aanmelden. Kijk wie er op de lijst staat en probeer het opnieuw.");
     }
   }
 
   return (
-    <section className="card-surface space-y-3 p-4">
-      <p className="section-label">Anderen aanmelden</p>
-      {trip.days.length > 1 && <DayChips days={trip.days} value={dayId} onChange={setDayId} allowAll />}
-      {options.length === 0 ? (
-        <p className="text-[13px] text-ink-2">Iedereen is al aangemeld.</p>
-      ) : (
-        <>
-          <NamePicker multiple options={options} value={picked} onChange={setSelected} placeholder="Zoek leden om aan te melden…" color="sky" />
-          <button type="button" onClick={submit} disabled={picked.length === 0 || bulkRsvp.isPending} className="btn-primary w-full">
-            {bulkRsvp.isPending ? "Aanmelden…" : picked.length > 0 ? `${picked.length} aanmelden` : "Aanmelden"}
-          </button>
-        </>
-      )}
-    </section>
+    <AdminDrawer
+      open={open}
+      onClose={onClose}
+      dirty={picked.length > 0}
+      title="Anderen aanmelden"
+      footer={options.length > 0 && <Button className="w-full" loading={bulkRsvp.isPending} onClick={() => void submit()}>{picked.length > 1 ? `${picked.length} mensen aanmelden` : "Aanmelden"}</Button>}
+    >
+      <div className="space-y-6">
+        {trip.days.length > 1 && <DayChips days={trip.days} value={dayId} onChange={setDayId} allowAll />}
+        {options.length === 0
+          ? <p className="text-[15px] text-ink-2">Iedereen is al aangemeld.</p>
+          : <NamePicker multiple options={options} value={picked} onChange={setSelected} placeholder="Zoek leden…" color="sky" />}
+      </div>
+    </AdminDrawer>
   );
 }

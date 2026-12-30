@@ -1,3 +1,4 @@
+import { SheetRows } from "../trip/SheetRow";
 import { Check } from "lucide-react";
 import { useClaimReceiptItem } from "../../hooks/useExpenses";
 import { useMyNames } from "../../hooks/useUsers";
@@ -28,31 +29,32 @@ export function ReceiptClaims({ expense, myNames, readOnly }: { expense: Expense
   return (
     <div className="space-y-2">
       <p className="section-label">Wat was van jou?</p>
-      <div className="card-surface divide-y divide-line overflow-hidden">
+      <SheetRows label="De bon">
         {items.map((item) => {
           const own = isOwnName(myNames, item.claimed_by ?? undefined);
           const taken = !!item.claimed_by && !own;
           return (
+            <li key={item.id}>
             <button
-              key={item.id}
               type="button"
               aria-pressed={own}
               disabled={readOnly || fixed || taken}
               onClick={() => toggle(item.id, !own)}
-              className={`flex min-h-11 w-full items-center gap-3 px-3 py-2.5 text-left ${own ? "bg-brand-soft" : ""}`}
+              className={`flex min-h-[52px] w-full items-center gap-3 px-5 py-2.5 text-left ${own ? "bg-brand-soft" : ""}`}
             >
               <span aria-hidden className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-lg border-1.5 ${own ? "border-outline bg-brand text-brand-on" : "border-line"}`}>
                 {own && <Check size={12} strokeWidth={3} />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13.5px] font-semibold text-ink">{item.label}</span>
-                {taken && <span className="block truncate text-[12px] text-ink-3">{item.claimed_by}</span>}
+                <span className="block truncate text-[15px] font-semibold text-ink">{item.label}</span>
+                {taken && <span className="block truncate text-[13px] text-ink-2">{item.claimed_by}</span>}
               </span>
               <span className="shrink-0 font-mono text-[13px] font-semibold tabular-nums text-ink">{formatAmount(item.amount, expense.currency)}</span>
             </button>
+            </li>
           );
         })}
-      </div>
+      </SheetRows>
       <p className={`text-[13px] ${open > 0 ? "font-semibold text-warn" : "text-ink-2"}`}>
         {open > 0 ? `Nog niet gekozen: ${formatAmount(open, expense.currency)}` : "Alles is gekozen."}
       </p>

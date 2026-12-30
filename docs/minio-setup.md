@@ -24,7 +24,7 @@ working from there.
 
 - **Public read of a known URL, no listing.** Anonymous visitors may `GetObject` and nothing
   else (step 2). The backend's own access key does the writing, deleting and, for
-  **Beheer → Inrichten → Opslag**, *listing* (`ListBucket`). If that page shows an error, this key is
+  **Beheer → Opslag**, *listing* (`ListBucket`). If that page shows an error, this key is
   missing the list permission or MinIO is unreachable.
 - **Random, never-reused names.** Every object gets a fresh random name, so the backend
   stores each with `Cache-Control: public, max-age=31536000, immutable` and browsers never

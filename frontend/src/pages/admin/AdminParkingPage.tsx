@@ -1,8 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import type L from "leaflet";
-import { MapPin, ParkingCircle, Trash2 } from "lucide-react";
+import { ParkingCircle } from "lucide-react";
 import { AdminPage } from "./components/AdminPage";
-import { AdminPageHeader } from "./components/AdminPageHeader";
+import { AdminHead } from "./components/AdminHead";
+import { AdminPick, AdminRows } from "./components/AdminRows";
+import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
+import { SheetDanger } from "../../components/trip/SheetDanger";
+import { TripSheet } from "../../components/trip/TripSheet";
 import { ParkingAdminMap, type ParkingMarker } from "./components/ParkingAdminMap";
 import { EmptyState } from "../../components/common/EmptyState";
 import { useCalendar } from "../../hooks/useCalendar";
@@ -13,7 +17,7 @@ import { getNow } from "../../store/time.store";
 import { toast } from "../../store/toast.store";
 import { buildTrips, type Trip } from "../../utils/trips";
 import { carHasLeft, latestOutbound } from "../../utils/parkedCar";
-import { countOf, formatDateTime } from "../../utils/format";
+import { formatDateTime } from "../../utils/format";
 
 /** Every parking spot members saved, on one map, to move or clear: of all events, or of one inside its page (`trip`). */
 export function AdminParkingPage({ trip: only }: { trip?: Trip }) {
@@ -23,6 +27,7 @@ export function AdminParkingPage({ trip: only }: { trip?: Trip }) {
   const move = useMoveParkingSpot();
   const remove = useDeleteParkingSpot();
   const map = useRef<L.Map>(null);
+  const mapBox = useRef<HTMLDivElement>(null);
   const [picked, setTripId] = useState("");
   const tripId = only?.id ?? picked;
 
@@ -56,6 +61,18 @@ export function AdminParkingPage({ trip: only }: { trip?: Trip }) {
   const onMove = (id: string, lat: number, lng: number) =>
     move.mutate({ id, lat, lng }, { onError: () => toast("error", "Kon de parkeerplek niet verplaatsen. Probeer opnieuw.") });
 
+  /** The spot whose sheet is open. */
+  const [openId, setOpenId] = useState<string | null>(null);
+  // Kept apart, so the sheet still has its text while it slides away.
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const opened = rows.find((r) => r.id === openId);
+
+  function showOnMap(at: ParkingMarker) {
+    setSheetOpen(false);
+    mapBox.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    map.current?.flyTo([at.lat, at.lng], 17);
+  }
+
   async function onDelete(id: string) {
     const spot = rows.find((r) => r.id === id);
     const ok = await askConfirm({
@@ -66,54 +83,51 @@ export function AdminParkingPage({ trip: only }: { trip?: Trip }) {
       destructive: true,
     });
     if (!ok) return;
+    setSheetOpen(false);
     remove.mutate(id, { onError: () => toast("error", "Kon de parkeerplek niet wissen. Probeer opnieuw.") });
   }
 
   return (
     <AdminPage embedded={!!only}>
-      <AdminPageHeader
-        embedded={!!only}
-        title="Parkeerplekken"
-        subtitle="Elke parkeerplek die leden hebben opgeslagen. Sleep een pin om hem te verplaatsen, of open hem om hem te wissen. Vervaagde pinnen zijn weggereden: leden zien ze niet meer."
-      />
+      {!only && <AdminHead title="Parkeerplekken" />}
 
       {!only && spots.length > 0 && tripsWithSpots.length > 1 && (
-        <select className="input-field sm:max-w-sm" value={tripId} onChange={(e) => setTripId(e.target.value)} aria-label="Evenement">
-          <option value="">Alle evenementen</option>
-          {tripsWithSpots.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-        </select>
+        <AdminPick label="Evenement" value={tripId} onChange={setTripId} options={[{ value: "", label: "Alle evenementen" }, ...tripsWithSpots.map((t) => ({ value: t.id, label: t.title }))]} />
       )}
 
       {!isLoading && rows.length === 0 ? (
         <EmptyState icon={<ParkingCircle size={22} />} title="Geen parkeerplekken" description="Zodra een lid de parkeerplek van een auto opslaat, staat die hier." />
       ) : (
         <>
-          <ParkingAdminMap ref={map} spots={rows} onMove={onMove} onDelete={onDelete} />
-          <p className="text-xs text-ink-3">{countOf(rows.length, "parkeerplek", "parkeerplekken")}. Leden zien alleen de plekken van auto's waar ze zelf in zitten.</p>
-
-          <ul className="divide-y divide-line overflow-hidden rounded-2xl border-1.5 border-line bg-surface">
+          <div ref={mapBox}><ParkingAdminMap ref={map} spots={rows} onMove={onMove} onDelete={onDelete} /></div>
+          <p className="text-[13px] text-ink-2">Sleep een pin om de plek te verplaatsen. Weggereden auto's zijn vervaagd.</p>
+          <AdminRows>
             {rows.map((r) => (
-              <li key={r.id} className="flex items-center gap-2 px-4 py-2.5">
-                <button
-                  type="button"
-                  className="hit-area flex min-w-0 flex-1 flex-col text-left"
-                  onClick={() => map.current?.flyTo([r.lat, r.lng], 17)}
-                >
-                  <span className="truncate text-sm font-semibold text-ink">Auto van {r.driver}</span>
-                  {/* When it was saved comes first: that tells whether it can still be right. */}
-                  <span className="break-words text-xs text-ink-3">
-                    {r.at ? `${formatDateTime(r.at)} · ` : ""}{r.gone ? "weggereden · " : ""}{r.trip} · gezet door {r.placedBy}
-                  </span>
-                </button>
-                <MapPin size={14} className="shrink-0 text-ink-3" aria-hidden />
-                <button type="button" className="icon-btn text-bad" aria-label={`Parkeerplek van ${r.driver} wissen`} onClick={() => onDelete(r.id)}>
-                  <Trash2 size={16} />
-                </button>
-              </li>
+              <SheetRow
+                key={r.id}
+                title={`Auto van ${r.driver}`}
+                // When it was saved comes first: that tells whether it can still be right.
+                sub={[r.at && formatDateTime(r.at), only ? null : r.trip, `gezet door ${r.placedBy}`].filter(Boolean).join(" · ")}
+                right={r.gone ? "weg" : undefined}
+                onClick={() => { setOpenId(r.id); setSheetOpen(true); }}
+              />
             ))}
-          </ul>
+          </AdminRows>
         </>
       )}
+
+      <TripSheet open={sheetOpen && !!opened} onClose={() => setSheetOpen(false)} title={opened ? `Auto van ${opened.driver}` : ""} subtitle={opened && !only ? opened.trip : undefined}>
+        {opened && (
+          <div className="space-y-6">
+            <SheetRows label="Parkeerplek">
+              {opened.at && <SheetRow title="Opgeslagen" right={formatDateTime(opened.at)} />}
+              <SheetRow title="Gezet door" right={opened.placedBy} />
+              <SheetRow title="Op de kaart bekijken" onClick={() => showOnMap(opened)} />
+            </SheetRows>
+            <SheetDanger direct label="Parkeerplek wissen" title="" message="" disabled={remove.isPending} onConfirm={() => void onDelete(opened.id)} />
+          </div>
+        )}
+      </TripSheet>
     </AdminPage>
   );
 }

@@ -317,6 +317,7 @@ the layout check in `src/dev/audit.ts` (`window.__audit()`, also usable from the
 | `clipped-text` | error | text an `overflow: hidden` parent cuts off, even by a pixel |
 | `clipped-box` | warn | a control, icon or picture an `overflow: hidden` parent shaves a corner, ring or badge off |
 | `offscreen`, `page-scrolls-sideways` | error / warn | text or a box past the screen edge; the page scrolls sideways |
+| `strip-scrolls-sideways` | error | a row of tabs, chips or filters in Beheer that scrolls sideways |
 | `broken-image` | error | a picture that did not load |
 | `small-tap-target` | warn (info from 40 px) | a control under 44×44 px, counting the invisible `hit-area` box |
 | `small-text` | info | text under 12 px |
@@ -335,7 +336,8 @@ npm run mobile-audit -- --buttons             # button heights on every screen a
 ```
 
 It needs the dev server and a Playwright browser (`npx playwright install chromium`); if only an older Chromium is
-installed it uses that. The exit code is 1 when there are errors. **Run it after changing layout, and add a screen to
+installed it uses that. The exit code is 1 when there are errors, and also when a page crashed or a step to open a sheet failed
+("PAGE PROBLEM": the screen was not checked). **Run it after changing layout, and add a screen to
 `audit-screens.mjs` for a new page or sheet.** It finds what can be measured; it cannot tell that something looks
 odd, so also look at the screenshots.
 

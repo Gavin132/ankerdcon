@@ -198,7 +198,7 @@ disappears the instant the browser's `online` event fires. The full picture is i
 2. Frontend: type in `types/`, URL in `config/api-routes.ts`, function in `services/`, hook in
    `hooks/` (with a cache key), then the component. Put a new page in `pages/` and register it
    in `router.tsx` and `config/routes.ts`.
-3. If it opens over a page, use `TripSheet`. If it is admin-only, add it to
+3. If it opens over a page, use `TripSheet` and the parts in [design-system.md](design-system.md#sheets). If it is admin-only, add it to
    `ADMIN_SECTIONS` in `pages/admin/constants.ts`, or as a tab in `AdminTripPage` when it is about one event, and the admin router group.
 4. `npx tsc --noEmit`, `npm run build`, `npm run check-colors`, and the backend tests.
 5. Update [api.md](api.md), [features.md](features.md) and `CHANGELOG.md`.

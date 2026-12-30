@@ -1,17 +1,15 @@
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, Controller, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { LocationSearchInput } from "../common/LocationSearchInput";
 import { Button } from "../common/Button";
-import { SheetSection } from "../trip/SheetSection";
-import { OptionalMark } from "../common/OptionalMark";
+import { ClosedRow } from "../trip/ClosedRow";
 import { DayChips } from "../trip/DayChips";
+import { SheetRows } from "../trip/SheetRow";
 import { NamePicker } from "../common/NamePicker";
 import { SeatPicker } from "../common/SeatPicker";
 import { Segmented } from "../common/Segmented";
-import { UserAvatar } from "../common/UserAvatar";
 import { useCreateRide, useRides } from "../../hooks/useRides";
 import { useUsualSeats } from "../../hooks/useUsualSeats";
 import { rememberSeats } from "../../utils/carSeats";
@@ -22,6 +20,7 @@ import { toast } from "../../store/toast.store";
 import { toDateKey, todayKey, parseEventDate, splitDateTime } from "../../utils/date";
 import { getNow } from "../../store/time.store";
 import { tripRides, type Trip } from "../../utils/trips";
+import { dayOfDirection, directionOfDay } from "../../utils/transportView";
 import { defaultRideEnds } from "../../utils/rideLocations";
 import type { Direction, Ride } from "../../types";
 
@@ -60,9 +59,7 @@ const createSchema = z
 
 type CreateForm = z.infer<typeof createSchema>;
 
-// Field labels are `field-label`; a group of fields is a heading with a line above it, not a grey panel.
 const SL = "field-label";
-const ST = "mb-3 text-[12.5px] font-semibold text-ink-3";
 
 const departureOf = (r: Ride) => new Date(r.departure_time.replace(" ", "T")).getTime();
 
@@ -71,8 +68,9 @@ const departureOf = (r: Ride) => new Date(r.departure_time.replace(" ", "T")).ge
  * sheet (title, subtitle, body, footer) so each can put them in its own; `open()` fills it in first.
  */
 export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: string | undefined) => void) {
-  const [changingDriver, setChangingDriver] = useState(false);
-  const [parkingOpen, setParkingOpen] = useState(false);
+  /** The question that is open; the rest shows its answer. */
+  const [row, setRow] = useState<string | null>(null);
+  const toggleRow = (key: string) => setRow((now) => (now === key ? null : key));
   const { data: allRides } = useRides();
   const { data: users } = useUsers();
   const { data: currentUser } = useCurrentUser();
@@ -164,8 +162,7 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
         ? `${toDateKey(parseEventDate(defaultDay?.date ?? "") ?? getNow())}T${defaultMeal ? splitDateTime(defaultMeal.time)[1] : "18:00"}`
         : undefined,
     });
-    setChangingDriver(false);
-    setParkingOpen(false);
+    setRow(driver ? null : "driver");
   }
 
   async function onCreate(values: CreateForm) {
@@ -209,205 +206,141 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
     setValue("total_seats", seats);
   }
 
+  /** What is wrong may be in a closed row: open it. */
+  const openWrong = (wrong: FieldErrors<CreateForm>) => { if (wrong.driver) setRow("driver"); };
+  const forOther = !!driverName && driverName !== currentUser?.name;
+
   return {
     open,
     restaurant,
     title: restaurant ? "Route toevoegen" : "Rit aanbieden",
-    subtitle: restaurant ? "Voor deze activiteit" : "Alleen de vertrekplek en de tijd zijn nodig",
     footer: (
       <Button type="submit" form="create-ride-form" loading={isSubmitting} className="w-full">
         {restaurant ? "Route opslaan" : "Rit aanbieden"}
       </Button>
     ),
     body: (
-      <form id="create-ride-form" onSubmit={handleSubmit(onCreate)}>
-        {/* Richting en event/etentje komen uit welke "+" is aangeklikt — dat is al
-            duidelijk uit de sectie en dag waar de rit vandaan komt, dus geen keuze
-            meer hier. */}
-
-        {formDirection === "Restaurant" && (
-          <p className="text-xs text-ink-3">Zet tijd en locatie neer. Pas als iemand “Ik rijd” aangeeft, is er echt een rit.</p>
-        )}
-
-        {!restaurant && (
-          <SheetSection className="space-y-3">
+      <form id="create-ride-form" onSubmit={handleSubmit(onCreate, openWrong)}>
+        <div className="space-y-4">
+          {!restaurant && (
             <Segmented
               label="Richting"
               fill
               options={[{ value: "Inbound", label: "Heen" }, { value: "Outbound", label: "Terug" }]}
               value={formDirection as "Inbound" | "Outbound"}
-              onChange={(d) => switchTo(d as Direction, watch("linked_event_id"))}
+              onChange={(d) => {
+                const day = watch("linked_event_id");
+                switchTo(d as Direction, day && dayOfDirection(trip, day, d as Direction));
+              }}
             />
-            {/* Which day, when there is more than one still to come. */}
-            {upcomingTripDays.length > 1 && (
-              <DayChips
-                days={trip.days.filter((d) => upcomingTripDays.some((u) => u.id === d.ev.id))}
-                value={watch("linked_event_id") ?? upcomingTripDays[0].id}
-                onChange={(id) => id && switchTo(formDirection as Direction, id)}
-              />
-            )}
-          </SheetSection>
-        )}
-
-        {/* Auto: who drives and how many can come along. Someone else's ride: Wijzig. */}
-        <SheetSection>
-          <p className={ST}>{restaurant ? "Organisator" : "Auto"}</p>
-          {driverName && !changingDriver ? (
-            <div className="flex items-center gap-3 rounded-xl border-1.5 border-line px-3.5 py-3">
-              <UserAvatar
-                name={driverName}
-                user={(users ?? []).find((u) => u.name === driverName)}
-                className="h-9 w-9 shrink-0 text-[12px]"
-              />
-              <div className="min-w-0 flex-1 leading-tight">
-                <p className="truncate text-sm font-semibold text-ink">{driverName}</p>
-                <p className="text-xs text-ink-3">{restaurant ? "Organisator" : "Bestuurder"}</p>
+          )}
+          {/* Which day, when there is more than one still to come. */}
+          {!restaurant && upcomingTripDays.length > 1 && (
+            <DayChips
+              days={trip.days.filter((d) => upcomingTripDays.some((u) => u.id === d.ev.id))}
+              value={watch("linked_event_id") ?? upcomingTripDays[0].id}
+              onChange={(id) => id && switchTo(directionOfDay(trip, id, formDirection as Direction), id)}
+            />
+          )}
+          <div>
+            <label className={SL}>Vanaf</label>
+            <Controller
+              name="start_location"
+              control={control}
+              render={({ field }) => (
+                <LocationSearchInput
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  inputClassName={`input-field ${errors.start_location ? "input-invalid" : ""}`}
+                  placeholder="Zoek plek"
+                />
+              )}
+            />
+            {errors.start_location && <p className="field-error mt-1">{errors.start_location.message}</p>}
+          </div>
+          <div>
+            <label className={SL}>{restaurant ? "Vertrektijd" : "Hoe laat"}</label>
+            {restaurant ? (
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="date"
+                  className={`input-field ${errors.departure_time ? "input-invalid" : ""}`}
+                  value={splitDateTime(watch("departure_time") ?? "")[0]}
+                  onChange={(e) => {
+                    const time = splitDateTime(watch("departure_time") ?? "")[1] || "09:00";
+                    setValue("departure_time", `${e.target.value}T${time}`, { shouldValidate: true });
+                  }}
+                />
+                <input
+                  type="time"
+                  className={`input-field ${errors.departure_time ? "input-invalid" : ""}`}
+                  value={splitDateTime(watch("departure_time") ?? "")[1]}
+                  onChange={(e) => {
+                    const date = splitDateTime(watch("departure_time") ?? "")[0];
+                    setValue("departure_time", `${date}T${e.target.value}`, { shouldValidate: true });
+                  }}
+                />
               </div>
-              <button
-                type="button"
-                onClick={() => setChangingDriver(true)}
-                className="hit-area shrink-0 text-xs font-semibold text-brand-text hover:underline"
-              >
-                Wijzig
-              </button>
-            </div>
-          ) : (
+            ) : (
+              <input type="time" className={`input-field ${errors.ride_time ? "input-invalid" : ""}`} {...register("ride_time")} />
+            )}
+            {(errors.ride_time || errors.departure_time) && (
+              <p className="field-error mt-1">{(errors.ride_time ?? errors.departure_time)?.message}</p>
+            )}
+          </div>
+          {errors.linked_event_id && <p className="field-error">{errors.linked_event_id.message}</p>}
+        </div>
+
+        <SheetRows className="mt-5" label="Gegevens">
+          <ClosedRow label={restaurant ? "Organisator" : "Wie rijdt"} answer={driverName === currentUser?.name ? "Jij" : driverName} emptyLabel="Kiezen" open={row === "driver"} onToggle={() => toggleRow("driver")}>
             <NamePicker
               options={userNames}
               value={driverName}
               onChange={(v) => {
                 setValue("driver", v, { shouldValidate: true });
-                if (v) setChangingDriver(false);
+                if (v) setRow(null);
               }}
               placeholder="Zoek naam…"
-              autoFocus
               invalid={!!errors.driver}
             />
-          )}
-          {errors.driver && <p className="field-error mt-1">{errors.driver.message}</p>}
-          {errors.linked_event_id && <p className="field-error mt-1">{errors.linked_event_id.message}</p>}
+            {errors.driver && <p className="field-error">{errors.driver.message}</p>}
+          </ClosedRow>
           {!restaurant && (
-            <div className="mt-4">
+            <ClosedRow label="Plekken in de auto" answer={Number(watch("total_seats")) || 5} open={row === "seats"} onToggle={() => toggleRow("seats")}>
               <SeatPicker
-                label={driverName && driverName !== currentUser?.name ? "Hoeveel plekken heeft de auto?" : "Hoeveel plekken heeft je auto?"}
-                forOther={!!driverName && driverName !== currentUser?.name}
+                label={forOther ? "Hoeveel plekken heeft de auto?" : "Hoeveel plekken heeft je auto?"}
+                forOther={forOther}
                 value={Number(watch("total_seats")) || 5}
                 onChange={(n) => setValue("total_seats", n)}
               />
-            </div>
+            </ClosedRow>
           )}
-        </SheetSection>
-
-        {/* Vertrek: from where, and when */}
-        <SheetSection className="space-y-4">
-          <p className={ST}>Vertrek</p>
-          <div className="space-y-4">
-            <div>
-              <label className={SL}>Vanaf</label>
-              <Controller
-                name="start_location"
-                control={control}
-                render={({ field }) => (
-                  <LocationSearchInput
-                    value={field.value ?? ""}
-                    onChange={field.onChange}
-                    inputClassName={`input-field ${errors.start_location ? "input-invalid" : ""}`}
-                    placeholder="Zoek plek"
-                  />
-                )}
+          <ClosedRow label="Naar" answer={watch("end_location")?.split(",")[0]} open={row === "to"} onToggle={() => toggleRow("to")}>
+            <Controller
+              name="end_location"
+              control={control}
+              render={({ field }) => (
+                <LocationSearchInput value={field.value ?? ""} onChange={field.onChange} inputClassName="input-field" placeholder="Zoek bestemming…" />
+              )}
+            />
+          </ClosedRow>
+          {!restaurant && (
+            <ClosedRow label="Parkeren" answer={watch("parking_info")} open={row === "parking"} onToggle={() => toggleRow("parking")}>
+              <textarea
+                rows={3}
+                aria-label="Parkeerinfo"
+                className="input-field resize-none"
+                placeholder="Bijv. P2 niveau 1, vak A4. Druk op de groene knop bij de slagboom."
+                maxLength={500} {...register("parking_info")}
               />
-              {errors.start_location && <p className="field-error mt-1">{errors.start_location.message}</p>}
-            </div>
-            <div>
-              <label className={SL}>{restaurant ? "Vertrektijd" : "Hoe laat"}</label>
-              {restaurant ? (
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="date"
-                    className={`input-field ${errors.departure_time ? "input-invalid" : ""}`}
-                    value={splitDateTime(watch("departure_time") ?? "")[0]}
-                    onChange={(e) => {
-                      const time = splitDateTime(watch("departure_time") ?? "")[1] || "09:00";
-                      setValue("departure_time", `${e.target.value}T${time}`, { shouldValidate: true });
-                    }}
-                  />
-                  <input
-                    type="time"
-                    className={`input-field ${errors.departure_time ? "input-invalid" : ""}`}
-                    value={splitDateTime(watch("departure_time") ?? "")[1]}
-                    onChange={(e) => {
-                      const date = splitDateTime(watch("departure_time") ?? "")[0];
-                      setValue("departure_time", `${date}T${e.target.value}`, { shouldValidate: true });
-                    }}
-                  />
-                </div>
-              ) : (
-                <input type="time" className={`input-field ${errors.ride_time ? "input-invalid" : ""}`} {...register("ride_time")} />
-              )}
-              {(errors.ride_time || errors.departure_time) && (
-                <p className="field-error mt-1">{(errors.ride_time ?? errors.departure_time)?.message}</p>
-              )}
-            </div>
-          </div>
-          {restaurant && (
-            <p className="text-xs text-ink-3">
-              Waar vertrekt deze rit vandaan? De bestemming (het restaurant) is al ingevuld vanuit het etentje.
-            </p>
+            </ClosedRow>
           )}
-        </SheetSection>
-
-        {/* Bestemming, and parking only when there is something to say */}
-        <SheetSection className="space-y-3">
-          <p className={ST}>{restaurant ? "Bestemming" : <>Bestemming <OptionalMark /></>}</p>
-          <Controller
-            name="end_location"
-            control={control}
-            render={({ field }) => (
-              <LocationSearchInput
-                value={field.value ?? ""}
-                onChange={field.onChange}
-                inputClassName="input-field"
-                placeholder="Zoek bestemming…"
-              />
-            )}
-          />
-          {formDirection === "Inbound" && <p className="text-xs text-ink-3">Alvast ingevuld met de locatie van dit evenement.</p>}
-          {formDirection === "Outbound" && <p className="text-xs text-ink-3">Het vertrekpunt is alvast ingevuld met de locatie van dit evenement.</p>}
-          {!restaurant &&
-            (parkingOpen ? (
-              <div>
-                <label className={SL}>Parkeerinfo <OptionalMark /></label>
-                <textarea
-                  rows={3}
-                  className="input-field resize-none"
-                  placeholder="Bijv. P2 niveau 1, vak A4. Druk op de groene knop bij de slagboom."
-                  maxLength={500} {...register("parking_info")}
-                />
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setParkingOpen(true)}
-                className="hit-area flex items-center gap-1.5 text-[12.5px] font-semibold text-brand-text hover:underline"
-              >
-                <Plus size={14} /> {watch("parking_info") ? "Parkeerinfo aanpassen" : "Parkeerinfo toevoegen"}
-              </button>
-            ))}
-        </SheetSection>
-
+        </SheetRows>
         {restaurant && (
-          <SheetSection>
-            <div className="space-y-3 notice-warn p-4">
-              <p className="section-label mb-3 text-warn">Restaurant opties</p>
-              <label className="flex cursor-pointer items-center gap-3">
-                <input type="checkbox" className="cb" {...register("action_required")} />
-                <div>
-                  <span className="text-sm font-semibold text-ink">Actie vereist</span>
-                  <p className="mt-0.5 text-xs text-ink-3">Reageer verplicht voor deelname</p>
-                </div>
-              </label>
-            </div>
-          </SheetSection>
+          <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-[15px] text-ink">
+            <input type="checkbox" className="cb" {...register("action_required")} />
+            Iedereen moet laten weten of ze meerijden
+          </label>
         )}
       </form>
     ),

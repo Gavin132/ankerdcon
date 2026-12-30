@@ -20,6 +20,13 @@ describe("expense draft", () => {
     expect(loadExpenseDraft()).toMatchObject(draft);
   });
 
+  it("is not kept while nothing was filled in by hand", () => {
+    saveExpenseDraft({
+      ...draft, form: { description: "", date: "2026-12-30", paid_by: "Sam", linked_event_id: "d1" }, splitParticipants: ["Sam"], receiptUrl: "", receiptRows: [],
+    });
+    expect(loadExpenseDraft()).toBeNull();
+  });
+
   it("is gone once cleared", () => {
     saveExpenseDraft(draft);
     clearExpenseDraft();

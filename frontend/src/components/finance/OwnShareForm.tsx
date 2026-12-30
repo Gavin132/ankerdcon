@@ -30,7 +30,7 @@ export function OwnShareForm({ expense, myNames }: { expense: Expense; myNames: 
   }
 
   return (
-    <form onSubmit={submit} className="card-surface space-y-2 p-3">
+    <form onSubmit={submit} className="space-y-2">
       <p className="text-[13px] text-ink-2">
         {left > 0 ? `Nog niet ingevuld: ${formatAmount(left, expense.currency)}` : "Het hele bedrag is ingevuld."}
       </p>
@@ -53,7 +53,7 @@ export function OwnShareForm({ expense, myNames }: { expense: Expense; myNames: 
               Opslaan
             </Button>
           </div>
-          {mine && <p className="text-xs text-ink-3">Vul 0 in om je van de uitgave te halen.</p>}
+          {mine && <p className="text-[13px] text-ink-2">Vul 0 in om je van de uitgave te halen.</p>}
         </>
       )}
     </form>

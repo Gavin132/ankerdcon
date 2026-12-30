@@ -25,7 +25,7 @@ export function MyWay({ direction, answer, everyDay, onDrive, onAnswer }: {
         type="button"
         aria-pressed={pressed}
         onClick={onClick}
-        className={`flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[12px] font-semibold leading-tight transition-colors ${
+        className={`flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center text-[13px] font-semibold leading-tight transition-colors ${
           on ? "chip-on" : "border-line bg-surface text-ink hover:border-ink-3"
         }`}
       >
@@ -36,14 +36,14 @@ export function MyWay({ direction, answer, everyDay, onDrive, onAnswer }: {
   };
   return (
     <div role="group" aria-label={question} className="space-y-2">
-      <p className="text-[13.5px] font-semibold text-ink">{question}</p>
+      <p className="text-[15px] text-ink">{question}</p>
       <div className={`grid gap-2 ${onDrive ? "grid-cols-3" : "grid-cols-2"}`}>
         {onDrive && choice(Car, "Ik rijd", false, onDrive)}
         {choice(Hand, "Ik zoek een lift", answer === "lift", () => onAnswer(answer === "lift" ? null : "lift"), answer === "lift")}
         {choice(Footprints, "Ik regel het zelf", answer === "self", () => onAnswer(answer === "self" ? null : "self"), answer === "self")}
       </div>
       {answer && (
-        <p className="text-[12px] text-ink-3">
+        <p className="text-[13px] text-ink-2">
           {answer === "lift"
             ? "Iedereen ziet dat je een lift zoekt. Stap hieronder in als er plek is."
             : "Je telt niet mee bij wie nog een rit zoekt."}

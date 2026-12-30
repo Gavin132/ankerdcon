@@ -91,7 +91,7 @@ The frontend mirrors these rules (`useActingPermissions`, and `useMyNames().isMi
 
 ## Log in as
 
-**Beheer → Leden → Inloggen als** (`POST /api/admin/impersonate/{id}`) lets an admin
+**Beheer → Leden**, open a member, **Inloggen als** (`POST /api/admin/impersonate/{id}`) lets an admin
 use the app as another member, mainly for guest profiles that have no login.
 
 - Admin only. It refuses deactivated profiles and **other admins**.
@@ -204,7 +204,7 @@ Nothing is stored as it was sent. The browser compresses photos first, and the b
   do not go through a second lossy pass);
 - writes it to MinIO under a random name with short timeouts, in a worker thread.
 
-**Quick upload (admin only).** Beheer → Inrichten → Opslag has an "Uploaden" button for putting an image
+**Quick upload (admin only).** Beheer → Opslag has an "Uploaden" button for putting an image
 or video in the bucket to embed somewhere, under `uploads/<random>.<ext>`. Only what the
 bytes really are is accepted: images (JPG, PNG, WebP, GIF, 10 MB) are re-encoded like
 every other image; videos (MP4, MOV, WebM, 80 MB) cannot be re-encoded, so their file
@@ -214,7 +214,7 @@ anything else is refused, so a link to an upload can never run a script in a bro
 Video metadata (such as a GPS position) is not stripped.
 
 Uploaded files are public to anyone who has the URL (the bucket allows `GetObject` only,
-and not listing). Admins can review everything in **Beheer → Inrichten → Opslag**, and delete any file there
+and not listing). Admins can review everything in **Beheer → Opslag**, and delete any file there
 whoever uploaded it: the references to it (story photo, cosplay image, banner, event cover) are
 cleared first and the delete is logged as a `WARNING`. A badge's own image cannot be deleted while
 the badge uses it.

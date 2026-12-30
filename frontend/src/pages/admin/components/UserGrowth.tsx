@@ -8,8 +8,8 @@ const MONTHS_NL = ["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","
 // recharts is about 400 kB; the page opens without it and the chart follows.
 const UserGrowthChart = lazy(() => import("./UserGrowthChart"));
 
-/** New members per month and the running total, under the list of members. */
-export function UserGrowthCard({ users }: { users: User[] }) {
+/** New members per month and the running total, in the "Groei per maand" sheet of Leden. */
+export function UserGrowth({ users }: { users: User[] }) {
   const data = useMemo(() => {
     const withDate = users.filter((u) => u.created_at);
     if (!withDate.length) return [];
@@ -28,11 +28,7 @@ export function UserGrowthCard({ users }: { users: User[] }) {
   }, [users]);
 
   return (
-    <div className="card-surface p-4 sm:p-5">
-      <div className="mb-4 flex items-center gap-2">
-        <TrendingUp size={14} className="text-ink-3" />
-        <p className="section-label">Gebruikersgroei</p>
-      </div>
+    <div>
       {data.length === 0 ? (
         <EmptyState compact icon={<TrendingUp size={22} />} title="Geen data beschikbaar" />
       ) : (

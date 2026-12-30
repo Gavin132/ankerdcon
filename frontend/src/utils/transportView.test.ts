@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTransportView, dayForDateKey, isTravelDay, rideHow } from "./transportView";
+import { defaultTransportView, dayForDateKey, dayOfDirection, directionOfDay, isTravelDay, rideHow } from "./transportView";
 import { buildTrip } from "./trips";
 import type { CalendarEvent, Meal } from "../types";
 
@@ -97,5 +97,25 @@ describe("rideHow", () => {
 
   it("never says you drive on your own public transport journey", () => {
     expect(rideHow({ driver: "Gavin", is_public_transport: true }, isMe)).toBe("Met het ov");
+  });
+});
+
+describe("directionOfDay", () => {
+  it("goes there on the first day of a hotel trip and back on the last, whatever the time of day says", () => {
+    expect(directionOfDay(trip(true), "sat", "Outbound")).toBe("Inbound");
+    expect(directionOfDay(trip(true), "sun", "Inbound")).toBe("Outbound");
+  });
+
+  it("keeps what was meant without a hotel, where people go both ways every day", () => {
+    expect(directionOfDay(trip(false), "sat", "Outbound")).toBe("Outbound");
+  });
+});
+
+describe("dayOfDirection", () => {
+  it("moves to the day people travel that way with a hotel, and keeps the day without one", () => {
+    expect(dayOfDirection(trip(true), "sat", "Outbound")).toBe("sun");
+    expect(dayOfDirection(trip(true), "sun", "Outbound")).toBe("sun");
+    expect(dayOfDirection(trip(true), "sun", "Inbound")).toBe("sat");
+    expect(dayOfDirection(trip(false), "sat", "Outbound")).toBe("sat");
   });
 });

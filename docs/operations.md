@@ -93,7 +93,7 @@ Levels to know:
 ## Routine chores
 
 - Keep an eye on the reminder DMs around trips (daily 08:00 Dutch time, departures every 5 minutes, ticket checks every 15 minutes; both use Europe/Amsterdam, not the container's UTC).
-- After a trip, glance at Beheer → Inrichten → Opslag for files that should not be there.
+- After a trip, glance at Beheer → Opslag for files that should not be there.
 - When a member leaves: deactivate or delete them under Beheer → Leden and remove them from
   the whitelist.
 - Rotate the MinIO root password and the app's access key when in doubt; see

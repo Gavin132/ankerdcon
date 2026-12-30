@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { Check, Copy, Send } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { SheetSection } from "../trip/SheetSection";
+import { SheetRows } from "../trip/SheetRow";
+import { ClosedRow } from "../trip/ClosedRow";
 import { Button } from "../common/Button";
 import { OptionalMark } from "../common/OptionalMark";
 import { UserAvatar } from "../common/UserAvatar";
@@ -40,6 +42,7 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
   const [copied, setCopied] = useState<string | null>(null);
   const [typedLink, setTypedLink] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
+  const [explain, setExplain] = useState(false);
 
   useEffect(() => {
     setText(toText(sheet?.amount));
@@ -100,16 +103,16 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
       subtitle={tripTitle}
       footer={canAsk ? (
         <Button onClick={() => void sendAsk()} loading={ask.isPending} disabled={asked.length === 0 || !!linkProblem} className="w-full">
-          <Send size={16} /> Geld vragen aan {asked.length === 1 ? asked[0] : `${asked.length} mensen`}
+          Geld vragen aan {asked.length === 1 ? asked[0] : `${asked.length} mensen`}
         </Button>
       ) : (
-        <Button onClick={save} loading={setCost.isPending} disabled={!dirty} className="w-full">
-          <Check size={16} /> Opslaan
+        <Button onClick={save} loading={setCost.isPending} className="w-full">
+          Opslaan
         </Button>
       )}
     >
       <>
-        <SheetSection className="space-y-2">
+        <SheetSection>
           <label htmlFor="ride-cost-amount" className="field-label">Wat kostte het rijden?</label>
           <div className="relative">
             <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3">€</span>
@@ -123,36 +126,36 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
               className="input-field pl-8"
             />
           </div>
-          <p className="text-xs leading-snug text-ink-3">
+          <p className="field-hint">
             Brandstof, tol en parkeren voor de hele trip. Gedeeld met iedereen die op de heenrit bij jou zat.
           </p>
         </SheetSection>
 
         <SheetSection className="space-y-2.5">
-          <p className="field-label">Wie deelt mee</p>
+          <p className="section-label">Wie deelt mee</p>
           {sheet.group.length === 0 ? (
-            <p className="text-xs text-ink-3">
+            <p className="text-[13px] leading-snug text-ink-2">
               Niemand zat op de heenrit bij jou in de auto, dus er is niemand om iets te vragen. Je kosten blijven bij jou.
             </p>
           ) : !sheet.amount ? (
             <>
-              <ul className="card-surface divide-y divide-line overflow-hidden">
+              <SheetRows label="Wie deelt mee">
                 {sheet.group.map((name) => (
-                  <li key={name} className="flex items-center gap-3 px-3.5 py-3">
+                  <li key={name} className="flex min-h-[52px] items-center gap-3 px-5 py-2.5">
                     <UserAvatar name={name} user={resolve(name)} className="h-8 w-8 shrink-0 text-[12px]" />
-                    <p className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">{name}</p>
+                    <p className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{name}</p>
                   </li>
                 ))}
-              </ul>
-              <p className="text-xs text-ink-3">Vul hierboven in wat het rijden kostte om te zien wat je kunt vragen.</p>
+              </SheetRows>
+              <p className="text-[13px] leading-snug text-ink-2">Vul hierboven in wat het rijden kostte om te zien wat je kunt vragen.</p>
             </>
           ) : sheet.passengers.length === 0 ? (
-            <p className="text-xs text-ink-3">Het bedrag is te klein om te delen: het blijft bij jou.</p>
+            <p className="text-[13px] leading-snug text-ink-2">Het bedrag is te klein om te delen: het blijft bij jou.</p>
           ) : (
             <>
-              <ul className="card-surface divide-y divide-line overflow-hidden">
+              <SheetRows label="Wie deelt mee">
                 {sheet.passengers.map((p) => (
-                  <li key={p.name} className="flex items-center gap-3 px-3.5 py-1">
+                  <li key={p.name} className="flex min-h-[52px] items-center gap-3 px-5 py-1">
                     <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3">
                       <input
                         type="checkbox"
@@ -162,9 +165,9 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
                         className="h-5 w-5 shrink-0 accent-brand"
                       />
                       <UserAvatar name={p.name} user={resolve(p.name)} className="h-8 w-8 shrink-0 text-[12px]" />
-                      <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">{p.name}</span>
+                      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{p.name}</span>
                     </label>
-                    <span className="font-mono text-[14px] font-semibold tabular-nums text-ink">{formatAmount(p.amount)}</span>
+                    <span className="font-mono text-[15px] font-semibold tabular-nums text-ink">{formatAmount(p.amount)}</span>
                     <button
                       type="button"
                       onClick={() => void copy(p.name, p.amount)}
@@ -176,8 +179,8 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
                     </button>
                   </li>
                 ))}
-              </ul>
-              <dl className="space-y-1 text-[13.5px]">
+              </SheetRows>
+              <dl className="space-y-1 text-[15px]">
                 <div className="flex justify-between gap-3">
                   <dt className="text-ink-2">Totaal te ontvangen</dt>
                   <dd className="font-mono font-semibold tabular-nums text-ink">{formatAmount(sheet.passengers.reduce((s, p) => s + p.amount, 0))}</dd>
@@ -187,12 +190,7 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
                   <dd className="font-mono font-semibold tabular-nums text-ink">{formatAmount(sheet.own_share ?? 0)}</dd>
                 </div>
               </dl>
-              <p className="text-xs leading-snug text-ink-3">
-                {formatAmount(sheet.amount)} gedeeld door {sheet.group.length + 1} personen ({formatAmount(share ?? 0)} per persoon).
-                Wie later in een andere auto zat, betaalt alleen de bestuurder van de eerste heenrit. Het telt niet mee in
-                Afrekenen, en de app houdt niet bij wie betaald heeft: vink uit wie dat al deed.
-              </p>
-              <div>
+              <div className="pt-2">
                 <label htmlFor="ride-cost-link" className="field-label">Betaallink <OptionalMark /></label>
                 <input
                   id="ride-cost-link"
@@ -207,11 +205,20 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
                   <p className="field-error font-medium">{linkProblem}</p>
                 ) : (
                   <p className="field-hint">
-                    Iedereen betaalt {formatAmount(share ?? 0)}, dus één Tikkie of andere betaallink van dat bedrag is genoeg.
+                    Eén Tikkie van {formatAmount(share ?? 0)} is genoeg voor iedereen.
                   </p>
                 )}
                 {!link && <ShareTip />}
               </div>
+              <SheetRows label="Uitleg">
+                <ClosedRow label="Hoe werkt dit?" emptyLabel="" open={explain} onToggle={() => setExplain((v) => !v)}>
+                  <p className="text-[15px] leading-relaxed text-ink-2">
+                    {formatAmount(sheet.amount)} gedeeld door {sheet.group.length + 1} personen is {formatAmount(share ?? 0)} per persoon.
+                    Wie later in een andere auto zat, betaalt alleen de bestuurder van de eerste heenrit. Het telt niet mee in
+                    Afrekenen, en de app houdt niet bij wie betaald heeft: vink uit wie dat al deed.
+                  </p>
+                </ClosedRow>
+              </SheetRows>
               {sheet.asked_at && <p className="text-[13px] text-ink-2">Laatst gevraagd op {formatDate(sheet.asked_at)}.</p>}
             </>
           )}

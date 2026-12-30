@@ -115,9 +115,8 @@ function ParticipantsSheet({
               onClose();
               onManage();
             }}
-            className="btn-primary flex w-full items-center justify-center gap-2 px-4"
+            className="btn-primary flex w-full items-center justify-center px-4"
           >
-            <UserPlus size={16} />
             {phase === "past" ? "Aanmeldingen aanpassen" : "Iemand aanmelden"}
           </button>
         )
@@ -126,20 +125,20 @@ function ParticipantsSheet({
       {people.length === 0 ? (
         <EmptyState compact icon={<Users size={22} />} title="Nog niemand aangemeld" />
       ) : (
-        <ul className="-mx-2 divide-y divide-line">
+        <ul className="sheet-rows -mx-5">
           {people.map(({ key, names, user, days, display, ticket }) => {
             const row = (
               <>
                 <UserAvatar name={display} user={user} className="h-10 w-10 shrink-0 text-sm" />
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="flex items-center gap-2">
-                    <span className="truncate text-[14.5px] font-semibold text-ink">{display}</span>
+                    <span className="truncate text-[15px] font-semibold text-ink">{display}</span>
                     {isMine(names) && (
                       <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[12px] font-semibold text-brand-text">Jij</span>
                     )}
                   </span>
                   {(multiDay || ticket) && (
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[12px] text-ink-3">
+                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-ink-2">
                       {multiDay && <span>{daysText(days)}</span>}
                       {ticket && (
                         <span className={`inline-flex items-center gap-1 ${ticket.muted ? "" : "font-semibold text-ink-2"}`}>
@@ -158,13 +157,13 @@ function ParticipantsSheet({
                   <Link
                     to={routes.profile.view(user.id)}
                     onClick={onClose}
-                    className="flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-sunken active:bg-sunken"
+                    className="flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-sunken active:bg-sunken"
                   >
                     {row}
                     <ChevronRight size={16} className="shrink-0 text-ink-3" />
                   </Link>
                 ) : (
-                  <div className="flex items-center gap-3 px-2 py-2.5">{row}</div>
+                  <div className="flex items-center gap-3 px-5 py-2.5">{row}</div>
                 )}
               </li>
             );

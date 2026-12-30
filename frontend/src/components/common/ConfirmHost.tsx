@@ -1,13 +1,12 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { AlertTriangle } from "lucide-react";
 import { useConfirmStore } from "../../store/confirm.store";
 import { useBackClose } from "../../hooks/useBackClose";
 import { Button } from "./Button";
 import { trapTab } from "../../utils/focusTrap";
 
-/** Shows the question `askConfirm()` was called with. Mounted once, in App. */
+/** Shows the question `askConfirm()` was called with, as a sheet from the bottom like everything else that opens. Mounted once, in App. */
 export function ConfirmHost() {
   const request = useConfirmStore((s) => s.request);
   const answer = useConfirmStore((s) => s.answer);
@@ -36,7 +35,7 @@ export function ConfirmHost() {
   return createPortal(
     <AnimatePresence>
       {request && (
-        <div className="fixed inset-0 z-[700] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[700] flex items-end justify-center">
           <motion.div
             className="absolute inset-0 bg-scrim/50"
             initial={{ opacity: 0 }}
@@ -51,22 +50,20 @@ export function ConfirmHost() {
             aria-modal="true"
             tabIndex={-1}
             aria-label={request.title}
-            className="relative w-full max-w-sm rounded-2xl bg-surface border-2 border-outline p-6"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: 0.18 }}
+            className="relative w-full rounded-t-sheet border-x-1.5 border-t-1.5 border-line bg-surface px-5 pt-6 sm:max-w-xl"
+            style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom, 0px))" }}
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ type: "spring", damping: 32, stiffness: 320 }}
           >
-            <div className={`mb-4 h-10 w-10 ${request.destructive ? "icon-tile-bad" : "icon-tile-warn"}`}>
-              <AlertTriangle size={20} />
-            </div>
-            <h2 className="font-display text-2xl font-extrabold uppercase leading-none text-ink">{request.title}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-ink-2">{request.message}</p>
-            <div className="mt-5 flex items-center justify-end gap-2">
-              <Button variant="secondary" size="sm" onClick={() => answer(false)}>
+            <h2 className="font-display text-[28px] font-extrabold uppercase leading-none text-ink">{request.title}</h2>
+            <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{request.message}</p>
+            <div className="mt-6 grid grid-cols-2 gap-2">
+              <Button variant="soft" onClick={() => answer(false)}>
                 {request.cancelLabel}
               </Button>
-              <Button size="sm" variant={request.destructive ? "danger" : "primary"} onClick={() => answer(true)}>
+              <Button variant={request.destructive ? "danger" : "primary"} onClick={() => answer(true)}>
                 {request.confirmLabel}
               </Button>
             </div>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TripSheet } from "../trip/TripSheet";
 import { DayChips } from "../trip/DayChips";
+import { SheetRows } from "../trip/SheetRow";
 import { RideRow } from "./RideRow";
 import { useRides } from "../../hooks/useRides";
 import { useMeals } from "../../hooks/useMeals";
@@ -118,29 +119,21 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
       open={open}
       onClose={close}
       title="Meerijden"
-      subtitle={`Ritten voor ${event.event_name}`}
+      subtitle={event.event_name}
+      // "Ik rijd" is the same thing.
+      footer={SECTIONS.some(({ direction }) => asks(direction)) ? undefined : <button type="button" onClick={onOfferInstead} className="btn-soft w-full">Rit aanbieden</button>}
       headerExtra={days.length > 1 ? (
         <DayChips days={days} value={activeDay.ev.id} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
       ) : undefined}
     >
-      <div className="space-y-5">
-        <div className="space-y-6">
-          {SECTIONS.map(({ direction, label }) => {
-            const sectionRides = dayRides.filter((r) => r.direction === direction).sort((a, b) => departureOf(a) - departureOf(b));
-            return (
-              <section
-                key={direction}
-                ref={(el) => { sectionRefs.current[direction] = el; }}
-                className="scroll-mt-2 space-y-2.5"
-              >
-                <h3 className="flex items-baseline justify-between gap-2 text-[12.5px] font-semibold text-ink-3">
-                  {label}
-                  {sectionRides.length > 0 && (
-                    <span className="font-normal">{sectionRides.length} {sectionRides.length === 1 ? "rit" : "ritten"}</span>
-                  )}
-                </h3>
-
-                {asks(direction) && (
+      <div className="space-y-8">
+        {SECTIONS.map(({ direction, label }) => {
+          const sectionRides = dayRides.filter((r) => r.direction === direction).sort((a, b) => departureOf(a) - departureOf(b));
+          return (
+            <section key={direction} ref={(el) => { sectionRefs.current[direction] = el; }} className="scroll-mt-2">
+              <h3 className="section-label mb-2">{label}</h3>
+              {asks(direction) && (
+                <div className="mb-3">
                   <MyWay
                     direction={direction}
                     answer={answers.find((a) => a.direction === direction && isMyName(a.user_name))?.answer ?? null}
@@ -151,35 +144,25 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
                       { onError: (e) => toast("error", errorText(e, "Kon je antwoord niet opslaan. Probeer opnieuw.")) },
                     )}
                   />
-                )}
-
-                {sectionRides.length === 0 ? (
-                  <p className="py-1 text-xs text-ink-3">Nog geen rit.</p>
-                ) : (
-                  <div className="space-y-2.5">
-                    {sectionRides.map((ride) => (
-                      <RideRow
-                        key={ride.id}
-                        ride={ride}
-                        userNames={userNames}
-                        mine={isMine(ride)}
-                        expanded={expandedRideId === ride.id}
-                        onToggle={() => setExpandedRideId((prev) => (prev === ride.id ? null : ride.id))}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
-            );
-          })}
-        </div>
-
-        {/* "Ik rijd" above is the same thing. */}
-        {!SECTIONS.some(({ direction }) => asks(direction)) && (
-          <button type="button" onClick={onOfferInstead} className="hit-area text-xs font-semibold text-brand-text hover:underline">
-            Zelf een rit aanbieden?
-          </button>
-        )}
+                </div>
+              )}
+              {sectionRides.length === 0 ? !asks(direction) && <p className="text-[15px] text-ink-2">Nog geen rit.</p> : (
+                <SheetRows label={label}>
+                  {sectionRides.map((ride) => (
+                    <RideRow
+                      key={ride.id}
+                      ride={ride}
+                      userNames={userNames}
+                      mine={isMine(ride)}
+                      expanded={expandedRideId === ride.id}
+                      onToggle={() => setExpandedRideId((prev) => (prev === ride.id ? null : ride.id))}
+                    />
+                  ))}
+                </SheetRows>
+              )}
+            </section>
+          );
+        })}
       </div>
     </TripSheet>
   );

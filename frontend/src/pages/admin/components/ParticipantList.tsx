@@ -1,48 +1,37 @@
-import { UserX } from "lucide-react";
 import { UserAvatar } from "../../../components/common/UserAvatar";
-import { SECTION, SECTION_TITLE } from "../styles";
+import { SheetRow, SheetRows } from "../../../components/trip/SheetRow";
+import { SheetSection } from "../../../components/trip/SheetSection";
+import { SECTION_TITLE } from "../styles";
 
 interface Props {
   participants: string[];
   onRemove: (name: string) => void;
   isPending: boolean;
   label?: string;
+  /** The button of a row: "Eruit halen", "Badge weghalen". */
+  removeLabel?: string;
 }
 
-export function ParticipantList({
-  participants,
-  onRemove,
-  isPending,
-  label = "Deelnemers",
-}: Props) {
+/** The people on something, each with one button to take them off it. */
+export function ParticipantList({ participants, onRemove, isPending, label = "Deelnemers", removeLabel = "Weghalen" }: Props) {
   if (participants.length === 0) return null;
-
   return (
-    <div className={SECTION}>
-      <p className={SECTION_TITLE}>
-        {label} ({participants.length})
-      </p>
-      <div className="space-y-1.5">
+    <SheetSection>
+      <p className={`${SECTION_TITLE} mb-1`}>{label} ({participants.length})</p>
+      <SheetRows label={label}>
         {participants.map((p) => (
-          <div
+          <SheetRow
             key={p}
-            className="flex items-center gap-2.5 rounded-lg border border-line bg-paper py-0.5 pl-3 pr-1.5"
-          >
-            <UserAvatar name={p} className="h-6 w-6 text-[8px]" />
-            <span className="flex-1 text-sm text-ink">{p}</span>
-            <button
-              type="button"
-              onClick={() => onRemove(p)}
-              disabled={isPending}
-              aria-label={`${p} verwijderen`}
-              title="Verwijderen"
-              className="icon-btn text-ink-3 hover:!bg-bad-soft hover:!text-bad"
-            >
-              <UserX size={16} />
-            </button>
-          </div>
+            lead={<UserAvatar name={p} className="h-8 w-8 text-[10px]" />}
+            title={p}
+            action={
+              <button type="button" onClick={() => onRemove(p)} disabled={isPending} aria-label={`${p}: ${removeLabel.toLowerCase()}`} className="hit-area text-[13px] font-semibold text-bad hover:underline disabled:opacity-50">
+                {removeLabel}
+              </button>
+            }
+          />
         ))}
-      </div>
-    </div>
+      </SheetRows>
+    </SheetSection>
   );
 }

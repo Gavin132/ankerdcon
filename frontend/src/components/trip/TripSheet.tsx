@@ -16,7 +16,7 @@ interface TripSheetProps {
   /** Shown as a back-chevron in place of the close-adjacent gap; goes to a previous view within the same sheet instead of closing it. */
   onBack?: () => void;
   footer?: React.ReactNode;
-  /** A row under the title that belongs to the whole form (the kind of activity): sits in the header, above a line of its own. */
+  /** One control under the title that rules the whole sheet (Heen/Terug, the day): stays in view while the rest scrolls. */
   headerExtra?: React.ReactNode;
   /** For a sheet opened over something that is not itself a TripSheet (an admin drawer): sits above it. A sheet over another TripSheet needs nothing; it is stacked by itself. */
   stacked?: boolean;
@@ -24,6 +24,8 @@ interface TripSheetProps {
   viewKey?: string;
   /** A form: once something is typed, closing or going back by hand asks first ("Weggooien?") instead of losing it. */
   guard?: boolean;
+  /** The same question for a form that knows itself that something changed (a switch, a chosen day), typed or not. */
+  dirty?: boolean;
   children: React.ReactNode;
 }
 
@@ -40,12 +42,16 @@ let scrollLocks = 0;
  * than one internal view (e.g. a list and an add-form) without stacking a
  * second overlay on top — only the header's X fully closes it.
  */
-export function TripSheet({ open, onClose, title, subtitle, onBack, footer, headerExtra, viewKey, stacked, guard = false, children }: TripSheetProps) {
+export function TripSheet({ open, onClose, title, subtitle, onBack, footer, headerExtra, viewKey, stacked, guard = false, dirty = false, children }: TripSheetProps) {
   // What was asked for while there was something typed: it waits for a yes in the footer.
   const [asking, setAsking] = useState<"close" | "back" | null>(null);
   const typed = useRef(false);
   const guardRef = useRef(guard);
   guardRef.current = guard;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  // "Weggooien" was the answer: the form still says it changed, but there is nothing left to ask.
+  const discarded = useRef(false);
   // Read when a tap arrives: a sheet sliding out keeps its last buttons, and a second tap on "Opslaan" would save twice.
   const openRef = useRef(open);
   openRef.current = open;
@@ -55,6 +61,7 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
 
   useEffect(() => {
     typed.current = false;
+    discarded.current = false;
     setAsking(null);
   }, [open, viewKey]);
   // True while this sheet owns a history entry of its own (see below).
@@ -66,6 +73,16 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
   // "back" goes.
   const sheetId = useId();
   const sheetRef = useRef<HTMLDivElement>(null);
+  // The header and the footer only get a line while something is scrolled away under them.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [hidden, setHidden] = useState({ above: false, below: false });
+  const measure = () => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const above = el.scrollTop > 2;
+    const below = el.scrollHeight - el.clientHeight - el.scrollTop > 2;
+    setHidden((h) => (h.above === above && h.below === below ? h : { above, below }));
+  };
   const stack = useSheetStack();
   const index = stack.findIndex((s) => s.id === sheetId);
   const covered = index !== -1 && index < stack.length - 1;
@@ -81,10 +98,14 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
   useEffect(() => {
     const el = sheetRef.current;
     if (!open || !el) return;
-    const report = () => setSheetHeight(sheetId, el.offsetHeight);
+    const report = () => {
+      setSheetHeight(sheetId, el.offsetHeight);
+      measure();
+    };
     report();
     const observer = new ResizeObserver(report);
     observer.observe(el);
+    if (bodyRef.current?.firstElementChild) observer.observe(bodyRef.current.firstElementChild);
     return () => observer.disconnect();
   }, [open, sheetId]);
 
@@ -95,7 +116,9 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
   // the URL holds open (Vervoer, Kamers, a payment linked from a DM): onClose
   // rewrote the URL, and stepping back then landed on the older entry that
   // still had the sheet in it.
-  const mustAsk = () => guardRef.current && typed.current;
+  const mustAsk = () => !discarded.current && (dirtyRef.current || (guardRef.current && typed.current));
+  const mustAskRef = useRef(mustAsk);
+  mustAskRef.current = mustAsk;
   const requestClose = () => {
     if (mustAsk()) {
       setAsking("close");
@@ -152,7 +175,7 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
     if (!open) return;
     return openBackEntry(
       () => {
-        if (guardRef.current && typed.current) {
+        if (mustAskRef.current()) {
           askOnceOwned.current = true;
           setEntry((n) => n + 1);
         } else onCloseRef.current();
@@ -172,8 +195,12 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
     const wanted = asking;
     typed.current = false;
     setAsking(null);
-    if (wanted === "back") onBack?.();
-    else requestClose();
+    if (wanted === "back") {
+      onBack?.();
+      return;
+    }
+    discarded.current = true;
+    requestClose();
   }
 
   return createPortal(
@@ -237,11 +264,11 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
               className="shrink-0 cursor-grab touch-none active:cursor-grabbing"
               onPointerDown={(e) => dragControls.start(e)}
             >
-            <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-line" aria-hidden />
+            <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-line" aria-hidden />
 
             {/* Header */}
-            <div className={`flex shrink-0 items-center justify-between gap-3 px-5 ${headerExtra ? "pb-3 pt-4" : "border-b-1.5 border-line py-4"}`}>
-              <div className="flex min-w-0 items-center gap-1.5">
+            <div className={`flex shrink-0 items-start justify-between gap-3 border-b px-5 pb-3 pt-2 ${hidden.above && !headerExtra ? "border-line" : "border-transparent"}`}>
+              <div className="flex min-h-11 min-w-0 items-center gap-1.5">
                 {onBack && (
                   <button
                     type="button"
@@ -253,10 +280,10 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
                   </button>
                 )}
                 <div className="min-w-0">
-                  <h2 className="line-clamp-2 break-words text-lg font-bold leading-tight text-ink">
+                  <h2 className="line-clamp-2 break-words font-display text-[28px] font-extrabold uppercase leading-none text-ink">
                     {title}
                   </h2>
-                  {subtitle && <p className="mt-0.5 truncate text-xs text-ink-3">{subtitle}</p>}
+                  {subtitle && <p className="mt-1 truncate text-[13px] text-ink-2">{subtitle}</p>}
                 </div>
               </div>
               <button
@@ -270,14 +297,15 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
               </button>
             </div>
             </div>
-            {headerExtra && <div className="shrink-0 border-b-1.5 border-line px-5 pb-4">{headerExtra}</div>}
+            {headerExtra && <div className={`shrink-0 border-b px-5 pb-3 ${hidden.above ? "border-line" : "border-transparent"}`}>{headerExtra}</div>}
 
             {/* Scrollable body */}
-            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5" onInput={() => { typed.current = true; }}>
+            <div ref={bodyRef} onScroll={measure} className="sheet-body flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 pt-2" onInput={() => { typed.current = true; }}>
               <AnimatedHeight>
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={viewKey ?? "main"}
+                    className="px-5"
                     initial={{ opacity: 0, x: viewKey ? 14 : 0 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: viewKey ? -14 : 0 }}
@@ -298,7 +326,7 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
                 top of whatever inset there is instead of replacing it. */}
             {(footer || asking) && (
               <div
-                className="shrink-0 border-t-1.5 border-line bg-paper px-5 pt-4"
+                className={`shrink-0 border-t bg-surface px-5 pt-3 ${hidden.below ? "border-line" : "border-transparent"}`}
                 style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom, 0px))" }}
               >
                 {asking && (

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CalendarDays, CheckCircle2, ChevronRight, Plus, Wallet } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronRight, Wallet } from "lucide-react";
 import { routes } from "../../config/routes";
 import { EmptyState } from "../../components/common/EmptyState";
 import { useAdminStats, useAdminUsers } from "../../hooks/useAdmin";
@@ -15,7 +15,7 @@ import { countOf, formatAmount } from "../../utils/format";
 import { matchesFilter, unpaidAfter, type OpenPointsFilter } from "../../utils/openPoints";
 import { buildTrips, isTripOver, tripPeople, tripWhen, type Trip } from "../../utils/trips";
 import { AdminPage } from "./components/AdminPage";
-import { AdminPageHeader } from "./components/AdminPageHeader";
+import { AdminHead } from "./components/AdminHead";
 import { ADMIN_SECTIONS } from "./constants";
 
 const KINDS: { id: OpenPointsFilter; label: string }[] = [
@@ -83,7 +83,9 @@ function NextTrip({ trip }: { trip: Trip }) {
 
 function TripRow({ trip }: { trip: Trip }) {
   const { people, notes, isLoading } = useOpenLines(trip);
-  const open = [...people.map((k) => `${k.count} ${k.label}`), ...notes.map((n) => n.text)].join(", ");
+  // The two that come first say enough here; the event's page has them all.
+  const all = [...people.map((k) => `${k.count} ${k.label}`), ...notes.map((n) => n.text)];
+  const open = [...all.slice(0, 2), ...(all.length > 2 ? ["en meer"] : [])].join(", ").replace(", en meer", " en meer");
   return (
     <Link to={routes.admin.trip.view(trip.id)} className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-sunken">
       <CalendarDays size={18} className="shrink-0 text-ink-3" />
@@ -123,16 +125,10 @@ export function AdminHomePage() {
   };
 
   return (
-    <AdminPage width="narrow">
-      <AdminPageHeader
-        title="Evenementen"
-        subtitle="Kies een evenement om alles ervan te regelen."
-        action={
-          <button type="button" onClick={() => navigate(routes.admin.events, { state: { action: "addEvent" } satisfies RouteActionState })} className="btn-primary gap-2 px-4">
-            <Plus size={16} /> Nieuw evenement
-          </button>
-        }
-      />
+    <AdminPage>
+      <AdminHead title="Evenementen">
+        <button type="button" aria-label="Nieuw evenement" onClick={() => navigate(routes.admin.events, { state: { action: "addEvent" } satisfies RouteActionState })} className="btn-primary shrink-0 px-4">Nieuw</button>
+      </AdminHead>
 
       {isLoading ? (
         <div className="h-44 animate-pulse rounded-2xl bg-sunken" />
@@ -177,7 +173,7 @@ export function AdminHomePage() {
                 <span className="block text-[15px] font-semibold text-ink">{label}</span>
                 <span className="block text-[13px] leading-snug text-ink-2">{hints[label] ?? hint}</span>
               </span>
-              {notes[label] && <span className="pill pill-neutral shrink-0">{notes[label]}</span>}
+              {notes[label] && <span className="shrink-0 text-[13px] tabular-nums text-ink-2">{notes[label]}</span>}
               <ChevronRight size={16} className="shrink-0 text-ink-3" />
             </Link>
           ))}

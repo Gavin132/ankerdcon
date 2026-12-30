@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
-import { MapPin, Save, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { MapPin } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { SheetSection } from "../trip/SheetSection";
+import { SheetDanger } from "../trip/SheetDanger";
+import { SheetRows } from "../trip/SheetRow";
+import { ClosedRow } from "../trip/ClosedRow";
 import { Button } from "../common/Button";
 import { CategoryPicker } from "./CategoryPicker";
 import { useDeleteMeal, useMealCategories, useUpdateMeal } from "../../hooks/useMeals";
@@ -9,6 +12,8 @@ import { parsePrice } from "../../utils/price";
 import { mealCategory } from "../../utils/mealCategory";
 import { toast } from "../../store/toast.store";
 import type { CalendarEvent, Meal } from "../../types";
+import { formatDate } from "../../utils/format";
+import { showMissing } from "../../utils/missingField";
 import { ToggleRow } from "../common/ToggleRow";
 
 interface MealEditSheetProps {
@@ -30,7 +35,8 @@ interface MealEditSheetProps {
 export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEditSheetProps) {
   const updateMutation = useUpdateMeal();
   const deleteMutation = useDeleteMeal();
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const formRef = useRef<HTMLDivElement>(null);
+  const [row, setRow] = useState<"maps" | "event" | null>(null);
   const { data: categories = [] } = useMealCategories();
   const [categoryId, setCategoryId] = useState<string | null>(meal.category_id ?? meal.category?.id ?? null);
   const [name, setName] = useState(meal.meal_name);
@@ -51,7 +57,7 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
     setTransport(meal.transport_needed);
     setLinkedEventId(meal.linked_event_id ?? "");
     setCategoryId(meal.category_id ?? meal.category?.id ?? null);
-    setConfirmDelete(false);
+    setRow(null);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What is on screen follows the soort picked now, falling back to the one it has.
@@ -71,7 +77,10 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
   }
 
   async function save() {
-    if (!canSave) return;
+    if (!canSave) {
+      if (!showMissing(formRef.current)) document.getElementById("meal-edit-cost")?.focus();
+      return;
+    }
     try {
       await updateMutation.mutateAsync({
         id: meal.id,
@@ -93,26 +102,32 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
     }
   }
 
+  const signedUp = meal.participants.length;
+  const deleteMessage = `${signedUp > 0 ? `${signedUp} ${signedUp === 1 ? "aanmelding gaat" : "aanmeldingen gaan"} mee. ` : ""}${
+    meal.transport_needed ? "De rit ernaartoe wordt ook verwijderd. " : ""
+  }Dit kan niet ongedaan worden gemaakt.`;
+
   return (
     <TripSheet
       open={open}
       onClose={onClose}
       guard
-      title="Activiteit bewerken"
+      title="Activiteit wijzigen"
       subtitle={meal.meal_name}
       headerExtra={categories.length === 0 ? undefined : <CategoryPicker hideLabel categories={categories} value={category.id} onChange={(c) => setCategoryId(c.id)} />}
       footer={
-        <Button onClick={save} loading={updateMutation.isPending} disabled={!canSave} className="w-full">
-          <Save size={16} />
-          Wijzigingen opslaan
+        <Button onClick={save} loading={updateMutation.isPending} className="w-full">
+          Opslaan
         </Button>
       }
     >
+      <div ref={formRef}>
       <SheetSection className="space-y-4">
         <div>
           <label htmlFor="meal-edit-name" className="field-label">{category.is_meal ? "Wat gaan we eten?" : "Wat gaan we doen?"}</label>
           <input
             id="meal-edit-name"
+            aria-required
             className="input-field"
             placeholder={category.is_meal ? "Pizza" : "Bowlen of groepsfoto"}
             maxLength={80}
@@ -124,7 +139,7 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
         <div className={category.has_cost ? "grid grid-cols-1 gap-3 min-[420px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" : ""}>
           <div>
             <label htmlFor="meal-edit-time" className="field-label">Datum & tijd</label>
-            <input id="meal-edit-time" type="datetime-local" className="input-field" value={time} onChange={(e) => setTime(e.target.value)} />
+            <input id="meal-edit-time" type="datetime-local" aria-required className="input-field" value={time} onChange={(e) => setTime(e.target.value)} />
           </div>
           {category.has_cost && (
             <div>
@@ -162,35 +177,35 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
           </div>
         </div>
 
-        <div>
-          <label htmlFor="meal-edit-maps-url" className="field-label">Google Maps-link</label>
-          <input
-            id="meal-edit-maps-url"
-            type="url"
-            className="input-field"
-            placeholder="https://maps.app.goo.gl/..."
-            value={mapsUrl}
-            onChange={(e) => setMapsUrl(e.target.value)}
-          />
-          <p className="field-hint">Een link geeft een exacte pin.</p>
-        </div>
-
-        <div>
-          <label htmlFor="meal-edit-linked-event" className="field-label">Gekoppeld evenement</label>
-          <select
-            id="meal-edit-linked-event"
-            className="input-field"
-            value={linkedEventId}
-            onChange={(e) => setLinkedEventId(e.target.value)}
-          >
-            <option value="">— Geen evenement —</option>
-            {events.map((ev) => (
-              <option key={ev.id} value={ev.id}>
-                {ev.event_name} ({ev.date})
-              </option>
-            ))}
-          </select>
-        </div>
+        <SheetRows label="Gegevens">
+          <ClosedRow label="Google Maps-link" answer={mapsUrl.trim() ? "Ingevuld" : ""} open={row === "maps"} onToggle={() => setRow(row === "maps" ? null : "maps")}>
+            <input
+              id="meal-edit-maps-url"
+              aria-label="Google Maps-link"
+              type="url"
+              className="input-field"
+              placeholder="https://maps.app.goo.gl/..."
+              value={mapsUrl}
+              onChange={(e) => setMapsUrl(e.target.value)}
+            />
+          </ClosedRow>
+          <ClosedRow label="Evenement" answer={events.find((ev) => ev.id === linkedEventId)?.event_name} emptyLabel="Kiezen" open={row === "event"} onToggle={() => setRow(row === "event" ? null : "event")}>
+            <select
+              id="meal-edit-linked-event"
+              aria-label="Evenement"
+              className="input-field"
+              value={linkedEventId}
+              onChange={(e) => setLinkedEventId(e.target.value)}
+            >
+              <option value="">Geen evenement</option>
+              {events.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.event_name} ({formatDate(ev.date)})
+                </option>
+              ))}
+            </select>
+          </ClosedRow>
+        </SheetRows>
       </SheetSection>
 
       {category.has_transport && (
@@ -205,37 +220,16 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
         </SheetSection>
       )}
 
-      {/* Removing is a different thing from saving, so it sits apart and asks first. */}
       <SheetSection>
-        {confirmDelete ? (
-          <div className="space-y-3 rounded-xl border-1.5 border-bad-line bg-bad-soft p-3.5">
-            <p className="text-[13px] leading-snug text-bad">
-              <b>{meal.meal_name}</b> verwijderen?
-              {meal.participants.length > 0 &&
-                ` ${meal.participants.length} ${meal.participants.length === 1 ? "aanmelding gaat" : "aanmeldingen gaan"} mee.`}
-              {meal.transport_needed && " De rit ernaartoe wordt ook verwijderd."} Dit kan niet ongedaan worden.
-            </p>
-            <div className="flex gap-2">
-              <Button variant="danger" onClick={remove} loading={deleteMutation.isPending} className="flex-1">
-                <Trash2 size={16} />
-                Ja, verwijderen
-              </Button>
-              <Button variant="secondary" onClick={() => setConfirmDelete(false)} disabled={deleteMutation.isPending} className="flex-1">
-                Annuleren
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmDelete(true)}
-            className="flex items-center gap-2 text-[13px] font-semibold text-bad transition-opacity hover:opacity-80"
-          >
-            <Trash2 size={14} />
-            Activiteit verwijderen
-          </button>
-        )}
+        <SheetDanger
+          label="Activiteit verwijderen"
+          title={`${meal.meal_name} verwijderen?`}
+          message={deleteMessage}
+          onConfirm={() => void remove()}
+          disabled={deleteMutation.isPending}
+        />
       </SheetSection>
+      </div>
     </TripSheet>
   );
 }

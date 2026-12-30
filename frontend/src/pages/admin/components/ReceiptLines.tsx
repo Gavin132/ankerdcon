@@ -21,8 +21,8 @@ export function ReceiptLines({ expense }: { expense: Expense }) {
   }
 
   return (
-    <div className="border-b border-line px-4 py-3">
-      <p className="label-quiet mb-1">Bon</p>
+    <div>
+      <p className="section-label mb-1">Bon</p>
       <div className="divide-y divide-line">
         {(expense.receipt_items ?? []).map((item) => (
           <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2 sm:flex">

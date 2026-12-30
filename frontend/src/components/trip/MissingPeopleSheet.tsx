@@ -28,15 +28,15 @@ export function MissingPeopleSheet({
   const { data: users = [] } = useUsers();
   return (
     <TripSheet open={open} onClose={onClose} title={title} subtitle={`${trip.title} · ${people.length} ${people.length === 1 ? "persoon" : "personen"}`} footer={footer}>
-      <p className="mb-3 text-[12.5px] text-ink-3">{intro}</p>
-      <ul className="-mx-2 divide-y divide-line">
+      <p className="mb-3 text-[13px] text-ink-2">{intro}</p>
+      <ul className="sheet-rows -mx-5">
         {people.map(({ name, detail }) => {
           const u = findUser(users, name);
           return (
-            <li key={name} className="flex items-center gap-3 px-2 py-2.5">
+            <li key={name} className="flex items-center gap-3 px-5 py-2.5">
               <UserAvatar name={u?.name ?? name} user={u} className="h-9 w-9 shrink-0 text-xs" />
-              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{u?.name ?? name}</span>
-              {detail && <span className="shrink-0 text-[12px] font-medium text-ink-3">{detail}</span>}
+              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{u?.name ?? name}</span>
+              {detail && <span className="shrink-0 text-[13px] text-ink-2">{detail}</span>}
             </li>
           );
         })}

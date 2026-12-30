@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Plus, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import {
   useAdminChangelog,
   useCreateChangelogEntry,
@@ -11,18 +11,14 @@ import { SheetSection } from "../../components/trip/SheetSection";
 import { OptionalMark } from "../../components/common/OptionalMark";
 import { toDateKey } from "../../utils/date";
 import { getNow } from "../../store/time.store";
-import { formatDate } from "../../utils/format";
+import { countOf, formatDate } from "../../utils/format";
+import { AdminList } from "./components/AdminList";
 import { AdminPage } from "./components/AdminPage";
-import { AdminPageHeader } from "./components/AdminPageHeader";
-import { AdminTableSkeleton } from "./components/AdminTableSkeleton";
 import { DrawerFooter } from "./components/DrawerFooter";
-import { DeleteConfirmActions } from "./components/DeleteConfirmActions";
-import { DiscardChangesConfirm } from "./components/DiscardChangesConfirm";
-import { useConfirmDiscard } from "../../hooks/useConfirmDiscard";
-import { F, L, TH, TD, TR } from "./styles";
+import { F, L } from "./styles";
+import { showMissing } from "../../utils/missingField";
 import { toast } from "../../store/toast.store";
 import type { ChangelogEntry } from "../../types";
-import { EmptyState } from "../../components/common/EmptyState";
 
 function todayIso(): string {
   return toDateKey(getNow());
@@ -43,9 +39,11 @@ function toEmpty(): FormState {
 function ChangelogDrawer({
   entry,
   onClose,
+  onRemove,
 }: {
   entry: ChangelogEntry | "new" | null;
   onClose: () => void;
+  onRemove: (entry: ChangelogEntry) => void;
 }) {
   const isEdit = entry !== null && entry !== "new";
   const open = entry !== null;
@@ -65,7 +63,7 @@ function ChangelogDrawer({
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    if (!isValid) return;
+    if (showMissing(e.currentTarget as HTMLElement) || !isValid) return;
     try {
       if (isEdit) {
         await updateEntry.mutateAsync({ id: entry.id, title: form.title, released_at: form.released_at, items });
@@ -82,25 +80,22 @@ function ChangelogDrawer({
 
   const isSaving = createEntry.isPending || updateEntry.isPending;
   const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm.current);
-  const { requestClose, confirming, confirmDiscard, cancelDiscard } = useConfirmDiscard(isDirty, onClose);
 
   return (
-    <>
     <AdminDrawer
       open={open}
-      onClose={requestClose}
-      title={isEdit ? "Item bewerken" : "Nieuw item"}
-      subtitle='Te zien onder "Wat is nieuw"'
+      onClose={onClose}
+      dirty={isDirty}
+      title={isEdit ? "Item wijzigen" : "Nieuw item"}
       footer={
         <DrawerFooter
-          onCancel={requestClose}
           formId="changelog-form"
           isPending={isSaving}
           isEdit={isEdit}
           submitLabel={isEdit ? undefined : "Plaatsen"}
-          disabled={!isValid}
         />
       }
+      remove={isEdit ? { label: "Item verwijderen", title: `Item verwijderen?`, onConfirm: () => onRemove(entry) } : undefined}
     >
       <form id="changelog-form" onSubmit={handleSave}>
         <SheetSection className="space-y-4">
@@ -108,6 +103,8 @@ function ChangelogDrawer({
           <label className={L}>Titel</label>
           <input
             className={F}
+            aria-required
+            aria-label="Titel"
             value={form.title}
             onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
             placeholder="Bijvoorbeeld: snellere ritten en meer controle voor admins"
@@ -126,6 +123,8 @@ function ChangelogDrawer({
           <label className={L}>Wat is er veranderd?</label>
           <textarea
             className={F}
+            aria-required
+            aria-label="Wat is er veranderd?"
             rows={6}
             value={form.itemsText}
             onChange={(e) => setForm((f) => ({ ...f, itemsText: e.target.value }))}
@@ -136,8 +135,6 @@ function ChangelogDrawer({
         </SheetSection>
       </form>
     </AdminDrawer>
-    <DiscardChangesConfirm open={confirming} onCancel={cancelDiscard} onConfirm={confirmDiscard} />
-    </>
   );
 }
 
@@ -146,15 +143,13 @@ function ChangelogDrawer({
 export function AdminChangelogPage() {
   const { data: entries = [], isLoading } = useAdminChangelog();
   const deleteEntry = useDeleteChangelogEntry();
-
   const [drawer, setDrawer] = useState<ChangelogEntry | "new" | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  async function handleDelete(id: string) {
+  async function remove(entry: ChangelogEntry) {
     try {
-      await deleteEntry.mutateAsync(id);
+      await deleteEntry.mutateAsync(entry.id);
       toast("success", "Item verwijderd.");
-      setConfirmDeleteId(null);
+      setDrawer(null);
     } catch {
       toast("error", "Kon het item niet verwijderen. Probeer het opnieuw.");
     }
@@ -162,81 +157,25 @@ export function AdminChangelogPage() {
 
   return (
     <AdminPage>
-      <AdminPageHeader
+      <AdminList
         title="Wat is nieuw"
-        subtitle={`${entries.length} ${entries.length === 1 ? "item" : "items"}`}
-        action={
-          <button
-            onClick={() => setDrawer("new")}
-            className="btn-primary gap-2 px-4"
-          >
-            <Plus size={16} />
-            Nieuw item
-          </button>
-        }
+        items={entries}
+        noun={["item", "items"]}
+        isLoading={isLoading}
+        idOf={(e) => e.id}
+        row={(e) => ({ title: e.title, sub: `${formatDate(e.released_at)} · ${countOf(e.items.length, "punt", "punten")}` })}
+        onOpen={setDrawer}
+        matches={(e, q) => [e.title, ...e.items].join(" ").toLowerCase().includes(q)}
+        onNew={() => setDrawer("new")}
+        newLabel="Nieuw item"
+        emptyIcon={<Sparkles size={22} />}
       />
-
-      <div className="card-surface overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="stack-table w-full">
-            <thead>
-              <tr>
-                <th className={`${TH} hidden sm:table-cell`}>Datum</th>
-                <th className={TH}>Titel</th>
-                <th className={`${TH} hidden sm:table-cell`}>Punten</th>
-                <th className={`${TH} text-right`}>Acties</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {isLoading ? (
-                <AdminTableSkeleton cols={4} />
-              ) : entries.length === 0 ? (
-                <tr>
-                  <td colSpan={4}>
-                    <EmptyState compact icon={<Sparkles size={22} />} title="Nog geen items in de wijzigingslog" />
-                  </td>
-                </tr>
-              ) : (
-                entries.map((entry) => (
-                  <tr key={entry.id} className={TR}>
-                    <td className={`hidden sm:table-cell ${TD}`}>
-                      <p className="whitespace-nowrap font-mono text-[12.5px] text-ink-2">{formatDate(entry.released_at)}</p>
-                    </td>
-                    <td className={`cell-main ${TD}`}>
-                      <p className="max-w-md truncate text-sm font-semibold text-ink">{entry.title}</p>
-                      {/* On a phone the date and the number of points sit under the title; the columns are hidden. */}
-                      <p className="mt-0.5 text-xs text-ink-3 sm:hidden">
-                        {formatDate(entry.released_at)} · {entry.items.length} {entry.items.length === 1 ? "punt" : "punten"}
-                      </p>
-                    </td>
-                    <td className={`hidden sm:table-cell ${TD}`}>
-                      <p className="text-sm text-ink-3">{entry.items.length}</p>
-                    </td>
-                    <td className={`cell-actions ${TD}`}>
-                      <DeleteConfirmActions
-                        id={entry.id}
-                        confirmId={confirmDeleteId}
-                        isPending={deleteEntry.isPending}
-                        onEdit={() => setDrawer(entry)}
-                        onRequestDelete={() => setConfirmDeleteId(entry.id)}
-                        onConfirmDelete={() => handleDelete(entry.id)}
-                        onCancelDelete={() => setConfirmDeleteId(null)}
-                        editLabel={`${entry.title} bewerken`}
-                        deleteLabel={`${entry.title} verwijderen`}
-                      />
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
 
       <ChangelogDrawer
         key={typeof drawer === "object" && drawer !== null ? drawer.id : (drawer ?? "none")}
         entry={drawer}
         onClose={() => setDrawer(null)}
+        onRemove={(e) => void remove(e)}
       />
     </AdminPage>
   );

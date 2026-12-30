@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Crosshair, MapPin } from "lucide-react";
+import { Check, Crosshair } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { SheetSection } from "../trip/SheetSection";
 import { OptionalMark } from "../common/OptionalMark";
@@ -91,10 +91,17 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
   const hasPin = !!coords && isMe;
   // "Hotel" says enough by itself; "Ergens anders" says nothing without the place.
   const needsText = zone === "Ergens anders" && !hasPin;
+  // Pressed too early: only then does the form say what is missing.
+  const [tried, setTried] = useState(false);
+  useEffect(() => setTried(false), [open]);
   const canSubmit = !!name && (!needsText || text.trim().length > 0);
 
   async function submit() {
-    if (!canSubmit) return;
+    if (!canSubmit) {
+      setTried(true);
+      document.getElementById("ping-text")?.focus();
+      return;
+    }
     try {
       await pingMutation.mutateAsync({
         user_name: name,
@@ -116,14 +123,7 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
       title="Deel waar je bent"
       subtitle="De groep ziet het 2 uur lang op Crew"
       footer={
-        <div className="space-y-2">
-          {/* A disabled button alone does not say what is missing. */}
-          {!canSubmit && <p className="text-center text-[12.5px] text-ink-2">Schrijf waar je bent, of gebruik je locatie.</p>}
-          <Button onClick={submit} loading={pingMutation.isPending} disabled={!canSubmit} className="w-full">
-            <MapPin size={16} />
-            Delen
-          </Button>
-        </div>
+        <Button onClick={submit} loading={pingMutation.isPending} className="w-full">Delen</Button>
       }
     >
       <>
@@ -143,7 +143,7 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
                 </button>
               </div>
             ) : (
-              <Button type="button" onClick={locate} loading={locating} className="w-full">
+              <Button type="button" variant="soft" onClick={locate} loading={locating} className="w-full">
                 <Crosshair size={16} />
                 Mijn locatie gebruiken
               </Button>
@@ -177,12 +177,13 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
           </label>
           <input
             id="ping-text"
-            className="input-field"
+            className={`input-field ${tried && needsText && !text.trim() ? "input-invalid" : ""}`}
             placeholder="Bijv. Hal B, ingang links"
             maxLength={120}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
+          {tried && !canSubmit && <p className="field-error" role="alert">{name ? "Schrijf waar je bent, of gebruik je locatie." : "Kies voor wie je dit deelt."}</p>}
         </div>
 
         {forOther ? (

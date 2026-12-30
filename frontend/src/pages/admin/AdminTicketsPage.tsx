@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ExternalLink, Ticket } from "lucide-react";
 import { AdminPage } from "./components/AdminPage";
-import { EmptyState } from "../../components/common/EmptyState";
+import { AdminRows } from "./components/AdminRows";
 import { UserAvatar } from "../../components/common/UserAvatar";
+import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
+import { TripSheet } from "../../components/trip/TripSheet";
 import { StartTicketVote, TicketBoughtView, TicketVoteView, choiceLabel } from "../../components/trip/TicketVote";
 import { routes } from "../../config/routes";
 import { useExpenses } from "../../hooks/useExpenses";
@@ -11,222 +12,168 @@ import { useSetTicketMark, useTicketMarks, useTicketPoll } from "../../hooks/use
 import { useUsers } from "../../hooks/useUsers";
 import { findUser } from "../../utils/people";
 import { toast, toastUndo } from "../../store/toast.store";
-import { formatAmount } from "../../utils/format";
+import { countOf, formatAmount } from "../../utils/format";
 import { defaultTicketExpenseIds, ticketOverview, tripExpenses, type TicketRow } from "../../utils/ticketOverview";
 import type { Trip } from "../../utils/trips";
-import type { ExpenseShare, TicketPoll } from "../../types";
+import type { ExpenseShare } from "../../types";
 
-const SHARE_STATUS: Record<ExpenseShare["status"], { label: string; pill: string }> = {
-  pending: { label: "Nog betalen", pill: "pill-warn" },
-  claimed: { label: "Gemeld", pill: "pill-warn" },
-  confirmed: { label: "Betaald", pill: "pill-ok" },
+const SHARE_STATUS: Record<ExpenseShare["status"], { label: string; tone: string }> = {
+  pending: { label: "nog betalen", tone: "text-warn" },
+  claimed: { label: "gemeld", tone: "text-warn" },
+  confirmed: { label: "betaald", tone: "text-ok" },
 };
 
-/** "alle dagen", or how many of the trip's days the person signed up for. */
-function daysLine(trip: Trip, row: TicketRow): string {
+/** How many of the trip's days the person signed up for; null for all of them, the normal case. */
+function daysLine(trip: Trip, row: TicketRow): string | null {
   const names = new Set(row.person.names);
   const n = trip.days.filter((d) => (d.ev.participants ?? []).some((p) => names.has(p))).length;
-  return n === trip.days.length ? "alle dagen" : `${n} van ${trip.days.length} dagen`;
+  return n === trip.days.length ? null : `${n} van ${trip.days.length} dagen`;
 }
 
+type View = "has" | "requests" | "poll" | "person";
+
 /**
- * Beheer > an event > Tickets: who is signed up, who has a ticket (a line on a ticket payment request on the
- * Finance page), who has not, what everybody wants in the ticket vote, and the vote itself.
+ * Beheer > an event > Tickets: who is signed up and has no ticket yet (a ticket is a line on a ticket payment request on the
+ * Finance page). A tap on a name says more and corrects it by hand; the rest is one row each.
  */
 export function AdminTicketsPage({ trip }: { trip: Trip }) {
   const { data: users = [] } = useUsers();
   const { data: expenses = [] } = useExpenses();
   // The ticket requests: ticked by their description to begin with; the admin can correct it for what is on screen.
-  const [picked, setPicked] = useState<Record<string, string[]>>({});
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [view, setView] = useState<View>("has");
+  const [name, setName] = useState("");
+  /** The person was opened from the list in the sheet: "back" goes there. */
+  const [fromList, setFromList] = useState(false);
   const { data: poll = null } = useTicketPoll(trip.id);
   const { data: marks = [] } = useTicketMarks(trip.id);
   const setMark = useSetTicketMark(trip.id);
 
   const candidates = tripExpenses(trip, expenses);
-  const pickedIds = picked[trip.id] ?? defaultTicketExpenseIds(candidates);
+  const pickedIds = picked ?? defaultTicketExpenseIds(candidates);
   const ticketExpenses = candidates.filter((e) => pickedIds.includes(e.id));
-  const overview = ticketOverview(trip, users, ticketExpenses, poll, marks);
-  const signedUp = overview.has.length + overview.missing.length;
-  const toggle = (id: string) =>
-    setPicked({ ...picked, [trip.id]: pickedIds.includes(id) ? pickedIds.filter((x) => x !== id) : [...pickedIds, id] });
-  const saveMark = (name: string, hasTicket: boolean | null, onSuccess?: () => void) =>
+  const { has, missing, unmatched } = ticketOverview(trip, users, ticketExpenses, poll, marks);
+  const signedUp = has.length + missing.length;
+  const row = [...has, ...missing].find((r) => r.person.name === name);
+  const hasTicket = !!row && has.includes(row);
+
+  const show = (v: View) => { setView(v); setFromList(false); setOpen(true); };
+  const showPerson = (r: TicketRow, list = false) => { setName(r.person.name); setFromList(list); setView("person"); setOpen(true); };
+  const toggle = (id: string) => setPicked(pickedIds.includes(id) ? pickedIds.filter((x) => x !== id) : [...pickedIds, id]);
+  const saveMark = (who: string, value: boolean | null, onSuccess?: () => void) =>
     setMark.mutate(
-      { name, hasTicket },
+      { name: who, hasTicket: value },
       { onSuccess, onError: (e) => toast("error", e instanceof Error && e.message ? e.message : "Kon dit niet opslaan. Probeer opnieuw.") },
     );
-  // The row jumps to the other list, so say where it went.
-  const mark = (row: TicketRow, hasTicket: boolean | null) =>
-    saveMark(row.person.name, hasTicket, () =>
+  // The person moves to the other list, so say where they went.
+  const mark = (r: TicketRow, value: boolean | null) =>
+    saveMark(r.person.name, value, () => {
+      setOpen(false);
       toastUndo(
-        hasTicket === null ? `Het betaalverzoek bepaalt weer of ${row.person.name} een ticket heeft.` : `${row.person.name} staat nu bij ${hasTicket ? "Heeft een ticket" : "Nog geen ticket"}.`,
-        () => saveMark(row.person.name, row.mark ?? null),
-      ),
-    );
+        value === null ? `Het betaalverzoek bepaalt weer of ${r.person.name} een ticket heeft.` : `${r.person.name} ${value ? "heeft een ticket" : "heeft nog geen ticket"}.`,
+        () => saveMark(r.person.name, r.mark ?? null),
+      );
+    });
   const boughtLabel = poll?.options.find((o) => o.id === poll.chosen_option)?.label;
-  const choice = (row: TicketRow) => (poll ? choiceLabel(poll, row.choice) : null);
+  const choice = (r: TicketRow) => (poll ? choiceLabel(poll, r.choice) : null);
+  const personRow = (r: TicketRow, list = false) => (
+    <SheetRow
+      key={r.person.name}
+      lead={<UserAvatar name={r.person.name} user={r.person.user} className="h-9 w-9 text-[13px]" />}
+      title={r.person.name}
+      sub={[daysLine(trip, r), choice(r) && `koos ${choice(r)}`].filter(Boolean).join(" · ") || undefined}
+      onClick={() => showPerson(r, list)}
+    />
+  );
+
+  const titles: Record<View, string> = { has: "Heeft een ticket", requests: "Betaalverzoeken", poll: "Ticket poll", person: row?.person.name ?? name };
 
   return (
     <AdminPage embedded>
-      <div className="grid grid-cols-3 gap-3">
-        <Stat label="Aangemeld" value={signedUp} />
-        <Stat label="Met ticket" value={overview.has.length} />
-        <Stat label="Nog geen ticket" value={overview.missing.length} warn={overview.missing.length > 0} />
-      </div>
+      <p className="flex items-baseline gap-2.5">
+        {missing.length > 0 && <span className="font-display text-[40px] font-extrabold leading-none tabular-nums text-ink">{missing.length}</span>}
+        <span className="text-[15px] text-ink-2">{signedUp === 0 ? "Nog niemand aangemeld." : missing.length === 0 ? "Iedereen heeft een ticket." : "nog geen ticket"}</span>
+      </p>
+
+      <AdminRows>
+        <SheetRow title="Ticket poll" right={!poll ? "Starten" : poll.status === "open" ? "Loopt" : "Gekocht"} onClick={() => show("poll")} />
+      </AdminRows>
 
       {/* The payment requests decide who has a ticket, not the vote: so say it when tickets were bought that are on none yet. */}
-      {poll?.status === "bought" && poll.buyer && overview.missing.length > 0 && (
+      {poll?.status === "bought" && poll.buyer && missing.length > 0 && (
         <div className="notice-warn space-y-1 px-4 py-3 text-[13px] leading-relaxed text-ink-2">
           <p className="font-semibold text-ink">
             {findUser(users, poll.buyer)?.name ?? poll.buyer} heeft al tickets gekocht{boughtLabel ? ` (${boughtLabel})` : ""}
           </p>
           <p>
             {ticketExpenses.length === 0
-              ? "Er staat nog geen betaalverzoek voor, dus de lijst hieronder weet niet wie er een heeft. Koop niets dubbel: maak eerst de uitgave in Financiën."
-              : "Wie hieronder nog geen ticket heeft, staat niet op het betaalverzoek. Vraag het na voordat je er een bijkoopt."}
+              ? "Er is nog geen betaalverzoek, dus deze lijst weet niet wie er een heeft. Koop niets dubbel."
+              : "Wie hier staat, staat niet op het betaalverzoek. Vraag het na voordat je er een bijkoopt."}
           </p>
         </div>
       )}
 
-      <section className="card-surface space-y-3 p-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="section-label">Betaalverzoeken voor tickets</p>
-          <Link to={`${routes.finance}?trip=${encodeURIComponent(trip.id)}`} className="hit-area inline-flex items-center gap-1 text-[13px] font-semibold text-brand-text hover:underline">
-            Financiën <ExternalLink size={13} />
-          </Link>
-        </div>
-        {candidates.length === 0 ? (
-          <p className="text-[13px] text-ink-3">Er staat nog geen uitgave bij dit evenement. Maak er een in Financiën, met de tickets als omschrijving.</p>
+      {missing.length > 0 && <AdminRows>{missing.map((r) => personRow(r))}</AdminRows>}
+
+      {unmatched.length > 0 && (
+        <AdminRows label="Wel een betaalverzoek, niet aangemeld">
+          {unmatched.map(({ name: who, request }) => (
+            <SheetRow key={`${request.expense.id}-${who}`} title={who} sub={request.expense.description} right={formatAmount(request.share.amount, request.expense.currency)} />
+          ))}
+        </AdminRows>
+      )}
+
+      <AdminRows>
+        <SheetRow title="Heeft een ticket" right={has.length} onClick={() => show("has")} />
+        <SheetRow title="Betaalverzoeken" sub="Welke uitgaven voor tickets zijn" right={ticketExpenses.length} onClick={() => show("requests")} />
+      </AdminRows>
+
+      <TripSheet open={open} onClose={() => setOpen(false)} title={titles[view]} viewKey={view} onBack={view === "person" && fromList ? () => setView("has") : undefined}>
+        {view === "has" && (has.length === 0
+          ? <p className="text-[15px] text-ink-2">Nog niemand.</p>
+          : <SheetRows label="Heeft een ticket">{has.map((r) => personRow(r, true))}</SheetRows>)}
+
+        {view === "requests" && (candidates.length === 0 ? (
+          <p className="text-[15px] text-ink-2">Er staat nog geen uitgave bij dit evenement. Maak er een in <Link to={`${routes.finance}?trip=${encodeURIComponent(trip.id)}`} className="font-semibold text-brand-text hover:underline">Financiën</Link>, met tickets als omschrijving.</p>
         ) : (
           <>
-            <p className="text-[13px] leading-relaxed text-ink-2">
-              Wie op één van de aangevinkte uitgaven staat, heeft een ticket. Vink af wat geen ticket is.
-            </p>
-            <ul className="divide-y divide-line">
+            <p className="mb-3 text-[13px] text-ink-2">Wie op een aangevinkte uitgave staat, heeft een ticket.</p>
+            <SheetRows label="Uitgaven">
               {candidates.map((e) => (
-                <li key={e.id}>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 py-2">
-                    <input type="checkbox" className="h-4 w-4 shrink-0 accent-[rgb(var(--brand))]" checked={pickedIds.includes(e.id)} onChange={() => toggle(e.id)} />
+                <li key={e.id} className="flex items-center">
+                  <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 pl-5">
+                    <input type="checkbox" className="cb shrink-0" checked={pickedIds.includes(e.id)} onChange={() => toggle(e.id)} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-semibold text-ink">{e.description}</span>
-                      <span className="block text-[12.5px] text-ink-3">{formatAmount(e.amount, e.currency)} · {e.shares.length} {e.shares.length === 1 ? "persoon" : "mensen"}</span>
+                      <span className="block truncate text-[15px] font-semibold text-ink">{e.description}</span>
+                      <span className="block text-[13px] text-ink-2">{formatAmount(e.amount, e.currency)} · {countOf(e.shares.length, "persoon", "mensen")}</span>
                     </span>
-                    <Link to={routes.expense.view(e.id)} className="hit-area shrink-0 text-[12.5px] font-semibold text-brand-text hover:underline" onClick={(ev) => ev.stopPropagation()}>
-                      Openen
-                    </Link>
                   </label>
+                  <Link to={routes.expense.view(e.id)} className="flex min-h-11 shrink-0 items-center px-5 text-[13px] font-semibold text-brand-text hover:underline">Openen</Link>
                 </li>
               ))}
-            </ul>
+            </SheetRows>
           </>
-        )}
-      </section>
-
-      <Block title={`Nog geen ticket (${overview.missing.length})`} empty={signedUp === 0 ? "Nog niemand aangemeld." : "Iedereen die is aangemeld staat op een ticketverzoek."}>
-        {overview.missing.map((row) => (
-          <PersonRow key={row.person.name} row={row} sub={`${daysLine(trip, row)} · als nr. ${row.joined} aangemeld`}>
-            <span className="flex flex-col items-end gap-1">
-              <span className="text-[12.5px] text-ink-2">{choice(row) ? `Koos: ${choice(row)}` : poll?.status === "open" ? "Nog niet gekozen" : null}</span>
-              {row.mark === false ? (
-                <MarkButtons note="Zelf gezet: geen ticket" undo={() => mark(row, null)} />
-              ) : (
-                <button type="button" className="btn-secondary btn-compact px-3" onClick={() => mark(row, true)}>Heeft er al een</button>
-              )}
-            </span>
-          </PersonRow>
         ))}
-      </Block>
 
-      <Block title={`Heeft een ticket (${overview.has.length})`} empty="Nog niemand staat op een ticketverzoek.">
-        {overview.has.map((row) => (
-          <PersonRow key={row.person.name} row={row} sub={`${daysLine(trip, row)} · als nr. ${row.joined} aangemeld${choice(row) ? ` · koos ${choice(row)}` : ""}`}>
-            <span className="flex flex-col items-end gap-1">
-              {row.mark === true && <MarkButtons note="Zelf gezet: heeft een ticket" undo={() => mark(row, null)} />}
-              {row.mark !== true && (
-                <button type="button" className="text-[12.5px] font-semibold text-brand-text hover:underline hit-area" onClick={() => mark(row, false)}>Toch geen ticket</button>
-              )}
+        {view === "poll" && (!poll ? <StartTicketVote trip={trip} /> : poll.status === "open" ? <TicketVoteView trip={trip} poll={poll} /> : <TicketBoughtView trip={trip} poll={poll} />)}
+
+        {view === "person" && row && (
+          <div className="space-y-8">
+            <SheetRows>
+              <SheetRow title="Ticket" right={<span className={hasTicket ? "text-ok" : "text-warn"}>{hasTicket ? "ja" : "nog niet"}{row.mark != null ? ", met de hand gezet" : ""}</span>} />
               {row.requests.map(({ expense, share }) => (
-                <span key={expense.id} className="flex items-center gap-2 text-[12.5px] text-ink-2">
-                  <span className="max-w-[10rem] truncate">{expense.description}</span>
-                  <span className="font-mono tabular-nums text-ink">{formatAmount(share.amount, expense.currency)}</span>
-                  <span className={`pill ${SHARE_STATUS[share.status].pill}`}>{share.status === "confirmed" && <Check size={11} />}{SHARE_STATUS[share.status].label}</span>
-                </span>
+                <SheetRow key={expense.id} title={expense.description} right={<>{formatAmount(share.amount, expense.currency)} · <span className={SHARE_STATUS[share.status].tone}>{SHARE_STATUS[share.status].label}</span></>} />
               ))}
-            </span>
-          </PersonRow>
-        ))}
-      </Block>
-
-      {overview.unmatched.length > 0 && (
-        <section className="card-surface space-y-2 p-4">
-          <p className="section-label">Op een ticketverzoek, maar niet aangemeld ({overview.unmatched.length})</p>
-          <p className="text-[13px] leading-relaxed text-ink-2">
-            Een naam die bij niemand van de aanmeldingen past: een typefout, een andere naam of iemand die niet meer meegaat.
-          </p>
-          <ul className="divide-y divide-line">
-            {overview.unmatched.map(({ name, request }) => (
-              <li key={`${request.expense.id}-${name}`} className="flex items-center justify-between gap-3 py-2 text-[14px]">
-                <span className="min-w-0 truncate font-semibold text-ink">{name}</span>
-                <span className="shrink-0 text-[12.5px] text-ink-3">{request.expense.description} · {formatAmount(request.share.amount, request.expense.currency)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="card-surface space-y-3 p-4">
-        <p className="section-label">Ticket poll</p>
-        <PollSection trip={trip} poll={poll} />
-      </section>
+              <SheetRow title="Aangemeld" right={`als nr. ${row.joined}, ${daysLine(trip, row) ?? "alle dagen"}`} />
+              {poll && <SheetRow title="Ticket poll" right={choice(row) ?? "nog niet gekozen"} />}
+            </SheetRows>
+            <button type="button" className="btn-soft w-full" disabled={setMark.isPending} onClick={() => mark(row, row.mark != null ? null : !hasTicket)}>
+              {row.mark != null ? "Herstellen: het betaalverzoek beslist" : hasTicket ? "Toch geen ticket" : "Heeft er al een"}
+            </button>
+          </div>
+        )}
+      </TripSheet>
     </AdminPage>
-  );
-}
-
-/** What an admin set by hand, with the way back to the payment requests deciding. */
-function MarkButtons({ note, undo }: { note: string; undo: () => void }) {
-  return (
-    <span className="flex items-center gap-2 text-[12.5px] text-ink-2">
-      <span className="pill pill-warn">{note}</span>
-      <button type="button" className="hit-area font-semibold text-brand-text hover:underline" onClick={undo}>Herstellen</button>
-    </span>
-  );
-}
-
-function PollSection({ trip, poll }: { trip: Trip; poll: TicketPoll | null }) {
-  if (!poll) return <StartTicketVote trip={trip} />;
-  return poll.status === "open" ? <TicketVoteView trip={trip} poll={poll} /> : <TicketBoughtView trip={trip} poll={poll} />;
-}
-
-function Stat({ label, value, warn }: { label: string; value: number; warn?: boolean }) {
-  return (
-    <div className="card-surface px-3.5 py-3">
-      <p className="label-quiet">{label}</p>
-      <p className={`mt-1 font-display text-[34px] font-extrabold leading-none ${warn ? "text-warn" : "text-ink"}`}>{value}</p>
-    </div>
-  );
-}
-
-function Block({ title, empty, children }: { title: string; empty: string; children: React.ReactNode[] }) {
-  return (
-    <section className="card-surface overflow-hidden">
-      <p className="section-label px-4 pb-2 pt-3.5">{title}</p>
-      {children.length === 0 ? (
-        <EmptyState compact icon={<Ticket size={20} />} title={empty} />
-      ) : (
-        <ul className="divide-y divide-line border-t-1.5 border-line">{children}</ul>
-      )}
-    </section>
-  );
-}
-
-function PersonRow({ row, sub, children }: { row: TicketRow; sub: string; children: React.ReactNode }) {
-  return (
-    <li className="flex items-center gap-3 px-4 py-3">
-      <UserAvatar name={row.person.name} user={row.person.user} className="h-9 w-9 text-[13px]" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] font-semibold text-ink">{row.person.name}</span>
-        <span className="block break-words text-[12.5px] leading-snug text-ink-3">{sub}</span>
-      </span>
-      <span className="shrink-0 text-right">{children}</span>
-    </li>
   );
 }

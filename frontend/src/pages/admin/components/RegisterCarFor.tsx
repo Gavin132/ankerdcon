@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Car } from "lucide-react";
 import { Button } from "../../../components/common/Button";
 import { TripSheet } from "../../../components/trip/TripSheet";
 import { SheetSection } from "../../../components/trip/SheetSection";
@@ -20,7 +19,10 @@ export function RegisterCarFor({ trip, drivers }: { trip: Trip; drivers: string[
   const create = useCreateRide();
 
   async function register() {
-    if (!name) return;
+    if (!name) {
+      toast("error", "Kies eerst wie er rijdt.");
+      return;
+    }
     if (drivers.some((d) => d.toLowerCase() === name.toLowerCase())) {
       toast("error", `${name} heeft al een auto bij dit evenement. Pas die aan bij Ritten.`);
       return;
@@ -37,24 +39,23 @@ export function RegisterCarFor({ trip, drivers }: { trip: Trip; drivers: string[
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="btn-primary min-w-0 flex-1 gap-2 px-3">
-        <Car size={16} className="shrink-0" /> <span className="truncate">Auto voor een ander</span>
+      <button type="button" onClick={() => setOpen(true)} className="btn-soft min-w-0 px-2">
+        Auto voor een ander
       </button>
       <TripSheet
         open={open}
         onClose={() => setOpen(false)}
-        title="Auto aanmelden voor iemand anders"
-        subtitle={trip.title}
+        title="Auto voor een ander"
+        dirty={!!name}
         footer={
-          <Button className="w-full" onClick={register} disabled={!name} loading={create.isPending}>
-            <Car size={16} /> Aanmelden
+          <Button className="w-full" onClick={register} loading={create.isPending}>
+            Aanmelden
           </Button>
         }
       >
         <SheetSection className="space-y-4">
           <p className="text-[13px] text-ink-2">
-            Voor wie geen app gebruikt of nog niet is ingesteld: kies een lid of een tijdelijk profiel. Heen en terug worden
-            aangemaakt zonder tijd.
+            Maakt een rit heen en een rit terug, nog zonder tijd.
           </p>
           <div>
             <p className="field-label">Wie rijdt?</p>

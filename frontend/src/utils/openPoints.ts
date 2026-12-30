@@ -1,3 +1,4 @@
+import { formatAmount } from "./format";
 import { isIn, type Person } from "./people";
 import { defaultTicketExpenseIds, ticketOverview, tripExpenses } from "./ticketOverview";
 import { isTripOver, tripGaps, tripPeople, tripPhase, tripRoomGaps, type Trip } from "./trips";
@@ -85,3 +86,19 @@ export function openPointsText(items: OpenPoint[]): string {
   if (items.includes("payment")) parts.push("betaling");
   return parts.join(", ").replace(/^./, (c) => c.toUpperCase());
 }
+
+export const OPEN_POINT_FILTERS: { id: OpenPointsFilter; label: string }[] = [
+  { id: "all", label: "Alles" },
+  { id: "ticket", label: "Ticket" },
+  { id: "ride", label: "Rit" },
+  { id: "room", label: "Kamer" },
+  { id: "payment", label: "Betaling" },
+];
+
+/** Who misses this kind of thing, with only that among their items. */
+export const peopleMissing = (rows: OpenPointsRow[], filter: OpenPointsFilter): OpenPointsRow[] =>
+  rows.map((r) => ({ ...r, items: r.items.filter((i) => matchesFilter(i, filter)) })).filter((r) => r.items.length > 0);
+
+/** "Ticket, betaling (€ 22,50)" */
+export const openPointsLine = ({ items, owes }: OpenPointsRow): string =>
+  `${openPointsText(items)}${items.includes("payment") ? ` (${formatAmount(owes)})` : ""}`;

@@ -10,13 +10,15 @@ import type { Trip } from "../../utils/trips";
  * Who shares a cost: the picker, with the groups it is usually about one tap away. A lunch with your car should not
  * mean taking nine names off a list of thirteen.
  */
-export function ParticipantsField({ options, value, onChange, trip, tripNames }: {
+export function ParticipantsField({ options, value, onChange, trip, tripNames, problem }: {
   options: string[];
   value: string[];
   onChange: (names: string[]) => void;
   trip: Trip | null;
   /** Everyone on the event, as current names. */
   tripNames: string[];
+  /** What is wrong with who was picked, once somebody tried to save. */
+  problem?: string | null;
 }) {
   const { data: users = [] } = useUsers();
   const { data: rides = [] } = useRides();
@@ -29,8 +31,8 @@ export function ParticipantsField({ options, value, onChange, trip, tripNames }:
   const same = (names: string[]) => names.length === value.length && names.every((n) => value.includes(n));
 
   return (
-    <div>
-      <p className="field-label">Deelnemers</p>
+    <div id="expense-people">
+      <p className="field-label">Wie betaalt mee</p>
       {groups.length > 1 && (
         <div role="group" aria-label="Snel kiezen" className="mb-2 flex flex-wrap gap-1.5">
           {groups.map((g) => (
@@ -40,7 +42,8 @@ export function ParticipantsField({ options, value, onChange, trip, tripNames }:
           ))}
         </div>
       )}
-      <NamePicker multiple options={options} value={value} onChange={onChange} color="sky" placeholder="Kies personen…" />
+      <NamePicker multiple options={options} value={value} onChange={onChange} color="sky" placeholder="Kies personen…" invalid={!!problem} />
+      {problem && <p className="field-error" role="alert">{problem}</p>}
     </div>
   );
 }

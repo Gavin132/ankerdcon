@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
 import { Button } from "../common/Button";
 import { UserAvatar } from "../common/UserAvatar";
 import { SheetSection } from "../trip/SheetSection";
@@ -70,13 +69,13 @@ export function RemoveCarSheet({ rides, open, onClose, onRemoved, stacked }: Rem
       subtitle={`${driver} rijdt niet meer`}
       footer={
         <Button variant="danger" className="w-full" loading={remove.isPending} disabled={!!overfull} onClick={() => void submit()}>
-          <Trash2 size={16} /> Verwijderen
+          Verwijderen
         </Button>
       }
     >
       {plans.map(({ ride, cars, choice }) => (
         <SheetSection key={ride.id} className="space-y-2">
-          <p className="text-[15px] font-semibold text-ink">
+          <p className="section-label">
             {ridersOf(ride).length === 0
               ? `${ride.direction === "Inbound" ? "Heen" : "Terug"}: niemand rijdt mee`
               : `Wie rijdt ${ride.direction === "Inbound" ? "heen" : "terug"} met wie mee?`}

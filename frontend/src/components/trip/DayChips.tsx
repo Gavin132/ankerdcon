@@ -22,7 +22,7 @@ export function DayChips({ days, value, onChange, allowAll = false, attention }:
     <div
       role="group"
       aria-label="Kies een dag"
-      className="flex gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex flex-wrap gap-1.5"
     >
       {allowAll && (
         <button type="button" aria-pressed={value === null} onClick={() => onChange(null)} className={chip(value === null)}>

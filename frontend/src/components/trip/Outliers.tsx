@@ -10,12 +10,21 @@ export function outlierText(o: TripOutlier): string {
   return `alleen ${o.days.map((d) => dayShort(d.date)).join(", ")}`;
 }
 
-/** One person in "who is not there all days": the name, and under it when they come or go. */
-export function OutlierRow({ outlier }: { outlier: TripOutlier }) {
+/** Who is not there all days, one line per day they come or go: "Vertrekt wo 20 jan: Lotte, Bram". */
+export function OutlierList({ outliers }: { outliers: TripOutlier[] }) {
+  const byText = new Map<string, string[]>();
+  for (const o of outliers) {
+    const text = outlierText(o);
+    byText.set(text, [...(byText.get(text) ?? []), o.name]);
+  }
   return (
-    <li className="text-sm leading-snug">
-      <span className="break-words font-medium text-ink">{outlier.name}</span>
-      <span className="block text-[13px] text-ink-3">{outlierText(outlier)}</span>
-    </li>
+    <ul className="mt-1 space-y-3">
+      {[...byText].map(([text, names]) => (
+        <li key={text} className="text-[15px] leading-snug">
+          <span className="block font-semibold text-ink first-letter:uppercase">{text}</span>
+          <span className="block break-words text-[13px] text-ink-2">{names.join(", ")}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

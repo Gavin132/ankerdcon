@@ -1,35 +1,19 @@
-import { BTN_PRIMARY, BTN_SECONDARY } from "../styles";
+import { Button } from "../../../components/common/Button";
 
 interface Props {
-  onCancel: () => void;
   formId: string;
   isPending: boolean;
   isEdit: boolean;
-  /** The main button when it is not the usual "Opslaan" / "Toevoegen" ("Plaatsen" for a post that goes live). */
+  /** The button when it is not the usual "Opslaan" / "Toevoegen" ("Plaatsen" for a post that goes live). */
   submitLabel?: string;
-  /** The form cannot be saved yet (a required field is empty). */
-  disabled?: boolean;
 }
 
-/** Footer of an admin sheet: "Annuleren" and the blue button that submits the form with `formId`. */
-export function DrawerFooter({ onCancel, formId, isPending, isEdit, submitLabel, disabled }: Props) {
+/** Footer of an admin sheet: the one button that submits the form with `formId`; never grey, pressed too early the form shows
+ * what is missing (utils/missingField.ts). Closing is the X, a swipe or back. */
+export function DrawerFooter({ formId, isPending, isEdit, submitLabel }: Props) {
   return (
-    <div className="flex gap-2">
-      <button
-        type="button"
-        onClick={onCancel}
-        className={`flex-1 ${BTN_SECONDARY}`}
-      >
-        Annuleren
-      </button>
-      <button
-        type="submit"
-        form={formId}
-        disabled={isPending || disabled}
-        className={`flex-1 ${BTN_PRIMARY}`}
-      >
-        {isPending ? "Opslaan…" : (submitLabel ?? (isEdit ? "Opslaan" : "Toevoegen"))}
-      </button>
-    </div>
+    <Button type="submit" form={formId} loading={isPending} className="w-full">
+      {submitLabel ?? (isEdit ? "Opslaan" : "Toevoegen")}
+    </Button>
   );
 }

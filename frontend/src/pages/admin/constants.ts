@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { Euro, FlaskConical, Layers, Megaphone, MessageSquareText, Rows3, Users } from "lucide-react";
+import { Euro, FlaskConical, HardDrive, Layers, Megaphone, MessageSquareText, Rows3, Sparkles, Users } from "lucide-react";
 import { routes } from "../../config/routes";
 
 export interface AdminSectionDef {
@@ -7,7 +7,7 @@ export interface AdminSectionDef {
   /** What is inside, on the start page of Beheer. */
   hint: string;
   icon: LucideIcon;
-  /** The pages of the section, the first one is where it opens. One page: no tabs. */
+  /** The pages of the section, the first one is where it opens. The title of a page switches between them. */
   pages: { label: string; path: string }[];
 }
 
@@ -15,13 +15,12 @@ export interface AdminSectionDef {
 export const ADMIN_SECTIONS: AdminSectionDef[] = [
   {
     label: "Leden",
-    hint: "Toegang, badges, inloggen als iemand",
+    hint: "Toegang en badges",
     icon: Users,
     pages: [
       { label: "Leden", path: routes.admin.users },
       { label: "Toegang", path: routes.admin.whitelist },
       { label: "Badges", path: routes.admin.badges },
-      { label: "Inloggen als", path: routes.admin.impersonate },
     ],
   },
   { label: "Aankondigingen", hint: "Een bericht bovenaan de app", icon: Megaphone, pages: [{ label: "Aankondigingen", path: routes.admin.announcements }] },
@@ -39,16 +38,16 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
     ],
   },
   {
-    label: "Inrichten",
-    hint: "Groepen, categorieën, opslag, wat is nieuw",
+    label: "Groepen en categorieën",
+    hint: "Van evenementen en activiteiten",
     icon: Layers,
     pages: [
       { label: "Groepen", path: routes.admin.eventGroups },
       { label: "Categorieën", path: routes.admin.mealCategories },
-      { label: "Opslag", path: routes.admin.cdn },
-      { label: "Wat is nieuw", path: routes.admin.changelog },
     ],
   },
+  { label: "Opslag", hint: "Alle foto's en bestanden", icon: HardDrive, pages: [{ label: "Opslag", path: routes.admin.cdn }] },
+  { label: "Wat is nieuw", hint: "Wat leden lezen na een update", icon: Sparkles, pages: [{ label: "Wat is nieuw", path: routes.admin.changelog }] },
   {
     label: "Testen",
     hint: "Tijdreis, onboarding, foutschermen",

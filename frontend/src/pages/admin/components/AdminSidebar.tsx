@@ -70,7 +70,21 @@ export function AdminSidebar({ collapsed }: { collapsed: boolean }) {
         {trips.length > 0 && heading("Evenementen")}
         {trips.map((t) => link(routes.admin.trip.view(t.id), t.title, CalendarDays, decodeURIComponent(pathname) === `/admin/trip/${t.id}`))}
         {heading("Algemeen")}
-        {ADMIN_SECTIONS.map((s) => link(s.pages[0].path, s.label, s.icon, sectionOf(pathname) === s))}
+        {ADMIN_SECTIONS.map((s) => {
+          const open = sectionOf(pathname) === s;
+          return (
+            <div key={s.label}>
+              {link(s.pages[0].path, s.label, s.icon, open)}
+              {open && !collapsed && s.pages.length > 1 && (
+                <div className="mb-1 mt-0.5 space-y-0.5 pl-6">
+                  {s.pages.map((p) => (
+                    <NavLink key={p.path} to={p.path} end className={({ isActive }) => `block rounded-lg px-2.5 py-1.5 text-[13px] ${isActive ? "font-semibold text-ink" : "text-ink-2 hover:bg-sunken hover:text-ink"}`}>{p.label}</NavLink>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </nav>
 
       {/* The profile sits exactly where it does in the app's own sidebar, so it does not jump when switching. */}

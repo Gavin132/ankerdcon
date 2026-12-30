@@ -1,14 +1,11 @@
-import { ChevronLeft, Menu, Sun, Moon } from "lucide-react";
+import { ChevronLeft, Menu } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { routes } from "../../../config/routes";
 import { useSmartBack } from "../../../hooks/useSmartBack";
-import { useThemeStore } from "../../../store/theme.store";
 import { AccountMenu } from "../../../components/layout/AccountMenu";
 import { TimeTravelControl } from "../../../components/common/TimeTravelWidget";
 
 export function AdminTopbar({ onToggleDesktop }: { onToggleDesktop: () => void }) {
-  const isDark = useThemeStore((s) => s.isDark);
-  const toggleTheme = useThemeStore((s) => s.toggle);
   const navigate = useNavigate();
   const atHome = useLocation().pathname === routes.admin.base;
   const back = useSmartBack(routes.admin.base);
@@ -32,16 +29,8 @@ export function AdminTopbar({ onToggleDesktop }: { onToggleDesktop: () => void }
         <button type="button" onClick={onToggleDesktop} className="icon-btn hidden lg:flex" aria-label="Menu in- of uitklappen">
           <Menu size={16} />
         </button>
-        <TimeTravelControl variant="icon" />
-        <button
-          type="button"
-          onClick={toggleTheme}
-          title={isDark ? "Lichte modus" : "Donkere modus"}
-          aria-label={isDark ? "Lichte modus" : "Donkere modus"}
-          className="icon-btn"
-        >
-          {isDark ? <Sun size={16} /> : <Moon size={16} />}
-        </button>
+        {/* Only while the app is on another time; it is switched on under Testen. */}
+        <TimeTravelControl variant="icon" onlyWhenOn />
         <div className="lg:hidden">
           <AccountMenu />
         </div>

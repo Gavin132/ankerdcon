@@ -158,7 +158,7 @@ async function run({ screen, scenario, width, theme }) {
     await context.close();
   }
   results.push(result);
-  process.stdout.write(`${results.length}/${jobs.length}  ${label}  ${result.findings.filter((f) => f.severity === "error").length} errors\n`);
+  process.stdout.write(`${results.length}/${jobs.length}  ${label}  ${result.findings.filter((f) => f.severity === "error").length} errors${problems.length || result.stepError ? "  PAGE PROBLEM" : ""}\n`);
 }
 
 await Promise.all(
@@ -242,5 +242,8 @@ writeFileSync(`${out}/report.json`, JSON.stringify(results, null, 1));
 const kinds = {};
 for (const e of byScreen.values()) for (const f of e.findings.values()) kinds[`${f.severity} ${f.kind}`] = (kinds[`${f.severity} ${f.kind}`] ?? 0) + 1;
 console.log(`\n${Object.entries(kinds).sort().map(([k, n]) => `${n}× ${k}`).join(" · ") || "nothing found"}`);
+// A page that crashed or a step that found no button was not checked at all: say so, and fail.
+const broken = results.filter((r) => r.problems.length > 0 || r.stepError);
+if (broken.length) console.log(`${broken.length} page(s) with a problem:\n${broken.map((r) => `  ${r.label}: ${r.problems[0]?.slice(0, 200) ?? `step failed: ${r.stepError}`}`).join("\n")}`);
 console.log(`${errors} error(s). Report: ${out}/report.md · screenshots: ${out}/shots/`);
-process.exit(errors > 0 ? 1 : 0);
+process.exit(errors > 0 || broken.length > 0 ? 1 : 0);

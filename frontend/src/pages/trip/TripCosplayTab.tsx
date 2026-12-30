@@ -24,6 +24,10 @@ import {
 } from "../../components/cosplay/CosplayFilterPanel";
 import { TripSheet } from "../../components/trip/TripSheet";
 import { SheetSection } from "../../components/trip/SheetSection";
+import { SheetDanger } from "../../components/trip/SheetDanger";
+import { SheetRows } from "../../components/trip/SheetRow";
+import { ClosedRow } from "../../components/trip/ClosedRow";
+import { countOf } from "../../utils/format";
 import { OptionalMark } from "../../components/common/OptionalMark";
 import { SelectableDayCards } from "../../components/trip/SelectableDayCards";
 import { Button } from "../../components/common/Button";
@@ -67,8 +71,6 @@ interface ImageEntry {
   blob?: Blob;
 }
 
-// Flat form sections separated by a divider; labels follow the design system.
-const ST = "mb-3 text-[12.5px] font-semibold text-ink-3";
 const SL = "field-label";
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -169,12 +171,13 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     if (!open) setView("list");
   }, [open]);
   const [selectedUser, setSelectedUser] = useState("");
-  // Nearly everyone adds their own cosplay: picking somebody else waits behind a link at the end of the form.
-  const [wearerOpen, setWearerOpen] = useState(false);
+  // The closed row that is open; one at a time.
+  const [row, setRow] = useState<"images" | "notes" | "wearer" | null>(null);
+  const toggleRow = (r: NonNullable<typeof row>) => setRow((v) => (v === r ? null : r));
   const [selectedDays, setSelectedDays] = useState<string[]>(id ? [id] : []);
   const [images, setImages]           = useState<ImageEntry[]>([{ mode: "file", url: "", uploading: false }]);
 
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } =
+  const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } =
     useForm<CosplayForm>({ resolver: zodResolver(schema) });
 
   // The cosplay the form changes; null while adding one.
@@ -184,7 +187,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     setEditing(null);
     reset({ character_name: "", series: "", notes: "" });
     setSelectedUser(currentUser?.name ?? "");
-    setWearerOpen(false);
+    setRow(null);
     setSelectedDays(id ? [id] : []);
     setImages([{ mode: "file", url: "", uploading: false }]);
     setView("form");
@@ -194,12 +197,14 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     setEditing(cosplay);
     reset({ character_name: cosplay.character_name, series: cosplay.series ?? "", notes: cosplay.notes ?? "" });
     setSelectedUser(cosplay.user_name);
-    setWearerOpen(false);
+    setRow(null);
     setSelectedDays(cosplay.linked_event_ids);
     const urls = cosplay.inspo_images.length > 0 ? cosplay.inspo_images : [""];
     setImages(urls.map((url) => ({ mode: "url", url, uploading: false })));
     setView("form");
   }
+
+  const filledImages = images.filter((i) => i.url.trim() || i.queued).length;
 
   function toggleDay(eid: string) {
     setSelectedDays((prev) =>
@@ -307,7 +312,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
   }, []);
 
   async function onSubmit(values: CosplayForm) {
-    if (!selectedUser) { toast("error", "Selecteer wie dit cosplay draagt."); return; }
+    if (!selectedUser) { setRow("wearer"); toast("error", "Kies wie dit cosplay draagt."); return; }
     if (selectedDays.length === 0) { toast("error", "Selecteer minimaal één dag."); return; }
     if (images.some((img) => img.queued)) {
       toast("error", "Nog een afbeelding aan het verzenden. Wacht heel even, of verwijder hem.");
@@ -370,8 +375,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
       loading={isSubmitting || createMutation.isPending || updateMutation.isPending}
       className="w-full"
     >
-      <Sparkles size={16} />
-      Cosplay opslaan
+      Opslaan
     </Button>
   );
 
@@ -393,13 +397,13 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
       onBack={view !== "list" ? () => setView(view === "form" && editing ? "detail" : "list") : undefined}
       title={
         view === "form" ? (editing ? "Cosplay wijzigen" : "Cosplay toevoegen")
-        : view === "filter" ? "Filter & sorteren"
+        : view === "filter" ? "Filter"
         : view === "detail" && detailCosplay ? detailCosplay.character_name
         : "Cosplay"
       }
       subtitle={
-        view === "form" ? (editing ? editing.character_name : "Laat zien wat je draagt!")
-        : view === "filter" ? "Vind het cosplay dat je zoekt"
+        view === "form" ? (editing ? editing.character_name : trip.title)
+        : view === "filter" ? undefined
         : view === "detail" ? detailCosplay?.series ?? undefined
         : trip.title
       }
@@ -413,8 +417,10 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
           />
         )
         : view === "detail" && detailCosplay ? (
-          <CosplayDetailFooter cosplay={detailCosplay} onEdit={() => openEdit(detailCosplay)} onDelete={handleDelete} deleteLoading={deleteMutation.isPending} />
+          <CosplayDetailFooter cosplay={detailCosplay} onEdit={() => openEdit(detailCosplay)} />
         )
+        // Adding to a list: the soft button. With no cosplays yet the empty state has its own.
+        : view === "list" && !viewer && eventCosplays.length > 0 ? <Button variant="soft" className="w-full" onClick={openCreate}>Cosplay toevoegen</Button>
         : undefined
       }
     >
@@ -438,10 +444,11 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
       ) : view === "form" ? (
         <form id="cosplay-create-form" onSubmit={handleSubmit(onSubmit)}>
 
-          <SheetSection className="space-y-3">
+          <SheetSection className="space-y-4">
             <div>
               <label className={SL}>Personage</label>
               <input className={`input-field ${errors.character_name ? "input-invalid" : ""}`} placeholder="Bijv. Luffy, Batman, Pikachu…" autoComplete="off" maxLength={100} {...register("character_name")} />
+              {errors.character_name && <p className="field-error">{errors.character_name.message}</p>}
             </div>
             <div>
               <label className={SL}>Serie / film / game <OptionalMark /></label>
@@ -450,8 +457,8 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
           </SheetSection>
 
           {isMultiDay && (
-            <SheetSection className="space-y-3">
-              <p className={ST}>Welke dag(en)?</p>
+            <SheetSection className="!mt-5">
+              <p className={SL}>Welke dagen</p>
               <SelectableDayCards
                 days={trip.days}
                 selected={selectedDays}
@@ -463,8 +470,8 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
             </SheetSection>
           )}
 
-          <SheetSection className="space-y-3">
-            <p className={ST}>Voorbeeldfoto's <OptionalMark /></p>
+          <SheetRows className="mt-6" label="Meer over dit cosplay">
+          <ClosedRow label="Voorbeeldfoto's" answer={filledImages > 0 ? countOf(filledImages, "foto", "foto's") : ""} open={row === "images"} onToggle={() => toggleRow("images")}>
             <div className="space-y-3">
               {images.map((entry, index) => (
                 <div key={index} className="space-y-1.5">
@@ -544,67 +551,36 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
             ) : (
               <p className="text-[12.5px] text-ink-3">Maximaal {MAX_IMAGES} afbeeldingen.</p>
             )}
-          </SheetSection>
-
-          <SheetSection className="space-y-3">
-            <p className={ST}>Notities <OptionalMark /></p>
-            <textarea className="input-field resize-none" rows={3} placeholder="Extra info over je cosplay, progress updates…" maxLength={1000} {...register("notes")} />
-          </SheetSection>
-
-          {!editing && <SheetSection className="space-y-3">
-            {wearerOpen || selectedUser !== (currentUser?.name ?? "") ? (
-              <>
-                <p className={ST}>Wie draagt dit?</p>
-                <NamePicker options={actable(userNames)} value={selectedUser} onChange={setSelectedUser} placeholder="Zoek naam…" color="sky" />
-                {!selectedUser && <p className="field-hint">Kies wie dit draagt.</p>}
-              </>
-            ) : (
-              <button type="button" onClick={() => setWearerOpen(true)} className="hit-area text-[13px] font-semibold text-brand-text hover:underline">
-                Voor iemand anders
-              </button>
-            )}
-          </SheetSection>}
+          </ClosedRow>
+          <ClosedRow label="Notities" answer={watch("notes")} open={row === "notes"} onToggle={() => toggleRow("notes")}>
+            <textarea className="input-field resize-none" rows={3} aria-label="Notities" placeholder="Extra info over je cosplay, progress updates…" maxLength={1000} {...register("notes")} />
+          </ClosedRow>
+          {!editing && (
+            <ClosedRow label="Wie draagt dit" answer={selectedUser === currentUser?.name ? "Jij" : selectedUser} emptyLabel="Kiezen" open={row === "wearer"} onToggle={() => toggleRow("wearer")}>
+              <NamePicker options={actable(userNames)} value={selectedUser} onChange={(v) => { setSelectedUser(v); if (v) setRow(null); }} placeholder="Zoek naam…" color="sky" />
+            </ClosedRow>
+          )}
+          </SheetRows>
+          {editing && (
+            <SheetSection>
+              <SheetDanger label="Cosplay verwijderen" title={`${editing.character_name} verwijderen?`} message="Dit kan niet ongedaan worden gemaakt." onConfirm={() => void handleDelete(editing.id)} disabled={deleteMutation.isPending} />
+            </SheetSection>
+          )}
         </form>
       ) : (
         <div>
           {/* Filter toolbar */}
-          {!isLoading && eventCosplays.length > 0 && (
+          {/* Filtering is only worth it once there is a list to search through. */}
+          {!isLoading && (eventCosplays.length >= 10 || isFiltered) && (
             <div className="mb-5 space-y-3">
-              <div className="flex items-center gap-2">
-                {/* Filter trigger: only worth it once there is a list to search through. */}
-                {eventCosplays.length >= 10 && (
-                <button
-                  onClick={() => setView("filter")}
-                  className={`relative flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
-                    activeFilterCount > 0
-                      ? "border-1.5 border-transparent bg-selected text-selected-on"
-                      : "border-1.5 border-line bg-surface text-ink-2 hover:border-ink-3"
-                  }`}
-                >
-                  <SlidersHorizontal size={14} />
-                  Filter & sorteren
-                  {activeFilterCount > 0 && (
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-paper text-[12px] font-semibold leading-none text-ink">
-                      {activeFilterCount}
-                    </span>
-                  )}
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[13px] tabular-nums text-ink-2">
+                  {isFiltered ? `${filtered.length} van ${eventCosplays.length} cosplays` : `${eventCosplays.length} cosplays`}
+                </p>
+                <button type="button" onClick={() => setView("filter")} className="btn-soft btn-compact shrink-0 px-3">
+                  Filter{activeFilterCount > 0 && ` (${activeFilterCount})`}
                 </button>
-                )}
-
-                {!viewer && (
-                  <button onClick={openCreate} className="btn-primary ml-auto shrink-0 px-3">
-                    <Plus size={14} />
-                    Toevoegen
-                  </button>
-                )}
               </div>
-
-              {/* Result count */}
-              <p className="text-xs tabular-nums text-ink-3">
-                {isFiltered
-                  ? `${filtered.length} van ${eventCosplays.length} cosplays`
-                  : `${eventCosplays.length} ${eventCosplays.length === 1 ? "cosplay" : "cosplays"}`}
-              </p>
 
               {/* Active filter chips */}
               <AnimatePresence>

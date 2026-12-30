@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Car } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
@@ -93,7 +92,6 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
 
   const footer = !alreadyDriving && (
     <Button onClick={onSubmit} loading={isPending} className="w-full">
-      <Car size={16} />
       {existingRide ? `Rijd mee met ${seats} plaatsen` : `Rit aanmaken met ${seats} plaatsen`}
     </Button>
   );
@@ -102,8 +100,8 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
     <TripSheet
       open={open}
       onClose={onClose}
-      title="Ik rijd naar het restaurant"
-      subtitle={`Hoeveel mensen kun je meenemen naar ${meal.location || meal.meal_name}?`}
+      title="Ik kan rijden"
+      subtitle={meal.meal_name}
       footer={footer}
     >
       <SheetSection className="space-y-4">

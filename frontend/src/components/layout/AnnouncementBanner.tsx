@@ -102,13 +102,13 @@ export function AnnouncementBanner({ fallback = null }: { fallback?: ReactNode }
       </div>
 
       <TripSheet open={sheetOpen} onClose={() => setSheetOpen(false)} title={shown.length > 1 ? "Aankondigingen" : "Aankondiging"}>
-        <ul className="divide-y divide-line">
+        <ul className="space-y-8">
           {shown.map((a) => (
-            <li key={a.id} className="py-3 first:pt-0 last:pb-0">
-              <p className="whitespace-pre-line text-sm leading-relaxed text-ink-2">{a.message}</p>
+            <li key={a.id}>
+              <p className="whitespace-pre-line text-[15px] leading-relaxed text-ink">{a.message}</p>
               <div className="mt-1.5 flex items-center justify-between gap-3">
                 {/* When and by whom, so an old notice can be told from a new one. */}
-                <p className="text-[12px] text-ink-3">
+                <p className="text-[13px] text-ink-2">
                   {[a.created_at && formatDate(a.created_at), a.created_by && `van ${a.created_by}`].filter(Boolean).join(" · ")}
                 </p>
                 {a.dismissible && !dismissed.has(a.id) && (
