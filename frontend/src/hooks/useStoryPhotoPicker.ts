@@ -209,5 +209,7 @@ export function useStoryPhotoPicker(eventDayId: string | null) {
     busy: progress !== null,
     progress,
     open: () => inputRef.current?.click(),
+    /** What the camera made, see `StorySource`. */
+    addFiles: (files: File[]) => void handleFiles(files),
   };
 }

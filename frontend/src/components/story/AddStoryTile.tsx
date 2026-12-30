@@ -1,4 +1,6 @@
 import { ImagePlus, Plus, Loader2, UploadCloud } from "lucide-react";
+import { useState } from "react";
+import { StorySource, hasTouchCamera } from "./StorySource";
 import { useStoryPhotoPicker } from "../../hooks/useStoryPhotoPicker";
 import { usePendingStoryUploadsStore } from "../../store/pendingStoryUploads.store";
 import { toast } from "../../store/toast.store";
@@ -16,6 +18,8 @@ interface AddStoryTileProps {
  * Hub's story row. */
 export function AddStoryTile({ eventDayId }: AddStoryTileProps) {
   const picker = useStoryPhotoPicker(eventDayId);
+  const [choosing, setChoosing] = useState(false);
+  const start = () => (hasTouchCamera() ? setChoosing(true) : picker.open());
   const pendingCount = usePendingStoryUploadsStore((s) =>
     eventDayId ? s.items.filter((i) => i.eventDayId === eventDayId).length : 0,
   );
@@ -28,12 +32,13 @@ export function AddStoryTile({ eventDayId }: AddStoryTileProps) {
       toast("info", "Er is nog geen evenement om foto's aan toe te voegen.");
       return;
     }
-    picker.open();
+    start();
   }
 
   return (
     <div className={`flex flex-col items-center gap-1.5 shrink-0 w-16 ${disabled ? "opacity-40" : ""}`}>
       <input ref={picker.inputRef} {...picker.inputProps} />
+      <StorySource open={choosing} onClose={() => setChoosing(false)} onGallery={picker.open} onFiles={picker.addFiles} />
       <button
         type="button"
         disabled={busy}
