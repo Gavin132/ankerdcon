@@ -118,6 +118,8 @@ export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDe
   // The driver of a car does not get out of it; they delete the ride.
   const canLeave = isPT ? ride.passengers : ride.passengers.filter((p) => p !== ride.driver);
 
+  const passengersToRemove = canLeave.filter((p) => !isMine(p));
+
   const seatsText = isRecent || isPast
     ? "Vertrokken"
     : isPT
@@ -246,6 +248,26 @@ export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDe
                 Rit wijzigen
               </button>
             ))}
+
+          {/* Somebody cancels on you: their name with a way to free the seat. */}
+          {isMyRide && !viewer && !isPT && passengersToRemove.length > 0 && (
+            <ul className="divide-y divide-line border-y border-line">
+              {passengersToRemove.map((name) => (
+                <li key={name} className="flex min-h-11 items-center gap-3">
+                  <span className="min-w-0 flex-1 truncate font-semibold text-ink">{resolveName(name)}</span>
+                  <button
+                    type="button"
+                    disabled={signup.pending}
+                    onClick={() => void signup.removeOthers([name])}
+                    aria-label={`${resolveName(name)} uit de auto halen`}
+                    className="hit-area shrink-0 text-[13px] font-semibold text-ink-2 hover:text-bad"
+                  >
+                    Haal eruit
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
 
           {canAct && !viewer && (
             <div className="space-y-2.5 pt-1">

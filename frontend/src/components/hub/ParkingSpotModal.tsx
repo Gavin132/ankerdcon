@@ -127,7 +127,7 @@ export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers, own
           </div>
         )}
         <p className="mt-2 text-xs text-ink-3">
-          Alleen chauffeurs van wie je meerijdt (of jezelf, als je zelf rijdt).
+          Je eigen auto, of die van iemand met wie je meerijdt.
         </p>
       </SheetSection>
 

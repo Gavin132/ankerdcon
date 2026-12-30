@@ -67,29 +67,27 @@ export function CrewPage() {
   // you share a ride with (either direction) — mirrors the backend's own
   // check in app/routers/parking.py.
   const manageableDrivers = currentUserName
-    ? [...new Set(
+    ? [currentUserName, ...[...new Set(
         currentTripRides
-          .filter((r) => r.driver === currentUserName || r.passengers.includes(currentUserName))
+          .filter((r) => !r.is_public_transport && r.driver !== currentUserName && r.passengers.includes(currentUserName))
           .map((r) => r.driver),
-      )].sort((a, b) => a.localeCompare(b, "nl"))
+      )].sort((a, b) => a.localeCompare(b, "nl"))]
     : [];
-  // Only worth setting on the actual day of a ride you're on — before that
-  // the car hasn't arrived yet, and after, the pin isn't something to keep
-  // nudging. The button only shows while it can be used; the search's action
-  // still says why not.
+  // On a day of the event, or the day of a ride you're on: before that there is no car to find back. Not only the ride's
+  // own day: a car is moved, and somebody who came by themselves parks too. The button only shows while it can be
+  // used; the search's action still says why not.
   const todayStr = todayKey();
-  const canSetParkingToday = currentTripRides.some((r) => {
+  const tripIsOn = !!currentTrip && tripPhase(currentTrip) === "live" && currentTrip.participants.some((p) => myNames.includes(p));
+  const canSetParkingToday = tripIsOn || currentTripRides.some((r) => {
     if (!currentUserName || !(r.driver === currentUserName || r.passengers.includes(currentUserName))) return false;
     const departed = new Date(r.departure_time.replace(" ", "T"));
     return !isNaN(departed.getTime()) && toDateKey(departed) === todayStr;
   });
   const parkingBlockedReason = !tripId
     ? "Er is nog geen evenement om een parkeerplek bij op te slaan."
-    : manageableDrivers.length === 0
-      ? "Je kunt een parkeerplek opslaan als je in een rit zit, op de dag van die rit."
-      : !canSetParkingToday
-        ? "Je kunt een parkeerplek alleen opslaan op de dag van je rit."
-        : null;
+    : !canSetParkingToday
+      ? `Een parkeerplek opslaan kan op de dagen van ${currentTrip?.title ?? "het evenement"}, en op de dag van je rit.`
+      : null;
 
   const openParking = () => (parkingBlockedReason ? toast("info", parkingBlockedReason) : setParkingOpen(true));
   // The global search's "Locatie delen" / "Parkeerplek opslaan" cards land here.

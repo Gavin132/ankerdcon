@@ -4,13 +4,17 @@ import { DayChips } from "../trip/DayChips";
 import { RideRow } from "./RideRow";
 import { useRides } from "../../hooks/useRides";
 import { useMeals } from "../../hooks/useMeals";
-import { useCurrentUser, useUsers } from "../../hooks/useUsers";
+import { useCurrentUser, useMyNames, useUsers } from "../../hooks/useUsers";
 import { useCalendar } from "../../hooks/useCalendar";
 import { parseEventDate, toDateKey } from "../../utils/date";
 import { planQuickRide } from "../../utils/quickRide";
-import { buildTrip, tripGaps, tripIdOf } from "../../utils/trips";
-import { useTransportAnswers } from "../../hooks/useRides";
-import { dayForDateKey } from "../../utils/transportView";
+import { buildTrip, goesHomeDaily, tripGaps, tripIdOf, tripRides } from "../../utils/trips";
+import { MyWay } from "./MyWay";
+import { useIsViewer } from "../../hooks/useIsViewer";
+import { toast } from "../../store/toast.store";
+import { errorText } from "../../utils/errorText";
+import { useSetTransportAnswer, useTransportAnswers } from "../../hooks/useRides";
+import { dayForDateKey, needsAWay } from "../../utils/transportView";
 import { getNow } from "../../store/time.store";
 import type { CalendarEvent, Direction, Ride } from "../../types";
 
@@ -49,6 +53,9 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
   const days = trip?.days ?? [];
 
   const { data: answers = [] } = useTransportAnswers(trip?.id ?? "");
+  const setAnswer = useSetTransportAnswer(trip?.id ?? "", me?.name ?? "");
+  const viewer = useIsViewer();
+  const { isMine: isMyName } = useMyNames();
   const [activeDayId, setActiveDayId] = useState<string>(event.id);
   const [expandedRideId, setExpandedRideId] = useState<string | null>(null);
   const sectionRefs = useRef<Partial<Record<Direction, HTMLElement | null>>>({});
@@ -92,6 +99,10 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
   const isMine = (r: Ride) =>
     !!me && (resolve(r.driver) === me.name || r.passengers.some((p) => resolve(p) === me.name));
 
+  // Nobody drives yet, or not your way: say you are looking, so whoever does drive sees it.
+  const asks = (direction: "Inbound" | "Outbound") =>
+    !viewer && !!me && !!trip && !!activeDay && needsAWay(trip, activeDay.ev.id, direction, tripRides(rides, meals, trip), isMyName);
+
   function close() {
     setExpandedRideId(null);
     onClose();
@@ -129,6 +140,19 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
                   )}
                 </h3>
 
+                {asks(direction) && (
+                  <MyWay
+                    direction={direction}
+                    answer={answers.find((a) => a.direction === direction && isMyName(a.user_name))?.answer ?? null}
+                    everyDay={!!trip && goesHomeDaily(trip) && days.length > 1}
+                    onDrive={onOfferInstead}
+                    onAnswer={(answer) => setAnswer.mutate(
+                      { direction, answer },
+                      { onError: (e) => toast("error", errorText(e, "Kon je antwoord niet opslaan. Probeer opnieuw.")) },
+                    )}
+                  />
+                )}
+
                 {sectionRides.length === 0 ? (
                   <p className="py-1 text-xs text-ink-3">Nog geen rit.</p>
                 ) : (
@@ -150,9 +174,12 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
           })}
         </div>
 
-        <button type="button" onClick={onOfferInstead} className="text-xs font-semibold text-brand-text hover:underline">
-          Zelf een rit aanbieden?
-        </button>
+        {/* "Ik rijd" above is the same thing. */}
+        {!SECTIONS.some(({ direction }) => asks(direction)) && (
+          <button type="button" onClick={onOfferInstead} className="hit-area text-xs font-semibold text-brand-text hover:underline">
+            Zelf een rit aanbieden?
+          </button>
+        )}
       </div>
     </TripSheet>
   );

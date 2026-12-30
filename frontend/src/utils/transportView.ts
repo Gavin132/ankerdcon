@@ -1,7 +1,7 @@
 import { getNow } from "../store/time.store";
 import { toDateKey } from "./date";
 import { planQuickRide } from "./quickRide";
-import { goesHomeDaily, tripMeals, type Trip, type TripDay } from "./trips";
+import { goesHomeDaily, isTripOver, tripMeals, type Trip, type TripDay } from "./trips";
 import type { Direction, Meal, Ride } from "../types";
 
 export interface TransportView {
@@ -52,6 +52,19 @@ export function defaultTransportView(trip: Trip, meals: Meal[], now: Date = getN
     if (mealStillToCome) return { direction: "Restaurant", dayId };
   }
   return { direction: plan.direction, dayId };
+}
+
+/**
+ * Whether somebody still has to say how they get there (or back) on this day: they go, it is a day everyone travels, and
+ * they are in no car that way. With a hotel a car on any day counts: who goes home early is not looking on the last day.
+ */
+export function needsAWay(trip: Trip, dayId: string, direction: "Inbound" | "Outbound", rides: Ride[], isMe: (name: string) => boolean): boolean {
+  if (isTripOver(trip)) return false;
+  const daily = goesHomeDaily(trip);
+  const index = trip.days.findIndex((d) => d.ev.id === dayId);
+  if (!isTravelDay(trip, index, direction)) return false;
+  if (!(daily ? trip.days[index]?.ev.participants ?? [] : trip.participants).some(isMe)) return false;
+  return !rides.some((r) => r.direction === direction && (!daily || r.linked_event_id === dayId) && [r.driver, ...r.passengers].some(isMe));
 }
 
 /** How you travel on a ride of yours, in a few words: "Jij rijdt", "Met Sam" or "Met het ov". A public transport ride

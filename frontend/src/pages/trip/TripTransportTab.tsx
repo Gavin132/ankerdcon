@@ -14,11 +14,12 @@ import { MyWay } from "../../components/transport/MyWay";
 import { useRideForm } from "../../components/transport/useRideForm";
 import { useUsers, useCurrentUser, useMyNames } from "../../hooks/useUsers";
 import { useMeals } from "../../hooks/useMeals";
-import { getRideStatus } from "../../utils/rides";
+import { dayShort } from "../../utils/multiDay";
+import { getRideStatus, isTimeOpen } from "../../utils/rides";
 import { planDirection } from "../../utils/carBalance";
 import { useTimeStore } from "../../store/time.store";
 import { goesHomeDaily, isTripOver, tripRides } from "../../utils/trips";
-import { defaultTransportView, isTravelDay } from "../../utils/transportView";
+import { defaultTransportView, isTravelDay, needsAWay, rideHow } from "../../utils/transportView";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import { useTrip } from "./tripContext";
 import type { Direction, Ride } from "../../types";
@@ -147,7 +148,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     const covered = daily
       ? seated
       : new Set(tripAllRides.filter((r) => r.direction === direction).flatMap((r) => [r.driver, ...r.passengers]).filter(Boolean).map(canonicalName));
-    const askMe = travelDay && !viewer && !!myCanon && going.has(myCanon) && !covered.has(myCanon);
+    const askMe = !viewer && direction !== "Restaurant" && needsAWay(trip, dayId, direction, tripAllRides, isMyName);
     const myAnswer = answers.find((a) => a.direction === direction && canonicalName(a.user_name) === myCanon)?.answer ?? null;
     // Who asked for a lift and has no seat yet: the ones to name. Who said nothing still counts for the goal of each car (below).
     const looking = !travelDay
@@ -278,6 +279,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                 : past.length > 0 ? "Alle ritten zijn al vertrokken."
                 : shuttleDay && direction === "Inbound"
                 ? "Nog geen rit van het hotel. Spreek een vertrektijd af met je chauffeur en laat die hier zetten."
+                : !isTravelDay(trip, activeIndex, direction as "Inbound" | "Outbound") ? (direction === "Inbound" ? "Niemand reist op deze dag heen." : "Niemand reist op deze dag terug.")
                 : "Nog geen rit."}
             </p>
           )
@@ -339,6 +341,20 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
       </Button>
     ) : undefined;
 
+  // On a trip of several days your way home is under another chip: both of your rides on top, whatever day is open.
+  const myLegs = trip.days.length > 1 && !isTripOver(trip)
+    ? (["Inbound", "Outbound"] as const).flatMap((direction) => {
+        const mine = tripAllRides.filter((r) => r.direction === direction && isMine(r) && isActive(r)).sort((a, b) => departureTime(a) - departureTime(b))[0];
+        return mine ? [mine] : [];
+      })
+    : [];
+  const showMyLegs = myLegs.some((r) => r.linked_event_id !== activeDayId);
+  function openMyLeg(ride: Ride) {
+    if (ride.linked_event_id) pickDay(ride.linked_event_id);
+    setExpandedRideId(ride.id);
+    scrollToSection(ride.direction, 250);
+  }
+
   return (
     <TripSheet
       open={open}
@@ -371,6 +387,21 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
         </div>
       ) : (
         <div className="space-y-5">
+          {showMyLegs && (
+            <ul className="divide-y divide-line border-y border-line">
+              {myLegs.map((ride) => (
+                <li key={ride.id}>
+                  <button type="button" onClick={() => openMyLeg(ride)} className="flex min-h-11 w-full items-center gap-3 text-left text-[13.5px] transition-colors hover:bg-sunken">
+                    <span className="w-11 shrink-0 text-ink-3">{SECTION_LABEL[ride.direction]}</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold text-ink">{rideHow(ride, isMyName)}</span>
+                    <span className="shrink-0 tabular-nums text-ink-2">
+                      {dayShort(new Date(departureTime(ride)))} {isTimeOpen(ride) ? "tijd volgt" : ride.departure_time.replace("T", " ").slice(11, 16)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeDayId}

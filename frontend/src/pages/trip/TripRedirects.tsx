@@ -4,6 +4,7 @@ import { useCalendar } from "../../hooks/useCalendar";
 import { useMyNames } from "../../hooks/useUsers";
 import { routes } from "../../config/routes";
 import { currentTripId, isTripTabId, tripIdOf, type TripTabId } from "../../utils/trips";
+import { recentTrip } from "../../store/lastTrip";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 
@@ -28,7 +29,9 @@ export function CurrentTripRedirect() {
 
   if (isLoading) return <Loading />;
 
-  const tripId = currentTripId(events, myNames);
+  // Back from Financiën, the Event tab is still on the event you were looking at.
+  const recent = recentTrip();
+  const tripId = recent && events.some((e) => tripIdOf(e) === recent) ? recent : currentTripId(events, myNames);
   if (!tripId) {
     return (
       <EmptyState
