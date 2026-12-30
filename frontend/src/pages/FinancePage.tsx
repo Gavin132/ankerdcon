@@ -3,7 +3,7 @@ import { LoadFailed } from "../components/common/LoadFailed";
 import { useEffect, useState, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Wallet, Plus, ArrowDownLeft, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import { Wallet, Plus } from "lucide-react";
 import { Button } from "../components/common/Button";
 import { EmptyState } from "../components/common/EmptyState";
 import { ExpenseCard } from "../components/finance/ExpenseCard";
@@ -23,6 +23,7 @@ import { concernsMember } from "../utils/expenses";
 import { buildTrip, tripIdOf, type Trip } from "../utils/trips";
 import { formatAmount } from "../utils/format";
 import { personalBalance, settleTotals } from "../utils/finance";
+import { joinNames } from "../utils/rooms";
 import { listContainer } from "../utils/motion";
 import type { Expense } from "../types";
 
@@ -39,6 +40,8 @@ export function FinancePage() {
   // `?trip=<tripId>` limits everything below to one trip; `?trip=none` to unlinked expenses.
   const tripFilter = searchParams.get("trip");
   // `?settle=<id>` (from a Discord DM or the Hub) opens that settlement.
+  // Coming from an event, its costs are what you came for: they are on top then. Choosing a filter here moves nothing.
+  const [forTrip] = useState(() => !!searchParams.get("trip"));
   const linkedSettlementId = searchParams.get("settle");
   const [settleTarget, setSettleTarget] = useState<SettleTarget | null>(null);
 
@@ -146,12 +149,14 @@ export function FinancePage() {
 
   // ── Personal balance ─────────────────────────────────────────
   // By any of the member's own names: after a rename their old expenses and shares still carry the old one.
-  // For everything together these are the amounts of Afrekenen below, so the two always agree; for one trip they are
-  // that trip's own shares, as a payment covers more than one trip.
-  const { iOwe, othersOweMe } = useMemo(() => {
-    const totals = tripFilter ? null : settleTotals(settleUp, me?.id);
-    return totals ? { iOwe: totals.pay, othersOweMe: totals.get } : personalBalance(expenses, myNames);
-  }, [tripFilter, settleUp, me?.id, expenses, myNames]);
+  // These are the amounts of Afrekenen below, so the two always agree. Always over everything: a payment covers more
+  // than one event, so an amount per event would be one nobody has to pay.
+  const { iOwe, othersOweMe, toPay, toGet } = useMemo(() => {
+    const totals = settleTotals(settleUp, me?.id);
+    return totals
+      ? { iOwe: totals.pay, othersOweMe: totals.get, toPay: totals.payTo, toGet: totals.getFrom }
+      : { ...personalBalance(allExpenses, myNames), toPay: [], toGet: [] };
+  }, [settleUp, me?.id, allExpenses, myNames]);
 
   const allSettled = iOwe < 0.01 && othersOweMe < 0.01;
 
@@ -167,14 +172,72 @@ export function FinancePage() {
     );
   }
 
-  const openTotal = iOwe + othersOweMe;
   // What you have to do comes first: one net amount hid that you still had to pay somebody.
   const mustPay = iOwe >= 0.01;
 
   return (
     <div className="space-y-5 pb-20 md:pb-0">
 
-      {/* ── Filters: one row. Whose expenses, then which event ─────── */}
+      {/* Below xl everything is one column: what you owe, then Afrekenen (the thing to do about it), the ride costs,
+          the expenses and last the group's totals. From xl the cards sit under the balance, the list beside them. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] xl:items-start xl:gap-[22px]">
+        <div className="contents xl:block xl:space-y-5">
+          {/* ── Personal balance ─────────────────────────────── */}
+          <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="card-surface order-1 overflow-hidden xl:order-none">
+            <div className="px-4 pb-4 pt-5">
+              {allSettled ? (
+                <>
+                  <h2 className="font-display text-[28px] font-extrabold uppercase leading-none text-ink">Alles betaald</h2>
+                  <p className="mt-1.5 text-[14px] text-ink-2">Je hoeft niets te betalen en krijgt niets meer.</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-[14px] text-ink-2">{mustPay ? "Je betaalt nog" : "Je krijgt nog"}</p>
+                  <h2 className="font-display text-[44px] font-extrabold leading-none text-ink tabular-nums">{formatAmount(mustPay ? iOwe : othersOweMe)}</h2>
+                  {(mustPay ? toPay : toGet).length > 0 && (
+                    <p className="mt-1.5 text-[14px] text-ink-2">{mustPay ? "aan" : "van"} {joinNames(mustPay ? toPay : toGet)}</p>
+                  )}
+                  {mustPay && othersOweMe >= 0.01 && (
+                    <p className="mt-2 text-[13px] text-ink-3">
+                      Je krijgt zelf nog {formatAmount(othersOweMe)}{toGet.length > 0 ? ` van ${joinNames(toGet)}` : ""}.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+            {/* On a phone the list (and its button) comes after Afrekenen and Ritkosten: adding a cost is here too. */}
+            {!viewer && (
+              <div className="px-4 pb-4 xl:hidden">
+                <Button className="w-full" onClick={() => setCreateOpen(true)}>
+                  <Plus size={16} />
+                  Uitgave toevoegen
+                </Button>
+              </div>
+            )}
+          </motion.section>
+
+          {/* ── Settle up (across all trips) ─────────────────── */}
+          <SettleUpCard overview={settleUp} users={users} meId={me?.id} onOpen={setSettleTarget} className="order-2 xl:order-none" />
+
+          {/* ── Ritkosten: what passengers owe the driver ────── */}
+          <RideCostsCard tripFilter={tripFilter} className="order-3 xl:order-none" />
+        </div>
+
+        {/* ── Expense list ─────────────────────────────────────── */}
+        <div className={`${forTrip ? "order-first" : "order-4"} space-y-3 xl:order-none`}>
+        <div className="flex items-center justify-between gap-3">
+          <p className="section-label flex items-center gap-2">
+            Uitgaven
+            {listed.length > 0 && <span className="font-mono text-[12px] tabular-nums text-ink-3">{listed.length}</span>}
+          </p>
+          {!viewer && (
+            <Button size="sm" className="max-xl:hidden" onClick={() => setCreateOpen(true)}>
+              <Plus size={14} />
+              Uitgave toevoegen
+            </Button>
+          )}
+        </div>
+      {/* ── Which expenses are listed: whose, then which event ─────── */}
       <div className={`items-center gap-3 ${showWho || tripOptions.length > 0 || selectedTrip ? "flex" : "hidden"}`}>
         {(showWho || tripOptions.length > 0 || selectedTrip) && (
           <div
@@ -220,89 +283,6 @@ export function FinancePage() {
         )}
       </div>
 
-      {/* Below xl everything is one column: what you owe, then Afrekenen (the thing to do about it), the ride costs,
-          the expenses and last the group's totals. From xl the cards sit under the balance, the list beside them. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] xl:items-start xl:gap-[22px]">
-        <div className="contents xl:block xl:space-y-5">
-          {/* ── Personal balance ─────────────────────────────── */}
-          <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="card-surface order-1 overflow-hidden xl:order-none">
-            <div className="flex items-center gap-2 px-4 pb-2 pt-4">
-              <Wallet size={14} className="shrink-0 text-ink-3" />
-              <p className="section-label truncate">
-                {myName ? "Jouw saldo" : "Groepssaldo"}
-                {selectedTrip ? ` · ${selectedTrip.title}` : tripFilter === "none" ? " · zonder evenement" : ""}
-              </p>
-            </div>
-
-            {allSettled ? (
-              <div className="flex items-center gap-3 px-4 pb-[18px] pt-1">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg pill-ok">
-                  <CheckCircle2 size={20} />
-                </span>
-                <div>
-                  <p className="font-display text-[24px] font-extrabold uppercase leading-none text-ink">Alles betaald</p>
-                  <p className="mt-1 text-[13px] text-ink-2">Geen openstaande bedragen</p>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-1.5 px-4 pb-[18px]">
-                <p className={`font-mono text-[32px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${mustPay ? "text-bad" : "text-ok"}`}>
-                  {formatAmount(mustPay ? iOwe : othersOweMe)}
-                </p>
-                <p className="text-[13px] text-ink-2">{mustPay ? "moet je nog betalen" : "krijg je nog"}</p>
-
-                <div className="mt-2 flex h-2.5 gap-[3px] overflow-hidden rounded-full bg-sunken" aria-hidden>
-                  {othersOweMe > 0.01 && (
-                    <div className="h-full bg-ok-fill" style={{ width: `${(othersOweMe / openTotal) * 100}%` }} />
-                  )}
-                  {iOwe > 0.01 && (
-                    <div className="h-full bg-bad-fill" style={{ width: `${(iOwe / openTotal) * 100}%` }} />
-                  )}
-                </div>
-                <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-[12px] tabular-nums text-ink-2">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ArrowDownLeft size={14} className="text-ok" />
-                    Te ontvangen <b className="font-mono font-semibold text-ink">{formatAmount(othersOweMe)}</b>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <ArrowUpRight size={14} className="text-bad" />
-                    Te betalen <b className="font-mono font-semibold text-ink">{formatAmount(iOwe)}</b>
-                  </span>
-                </div>
-              </div>
-            )}
-            {/* On a phone the list (and its button) comes after Afrekenen and Ritkosten: adding a cost is here too. */}
-            {!viewer && (
-              <div className="px-4 pb-4 xl:hidden">
-                <Button className="w-full" onClick={() => setCreateOpen(true)}>
-                  <Plus size={16} />
-                  Uitgave toevoegen
-                </Button>
-              </div>
-            )}
-          </motion.section>
-
-          {/* ── Settle up (across all trips) ─────────────────── */}
-          <SettleUpCard overview={settleUp} users={users} meId={me?.id} onOpen={setSettleTarget} filtered={!!tripFilter} className="order-2 xl:order-none" />
-
-          {/* ── Ritkosten: what passengers owe the driver ────── */}
-          <RideCostsCard tripFilter={tripFilter} className="order-3 xl:order-none" />
-        </div>
-
-        {/* ── Expense list ─────────────────────────────────────── */}
-        <div className="order-4 space-y-3 xl:order-none">
-        <div className="flex items-center justify-between gap-3">
-          <p className="section-label flex items-center gap-2">
-            Uitgaven
-            {listed.length > 0 && <span className="font-mono text-[12px] tabular-nums text-ink-3">{listed.length}</span>}
-          </p>
-          {!viewer && (
-            <Button size="sm" className="max-xl:hidden" onClick={() => setCreateOpen(true)}>
-              <Plus size={14} />
-              Uitgave toevoegen
-            </Button>
-          )}
-        </div>
         {listed.length === 0 ? (
           <div className="card-surface">
             <EmptyState

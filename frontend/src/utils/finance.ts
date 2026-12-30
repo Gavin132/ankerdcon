@@ -75,19 +75,31 @@ export function amountLines(expenses: Expense[], myNames: string[], theirNames: 
  * What you still have to pay and still get, per person after what you owe each other cancels out: the same amounts as
  * the rows of Afrekenen. What you said you paid no longer counts as to pay. Null while unknown or with other currencies.
  */
-export function settleTotals(overview: SettleUpOverview | undefined, meId: string | undefined): { pay: number; get: number } | null {
+export function settleTotals(overview: SettleUpOverview | undefined, meId: string | undefined): { pay: number; get: number; payTo: string[]; getFrom: string[] } | null {
   if (!overview || !meId) return null;
   const open = overview.settlements.filter((s) => s.status !== "confirmed");
   if ([...overview.items, ...open].some((x) => x.currency !== "EUR")) return null;
   let pay = 0;
   let get = 0;
+  const payTo = new Set<string>();
+  const getFrom = new Set<string>();
   for (const i of overview.items) {
-    if (i.direction === "i_owe") pay += i.amount;
-    else if (i.direction === "owes_me") get += i.amount;
+    if (i.direction === "i_owe") {
+      pay += i.amount;
+      payTo.add(i.counterparty);
+    } else if (i.direction === "owes_me") {
+      get += i.amount;
+      getFrom.add(i.counterparty);
+    }
   }
   for (const s of open) {
-    if (s.to_user_id === meId) get += s.amount;
-    else if (s.status === "requested") pay += s.amount;
+    if (s.to_user_id === meId) {
+      get += s.amount;
+      getFrom.add(s.from_user);
+    } else if (s.status === "requested") {
+      pay += s.amount;
+      payTo.add(s.to_user);
+    }
   }
-  return { pay, get };
+  return { pay, get, payTo: [...payTo], getFrom: [...getFrom] };
 }

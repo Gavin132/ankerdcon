@@ -5,6 +5,7 @@ import { TicketImport } from "./TicketImport";
 import { addOrderCosts } from "../../utils/ticketShares";
 import type { TicketBill } from "../../utils/ticketShares";
 import { buildTrip, tripPeople, type Trip } from "../../utils/trips";
+import { ParticipantsField } from "./ParticipantsField";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -203,7 +204,6 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     if (!open || expense || participantsTouched.current) return;
     setSplitParticipants(guessedEvent ? (me ? [me] : []) : tripNames);
   }, [open, expense, tripNames, guessedEvent, me]);
-  const prefilled = !participantsTouched.current && tripNames.length > 0 && splitParticipants.length === tripNames.length;
 
   const totalAmount = Number(watch("amount")) || 0;
   const currency    = watch("currency") || "EUR";
@@ -274,7 +274,6 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const day = watch("date") ?? "";
   const moreSummary = [
     day === todayKey() ? "Vandaag" : formatDayShort(day),
-    events.find((e) => e.id === watch("linked_event_id"))?.event_name,
     currency !== "EUR" ? currency : null,
     paymentUrl ? "met betaallink" : null,
   ].filter(Boolean).join(" · ");
@@ -442,6 +441,19 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
             />
           </div>
 
+          {/* In sight, not under "Meer opties": it is filled in for you, and a wrong guess puts the cost with another event. */}
+          <div>
+            <p className={SL}>Evenement <OptionalMark /></p>
+            <EventPicker
+              events={events}
+              value={watch("linked_event_id") || undefined}
+              onChange={(id) => {
+                setEventChosen(true);
+                setValue("linked_event_id", id ?? "", { shouldDirty: true });
+              }}
+              placeholder="Zoek een evenement…"
+            />
+          </div>
         </SheetSection>
 
         {/* ── Verdeling ─────────────────────────────────────── */}
@@ -516,25 +528,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
           {/* ── Gelijk verdeeld ── */}
           {splitMode === "gelijk" && (
             <div className="space-y-3">
-              <div>
-                <label className={SL}>Deelnemers</label>
-                <NamePicker
-                  multiple
-                  options={userNames}
-                  value={splitParticipants}
-                  onChange={pickParticipants}
-                  color="sky"
-                  placeholder="Kies personen…"
-                />
-                {guessedEvent && linkedTrip && tripNames.length > 1 && splitParticipants.length < 2 && (
-                  <button type="button" onClick={() => pickParticipants(tripNames)} className="hit-area mt-2 text-left text-[13px] font-semibold text-brand-text hover:underline">
-                    Iedereen van {linkedTrip.title} ({tripNames.length})
-                  </button>
-                )}
-                {prefilled && linkedTrip && (
-                  <p className="mt-1.5 text-xs text-ink-2">Iedereen die meegaat naar {linkedTrip.title}. Haal weg wie niet meedeed.</p>
-                )}
-              </div>
+              <ParticipantsField options={userNames} value={splitParticipants} onChange={pickParticipants} trip={linkedTrip} tripNames={tripNames} />
               {splitParticipants.length > 0 && totalAmount > 0 && (
                 <div className="rounded-xl bg-sunken px-3 py-2.5">
                   <p className="font-mono text-[12px] tabular-nums text-ink-2">
@@ -554,25 +548,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
           {/* ── Vaste prijs ── */}
           {splitMode === "vast" && (
             <div className="space-y-3">
-              <div>
-                <label className={SL}>Deelnemers</label>
-                <NamePicker
-                  multiple
-                  options={userNames}
-                  value={splitParticipants}
-                  onChange={pickParticipants}
-                  color="sky"
-                  placeholder="Kies personen…"
-                />
-                {guessedEvent && linkedTrip && tripNames.length > 1 && splitParticipants.length < 2 && (
-                  <button type="button" onClick={() => pickParticipants(tripNames)} className="hit-area mt-2 text-left text-[13px] font-semibold text-brand-text hover:underline">
-                    Iedereen van {linkedTrip.title} ({tripNames.length})
-                  </button>
-                )}
-                {prefilled && linkedTrip && (
-                  <p className="mt-1.5 text-xs text-ink-2">Iedereen die meegaat naar {linkedTrip.title}. Haal weg wie niet meedeed.</p>
-                )}
-              </div>
+              <ParticipantsField options={userNames} value={splitParticipants} onChange={pickParticipants} trip={linkedTrip} tripNames={tripNames} />
               <div>
                 <label className={SL}>Bedrag per persoon</label>
                 <input
@@ -725,21 +701,6 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
             <CurrencySelect id="expense-currency" code={currency} {...register("currency")} />
           </div>
 
-          <div>
-            <p className={SL}>Evenement <OptionalMark /></p>
-            <EventPicker
-              events={events}
-              value={watch("linked_event_id") || undefined}
-              onChange={(id) => {
-                setEventChosen(true);
-                setValue("linked_event_id", id ?? "", { shouldDirty: true });
-              }}
-              placeholder="Zoek een evenement…"
-            />
-            <p className="field-hint">
-              Dan staat de uitgave ook bij de uitgaven van dat evenement.
-            </p>
-          </div>
           </MoreOptions>
         </SheetSection>
       </form>

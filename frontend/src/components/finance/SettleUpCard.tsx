@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { HandCoins } from "lucide-react";
 import { UserAvatar } from "../common/UserAvatar";
 import { FinanceRow, type FinancePillTone, type FinanceTone } from "./FinanceRow";
 import { dayLabel, formatAmount, formatDate } from "../../utils/format";
@@ -15,8 +14,6 @@ interface Props {
   users: User[];
   meId: string | undefined;
   onOpen: (target: SettleTarget) => void;
-  /** The page is limited to one trip; this card never is, as a payment settles everything between two people. */
-  filtered?: boolean;
   /** Layout classes from the page (its order on a phone). */
   className?: string;
 }
@@ -48,7 +45,7 @@ function resolveUser(id: string, users: User[]) {
  * Afrekenen: one line per member you still owe or who owes you, netted over
  * every expense, plus the settlements under way. Hidden when nothing's open.
  */
-export function SettleUpCard({ overview, users, meId, onOpen, filtered = false, className = "" }: Props) {
+export function SettleUpCard({ overview, users, meId, onOpen, className = "" }: Props) {
   const [showAll, setShowAll] = useState(false);
   if (!overview) return null;
   const open = overview.settlements.filter((s) => s.status !== "confirmed");
@@ -58,23 +55,21 @@ export function SettleUpCard({ overview, users, meId, onOpen, filtered = false, 
   // row for the same person ("Alex vraagt geld" and "Jij betaalt Alex" read as two debts).
   const openWith = new Set(open.flatMap((s) => [s.from_user_id, s.to_user_id]));
   const waiting = overview.items.filter((i) => i.blocked_by_settlement && openWith.has(i.counterparty_id));
-  const items = overview.items.filter((i) => !waiting.includes(i));
+  // What is even costs nobody anything, so it comes after the money.
+  const items = overview.items.filter((i) => !waiting.includes(i))
+    .sort((a, b) => Number(a.direction === "even") - Number(b.direction === "even"));
   if (open.length === 0 && items.length === 0 && done.length === 0) return null;
 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`card-surface overflow-hidden ${className}`}>
-      <div className="flex items-center gap-2 px-4 pb-1 pt-4">
-        <HandCoins size={14} className="shrink-0 text-ink-3" />
-        <p className="section-label">Afrekenen</p>
-      </div>
-      <p className="px-4 pb-2 text-[12px] text-ink-3">{filtered ? "Over al jullie uitgaven samen, niet alleen de keuze hierboven." : "Eén betaling per persoon, voor alle uitgaven samen."}</p>
+      <h2 className="px-4 pb-3 pt-4 text-[15px] font-semibold text-ink">Afrekenen</h2>
 
       {(open.length > 0 || items.length > 0) && (
         <ul className="divide-y divide-line border-t border-line">
           {open.map((s) => {
             const d = describeSettlement(s, meId);
             const later = waiting.filter((i) => i.counterparty_id === d.otherId && i.currency === s.currency);
-            const laterText = later.map((i) => ` · nog ${formatAmount(i.amount, i.currency)} bij de volgende betaling`).join("");
+            const laterText = later.map((i) => ` · daarna nog ${formatAmount(i.amount, i.currency)} (samen ${formatAmount(i.amount + s.amount, i.currency)})`).join("");
             return (
               <FinanceRow
                 key={s.id}
