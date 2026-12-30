@@ -1,3 +1,4 @@
+import { isOwnName } from "../../utils/people";
 import { useTransportAnswers } from "../../hooks/useRides";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -154,12 +155,17 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
   for (const action of computeAllActions({ rides, meals, users, expenses, myNames })) {
     if (action.kind === "restaurant_gap") {
       const { gap } = action;
+      // Only what is yours to do: you have no car yourself, or yours still has a seat for somebody without one.
+      const meWithout = gap.unassigned.some((n) => isOwnName(myNames, n));
+      const myCar = rides.find((r) => r.id === gap.id)?.restaurant_drivers?.find((d) => isOwnName(myNames, d.name));
+      const seats = myCar ? myCar.seats - myCar.passengers.length : 0;
+      if (!meWithout && seats <= 0) continue;
       items.push({
         key: `restaurant-${gap.id}`,
         tone: "calm",
         icon: <UtensilsCrossed size={16} />,
-        title: `${people(gap.unassigned.length)} nog geen auto`,
-        where: `${meals.find((m) => m.id === gap.linkedMealId)?.meal_name ?? gap.location} · vertrek ${formatTime(gap.departureTime)}`,
+        title: meWithout ? "Je hebt nog geen auto" : `${people(gap.unassigned.length)} nog geen auto`,
+        where: `${meals.find((m) => m.id === gap.linkedMealId)?.meal_name ?? gap.location} · ${meWithout ? `vertrek ${formatTime(gap.departureTime)}` : `jij hebt nog ${seats} ${seats === 1 ? "plek" : "plekken"}`}`,
         go: () =>
           gap.linkedMealId
             ? navigate(routes.meal.view(gap.linkedMealId))

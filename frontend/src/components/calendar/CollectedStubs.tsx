@@ -54,7 +54,8 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
     { value: conDays, label: conDays === 1 ? "con-dag" : "con-dagen" },
     { value: hotelTrips, label: hotelTrips === 1 ? "hotelverblijf" : "hotelverblijven" },
     { value: photos, label: "foto's gedeeld" },
-  ];
+    // A zero says nothing; only how many events you went to is always there.
+  ].filter((s, i) => i === 0 || s.value > 0);
 
   return (
     <section className="space-y-3 pt-2">
@@ -71,12 +72,9 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
         )}
       </div>
 
-      <dl className="grid grid-cols-2 overflow-hidden card-surface sm:grid-cols-4">
-        {stats.map((s, i) => (
-          <div
-            key={s.label}
-            className={`flex flex-col-reverse px-4 py-2.5 ${i % 2 === 1 ? "border-l-1.5 border-line" : ""} ${i >= 2 ? "border-t-1.5 border-line sm:border-t-0" : ""} ${i === 2 ? "sm:border-l-1.5" : ""}`}
-          >
+      <dl className="card-surface grid grid-cols-2 gap-px overflow-hidden !bg-line sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+        {stats.map((s) => (
+          <div key={s.label} className="flex flex-col-reverse justify-end bg-surface px-4 py-2.5 last:odd:col-span-2 sm:last:odd:col-span-1">
             <dt className="text-[12px] text-ink-2">{s.label}</dt>
             <dd className="font-display text-[30px] font-extrabold leading-none tabular-nums text-ink">{s.value}</dd>
           </div>

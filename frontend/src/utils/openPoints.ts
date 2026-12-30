@@ -1,6 +1,6 @@
 import { isIn, type Person } from "./people";
 import { defaultTicketExpenseIds, ticketOverview, tripExpenses } from "./ticketOverview";
-import { tripGaps, tripPeople, tripPhase, tripRoomGaps, type Trip } from "./trips";
+import { isTripOver, tripGaps, tripPeople, tripPhase, tripRoomGaps, type Trip } from "./trips";
 import type { Expense, HotelRoom, Meal, OpenPoint, Ride, TicketMark, TransportAnswer, User } from "../types";
 
 export interface OpenPointsRow {
@@ -55,6 +55,18 @@ export function openPoints(trip: Trip, { users, rides, meals, rooms, answers, ex
     })
     .filter((row) => row.items.length > 0)
     .sort((a, b) => b.items.length - a.items.length || a.person.name.localeCompare(b.person.name, "nl"));
+}
+
+/** The events that are over and not paid off, the last one first. */
+export function unpaidAfter(trips: Trip[], expenses: Expense[], users: User[]): { trip: Trip; people: number; amount: number }[] {
+  return trips
+    .filter(isTripOver)
+    .map((trip) => {
+      const rows = openPoints(trip, { users, expenses, rides: [], meals: [], rooms: [], answers: [], marks: [] }).filter((r) => r.owes >= 0.01);
+      return { trip, people: rows.length, amount: rows.reduce((sum, r) => sum + r.owes, 0) };
+    })
+    .filter((x) => x.people > 0)
+    .sort((a, b) => b.trip.days[0].date.getTime() - a.trip.days[0].date.getTime());
 }
 
 export type OpenPointsFilter = "all" | "ticket" | "ride" | "room" | "payment";

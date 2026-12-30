@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { CalendarDays, CheckCircle2, ChevronRight, Plus } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronRight, Plus, Wallet } from "lucide-react";
 import { routes } from "../../config/routes";
 import { EmptyState } from "../../components/common/EmptyState";
 import { useAdminStats, useAdminUsers } from "../../hooks/useAdmin";
@@ -8,10 +8,11 @@ import { useAdminAnnouncements } from "../../hooks/useAnnouncements";
 import { useAdminFeedback } from "../../hooks/useFeedback";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useTripOpenPoints } from "../../hooks/useTripOpenPoints";
+import { useExpenses } from "../../hooks/useExpenses";
 import { useUsers } from "../../hooks/useUsers";
 import type { RouteActionState } from "../../hooks/useRouteAction";
-import { countOf } from "../../utils/format";
-import { matchesFilter, type OpenPointsFilter } from "../../utils/openPoints";
+import { countOf, formatAmount } from "../../utils/format";
+import { matchesFilter, unpaidAfter, type OpenPointsFilter } from "../../utils/openPoints";
 import { buildTrips, isTripOver, tripPeople, tripWhen, type Trip } from "../../utils/trips";
 import { AdminPage } from "./components/AdminPage";
 import { AdminPageHeader } from "./components/AdminPageHeader";
@@ -101,9 +102,14 @@ export function AdminHomePage() {
   const { data: events = [], isLoading } = useCalendar();
   const { data: users = [] } = useAdminUsers();
   const { data: stats } = useAdminStats();
+  const { data: expenses = [] } = useExpenses();
+  const { data: members = [] } = useUsers();
   const { data: feedback = [] } = useAdminFeedback();
   const { data: announcements = [] } = useAdminAnnouncements();
   const [next, ...later] = useMemo(() => buildTrips(events).filter((t) => !isTripOver(t)), [events]);
+
+  // An event leaves the lists above once it is over, but not while people still have to pay for it.
+  const unpaid = useMemo(() => unpaidAfter(buildTrips(events), expenses, members), [events, expenses, members]);
 
   const newFeedback = feedback.filter((f) => f.status === "new").length;
   const live = announcements.filter((a) => a.active).length;
@@ -139,6 +145,24 @@ export function AdminHomePage() {
       {later.length > 0 && (
         <section aria-label="Later" className="card-surface divide-y divide-line overflow-hidden">
           {later.map((t) => <TripRow key={t.id} trip={t} />)}
+        </section>
+      )}
+
+      {unpaid.length > 0 && (
+        <section aria-labelledby="admin-unpaid" className="space-y-2">
+          <p id="admin-unpaid" className="section-label">Geweest, nog niet alles betaald</p>
+          <div className="card-surface divide-y divide-line overflow-hidden">
+            {unpaid.map(({ trip, people, amount }) => (
+              <Link key={trip.id} to={routes.admin.trip.view(trip.id, "people", "payment")} className="flex min-h-14 items-center gap-3 px-4 py-3 transition-colors hover:bg-sunken">
+                <Wallet size={18} className="shrink-0 text-ink-3" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold text-ink">{trip.title}</span>
+                  <span className="block text-[13px] leading-snug text-ink-2">{trip.dateRange} · {people === 1 ? "1 persoon moet" : `${people} mensen moeten`} nog {formatAmount(amount)} betalen</span>
+                </span>
+                <ChevronRight size={16} className="shrink-0 text-ink-3" />
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 

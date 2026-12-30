@@ -130,8 +130,12 @@ function PersonCard({
 
   if (visibleShares.length === 0) return null;
 
-  const total = person.pending + person.claimed + person.confirmed;
-  const outstanding = person.pending + person.claimed;
+  // The same three words as the totals on top and the filter.
+  const parts = [
+    { amount: person.pending, word: "openstaand", tone: "font-semibold text-warn" },
+    { amount: person.claimed, word: "geclaimd", tone: "text-ink-2" },
+    { amount: person.confirmed, word: "bevestigd", tone: "text-ink-2" },
+  ].filter((p) => p.amount > 0);
 
   return (
     <div className="card-surface overflow-hidden">
@@ -141,31 +145,12 @@ function PersonCard({
       >
         <UserAvatar name={person.name} className="h-8 w-8 text-[12px] shrink-0" />
 
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{person.name}</span>
-
-        {/* Status breakdown */}
-        <div className="hidden shrink-0 items-center gap-2 font-mono text-xs tabular-nums min-[380px]:flex">
-          {person.pending > 0 && (
-            <span className="flex items-center gap-1 text-warn">
-              <span className="h-1.5 w-1.5 rounded-full bg-warn" />
-              {formatAmount(person.pending)}
-            </span>
-          )}
-          {person.claimed > 0 && (
-            <span className="flex items-center gap-1 text-ink-2">
-              <span className="h-1.5 w-1.5 rounded-full bg-ink-3" />
-              {formatAmount(person.claimed)}
-            </span>
-          )}
-          {outstanding === 0 && person.confirmed > 0 && (
-            <span className="flex items-center gap-1 font-sans text-ok">
-              <CheckCircle2 size={14} />
-              Verrekend
-            </span>
-          )}
-        </div>
-
-        <span className="w-20 text-right font-mono text-sm font-semibold tabular-nums text-ink">{formatAmount(total)}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-ink">{person.name}</span>
+          <span className="flex flex-wrap gap-x-3 text-[13px] tabular-nums">
+            {parts.map((p) => <span key={p.word} className={p.tone}>{formatAmount(p.amount)} {p.word}</span>)}
+          </span>
+        </span>
         {open ? <ChevronUp size={16} className="text-ink-3 shrink-0" /> : <ChevronDown size={16} className="text-ink-3 shrink-0" />}
       </button>
 

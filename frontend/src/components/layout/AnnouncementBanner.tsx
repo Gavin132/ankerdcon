@@ -4,6 +4,7 @@ import { useActiveAnnouncements } from "../../hooks/useAnnouncements";
 import { TripSheet } from "../trip/TripSheet";
 import { sortAnnouncements } from "../../utils/announcements";
 import { formatDate } from "../../utils/format";
+import { toastUndo } from "../../store/toast.store";
 import type { Announcement, AnnouncementSeverity } from "../../types";
 
 const DISMISSED_KEY = "ankerd-dismissed-announcements";
@@ -44,12 +45,20 @@ export function AnnouncementBanner({ fallback = null }: { fallback?: ReactNode }
   const visible = sortAnnouncements((announcements ?? []).filter((a) => !dismissed.has(a.id)));
   if (visible.length === 0) return <>{fallback}</>;
 
-  function dismiss(id: string) {
+  function setHidden(id: string, hidden: boolean) {
     setDismissed((prev) => {
-      const next = new Set(prev).add(id);
+      const next = new Set(prev);
+      if (hidden) next.add(id);
+      else next.delete(id);
       persistDismissedIds(next);
       return next;
     });
+  }
+
+  // One tap on a small cross and the message is gone for good, so there is a way back.
+  function dismiss(id: string) {
+    setHidden(id, true);
+    toastUndo("Aankondiging verborgen.", () => setHidden(id, false));
   }
 
   const [first] = visible;
