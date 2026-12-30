@@ -23,7 +23,7 @@ import { Button } from "../../components/common/Button";
 import { ApiError } from "../../lib/api/client";
 import { toast } from "../../store/toast.store";
 import { askConfirm } from "../../store/confirm.store";
-import { HotelAddress, HotelNotes, stayRange } from "../../components/event/HotelInfoCard";
+import { HotelAddress, HotelBooking, HotelNotes, stayRange } from "../../components/event/HotelInfoCard";
 import { tripInfo, tripRoomGaps, tripRoomSummary } from "../../utils/trips";
 import { groupPeople } from "../../utils/people";
 import {
@@ -632,6 +632,7 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
       <div className="space-y-5">
 
         <HotelAddress event={info} />
+        <HotelBooking event={info} />
         <HotelNotes event={info} />
 
         {/* The numbers first: how many rooms, how many people are in one. */}

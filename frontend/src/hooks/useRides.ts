@@ -1,9 +1,9 @@
 import { shareWhileInFlight } from "../lib/inFlight";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getRides, createRide, updateRide, deleteRide, claimSeat, leaveSeat, addRestaurantDriver, leaveRestaurantDriver, assignToDriver, unassignFromDriver, getTransportAnswers, setTransportAnswer } from "../services/rides.service";
+import { getRides, createRide, updateRide, deleteRide, removeRide, tellRideLate, claimSeat, leaveSeat, addRestaurantDriver, leaveRestaurantDriver, assignToDriver, unassignFromDriver, getTransportAnswers, setTransportAnswer } from "../services/rides.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
 import { namesOf } from "../utils/names";
-import type { Ride, CreateRideRequest, ClaimSeatRequest, RestaurantDriverRequest, LeaveRestaurantDriverRequest, RestaurantAssignRequest, RestaurantUnassignRequest, UpdateRideRequest, TransportAnswer } from "../types";
+import type { Ride, CreateRideRequest, ClaimSeatRequest, RestaurantDriverRequest, LeaveRestaurantDriverRequest, RestaurantAssignRequest, RestaurantUnassignRequest, UpdateRideRequest, SeatMove, TransportAnswer } from "../types";
 
 export function useRides() {
   return useQuery({
@@ -35,6 +35,19 @@ export function useDeleteRide() {
     mutationFn: (id: string) => deleteRide(id),
     onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
   });
+}
+
+/** The car goes and its passengers move to other cars. Also refreshed when it is refused: then a seat was just taken. */
+export function useRemoveRide() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, moves }: { id: string; moves: SeatMove[] }) => removeRide(id, moves),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+  });
+}
+
+export function useRideLate() {
+  return useMutation({ mutationFn: ({ id, minutes }: { id: string; minutes: number }) => tellRideLate(id, minutes) });
 }
 
 export function useClaimSeat() {

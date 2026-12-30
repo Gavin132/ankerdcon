@@ -10,6 +10,8 @@ export const apiRoutes = {
     byId:                     (id: string | number) => `/api/rides/${id}`,
     claim:                    (id: string | number) => `/api/rides/${id}/claim`,
     leave:                    (id: string | number) => `/api/rides/${id}/leave`,
+    late:                     (id: string | number) => `/api/rides/${id}/late`,
+    remove:                   (id: string | number) => `/api/rides/${id}/remove`,
     restaurantDriver:         (id: string | number) => `/api/rides/${id}/restaurant-driver`,
     restaurantDriverLeave:    (id: string | number) => `/api/rides/${id}/restaurant-driver/leave`,
     restaurantDriverAssign:   (id: string | number) => `/api/rides/${id}/restaurant-driver/assign`,
@@ -59,6 +61,7 @@ export const apiRoutes = {
   rideCosts: {
     base:     "/api/ride-costs",
     trip:     (tripId: string) => `/api/ride-costs/${encodeURIComponent(tripId)}`,
+    ask:      (tripId: string) => `/api/ride-costs/${encodeURIComponent(tripId)}/ask`,
   },
 
   // ── Payments ─────────────────────────────────────────────────────

@@ -56,6 +56,7 @@ const eventSchema = z.object({
   hotel_location: optStr,
   hotel_location_maps_url: optUrl,
   hotel_info: optStr,
+  hotel_booking_name: optStr,
   image_url: optUrl,
   description: optStr,
   location: optStr,
@@ -300,6 +301,7 @@ export function EventEditDrawer({
       hotel_location: isEdit ? (event.hotel_location ?? "") : "",
       hotel_location_maps_url: isEdit ? (event.hotel_location_maps_url ?? "") : "",
       hotel_info: isEdit ? (event.hotel_info ?? "") : "",
+      hotel_booking_name: isEdit ? (event.hotel_booking_name ?? "") : "",
       image_url: isEdit ? (event.image_url ?? "") : "",
       description: isEdit ? (event.description ?? "") : "",
       location: isEdit ? (event.location ?? "") : "",
@@ -326,6 +328,7 @@ export function EventEditDrawer({
       hotel_location: strip(values.hotel_location),
       hotel_location_maps_url: strip(values.hotel_location_maps_url),
       hotel_info: strip(values.hotel_info),
+      hotel_booking_name: strip(values.hotel_booking_name),
       event_group_id: strip(values.event_group_id),
       image_url: strip(values.image_url),
       description: strip(values.description),
@@ -458,6 +461,13 @@ export function EventEditDrawer({
                 Voor als de locatie hierboven niet goed gevonden wordt, bijvoorbeeld een hotelketen die naar de
                 verkeerde stad wijst. Opent direct deze link vanaf de kaart op Crew.
               </p>
+            </div>
+          )}
+          {isHotel && (
+            <div>
+              <label htmlFor="hotel-booking-name" className={L}>Geboekt op naam van <OptionalMark /></label>
+              <input id="hotel-booking-name" {...register("hotel_booking_name")} className={F} maxLength={120} placeholder="Bijv. S. de Vries, nummer 48213" />
+              <p className="field-hint">Wat je aan de balie zegt. Iedereen ziet dit bij Hotel, onder het adres.</p>
             </div>
           )}
           {isHotel && (

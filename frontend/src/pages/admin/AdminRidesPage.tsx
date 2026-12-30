@@ -15,6 +15,8 @@ import {
   useAdminRemovePassenger,
   useAdminBulkDeleteRides,
 } from "../../hooks/useAdmin";
+import { RemoveCarSheet } from "../../components/ride/RemoveCarSheet";
+import { needsRehoming } from "../../utils/rehome";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useMeals } from "../../hooks/useMeals";
 import { defaultTripDayId, isTripOver, tripRides, type Trip } from "../../utils/trips";
@@ -319,6 +321,9 @@ export function AdminRidesPage({ trip }: { trip?: Trip }) {
   const [drawer, setDrawer] = useState<Ride | "new" | null>(null);
   const [carCall, setCarCall] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  // A car with people in it: they get another car first. Kept while the sheet closes.
+  const [leavingCar, setLeavingCar] = useState<Ride[]>([]);
+  const [leavingOpen, setLeavingOpen] = useState(false);
 
   const filtered = rides.filter((r) => {
     if (dirFilter !== "All" && r.direction !== dirFilter) return false;
@@ -500,7 +505,11 @@ export function AdminRidesPage({ trip }: { trip?: Trip }) {
                           confirmId={confirmDeleteId}
                           isPending={deleteMutation.isPending}
                           onEdit={() => setDrawer(ride)}
-                          onRequestDelete={() => setConfirmDeleteId(ride.id)}
+                          onRequestDelete={() => {
+                            if (!needsRehoming(ride)) return setConfirmDeleteId(ride.id);
+                            setLeavingCar([ride]);
+                            setLeavingOpen(true);
+                          }}
                           onConfirmDelete={() => handleDelete(ride.id)}
                           onCancelDelete={() => setConfirmDeleteId(null)}
                           editLabel={`Rit van ${name} bewerken`}
@@ -523,6 +532,7 @@ export function AdminRidesPage({ trip }: { trip?: Trip }) {
         />
       </div>
 
+      <RemoveCarSheet rides={leavingCar} open={leavingOpen} onClose={() => setLeavingOpen(false)} />
       <CarCallSheet open={carCall} onClose={() => setCarCall(false)} tripId={trip?.id} />
       <RideDrawer
         key={

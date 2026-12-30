@@ -36,6 +36,7 @@ export const screens = [
 
   // ── Money ──────────────────────────────────────────────────────────────────
   { name: "finance-ritkosten", path: "/finance", scenario: "live", steps: click(byText(/Jij reed/)) },
+  { name: "finance-ritkosten-pay", path: "/finance", scenario: "live", steps: click(byText(/Jij betaalt Sam/)) },
   { name: "finance-settle", path: "/finance?settle=st-1" },
   { name: "finance-settle-lines", path: "/finance", steps: click(byText(/Betaal Sam/)) },
   { name: "finance-expense", path: "/finance?expense=e-1" },
@@ -86,6 +87,7 @@ export const screens = [
   { name: "meal-undo-toast", path: "/meals/m-dinner", steps: click(byText(/^\s*Afmelden$/)) },
   { name: "meal-assign-sheet", path: "/meals/m-dinner", steps: click(byText(/Iemand indelen/)) },
   { name: "ride", path: "/rides/r-1" },
+  { name: "ride-remove-sheet", path: "/rides/r-1", role: "admin", steps: click(byLabel(/^Rit verwijderen$/)) },
   { name: "ride-restaurant", path: "/rides/r-7" },
   { name: "ride-viewer", path: "/rides/r-1", role: "viewer" },
   { name: "ride-admin", path: "/rides/r-1", role: "admin" },

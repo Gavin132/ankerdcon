@@ -92,6 +92,20 @@ class ClaimSeatRequest(OneOrMoreNames):
     switch: bool = False
 
 
+class LateRequest(BaseModel):
+    minutes: int = Field(ge=5, le=120)
+
+
+class SeatMove(BaseModel):
+    """A passenger of a car that is taken away, and the car they go in instead."""
+    name: str = Field(min_length=1, max_length=100)
+    ride_id: str = Field(min_length=1, max_length=64)
+
+
+class RemoveRideRequest(BaseModel):
+    moves: list[SeatMove] = Field(default_factory=list, max_length=100)
+
+
 class RestaurantDriverRequest(BaseModel):
     user_name: str = Field(min_length=1, max_length=100)
     seats: int = Field(ge=0, le=100)

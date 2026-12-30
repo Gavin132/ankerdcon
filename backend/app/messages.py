@@ -62,6 +62,10 @@ DM_RIDE_REMINDER_PASSENGER = "🚗 **{driver} vertrekt om {time} vanaf {start_lo
 DM_RIDE_CHANGED = "🚗 **De rit van {driver} is aangepast**\n🕐 Vertrek: {departure_time}\n📍 Vanaf: {start_location}"
 DM_RIDE_DELETED = "🚗 **De rit van {driver} op {departure_day} gaat niet door**\nJe hebt hiervoor nu geen plek meer. Zoek in de app een andere rit."
 DM_RIDE_SEAT_LOST = "🚗 **Je zit niet meer in de rit van {driver} op {departure_day}**\nHeb je nog vervoer nodig? Zoek in de app een andere rit."
+DM_RIDE_MOVED = "🚗 **Je rijdt nu mee met {driver}**\nDe rit van {old_driver} op {departure_day} gaat niet door.\n🕐 Vertrek: {departure_time}\n📍 Vanaf: {start_location}"
+DM_RIDE_JOINED = "🚗 **{names} {verb} met je mee op {departure_day}**\nDe rit van {old_driver} gaat niet door."
+DM_RIDE_LATE = "⏰ **{name} is ongeveer {minutes} minuten later**\nHet gaat om de rit van {driver}, vertrek {departure_time}."
+DM_RIDE_COST_ASKED = "💸 **{driver} vraagt € {amount} voor het rijden naar {event}**\n\n{how}"
 DM_MEAL_CHANGED = "📌 **{meal_name} is aangepast**\n🕐 {time}{location_line}"
 DM_MEAL_DELETED = "📌 **{meal_name} gaat niet door**\nHet stond gepland op {time}."
 # What an admin can remind somebody of, in the words of the message (see routers/admin_reminders.py).

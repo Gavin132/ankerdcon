@@ -106,6 +106,7 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
     multi_day_id: A, event_name: "HMIA 2026 Brussel", is_hotel: true, event_group_id: "HMIA", event_type: "con" as const,
     location: "Brussels Expo, Place de Belgique, 1020 Brussel", location_lat: EXPO.lat, location_lng: EXPO.lng,
     hotel_location: "Hotel Ibis Brussels Expo Atomium", hotel_location_lat: HOTEL.lat, hotel_location_lng: HOTEL.lng,
+    hotel_booking_name: "S. de Vries, nummer 48213",
     hotel_info: "Inchecken vanaf 15:00. Ontbijt is niet inbegrepen: bij de bakker om de hoek.",
     image_url: coverImage(205, "HMIA 2026"),
     description: "Het grootste anime-evenement van de Benelux. We gaan met de hele groep, slapen samen in het hotel en doen op zaterdagavond iets leuks buiten de hal. Meld je aan per dag, dan weten we wie wanneer komt.",
@@ -213,7 +214,7 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
       trip_id: A, driver: ME, amount: 90, group: ["Bram", "Lotte"], passengers: [{ name: "Bram", amount: 30 }, { name: "Lotte", amount: 30 }],
       own_share: 30, rides: 2, last_ride: dateKey(start + 2),
     }],
-    as_passenger: [{ trip_id: A, driver: "Sam", amount: 22.5 }],
+    as_passenger: [{ trip_id: A, driver: "Sam", amount: 22.5, payment_url: "https://tikkie.me/pay/voorbeeld" }],
   };
 
   const cosplays: Cosplay[] = [

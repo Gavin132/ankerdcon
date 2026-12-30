@@ -147,6 +147,7 @@ class AdminCreateEventRequest(BaseModel):
     hotel_location: str | None = None
     hotel_location_maps_url: WebUrl = None
     hotel_info: str | None = None
+    hotel_booking_name: str | None = Field(default=None, max_length=120)
     image_url: ImageUrl = None
     description: str | None = None
     location: str | None = None
@@ -169,6 +170,7 @@ class AdminUpdateEventRequest(BaseModel):
     hotel_location: str | None = None
     hotel_location_maps_url: WebUrl = None
     hotel_info: str | None = None
+    hotel_booking_name: str | None = Field(default=None, max_length=120)
     image_url: ImageUrl = None
     description: str | None = None
     location: str | None = None

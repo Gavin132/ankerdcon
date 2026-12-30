@@ -52,7 +52,7 @@ last refreshed from Discord/Google — see [security.md](security.md#authenticat
 | `parking_spots` | Where a driver's car is parked, for the crew map | `trip_id` (plain text, not a foreign key — see the migration's own header for why), `driver`, `lat`/`lng`, `placed_by`. `UNIQUE (trip_id, driver)`: one row per driver per trip, upserted. |
 | `meeting_points` | A time and place to gather on a day of a trip | `trip_id` (plain text, like `parking_spots`), `day_id` (cascades), `meet_at` (text, Dutch time), `place`, `purpose` (nullable, v2.53), `created_by`. |
 | `meeting_answers` | Who is coming to a meeting point, and who is later | `meeting_id` (cascades) + `user_name` are the key, `answer` (`coming` or `late`). |
-| `ride_costs` | What a driver spent on a trip, for the ride-cost overview in Financiën | `trip_id` (plain text, like `parking_spots`), `driver`, `total_amount` (the one amount the trip cost the driver), `parking_amount` (unused since the amounts became one: always 0, an older value is added to `total_amount` when read), `updated_at`. `UNIQUE (trip_id, driver)`. `rides.distance_km` / `distance_source` are unused leftovers of an earlier by-distance version. |
+| `ride_costs` | What a driver spent on a trip, for the ride-cost overview in Financiën | `trip_id` (plain text, like `parking_spots`), `driver`, `total_amount` (the one amount the trip cost the driver), `payment_url` (the driver's link, one for everybody because the shares are equal), `asked_at`, `parking_amount` (unused since the amounts became one: always 0, an older value is added to `total_amount` when read), `updated_at`. `UNIQUE (trip_id, driver)`. `rides.distance_km` / `distance_source` are unused leftovers of an earlier by-distance version. |
 | `ride_plan_pins` | Where the admins put a car on the planning map (Admin > Planning), never shown to members | `ride_id` (primary key, cascades with the ride), `lat`, `lng`, `updated_at`. |
 | `ticket_polls` | The ticket vote on a trip ("Kaartverkoop"): one per trip, open until an admin says who bought the tickets | `event_id` (the real parent event, `UNIQUE`, cascades), `status` (`open` or `bought`), `options` (jsonb `[{id, label, price}]`, own ids `o1`, `o2`… because `events.ticket_types` has none), `buyer` (a name), `chosen_option`, `created_at`, `bought_at`. |
 | `ticket_votes` | One vote per member per ticket vote | `poll_id` (cascades), `voter` (a name), `choice` (an option id, or `unsure`), `updated_at`. `UNIQUE (poll_id, voter)`. Kept after the tickets are bought. |
@@ -163,6 +163,7 @@ order, not the number in the title.
 | `migration_v2.51_ride_reminder` | `rides.reminded_at`, and the "Vertrek" notification for members who already chose some. Run before the deploy: without it no departure message is sent. |
 | `migration_v2.52_meeting_points` | `meeting_points` and `meeting_answers` tables, and the "Verzamelpunt" notification. Run before the deploy: without it a meeting point cannot be saved. |
 | `migration_v2.53_meeting_purpose` | `meeting_points.purpose`. Run before the deploy: without it a meeting point with a "waarvoor" cannot be saved. |
+| `migration_v2.59_booking_and_ride_link` | `events.hotel_booking_name`, `ride_costs.payment_url` and `ride_costs.asked_at`. **Run before the deploy**: without it saving an event and asking for ride costs fail. |
 | `migration_v2.58_impersonation_log` | `impersonation_log` table: what admins did while logged in as somebody else (the Logboek). Before or after the deploy; until it is run nothing is kept and the Logboek does not load. |
 | `migration_v2.57_transport_answers` | `transport_answers` table: "Ik zoek een lift" / "Ik regel het zelf" under Vervoer. Before or after the deploy; until it is run, choosing one fails. |
 | `migration_v2.56_ticket_marks` | `ticket_marks` table: what an admin says by hand about who has a ticket for an event (Admin > Tickets). Before or after the deploy; until it is run, marking fails and the list reads as empty. |
@@ -226,6 +227,7 @@ Run in the SQL editor:
 | v2.53 | `select 1 from information_schema.columns where table_name = 'meeting_points' and column_name = 'purpose'` returns a row |
 | v2.54 | `select 1 from information_schema.columns where table_name = 'profiles' and column_name = 'car_color'` returns a row |
 | v2.55 | `select to_regclass('public.car_call_unsure')` is not null |
+| v2.59 | `select 1 from information_schema.columns where table_name = 'events' and column_name = 'hotel_booking_name'` returns a row |
 | v2.58 | `select to_regclass('public.impersonation_log')` is not null |
 | v2.57 | `select to_regclass('public.transport_answers')` is not null |
 | v2.56 | `select to_regclass('public.ticket_marks')` is not null |

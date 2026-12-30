@@ -101,6 +101,40 @@ def ride_seat_lost(ride: dict, names: list[str], actor: str) -> None:
     tell(names, actor, content, "Je zit niet meer in de rit")
 
 
+def _departure(ride: dict) -> str:
+    return "tijd volgt" if ride.get("time_known") is False else _when(ride.get("departure_time"))
+
+
+def ride_replaced(ride: dict, moved: list[tuple[str, dict]], actor: str) -> None:
+    """A car is gone and these people were put in another one. The rest hears that the ride is off."""
+    if is_over(str(ride.get("departure_time") or "")):
+        return
+    names = {name for name, _ in moved}
+    old_driver = escape_markdown(ride.get("driver") or "")
+    day = _day(ride.get("departure_time"))
+    ride_deleted({**ride, "passengers": [p for p in ride.get("passengers") or [] if p not in names]}, actor)
+    per_car: dict[str, tuple[dict, list[str]]] = {}
+    for name, target in moved:
+        per_car.setdefault(target["id"], (target, []))[1].append(name)
+    for target, riders in per_car.values():
+        tell(riders, actor, M.DM_RIDE_MOVED.format(
+            driver=escape_markdown(target.get("driver") or ""), old_driver=old_driver, departure_day=day,
+            departure_time=_departure(target), start_location=escape_markdown(target.get("start_location") or "volgt nog"),
+        ), "Je hebt een andere auto")
+        tell([target.get("driver") or ""], actor, M.DM_RIDE_JOINED.format(
+            names=escape_markdown(", ".join(riders)), verb="rijdt" if len(riders) == 1 else "rijden",
+            departure_day=day, old_driver=old_driver,
+        ), "Er rijdt iemand met je mee")
+
+
+def ride_late(ride: dict, car: list[str], who: str, minutes: int) -> None:
+    time = "tijd volgt" if ride.get("time_known") is False else f"om {_minute(ride.get('departure_time'))[11:]}"
+    content = M.DM_RIDE_LATE.format(
+        name=escape_markdown(who), minutes=minutes, driver=escape_markdown(ride.get("driver") or ""), departure_time=time,
+    )
+    tell(car, who, content, f"{who} is later")
+
+
 def activity_changed(before: dict, updates: dict, actor: str) -> None:
     after = {**before, **updates}
     if is_over(str(after.get("time") or "")):

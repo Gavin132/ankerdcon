@@ -21,6 +21,16 @@ All notable changes to Ankerd Con are documented here.
   long menu is gone; every page is still there. The clipboard on the event page (it was a pencil) opens that event in Beheer.
 - **Admins: Wie moet nog wat** on the event page lists who still misses a ticket, ride, room or payment, and reminds them on
   Discord or copies their names.
+- **A driver drops out:** removing a car with people in it shows who could go in which other car, already filled in. Everyone
+  gets a message with their new car, or that the ride is off. Works for the driver and in Beheer.
+- **Ben je later?** On the day of a ride its page has buttons for 5, 10, 15 or 30 minutes; the others in your car get a message.
+- **Ritkosten:** a driver can ask for the money in one tap, with one payment link for everybody. Passengers pay from their own
+  line in Financiën.
+- **Hotel:** the name (and number) the booking is under is shown under the address; an admin fills it in with the event.
+- **Admins:** Beheer also lists events that are over while people still have to pay, and Betalingen says which amount is open,
+  claimed or confirmed.
+- **Smaller:** a closed announcement can be brought back with "Ongedaan maken", "Voor jou" only lists what is yours to do, the
+  year overview leaves out zeros, and small labels are no longer in capitals.
 - **Hoe kom je er?** Under Vervoer you say *Ik rijd*, *Ik zoek een lift* or *Ik regel het zelf*. Others see who needs a
   lift, and you are not chased for a ride you arrange yourself. Offering your own car gives up the seat you had.
   "Ik rijd" under Heen or Terug offers that way only, with a switch for the other.

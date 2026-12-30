@@ -168,6 +168,12 @@ export interface Ride {
   restaurant_drivers?: RestaurantDriver[];
 }
 
+/** A passenger of a car that is taken away, and the ride they go in instead. */
+export interface SeatMove {
+  name: string;
+  ride_id: string;
+}
+
 export interface UpdateRideRequest {
   departure_time: string;
   start_location: string;
@@ -293,12 +299,17 @@ export interface DriverCostSheet {
   rides: number;
   /** The date of the last of them (YYYY-MM-DD). */
   last_ride: string;
+  /** The link everybody pays with. */
+  payment_url?: string | null;
+  /** When the driver last asked for the money. */
+  asked_at?: string | null;
 }
 
 export interface PassengerCostLine {
   trip_id: string;
   driver: string;
   amount: number;
+  payment_url?: string | null;
 }
 
 export interface RideCostOverview {
@@ -596,6 +607,8 @@ export interface CalendarEvent {
    * whose name geocodes to the wrong city. */
   hotel_location_maps_url?: string | null;
   hotel_info?: string;
+  /** The name the hotel is booked under. */
+  hotel_booking_name?: string | null;
   participants: string[];
   image_url?: string;
   description?: string;
@@ -627,6 +640,8 @@ export interface Event {
   hotel_location_lng?: number | null;
   hotel_location_maps_url?: string | null;
   hotel_info?: string;
+  /** The name the hotel is booked under. */
+  hotel_booking_name?: string | null;
   image_url?: string;
   description?: string;
   location?: string;

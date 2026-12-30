@@ -138,6 +138,17 @@ function signUp(fx: Fixtures, path: string, body: SignupBody): void {
   });
 }
 
+/** A driver who drops out: the car is gone and the chosen passengers sit in another one. */
+function removeCar(fx: Fixtures, path: string, moves: { name: string; ride_id: string }[] = []): void {
+  const id = path.match(/^\/api\/rides\/([^/]+)\/remove$/)?.[1];
+  if (!id) return;
+  fx.rides = fx.rides.filter((r) => r.id !== id).map((r) => {
+    const passengers = [...r.passengers, ...moves.filter((m) => m.ride_id === r.id).map((m) => m.name)];
+    const left = r.total_seats - passengers.length;
+    return passengers.length === r.passengers.length ? r : { ...r, passengers, seats_left: left, is_full: left <= 0 };
+  });
+}
+
 /** Meeting points are kept too: setting one, answering and removing it. */
 function meet(fx: Fixtures, method: string, path: string, body: { meet_at?: string; place?: string; purpose?: string; answer?: "coming" | "late" | null }): void {
   const found = path.match(/^\/api\/meetings\/([^/]+)(?:\/([^/]+))?(\/answer)?$/);
@@ -192,6 +203,7 @@ export function makeAdapter(fx: Fixtures, delayMs: number): AxiosAdapter {
       // A change is accepted and forgotten: the next read still shows the fixtures. Sign-ups are kept (signUp).
       const sent = typeof config.data === "string" ? JSON.parse(config.data) : (config.data ?? {});
       if (method === "post") signUp(fx, path, sent);
+      if (method === "post") removeCar(fx, path, sent.moves);
       meet(fx, method, path, sent);
       answerRide(fx, method, path, sent);
       if (method === "put") fx.cosplays = fx.cosplays.map((c) => (path === `/api/cosplays/${c.id}` ? { ...c, ...sent } : c));

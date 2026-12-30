@@ -96,6 +96,7 @@ def _load_calendar_rows() -> list[dict]:
             "hotel_location_lng": event.get("hotel_location_lng"),
             "hotel_location_maps_url": event.get("hotel_location_maps_url"),
             "hotel_info": event.get("hotel_info"),
+            "hotel_booking_name": event.get("hotel_booking_name"),
             "participants": day.get("participants") or [],
             "image_url": event.get("image_url"),
             "description": event.get("description"),

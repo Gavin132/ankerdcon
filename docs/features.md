@@ -77,7 +77,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   real deep link — there is nothing server-side for it to point at.
 - **Voor jou** (`ForYouPanel.tsx`, `utils/actionItems.ts`): what is yours to
   arrange for the next event you are signed up for: a missing ride, no dinner yet, driving costs to fill in (from the
-  last day), expenses to settle and payments to confirm; other people without a ride only when your car has room.
+  last day), expenses to settle and payments to confirm; other people without a ride, or without a car to an activity, only when your car has room.
   Every line names the event or the activity it is about.
   Not signed up: just "Je bent nog niet aangemeld". Each item opens the place where you fix it. The Event tab opens the
   same event (one under way first), always on the page itself.
@@ -287,12 +287,20 @@ Whoever signed up gets a personal message when somebody else changes the time or
 - **The page** (`MealDetailPage.tsx`) is the hero, the cars when it needs transport, and one "Details" card
   (`MealDetails.tsx`): the Route button, the map (only for a real address), parking, dietary wishes, notes, and the
   website and menu links.
+- **Removing a car with people in it** opens `RemoveCarSheet` (the driver under Vervoer, an admin on the ride page, Ritten and
+  Planning): per passenger another car the same way that day, already filled in with the emptiest first (`utils/rehome.ts`).
+  `POST /rides/{id}/remove` moves them and deletes the ride in one step, and everyone gets a message.
+- **Ben je later?** (`LateCard.tsx`) is on the ride page on the day itself, for who is in the car: 5, 10, 15 or 30 minutes, sent
+  to the others in that car. Nothing is kept.
 - The Vervoer sheet's third section is called Activiteiten and lists every activity with a car.
 
 **Who has no ride** (`tripGaps`, `utils/trips.ts`) follows the same rule: with a hotel a ride there on the first day and
 back on the last is enough, without one every day somebody goes needs both.
 
 ## Hotel rooms
+
+The sheet starts with the address, the name the hotel is booked under (`hotel_booking_name`, filled in with the event) and the
+hotel's notes, then the rooms.
 
 `pages/trip/TripRoomsTab.tsx`, `backend/app/routers/calendar.py`. Rooms belong to
 the trip's parent event. A room may exist before it has a number (hotels assign
@@ -448,7 +456,9 @@ friends settle it anyway: **everyone pays the driver of the first ride they took
    driver nobody went with has nobody to ask and shows nothing; a Saturday-only driver is paid only by their
    own first-Heen group (they can enter a higher amount if that is unfair).
 5. Rides that are not in the app do not count. It is an **overview, not a ledger**: the driver sees who owes
-   what (with a copy button for the amount) and asks for it by Tikkie or a payment request. Nothing is
+   what (with a copy button for the amount) and asks for it with **Geld vragen**: a message to who is ticked, with an
+   optional payment link that passengers can also open from their own line. One link does for everybody because the
+   shares are equal; another amount drops it. Who has paid is not kept, so the driver unticks them. Nothing is
    booked, so it does not enter the balance or Afrekenen. Passengers see a line "Jij betaalt <driver>". A
    trip appears from its first day until 90 days after its last.
 
@@ -728,7 +738,8 @@ read-only account) or an admin switches **Alleen kijken** on a member under Lede
 `/api/admin`. Admin-only, from the account menu.
 
 It is built around the event, because that is what an organiser arrives with. **`/admin` is the menu** (`AdminHomePage`): the
-event that is on or comes next with a number per kind of open point (each opens the names), the later events as a row each, and under
+event that is on or comes next with a number per kind of open point (each opens the names), the later events as a row each, the events
+that are over while people still have to pay (`unpaidAfter`), and under
 "Algemeen" what is not about one event. On a phone there is no other menu: the arrow in the bar goes back. From lg the same list is
 the sidebar. The sections and their pages are `ADMIN_SECTIONS` in `pages/admin/constants.ts`; pages of one section are chips above
 the page (`AdminSectionTabs`). A test there fails when an admin page is reachable from nowhere.

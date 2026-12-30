@@ -10,6 +10,7 @@ import type {
   ClaimSeatRequest,
   RestaurantAssignRequest,
   RestaurantUnassignRequest,
+  SeatMove,
   TransportAnswer,
 } from "../types";
 
@@ -31,6 +32,16 @@ export async function updateRide(id: string, payload: UpdateRideRequest): Promis
 
 export async function deleteRide(id: string): Promise<void> {
   await apiClient.delete(apiRoutes.rides.byId(id));
+}
+
+/** Takes a car away and puts passengers in other cars: all of the moves or none. */
+export async function removeRide(id: string, moves: SeatMove[]): Promise<void> {
+  await apiClient.post(apiRoutes.rides.remove(id), { moves });
+}
+
+/** Tells the others in your car that you are later. */
+export async function tellRideLate(id: string, minutes: number): Promise<void> {
+  await apiClient.post(apiRoutes.rides.late(id), { minutes });
 }
 
 export async function claimSeat(id: string, payload: ClaimSeatRequest): Promise<void> {

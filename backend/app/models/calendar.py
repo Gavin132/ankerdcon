@@ -19,6 +19,7 @@ class CalendarEvent(BaseModel):
     hotel_location_lng: float | None = None
     hotel_location_maps_url: str | None = None
     hotel_info: str | None = None
+    hotel_booking_name: str | None = None
     participants: list[str] = []
     # Info fields
     image_url: str | None = None
@@ -70,6 +71,7 @@ class Event(BaseModel):
     hotel_location_lng: float | None = None
     hotel_location_maps_url: str | None = None
     hotel_info: str | None = None
+    hotel_booking_name: str | None = None
     image_url: str | None = None
     description: str | None = None
     location: str | None = None

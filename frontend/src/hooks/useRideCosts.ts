@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getRideCosts, setRideCost } from "../services/rideCosts.service";
+import { askRideCost, getRideCosts, setRideCost } from "../services/rideCosts.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
 
 export function useRideCosts() {
@@ -7,6 +7,14 @@ export function useRideCosts() {
     queryKey: QUERY_KEYS.rideCosts,
     queryFn: getRideCosts,
     staleTime: STALE_TIME,
+  });
+}
+
+export function useAskRideCost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tripId, names, paymentUrl }: { tripId: string; names: string[]; paymentUrl: string | null }) => askRideCost(tripId, names, paymentUrl),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rideCosts }),
   });
 }
 

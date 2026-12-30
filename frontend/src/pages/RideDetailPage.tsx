@@ -17,6 +17,9 @@ import { routes } from "../config/routes";
 import { DetailTopbar } from "../components/detail/DetailTopbar";
 import { LinkedMealCard } from "../components/detail/LinkedMealCard";
 import { RideHero } from "../components/ride/RideHero";
+import { LateCard } from "../components/ride/LateCard";
+import { RemoveCarSheet } from "../components/ride/RemoveCarSheet";
+import { needsRehoming } from "../utils/rehome";
 import { RideActions } from "../components/ride/RideActions";
 import { RestaurantDetailActions } from "../components/ride/RestaurantDetailActions";
 import { DetailSkeleton } from "../components/common/Skeleton";
@@ -36,6 +39,7 @@ export function RideDetailPage() {
   const { data: me } = useCurrentUser();
   const deleteRide = useDeleteRide();
   const [othersOpen, setOthersOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
   const linkedEvent = ride?.linked_event_id ? events.find((e) => e.id === ride.linked_event_id) : undefined;
   const linkedMeal = ride?.linked_meal_id ? meals.find((m) => m.id === ride.linked_meal_id) : undefined;
 
@@ -78,6 +82,10 @@ export function RideDetailPage() {
   // Admins can take away anybody's ride here; a driver does that on the ride's row under Vervoer.
   async function onDelete() {
     if (!ride) return;
+    if (needsRehoming(ride)) {
+      setRemoveOpen(true);
+      return;
+    }
     const riding = ride.direction === "Restaurant" ? (ride.restaurant_drivers ?? []).flatMap((d) => d.passengers) : ride.passengers;
     const others = riding.filter((p) => p !== ride.driver).length;
     const lose = others === 0 ? "" : others === 1 ? " 1 persoon verliest zijn plek." : ` ${others} mensen verliezen hun plek.`;
@@ -147,6 +155,8 @@ export function RideDetailPage() {
           onOthersClick={() => setOthersOpen(true)}
         />
 
+        <LateCard ride={ride} />
+
         {isRestaurant ? (
           <>
             <RestaurantDetailActions ride={ride} userNames={userNames} users={users} linkedMeal={linkedMeal} />
@@ -160,6 +170,8 @@ export function RideDetailPage() {
           </>
         )}
       </div>
+
+      <RemoveCarSheet rides={[ride]} open={removeOpen} onClose={() => setRemoveOpen(false)} onRemoved={goBack} />
 
       {!isRestaurant && (
         <SomeoneElseSheet

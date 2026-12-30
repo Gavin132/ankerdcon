@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Send } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
+import { OptionalMark } from "../common/OptionalMark";
 import { UserAvatar } from "../common/UserAvatar";
-import { useRideCosts, useSetRideCost } from "../../hooks/useRideCosts";
+import { ShareTip } from "./ShareTip";
+import { useAskRideCost, useRideCosts, useSetRideCost } from "../../hooks/useRideCosts";
 import { useUsers } from "../../hooks/useUsers";
 import { toast } from "../../store/toast.store";
-import { formatAmount } from "../../utils/format";
+import { errorText } from "../../utils/errorText";
+import { formatAmount, formatDate } from "../../utils/format";
+import { paymentLinkProblem } from "../../utils/paymentLink";
 
 /** "22,86": how an amount is typed into a payment request. */
 const asTyped = (amount: number) => amount.toFixed(2).replace(".", ",");
@@ -21,21 +25,26 @@ const toText = (n?: number | null) => (n ? String(n).replace(".", ",") : "");
 
 /**
  * Ritkosten for one trip, from the driver's side: what the trip cost them, who went to the trip
- * in their car and so shares it, and what each of them owes. An overview only: nothing is booked,
- * and settling up happens outside the app.
+ * in their car and so shares it, what each of them owes, and asking them for it. Nothing is booked:
+ * who has paid is not kept, so the driver picks who still gets the message.
  */
 export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string | null; tripTitle: string; onClose: () => void }) {
   const { data } = useRideCosts();
   const { data: users = [] } = useUsers();
   const setCost = useSetRideCost();
+  const ask = useAskRideCost();
 
   const sheet = tripId ? data?.as_driver.find((s) => s.trip_id === tripId) : undefined;
   const open = !!sheet;
   const [text, setText] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
+  const [typedLink, setTypedLink] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState<string[]>([]);
 
   useEffect(() => {
     setText(toText(sheet?.amount));
+    setTypedLink(null);
+    setSkipped([]);
     // Only when another trip opens, not on every refresh of the same one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tripId, open]);
@@ -58,6 +67,21 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
     }
   }
 
+  const link = typedLink ?? sheet.payment_url ?? "";
+  const linkProblem = paymentLinkProblem(link);
+  const asked = sheet.passengers.map((p) => p.name).filter((n) => !skipped.includes(n));
+  const canAsk = !dirty && sheet.passengers.length > 0;
+
+  async function sendAsk() {
+    try {
+      await ask.mutateAsync({ tripId: tripId!, names: asked, paymentUrl: link.trim() || null });
+      toast("success", asked.length === 1 ? `${asked[0]} krijgt een bericht.` : `${asked.length} mensen krijgen een bericht.`);
+      onClose();
+    } catch (e) {
+      toast("error", errorText(e, "Kon het niet vragen. Probeer opnieuw."));
+    }
+  }
+
   async function copy(name: string, value: number) {
     try {
       await navigator.clipboard.writeText(asTyped(value));
@@ -74,11 +98,15 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
       onClose={onClose}
       title="Ritkosten"
       subtitle={tripTitle}
-      footer={
+      footer={canAsk ? (
+        <Button onClick={() => void sendAsk()} loading={ask.isPending} disabled={asked.length === 0 || !!linkProblem} className="w-full">
+          <Send size={16} /> Geld vragen aan {asked.length === 1 ? asked[0] : `${asked.length} mensen`}
+        </Button>
+      ) : (
         <Button onClick={save} loading={setCost.isPending} disabled={!dirty} className="w-full">
           <Check size={16} /> Opslaan
         </Button>
-      }
+      )}
     >
       <>
         <SheetSection className="space-y-2">
@@ -125,6 +153,13 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
               <ul className="card-surface divide-y divide-line overflow-hidden">
                 {sheet.passengers.map((p) => (
                   <li key={p.name} className="flex items-center gap-3 px-3.5 py-3">
+                    <input
+                      type="checkbox"
+                      checked={!skipped.includes(p.name)}
+                      onChange={() => setSkipped((s) => (s.includes(p.name) ? s.filter((n) => n !== p.name) : [...s, p.name]))}
+                      aria-label={`${p.name} om geld vragen`}
+                      className="h-5 w-5 shrink-0 accent-brand"
+                    />
                     <UserAvatar name={p.name} user={resolve(p.name)} className="h-8 w-8 shrink-0 text-[12px]" />
                     <p className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">{p.name}</p>
                     <span className="font-mono text-[14px] font-semibold tabular-nums text-ink">{formatAmount(p.amount)}</span>
@@ -152,9 +187,30 @@ export function RideCostSheet({ tripId, tripTitle, onClose }: { tripId: string |
               </dl>
               <p className="text-xs leading-snug text-ink-3">
                 {formatAmount(sheet.amount)} gedeeld door {sheet.group.length + 1} personen ({formatAmount(share ?? 0)} per persoon).
-                Wie later in een andere auto zat, betaalt alleen de bestuurder van de eerste heenrit. Vraag het zelf, bijvoorbeeld
-                met een Tikkie: het telt niet mee in Afrekenen.
+                Wie later in een andere auto zat, betaalt alleen de bestuurder van de eerste heenrit. Het telt niet mee in
+                Afrekenen, en de app houdt niet bij wie betaald heeft: vink uit wie dat al deed.
               </p>
+              <div>
+                <label htmlFor="ride-cost-link" className="field-label">Betaallink <OptionalMark /></label>
+                <input
+                  id="ride-cost-link"
+                  type="url"
+                  inputMode="url"
+                  placeholder="https://…"
+                  value={link}
+                  onChange={(e) => setTypedLink(e.target.value)}
+                  className="input-field"
+                />
+                {linkProblem ? (
+                  <p className="field-error font-medium">{linkProblem}</p>
+                ) : (
+                  <p className="field-hint">
+                    Iedereen betaalt {formatAmount(share ?? 0)}, dus één Tikkie of andere betaallink van dat bedrag is genoeg.
+                  </p>
+                )}
+                {!link && <ShareTip />}
+              </div>
+              {sheet.asked_at && <p className="text-[13px] text-ink-2">Laatst gevraagd op {formatDate(sheet.asked_at)}.</p>}
             </>
           )}
         </SheetSection>

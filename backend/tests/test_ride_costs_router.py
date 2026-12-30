@@ -151,3 +151,63 @@ def test_only_a_driver_of_the_trip_can_enter_an_amount(use):
     assert len(db.tables["ride_costs"]) == 1 and db.tables["ride_costs"][0]["total_amount"] == 100
     router.set_ride_cost("E", SetRideCostRequest(amount=0), "A")
     assert db.tables["ride_costs"] == []
+
+
+class TestAsk:
+    @pytest.fixture
+    def ask(self, use, monkeypatch):
+        from fastapi import BackgroundTasks
+
+        from app.models.ride_cost import AskRideCostRequest
+
+        db = use(_world(events=[{"id": "E", "event_name": "HMIA"}]))
+        router._asked.clear()
+        monkeypatch.setattr(router, "spend_message_budget", lambda _me: None)
+        sent = []
+        monkeypatch.setattr(router.change_messages, "tell", lambda names, _actor, content, _title: sent.append((names[0], content)))
+
+        def run(names, url=None, me="A"):
+            tasks = BackgroundTasks()
+            router.ask_ride_cost("E", AskRideCostRequest(names=names, payment_url=url), tasks, me)
+            for t in tasks.tasks:
+                t.func(*t.args, **t.kwargs)
+            return sent
+
+        return db, run, sent
+
+    def test_the_link_reaches_the_message_and_the_passenger(self, ask):
+        _, run, sent = ask
+        router.set_ride_cost("E", SetRideCostRequest(amount=90), "A")
+        run(["B", "stranger"], "https://tikkie.me/pay/x")
+        assert [n for n, _ in sent] == ["B"]
+        assert "30,00" in sent[0][1] and "https://tikkie.me/pay/x" in sent[0][1]
+        assert router.get_ride_costs("B").as_passenger[0].payment_url == "https://tikkie.me/pay/x"
+        assert router.get_ride_costs("A").as_driver[0].asked_at
+
+    def test_another_amount_drops_the_link(self, ask):
+        _, run, _ = ask
+        router.set_ride_cost("E", SetRideCostRequest(amount=90), "A")
+        run(["B"], "https://tikkie.me/pay/x")
+        router.set_ride_cost("E", SetRideCostRequest(amount=60), "A")
+        assert router.get_ride_costs("A").as_driver[0].payment_url is None
+
+    def test_once_a_day_per_person_unless_the_link_is_new(self, ask):
+        _, run, sent = ask
+        router.set_ride_cost("E", SetRideCostRequest(amount=90), "A")
+        run(["B"])
+        with pytest.raises(HTTPException) as e:
+            run(["B"])
+        assert e.value.status_code == 429
+        run(["B"], "https://tikkie.me/pay/x")
+        assert len(sent) == 2
+
+    def test_a_link_elsewhere_and_an_amount_not_filled_in_are_refused(self, ask):
+        _, run, sent = ask
+        with pytest.raises(HTTPException) as e:
+            run(["B"])
+        assert e.value.status_code == 409
+        router.set_ride_cost("E", SetRideCostRequest(amount=90), "A")
+        with pytest.raises(HTTPException) as e:
+            run(["B"], "https://evil.example/pay")
+        assert e.value.status_code == 400
+        assert sent == []

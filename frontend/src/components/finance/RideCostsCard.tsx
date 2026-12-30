@@ -1,12 +1,16 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Car } from "lucide-react";
+import { Car, ExternalLink } from "lucide-react";
 import { RideCostSheet } from "./RideCostSheet";
 import { FinanceRow, type FinancePillTone, type FinanceTone } from "./FinanceRow";
+import { TripSheet } from "../trip/TripSheet";
+import { linkInfo } from "../../utils/paymentLink";
+import { formatAmount } from "../../utils/format";
 import { useRideCosts } from "../../hooks/useRideCosts";
 import { useCalendar } from "../../hooks/useCalendar";
 import { buildTrip } from "../../utils/trips";
 import { toDateKey, todayKey } from "../../utils/date";
+import type { PassengerCostLine } from "../../types";
 import { getNow } from "../../store/time.store";
 
 /** A trip stays on this card for this long after its last day. */
@@ -15,7 +19,7 @@ const SHOW_DAYS_AFTER = 90;
 /**
  * Ritkosten on the Financiën page: for each recent trip, what passengers owe you for driving
  * (open it to enter the bill and see who pays what) and what you owe the drivers you rode
- * with. An overview, not a ledger: it is settled outside the app.
+ * with, by the driver's payment link when there is one. An overview, not a ledger: who has paid is not kept.
  *
  * `tripFilter` is the page's own trip filter (a trip id, "none" or null).
  */
@@ -23,6 +27,9 @@ export function RideCostsCard({ tripFilter, className = "" }: { tripFilter: stri
   const { data } = useRideCosts();
   const { data: events = [] } = useCalendar();
   const [openTripId, setOpenTripId] = useState<string | null>(null);
+  // Kept while its sheet closes.
+  const [paying, setPaying] = useState<{ line: PassengerCostLine; url: string } | null>(null);
+  const [payOpen, setPayOpen] = useState(false);
 
   const rows = useMemo(() => {
     if (!data) return [];
@@ -49,7 +56,8 @@ export function RideCostsCard({ tripFilter, className = "" }: { tripFilter: stri
         const waiting = !s.amount;
         return {
           key: `d-${s.trip_id}`,
-          tripId: s.trip_id,
+          tripId: s.trip_id as string | null,
+          line: null as PassengerCostLine | null,
           title: `Jij reed · ${title(s.trip_id)}`,
           sub: waiting
             ? "Vul in wat het rijden kostte"
@@ -67,6 +75,7 @@ export function RideCostsCard({ tripFilter, className = "" }: { tripFilter: stri
       .map((l) => ({
         key: `p-${l.trip_id}-${l.driver}`,
         tripId: null as string | null,
+        line: (l.payment_url ? l : null) as PassengerCostLine | null,
         title: `Jij betaalt ${l.driver}`,
         sub: title(l.trip_id),
         amount: l.amount,
@@ -100,16 +109,41 @@ export function RideCostsCard({ tripFilter, className = "" }: { tripFilter: stri
               amount={row.amount}
               tone={row.tone}
               pill={row.pill}
-              onClick={row.tripId ? () => setOpenTripId(row.tripId) : undefined}
+              onClick={
+                row.tripId ? () => setOpenTripId(row.tripId)
+                : row.line?.payment_url ? () => { setPaying({ line: row.line!, url: row.line!.payment_url! }); setPayOpen(true); }
+                : undefined
+              }
             />
           ))}
         </ul>
         <p className="border-t border-line bg-sunken px-4 py-2.5 text-[12px] leading-snug text-ink-3">
-          Ritkosten tellen niet mee in Afrekenen: vraag of betaal ze zelf, bijvoorbeeld met een Tikkie.
+          Ritkosten tellen niet mee in Afrekenen. Zelf gereden? Tik op die rit om het geld te vragen.
         </p>
       </motion.section>
 
       <RideCostSheet tripId={openTripId} tripTitle={openTitle} onClose={() => setOpenTripId(null)} />
+      <TripSheet
+        open={payOpen}
+        onClose={() => setPayOpen(false)}
+        title={paying ? `Betaal ${paying.line.driver}` : "Betalen"}
+        subtitle={paying ? `Ritkosten · ${buildTrip(events, paying.line.trip_id)?.title ?? "Trip"}` : undefined}
+        footer={paying && (
+          <a href={paying.url} target="_blank" rel="noopener noreferrer" className="btn-primary flex w-full items-center justify-center gap-2 px-4">
+            <ExternalLink size={16} /> Betalen via {linkInfo(paying.url)?.provider ?? "betaallink"}
+          </a>
+        )}
+      >
+        {paying && (
+          <>
+            <p className="font-display text-[40px] font-extrabold leading-none tabular-nums text-ink">{formatAmount(paying.line.amount)}</p>
+            <p className="mt-2 text-[13px] leading-snug text-ink-2">
+              Jouw deel van wat het rijden kostte. Je gaat naar {linkInfo(paying.url)?.host}: controleer daar het bedrag. {paying.line.driver} ziet
+              de betaling in de eigen bank-app; hier blijft het bedrag staan.
+            </p>
+          </>
+        )}
+      </TripSheet>
     </>
   );
 }

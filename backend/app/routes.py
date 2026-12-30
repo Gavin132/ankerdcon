@@ -13,6 +13,8 @@ class RideRoutes:
     DETAIL = "/{ride_id}"
     CLAIM = "/{ride_id}/claim"
     LEAVE = "/{ride_id}/leave"
+    LATE = "/{ride_id}/late"  # POST, tell the others in the car
+    REMOVE = "/{ride_id}/remove"  # POST, take the car away and put its passengers in other cars
     RESTAURANT_DRIVER = "/{ride_id}/restaurant-driver"
     RESTAURANT_DRIVER_LEAVE = "/{ride_id}/restaurant-driver/leave"
     RESTAURANT_DRIVER_ASSIGN = "/{ride_id}/restaurant-driver/assign"
@@ -160,6 +162,7 @@ class RideCostRoutes:
     PREFIX = "/ride-costs"
     LIST = ""
     TRIP = "/{trip_id}"
+    ASK = "/{trip_id}/ask"
 
 
 class TicketPollRoutes:

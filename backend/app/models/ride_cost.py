@@ -24,6 +24,9 @@ class DriverCostSheet(BaseModel):
     rides: int = 0
     # The date of the last of them (YYYY-MM-DD), to order the trips.
     last_ride: str = ""
+    # The link everybody pays with, and when the driver last asked for the money.
+    payment_url: str | None = None
+    asked_at: str | None = None
 
 
 class PassengerCostLine(BaseModel):
@@ -31,6 +34,7 @@ class PassengerCostLine(BaseModel):
     trip_id: str
     driver: str
     amount: float
+    payment_url: str | None = None
 
 
 class RideCostOverview(BaseModel):
@@ -42,3 +46,8 @@ class RideCostOverview(BaseModel):
 class SetRideCostRequest(BaseModel):
     # Everything the trip cost the driver, shared by them and the people who went with them. None (or 0) means none.
     amount: float | None = Field(default=None, ge=0, le=10000)
+
+
+class AskRideCostRequest(BaseModel):
+    names: list[str] = Field(min_length=1, max_length=100)
+    payment_url: str | None = Field(default=None, max_length=500)

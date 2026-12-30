@@ -44,6 +44,18 @@ export function HotelAddress({ event }: { event: CalendarEvent }) {
   );
 }
 
+/** What to say at the desk: one person booked for everybody, and the rooms are under that name. */
+export function HotelBooking({ event }: { event: CalendarEvent }) {
+  if (!event.hotel_booking_name) return null;
+  return (
+    <dl>
+      <Row label="Geboekt op naam van">
+        <p className="break-words text-sm font-semibold leading-relaxed text-ink">{event.hotel_booking_name}</p>
+      </Row>
+    </dl>
+  );
+}
+
 /** The hotel's own notes (check-in and check-out times, breakfast…), straight under the address: it is what people
  * open the sheet for on arrival, and below the rooms it was the last thing on the page. */
 export function HotelNotes({ event }: { event: CalendarEvent }) {

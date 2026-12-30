@@ -1,4 +1,6 @@
+from datetime import datetime
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
@@ -18,7 +20,9 @@ from app.dependencies import (
 from app.models.rides import (
     ClaimSeatRequest,
     CreateRideRequest,
+    LateRequest,
     LeaveRestaurantDriverRequest,
+    RemoveRideRequest,
     RestaurantAssignRequest,
     RestaurantDriverRequest,
     SetTransportAnswerRequest,
@@ -361,6 +365,98 @@ def leave_seat(
     if lost:
         background_tasks.add_task(change_messages.ride_seat_lost, before, lost, current_user)
     return _get_ride_or_404(ride_id)
+
+
+def _same_way(ride: dict, other: dict) -> bool:
+    return other.get("vehicle_type") == "Car" and all(
+        other.get(k) == ride.get(k) for k in ("linked_event_id", "direction")
+    )
+
+
+@router.post(RideRoutes.REMOVE, status_code=status.HTTP_204_NO_CONTENT)
+def remove_ride(
+    ride_id: str, body: RemoveRideRequest, background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user),
+) -> None:
+    """A driver who does not come after all: the car goes, and its passengers can go in other cars the same way that
+    day in the same step. All of the moves happen or none: with a car that filled up meanwhile the ride stays."""
+    ride = _get_ride_or_404(ride_id)
+    require_owner_or_admin(current_user, ride.get("driver"), "Je kunt alleen je eigen rit verwijderen.")
+    wanted = {m.name: m.ride_id for m in body.moves}
+    targets = {target_id: _get_ride_or_404(target_id) for target_id in dict.fromkeys(wanted.values())}
+    movable = ride.get("vehicle_type") == "Car" and ride.get("direction") != "Restaurant" and ride.get("linked_event_id")
+    riders = [p for p in ride.get("passengers") or [] if p != ride.get("driver")]
+    if wanted and (
+        not movable or ride_id in targets or set(wanted) - set(riders)
+        or not all(_same_way(ride, t) for t in targets.values())
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="De indeling is net veranderd. Open de rit opnieuw en kies nog eens.",
+        )
+
+    placed: list[tuple[str, list[str]]] = []
+
+    def put_back() -> None:
+        for target_id, names in placed:
+            try:
+                update_list(
+                    Tables.RIDES, target_id, "passengers",
+                    lambda passengers, _row, gone=set(names): [p for p in passengers if p not in gone],
+                    not_found="Rit niet gevonden.",
+                )
+            except HTTPException as e:
+                logger.error("Could not take %s out of ride %s again: %s", names, target_id, e.detail)
+
+    try:
+        for target_id, target in targets.items():
+            names = [n for n, t in wanted.items() if t == target_id]
+            added: list[str] = []
+
+            def take(passengers: list, row: dict, names=names, target=target, added=added) -> list | None:
+                added[:] = [n for n in names if n not in passengers]
+                if len(passengers) + len(added) > (row.get("total_seats") or 0):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail=f"De auto van {target.get('driver')} heeft niet genoeg plek meer. Kies een andere auto.",
+                    )
+                return passengers + added
+
+            update_list(Tables.RIDES, target_id, "passengers", take, select="passengers, total_seats", not_found="Rit niet gevonden.")
+            placed.append((target_id, list(added)))
+        supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute()
+    except HTTPException:
+        put_back()
+        raise
+    except Exception as e:
+        logger.error("Failed to remove ride %s: %s", ride_id, e)
+        put_back()
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    background_tasks.add_task(
+        change_messages.ride_replaced, ride, [(n, targets[t]) for n, t in wanted.items()], current_user,
+    )
+
+
+@router.post(RideRoutes.LATE, status_code=status.HTTP_204_NO_CONTENT)
+def tell_late(
+    ride_id: str, body: LateRequest, background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user),
+) -> None:
+    """Tells the others in your car that you are later. Only on the day itself; nothing is stored."""
+    ride = _get_ride_or_404(ride_id)
+    mine = _own_names(current_user) | {current_user}
+    # To an activity there are several cars in one ride: only yours waits for you.
+    cars = [[ride.get("driver"), *(ride.get("passengers") or [])]] if ride.get("direction") != "Restaurant" else [
+        [c.get("name"), *(c.get("passengers") or [])] for c in ride.get("restaurant_drivers") or []
+    ]
+    car = next((c for c in cars if mine & set(c)), None)
+    if car is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Je zit niet in deze rit.")
+    today = datetime.now(ZoneInfo("Europe/Amsterdam")).date().isoformat()
+    if str(ride.get("departure_time") or "")[:10] != today:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Dit kan alleen op de dag van de rit.")
+    others = [n for n in car if n and n not in mine]
+    if not others:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Er zit niemand anders in deze auto.")
+    spend_message_budget(current_user)
+    background_tasks.add_task(change_messages.ride_late, ride, others, current_user, body.minutes)
 
 
 # ── Restaurant driver endpoints ────────────────────────────────────

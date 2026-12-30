@@ -18,6 +18,8 @@ the order they must be run, with the Supabase SQL editor; see
 [docs/deployment.md](docs/deployment.md#database-migrations) for how to check what has already
 been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up to v2.57 are done.)
 
+- [ ] Run `db/migrations/migration_v2.59_booking_and_ride_link.sql` **before** the deploy. Without it saving an event in
+      Beheer and asking for ride costs fail.
 - [ ] Run `db/migrations/migration_v2.58_impersonation_log.sql`, before or after the deploy. Until then the Logboek under
       Admin > Inloggen als gebruiker cannot be loaded and keeps nothing.
 

@@ -313,6 +313,7 @@ export interface AdminCreateEventPayload {
   hotel_location?: string | null;
   hotel_location_maps_url?: string | null;
   hotel_info?: string | null;
+  hotel_booking_name?: string | null;
   image_url?: string | null;
   description?: string | null;
   location?: string | null;

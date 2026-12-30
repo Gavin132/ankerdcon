@@ -38,7 +38,7 @@ export function searchSections(words: string[], trip: Trip, opts: { rooms?: Hote
     {
       id: "hotel", title: "Hotel", shown: trip.isHotel,
       subtitle: [myRoom && `Jij slaapt in ${roomPhrase(myRoom)}`, info.hotel_location].filter(Boolean).join(" · "),
-      text: [info.hotel_location, info.hotel_info, ...rooms.flatMap((r) => [r.room_number, r.name])],
+      text: [info.hotel_location, info.hotel_info, info.hotel_booking_name, ...rooms.flatMap((r) => [r.room_number, r.name])],
     },
     { id: "ticket", title: "Ticket", subtitle: "Je ticket bewaren of tonen", shown: !over && (trip.hasCon || !!info.ticket_url || (info.ticket_types?.length ?? 0) > 0) },
     {

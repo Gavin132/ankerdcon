@@ -97,6 +97,8 @@ one place, `backend/app/routes.py`, and mirrored for the frontend in
 | `POST /rides/` | member | offer a ride; offering your own car gives up the seat you had that way that day |
 | `PATCH /rides/{id}` | owner | fill in or change `departure_time` and `start_location`, and `total_seats` when sent (400 below the number of people in the car); passengers get a message about a new time or place |
 | `DELETE /rides/{id}` | owner | remove a ride; passengers get a message |
+| `POST /rides/{id}/remove` | owner, admin | take the car away and put passengers in other cars: `{moves: [{name, ride_id}]}`. Only cars the same way that day; all moves or none (409 when a car filled up, the ride then stays). Everyone hears where they are now |
+| `POST /rides/{id}/late` | in the car | `{minutes}`: tells the others in your car that you are later. Only on the day of the ride (400), nothing is stored |
 | `POST /rides/{id}/claim`, `…/leave` | member | take or leave a seat. 409 when somebody already sits in another car going the same way that day; with `switch: true` they leave that one (a driver cannot) |
 | `GET /rides/answers/{trip_id}` | member | who is looking for a lift (`lift`) or arranges it themselves (`self`), per direction |
 | `PUT /rides/answers/{trip_id}` | member | your own answer for a `direction`; `answer: null` takes it back |
@@ -284,7 +286,8 @@ one); the vote belongs to the event either way. Opening and buying send the `tic
 | Method and path | Who | What |
 | --- | --- | --- |
 | `GET /ride-costs` | member | the member's ride costs: per trip as a driver (the sheet: the amount, who shares it, what each owes) and as a passenger (what they owe which driver) |
-| `PUT /ride-costs/{trip_id}` | driver | the driver's amount for the trip, all in one — `{amount}`; empty or 0 removes it; 404 without rides as driver there |
+| `PUT /ride-costs/{trip_id}` | driver | the driver's amount for the trip, all in one — `{amount}`; empty or 0 removes it; 404 without rides as driver there. Another amount drops the payment link |
+| `POST /ride-costs/{trip_id}/ask` | driver | `{names, payment_url?}`: sends these passengers what they owe, with the link (same providers as Afrekenen). Once a day per person, unless the link is new (429) |
 
 Amounts are worked out on the server (`app/services/ride_costs.py`): everyone pays the driver of the first
 ride they took to the trip, the amount shared equally. A driver sees their passengers' amounts, a passenger

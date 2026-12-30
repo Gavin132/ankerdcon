@@ -7,6 +7,8 @@ import { AlertCircle, ChevronDown, Clock, ParkingCircle, Plus, Target, Timer, Tr
 import { Button } from "../common/Button";
 import { Collapse } from "../common/Collapse";
 import { SomeoneElseSheet } from "../common/SomeoneElseSheet";
+import { RemoveCarSheet } from "../ride/RemoveCarSheet";
+import { needsRehoming } from "../../utils/rehome";
 import { useDeleteRide } from "../../hooks/useRides";
 import { useRideSignup } from "../../hooks/useRideSignup";
 import { whoText } from "../../utils/signup";
@@ -56,6 +58,7 @@ export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDe
   const viewer = useIsViewer();
   const [othersOpen, setOthersOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   useClockTick(); // the status (about to leave, gone) moves with the clock
 
@@ -300,6 +303,7 @@ export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDe
                 <div>
                   {confirmDelete ? (
                     <div className="space-y-1.5">
+                      {/* Only for a train: the passengers of a car are given another one first. */}
                       {otherPassengers.length > 0 && (
                         <p className="text-[12px] text-bad">
                           {otherPassengers.length === 1
@@ -317,7 +321,7 @@ export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDe
                       </div>
                     </div>
                   ) : (
-                    <button type="button" className="btn-danger-soft w-full" onClick={() => setConfirmDelete(true)}>
+                    <button type="button" className="btn-danger-soft w-full" onClick={() => (needsRehoming(ride) ? setRemoveOpen(true) : setConfirmDelete(true))}>
                       <Trash2 size={14} /> Rit verwijderen
                     </button>
                   )}
@@ -380,6 +384,7 @@ export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDe
           label: (n) => `${whoText(n)} uitstappen`,
         }}
       />
+      <RemoveCarSheet rides={[ride]} open={removeOpen} onClose={() => setRemoveOpen(false)} />
     </div>
   );
 }

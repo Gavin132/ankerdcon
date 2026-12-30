@@ -8,6 +8,8 @@ import { DayChips } from "../../components/trip/DayChips";
 import { Segmented } from "../../components/common/Segmented";
 import { UserAvatar } from "../../components/common/UserAvatar";
 import { useAdminUsers, useDeletePlanPin, usePlanPins, useSetPlanPin } from "../../hooks/useAdmin";
+import { RemoveCarSheet } from "../../components/ride/RemoveCarSheet";
+import { needsRehoming } from "../../utils/rehome";
 import { useClaimSeat, useDeleteRide, useLeaveSeat, useRides } from "../../hooks/useRides";
 import { ConfirmInline } from "./components/ConfirmInline";
 import { RegisterCarFor } from "./components/RegisterCarFor";
@@ -46,6 +48,9 @@ export function AdminPlanningPage({ trip }: { trip: Trip }) {
   const remove = useDeleteRide();
   // The ride whose car is about to be removed, waiting for the yes.
   const [removing, setRemoving] = useState<string | null>(null);
+  // The same with people in it: they get another car first. Kept while the sheet closes.
+  const [leavingCar, setLeavingCar] = useState<Ride[]>([]);
+  const [leavingOpen, setLeavingOpen] = useState(false);
   const { data: users = [] } = useAdminUsers();
   const { data: pins = [] } = usePlanPins();
   const setPin = useSetPlanPin();
@@ -89,11 +94,15 @@ export function AdminPlanningPage({ trip }: { trip: Trip }) {
   /** Every ride of this driver's car on the trip: somebody who does not come after all drives neither way. */
   const carOf = (driver: string) =>
     rides.filter((r) => r.vehicle_type === "Car" && r.direction !== "Restaurant" && trip.eventIds.includes(r.linked_event_id ?? "") && nameOf(r.driver) === nameOf(driver));
-  const removeQuestion = (driver: string) => {
-    const riders = [...new Set(carOf(driver).flatMap((r) => r.passengers).map(nameOf))].filter((n) => n !== nameOf(driver));
-    const lost = riders.length === 0 ? "" : ` ${riders.join(", ")} ${riders.length === 1 ? "verliest zijn" : "verliezen hun"} plek.`;
-    return `Auto van ${driver} weghalen, heen en terug?${lost}`;
-  };
+  function askRemove(ride: Ride) {
+    const car = carOf(ride.driver);
+    if (!car.some(needsRehoming)) {
+      setRemoving(ride.id);
+      return;
+    }
+    setLeavingCar(car);
+    setLeavingOpen(true);
+  }
 
   async function removeCar(driver: string) {
     try {
@@ -207,13 +216,13 @@ export function AdminPlanningPage({ trip }: { trip: Trip }) {
                     <button type="button" className="btn-soft flex-1" onClick={() => (pin ? deletePin.mutate(r.id) : place(r.id))}>
                       <MapPin size={14} /> {pin ? "Van de kaart" : "Zet op kaart"}
                     </button>
-                    <button type="button" className="btn-danger-soft px-3.5" aria-label={`Auto van ${r.driver} weghalen`} onClick={() => setRemoving(r.id)}>
+                    <button type="button" className="btn-danger-soft px-3.5" aria-label={`Auto van ${r.driver} weghalen`} onClick={() => askRemove(r)}>
                       <Trash2 size={16} />
                     </button>
                   </div>
                   {removing === r.id && (
                     <div className="w-full">
-                      <ConfirmInline question={removeQuestion(r.driver)} confirmLabel="Weghalen" isPending={remove.isPending} onConfirm={() => removeCar(r.driver)} onCancel={() => setRemoving(null)} />
+                      <ConfirmInline question={`Auto van ${r.driver} weghalen, heen en terug?`} confirmLabel="Weghalen" isPending={remove.isPending} onConfirm={() => removeCar(r.driver)} onCancel={() => setRemoving(null)} />
                     </div>
                   )}
                   {r.passengers.some((n) => n !== r.driver) && (
@@ -256,6 +265,7 @@ export function AdminPlanningPage({ trip }: { trip: Trip }) {
       />
       <p className="text-xs text-ink-3">Zet een auto op de kaart en sleep hem naar waar hij vertrekt. De kaart wordt alleen hier getoond.{touchMap && " Verschuif de kaart met twee vingers."}</p>
       </div>
+      <RemoveCarSheet rides={leavingCar} open={leavingOpen} onClose={() => setLeavingOpen(false)} />
     </AdminPage>
   );
 }

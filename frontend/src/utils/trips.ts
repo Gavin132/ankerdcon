@@ -245,11 +245,11 @@ export function tripUploadDay(trip: Trip): TripDay {
 
 type SharedInfoKey =
   | "description" | "location" | "website" | "ticket_url" | "ticket_sale_start" | "ticket_types"
-  | "locker_info" | "parking_info" | "special_instructions" | "what_to_bring" | "hotel_location" | "hotel_info";
+  | "locker_info" | "parking_info" | "special_instructions" | "what_to_bring" | "hotel_location" | "hotel_info" | "hotel_booking_name";
 
 const SHARED_INFO_KEYS: SharedInfoKey[] = [
   "description", "location", "website", "ticket_url", "ticket_sale_start", "ticket_types",
-  "locker_info", "parking_info", "special_instructions", "what_to_bring", "hotel_location", "hotel_info",
+  "locker_info", "parking_info", "special_instructions", "what_to_bring", "hotel_location", "hotel_info", "hotel_booking_name",
 ];
 
 /**
