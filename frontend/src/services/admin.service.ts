@@ -13,6 +13,7 @@ import type {
   ExpenseShare,
   Meal,
   MealCategory,
+  OpenPoint,
   Ride,
   User,
 } from "../types";
@@ -472,4 +473,10 @@ export async function deleteAdminExpense(id: string): Promise<void> {
 
 export async function setAdminShareStatus(shareId: string, status: ExpenseShare["status"]): Promise<void> {
   await apiClient.put(apiRoutes.admin.expenseShares.byId(shareId), { status });
+}
+
+/** A personal Discord message to each of these people about what they still have to arrange for an event. */
+export async function remindPeople(tripId: string, people: { name: string; items: OpenPoint[] }[]): Promise<{ sent: number; unreachable: string[] }> {
+  const { data } = await apiClient.post<{ sent: number; unreachable: string[] }>(apiRoutes.admin.remind(tripId), { people });
+  return data;
 }

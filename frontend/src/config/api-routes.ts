@@ -156,6 +156,7 @@ export const apiRoutes = {
   // ── Admin ─────────────────────────────────────────────────────────
   admin: {
     stats: "/api/admin/stats",
+    remind: (tripId: string) => `/api/admin/trips/${encodeURIComponent(tripId)}/remind`,
     cdn:   "/api/admin/cdn",
     cdnDownload: "/api/admin/cdn/download",
     quickUpload: "/api/admin/quick-upload",

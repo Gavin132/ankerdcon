@@ -195,6 +195,9 @@ export interface CreateRideRequest {
 export type OneOrMoreNames = { user_name: string; user_names?: never } | { user_name?: never; user_names: string[] };
 
 /** What a member says about getting somewhere when they are in no car. */
+/** What somebody can still have to arrange for an event (`utils/openPoints.ts`, `app/models/reminder.py`). */
+export type OpenPoint = "ticket" | "ride_there" | "ride_back" | "room" | "payment";
+
 export interface TransportAnswer {
   user_name: string;
   direction: "Inbound" | "Outbound";

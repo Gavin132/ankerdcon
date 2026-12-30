@@ -5,6 +5,19 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [Unreleased]
+- **Event page:** calmer. What you still have to arrange is on top ("Nog doen"), then the programme by the clock with your
+  rides and all activities, then a plain list: Vervoer, Hotel, Info and the rest. The Event tab goes back to the event you
+  were just looking at.
+- **Search** also finds parts of the event ("hotel", "kamer 214", "parkeren", "ticket") and expenses, understands several
+  words at once and forgives a typo.
+- **Financiën** starts with one sentence: how much you still pay, and to whom. A new expense shows its event straight away,
+  and Alleen ik, Mijn auto, Mijn kamer and Iedereen pick who shares it in one tap.
+- **You hear it** when somebody else changes or deletes your ride or activity or takes you out of a car, also when an admin
+  does it.
+- **Vervoer:** your own rides are on top on every day of the trip, "Instappen" on the Hub lets you ask for a lift too, and a
+  driver can take a passenger out. A parking spot can be saved on every day of the event.
+- **Admins: Wie moet nog wat** on the event page lists who still misses a ticket, ride, room or payment, and reminds them on
+  Discord or copies their names.
 - **Hoe kom je er?** Under Vervoer you say *Ik rijd*, *Ik zoek een lift* or *Ik regel het zelf*. Others see who needs a
   lift, and you are not chased for a ride you arrange yourself. Offering your own car gives up the seat you had.
   "Ik rijd" under Heen or Terug offers that way only, with a switch for the other.

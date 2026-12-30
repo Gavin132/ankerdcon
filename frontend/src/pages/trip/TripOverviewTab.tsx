@@ -2,19 +2,28 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useCalendar, useHotelRooms } from "../../hooks/useCalendar";
-import { useUsers } from "../../hooks/useUsers";
+import { useCurrentUser, useUsers } from "../../hooks/useUsers";
 import { useMeals } from "../../hooks/useMeals";
-import { useRides } from "../../hooks/useRides";
+import { useRides, useTransportAnswers } from "../../hooks/useRides";
 import { useCosplays } from "../../hooks/useCosplays";
 import { useExpenses } from "../../hooks/useExpenses";
 import { useStorySummary } from "../../hooks/useStories";
-import { useTicketPoll } from "../../hooks/useTicketPoll";
+import { useTicketMarks, useTicketPoll } from "../../hooks/useTicketPoll";
 import { useTripRsvp } from "../../hooks/useTripRsvp";
+import { useRouteAction } from "../../hooks/useRouteAction";
 import { useTimeStore } from "../../store/time.store";
 import { toast } from "../../store/toast.store";
 import { routes } from "../../config/routes";
 import { TripTicket } from "../../components/trip/TripTicket";
 import { TripHeaderBar } from "../../components/trip/TripHeaderBar";
+import { TripProgram } from "../../components/trip/TripProgram";
+import { TripTile } from "../../components/trip/TripTile";
+import { OpenPointsSheet } from "../../components/trip/OpenPointsSheet";
+import { openPoints } from "../../utils/openPoints";
+import { ListChecks } from "lucide-react";
+import { TripTodos } from "../../components/trip/TripTodos";
+import { photoDays } from "../../utils/tripPhotos";
+import { tripTodos } from "../../utils/tripTodos";
 import { TodayBlock } from "../../components/trip/TodayBlock";
 import { useParkingSpots } from "../../hooks/useParking";
 import { useEventCardStore } from "../../store/eventCard.store";
@@ -30,8 +39,8 @@ import { Carousel } from "../../components/common/Carousel";
 import { TripRsvpModal } from "../../components/calendar/TripRsvpModal";
 import { StoryViewer } from "../../components/story/StoryViewer";
 import {
-  CosplayTile, ExpensesTile, FoodTile, PhotosTile, PracticalSheet, PracticalTile, RoomsTile, TicketSheet, TicketTile, TransportTile, WeatherSheet, WeatherTile,
-  hasPracticalInfo, tripCosts,
+  CosplayTile, ExpensesTile, PhotosTile, PracticalSheet, PracticalTile, RoomsTile, TicketSheet, TicketTile, TransportTile, WeatherSheet, WeatherTile,
+  hasPracticalInfo,
 } from "../../components/trip/TripTiles";
 import { buildTrips, daysUntil, tripInfo, tripOutliers, tripPhase, tripUploadDay, type Trip, type TripDay, type TripPhase } from "../../utils/trips";
 import { useTrip } from "./tripContext";
@@ -40,18 +49,17 @@ import { TripTransportSheet } from "./TripTransportTab";
 import { TripCosplaySheet } from "./TripCosplayTab";
 import { TripRoomsSheet } from "./TripRoomsTab";
 
-type TileId = "transport" | "food" | "rooms" | "cosplay" | "weather" | "photos" | "practical" | "expenses" | "tickets";
+type TileId = "transport" | "rooms" | "cosplay" | "weather" | "photos" | "practical" | "expenses" | "tickets";
 
-/** Always the same first four (rooms only when the trip has a hotel); the phase only orders what comes after. */
-const CORE_TILES: TileId[] = ["transport", "rooms", "photos", "food"];
+/** The same order before and during the event, so nothing moves; afterwards what is left to look at or to pay comes first. */
 const TILE_ORDER: Record<TripPhase, TileId[]> = {
-  upcoming: [...CORE_TILES, "tickets", "cosplay", "weather", "practical", "expenses"],
-  live: [...CORE_TILES, "tickets", "practical", "weather", "cosplay", "expenses"],
-  past: [...CORE_TILES, "expenses", "cosplay"],
+  upcoming: ["transport", "rooms", "practical", "tickets", "weather", "cosplay", "expenses", "photos"],
+  live: ["transport", "rooms", "practical", "tickets", "weather", "cosplay", "expenses", "photos"],
+  past: ["photos", "expenses", "transport", "rooms", "cosplay"],
 };
 
 /**
- * One trip's Overzicht: its ticket and a tile per part of the trip. `active` is the trip the URL is on: the others are the
+ * One trip's Overzicht: its ticket and a row per part of the trip. `active` is the trip the URL is on: the others are the
  * slides beside it in the carousel, there to be swiped to, so only the active one owns the sheets that open over the page.
  */
 function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
@@ -66,9 +74,12 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
   const { data: rooms = [] } = useHotelRooms(hotelDay?.id ?? "", { enabled: !!hotelDay });
   const { myNames, joinTrip, leaveTrip, toggleDay, manageRsvp } = useTripRsvp();
   const { data: ticketPoll } = useTicketPoll(trip.id);
-  const voteOpen = ticketPoll?.status === "open";
+  const { data: answers = [] } = useTransportAnswers(trip.id);
 
   const [justJoined, setJustJoined] = useState(false);
+  const { data: me } = useCurrentUser();
+  const { data: marks = [] } = useTicketMarks(trip.id, active && !!me?.is_admin);
+  const [openPointsOpen, setOpenPointsOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [weatherOpen, setWeatherOpen] = useState(false);
   const [practicalOpen, setPracticalOpen] = useState(false);
@@ -95,6 +106,9 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
     // Runs once, right after mount — not on every searchParams change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // The global search lands here with the ticket or the info open.
+  useRouteAction("openTicket", () => setTicketOpen("mine"), active);
+  useRouteAction("openInfo", () => setPracticalOpen(true), active);
   const [viewing, setViewing] = useState<{ dayId: string; takenOn: string | null } | null>(null);
 
   const phase = tripPhase(trip);
@@ -110,41 +124,26 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
     if (joined) setJustJoined(true);
   }
 
-  // Which tiles are there, and which of them are one column wide: with an odd number of those the last one is
-  // stretched over the row, or it would sit beside an empty half.
-  const shown: Record<TileId, boolean> = {
-    transport: true,
-    food: true,
-    rooms: trip.isHotel,
-    cosplay: trip.hasCon,
-    // A forecast weeks ahead is a guess; it shows from ten days before.
-    weather: !!trip.location && phase !== "past" && daysUntil(trip) <= 10,
-    photos: true,
-    practical: phase !== "past" && (hasPracticalInfo(info) || tripOutliers(trip, users).length > 0),
-    expenses: true,
-    // A party at someone's house needs no ticket: the tile is for a con, or when tickets were set up or voted on.
-    tickets: phase !== "past" && (trip.hasCon || !!ticketPoll || !!info.ticket_url || (info.ticket_types?.length ?? 0) > 0),
-  };
-  // While a ticket vote is open its card takes a row of its own, at the top, and is no half tile that could be stretched.
-  const order = voteOpen && shown.tickets ? (["tickets", ...TILE_ORDER[phase].filter((id) => id !== "tickets")] as TileId[]) : TILE_ORDER[phase];
-  const small = order.filter((id) => {
-    if (!shown[id] || id === "photos" || (id === "tickets" && voteOpen)) return false;
-    if (id === "transport" || id === "food" || id === "rooms") return phase === "past";
-    if (id === "expenses") return !(phase === "past" && tripCosts(trip, expenses, myNames).open > 0);
-    return true;
-  });
-  const wideId = small.length % 2 === 1 ? small[small.length - 1] : null;
+  const todos = active ? tripTodos(trip, { rides, meals, rooms, users, answers, poll: ticketPoll, myNames }) : [];
+  const openRows = active && me?.is_admin ? openPoints(trip, { users, rides, meals, rooms, answers, expenses, marks }) : null;
+  const hasPhotos = photoDays(trip, storySummary).length > 0;
 
   const tiles: Record<TileId, ReactNode> = {
-    transport: <TransportTile trip={trip} phase={phase} rides={rides} meals={meals} myNames={myNames} wide={wideId === "transport"} />,
-    food: <FoodTile trip={trip} phase={phase} meals={meals} myNames={myNames} wide={wideId === "food"} />,
-    rooms: shown.rooms && <RoomsTile trip={trip} phase={phase} rooms={rooms} users={users} myNames={myNames} wide={wideId === "rooms"} />,
-    cosplay: shown.cosplay && <CosplayTile trip={trip} cosplays={cosplays} myNames={myNames} wide={wideId === "cosplay"} />,
-    weather: shown.weather && <WeatherTile trip={trip} onOpen={() => setWeatherOpen(true)} wide={wideId === "weather"} />,
-    photos: <PhotosTile trip={trip} phase={phase} summary={storySummary} onOpenDay={(dayId, takenOn = null) => setViewing({ dayId, takenOn })} uploadDayId={uploadDay?.ev.id} />,
-    practical: shown.practical && <PracticalTile info={info} trip={trip} onOpen={() => setPracticalOpen(true)} wide={wideId === "practical"} />,
-    expenses: <ExpensesTile trip={trip} phase={phase} expenses={expenses} myNames={myNames} wide={wideId === "expenses"} />,
-    tickets: shown.tickets && <TicketTile trip={trip} poll={ticketPoll} onOpen={() => setTicketOpen("all")} wide={wideId === "tickets"} />,
+    transport: <TransportTile trip={trip} phase={phase} rides={rides} meals={meals} />,
+    rooms: trip.isHotel && <RoomsTile trip={trip} phase={phase} rooms={rooms} users={users} myNames={myNames} />,
+    cosplay: trip.hasCon && <CosplayTile trip={trip} cosplays={cosplays} myNames={myNames} />,
+    // A forecast weeks ahead is a guess; it shows from ten days before.
+    weather: !!trip.location && daysUntil(trip) <= 10 && <WeatherTile trip={trip} onOpen={() => setWeatherOpen(true)} />,
+    // Before the event there is nothing to photograph yet.
+    photos: (phase !== "upcoming" || hasPhotos) && (
+      <PhotosTile trip={trip} phase={phase} summary={storySummary} onOpenDay={(dayId, takenOn = null) => setViewing({ dayId, takenOn })} uploadDayId={uploadDay?.ev.id} />
+    ),
+    practical: (hasPracticalInfo(info) || tripOutliers(trip, users).length > 0) && <PracticalTile info={info} trip={trip} onOpen={() => setPracticalOpen(true)} />,
+    expenses: <ExpensesTile trip={trip} phase={phase} expenses={expenses} myNames={myNames} />,
+    // A party at someone's house needs no ticket: the row is for a con, or when tickets were set up or voted on.
+    tickets: (trip.hasCon || !!ticketPoll || !!info.ticket_url || (info.ticket_types?.length ?? 0) > 0) && (
+      <TicketTile trip={trip} poll={ticketPoll} onOpen={() => setTicketOpen("all")} />
+    ),
   };
 
   return (
@@ -182,11 +181,24 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
           </motion.div>
         </AnimatedHeight>
 
-        {today && <TodayBlock trip={trip} plan={today} myNames={myNames} onShowTicket={() => setTicketOpen("mine")} />}
-
-        {/* Dense flow fills the gaps a missing tile (no hotel, no con) would leave. */}
-        <div className="grid grid-flow-dense grid-cols-2 gap-3 lg:grid-cols-4">
-          {order.map((id) => tiles[id] && <Fragment key={id}>{tiles[id]}</Fragment>)}
+        {/* First what is yours to do, then the event by the clock, then a row per part of it. From lg the rows sit beside it. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2 lg:items-start">
+          <div className={`space-y-5 ${phase === "past" ? "max-lg:order-last" : ""}`}>
+            <TripTodos tripId={trip.id} todos={todos} onTicket={() => setTicketOpen("all")} />
+            {today && <TodayBlock trip={trip} plan={today} myNames={myNames} onShowTicket={() => setTicketOpen("mine")} />}
+            <TripProgram trip={trip} active={active} phase={phase} rides={rides} meals={meals} myNames={myNames} today={today} />
+          </div>
+          <section aria-label="Over dit evenement" className="card-surface divide-y divide-line overflow-hidden">
+            {openRows && (openRows.length > 0 || phase !== "past") && (
+              <TripTile
+                icon={ListChecks}
+                label="Wie moet nog wat"
+                summary={openRows.length === 0 ? "Iedereen is klaar" : `${openRows.length} ${openRows.length === 1 ? "persoon" : "mensen"} · alleen admins zien dit`}
+                onOpen={() => setOpenPointsOpen(true)}
+              />
+            )}
+            {TILE_ORDER[phase].map((id) => tiles[id] && <Fragment key={id}>{tiles[id]}</Fragment>)}
+          </section>
         </div>
       </div>
 
@@ -202,6 +214,7 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
           {trip.location && <WeatherSheet open={weatherOpen} onClose={() => setWeatherOpen(false)} trip={trip} />}
           <PracticalSheet open={practicalOpen} onClose={() => setPracticalOpen(false)} info={info} trip={trip} />
           <TicketSheet open={!!ticketOpen} mineOnly={ticketOpen === "mine"} onClose={() => setTicketOpen(false)} trip={trip} poll={ticketPoll} />
+          {openRows && <OpenPointsSheet open={openPointsOpen} onClose={() => setOpenPointsOpen(false)} trip={trip} rows={openRows} />}
           <StoryViewer eventDayId={viewing?.dayId ?? ""} takenOn={viewing?.takenOn} open={viewing !== null} onClose={() => setViewing(null)} />
         </>
       )}
@@ -210,9 +223,9 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
 }
 
 /**
- * Event › Overzicht: the trips as a row you swipe through, each with its ticket and a tile per part of the trip
+ * Event › Overzicht: the trips as a row you swipe through, each with its ticket and a row per part of the trip
  * (`TripOverviewPanel`). Swiping to the next trip moves the URL to it, and the URL moving (the switcher) glides the row there:
- * the same `Carousel` as the Hub and the Agenda, so paging through events moves the same way everywhere. Tiles summarise
+ * the same `Carousel` as the Hub and the Agenda, so paging through events moves the same way everywhere. Rows summarise
  * and link to their own page, where things get changed; only read-only info (weather, practical) unfolds in place.
  */
 export function TripOverviewTab() {

@@ -205,6 +205,11 @@ export function makeAdapter(fx: Fixtures, delayMs: number): AxiosAdapter {
         });
       }
       status = method === "delete" ? 204 : 200;
+      // The reminder of "Wie moet nog wat": the last person has no Discord, so that line shows too.
+      if (/^\/api\/admin\/trips\/[^/]+\/remind$/.test(path)) {
+        const names = (sent.people as { name: string }[]).map((p) => p.name);
+        data = { sent: Math.max(1, names.length - 1), unreachable: names.slice(1).slice(-1) };
+      }
       const merge = method === "post" ? path.match(/^\/api\/admin\/users\/([^/]+)\/merge$/) : null;
       if (merge) {
         const body = typeof config.data === "string" ? JSON.parse(config.data) : (config.data ?? {});

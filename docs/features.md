@@ -89,7 +89,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 `multi_day_id`, or the day id for a single-day event (`utils/trips.ts`).
 
 - **On a phone, once you are signed up the ticket starts folded** to one line (`TripHeaderBar.tsx`: picture, title, date, how many go, and which days you go yourself, "Jij gaat: ma, di · Wijzigen");
-  the arrow opens it in place, pushing the tiles down. **Instellingen › Weergave › Evenementkaart inklappen** (on by default,
+  the arrow opens it in place, pushing the page down. **Instellingen › Weergave › Evenementkaart inklappen** (on by default,
   kept on the device) turns that off; from tablet width up it always starts open. Signing up or choosing days never folds it under your finger.
 - **On the day itself** a block without a heading sits under the card (`TodayBlock.tsx`, `utils/today.ts`), when today is a day you
   signed up for: first "Ticket tonen" ("Ticket toevoegen" while none is saved) and "Locatie delen", then **Vandaag**: your rides, the meeting points and
@@ -116,7 +116,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   **Con**, **Gathering** or **Concert** (`events.event_type` — Admin → Evenementen); untagged
   falls back to "Con" when the trip has con programming (`has_con`) or "Reis" otherwise. Shown
   the same way on the Hub's upcoming-trip card.
-- A calendar button in the top bar, and "Andere evenementen" under the tiles, open a list of every
+- A calendar button in the top bar, and "Andere evenementen" at the bottom, open a list of every
   trip to jump to another one (`TripSwitcher.tsx`); on a phone you can also swipe sideways to the
   next or previous trip. The trips are the slides of one **`Carousel`** (`components/common/Carousel.tsx`, the same row as the Hub and the
   Agenda): the next trip comes in beside the one leaving as the finger drags, and the URL follows once the swipe has settled; the
@@ -124,17 +124,26 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   (`TripOverviewPanel`), the rest are empty slides. A one-time pill (`SwipeHint.tsx`) points the swipe out
   the first time a device lands on a page it can actually swipe on, then never shows again (or
   the moment a real swipe happens, whichever comes first). Admins also get a pencil to edit the event.
-- Below it, a **tile** per part of the trip (`TripTiles.tsx`): Vervoer, Eten,
-  Hotel (hotel trips only: address, arrivals and departures, rooms; the dates of the stay are in the sheet's subtitle), Foto's, Cosplay (trips with a convention; never for a concert), Weer,
-  Info (opens the Info sheet), Kosten and Ticket (opens Tickets: the vote and Mijn ticket); the tile labels are
-  short so they fit. Tiles lead with **your own** answer (your ride there and back, what you still pay with the group
-  total small, your room); the group count is the headline only after the trip or for someone not in it. Info lists
-  its topics, Weer shows from ten days before, and Ticket only for a convention or when there is a vote or a ticket
-  link. Their order changes before, during and after the trip. The amber "zonder rit" and
-  "nergens bij" pills open the names of who is missing (a sheet, `MissingPeopleSheet`).
-- Tiles open as **sheets** over the page (`TripSheet.tsx`). Vervoer, Hotel and
-  Cosplay are routed with `?sheet=transport|rooms|cosplay` so they can be linked;
-  Weer, Info and Eten's "add meal" open from local state.
+- Below it, in this order: **Nog doen** (`TripTodos.tsx`, `utils/tripTodos.ts`), what you still have to arrange yourself: a ticket to
+  pick, a ride, a room. It is the only thing on the page with a warning colour. Then **Programma** (`TripProgram.tsx`,
+  `utils/tripProgram.ts`): your own rides and every activity by the clock, per day, with the "+" that plans an activity; on the day
+  itself only what is still to come and not already under Vandaag. Last one list with a **row** per part of the trip
+  (`TripTile.tsx`, `TripTiles.tsx`): Vervoer, Hotel (hotel trips only), Info, Ticket, Weer, Cosplay (never for a concert), Kosten and
+  Foto's (from the first event day on). A row is an icon, a name and the answer in one line, with your own answer first (your
+  room, your part of the costs). The order is the same before and during the trip; afterwards photos and costs come first and the
+  programme last. From `lg` the rows stand beside the programme. The grey "zonder rit" pill and "eten nog nergens mee" open the
+  names (`MissingPeopleSheet`). Weer shows from ten days before, and Ticket only for a convention or when there is a vote or a
+  ticket link. "Kosten" says how much of your own part is open; what you really have to pay, with what they owe you taken off,
+  is Financiën's answer.
+- **Wie moet nog wat** (admins, `OpenPointsSheet.tsx`, `utils/openPoints.ts`): everybody who still misses a ticket (on none of the
+  ticket requests, or marked by hand), a ride there or back, a room or a payment, with a filter per kind. "Kopieer namen" copies
+  who is ticked; "Herinner" sends each of them a personal Discord message with only their own points
+  (`POST /admin/trips/{trip}/remind`), after a confirmation, and says who cannot be reached. During the trip only the way home and money count,
+  afterwards only money.
+- Rows open as **sheets** over the page (`TripSheet.tsx`). Vervoer, Hotel, Foto's and
+  Cosplay are routed with `?sheet=transport|rooms|photos|cosplay` so they can be linked;
+  Weer, Info and "Activiteit toevoegen" open from local state.
+- The **Event tab** goes back to the event you were looking at within the last hour (`store/lastTrip.ts`), else to the one that is up next.
 - **Mijn ticket** (`TicketTile`/`TicketSheet` in `TripTiles.tsx`) lets a member save a photo or
   PDF of their own event ticket — kept entirely in this browser's IndexedDB
   (`utils/localTickets.ts`, `store/localTickets.store.ts`), never uploaded anywhere. Deliberately
@@ -155,10 +164,10 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   are filled in and can be changed: "Vr + za + zo", "Za + zo", "Alleen zaterdag", each with a price). Members pick one,
   or "Weet ik nog niet" (somebody who is not going just does not vote), and can change it or take it back ("Mijn stem intrekken") until the tickets are bought.
   Members ask around, so the sheet has a "Stem voor iemand anders" picker: choose a member and the choices and the withdraw button are theirs. While the vote is open the
-  Ticket tile is a card of its own, full width and first, labelled "Ticketkeuze", with a bar per ticket and a "Kies je ticket" pill for whoever has not
+  Ticket row is labelled "Ticketkeuze", with a bar per ticket, and "Kies je ticket" is under Nog doen for whoever has not
   chosen; the sheet has the choices, who has not voted yet and, for admins, "Tickets zijn gekocht" (pick the buyer and the
-  ticket: one person buys for everyone) and "Poll verwijderen". After that the vote is gone from the page: the tile is
-  a small "Gekocht door Sam" line and the sheet says so. Money is not kept here: the buyer adds an expense in Financiën.
+  ticket: one person buys for everyone) and "Poll verwijderen". After that the vote is gone from the page: the row is
+  a "Gekocht door Sam" line and the sheet says so. Money is not kept here: the buyer adds an expense in Financiën.
   People are counted once even when they voted under two names (`utils/ticketPoll.ts`, `groupPeople`).
   The "Wie gaan er mee" list (`TripParticipants.tsx`) shows each person's ticket next to their days: the ticket they
   voted for, "Ticket nog onbekend" for "Weet ik nog niet", and, while the vote is open, "Nog niet gestemd". The vote is
@@ -176,8 +185,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   Heen or Terug (with a hotel: Heen on the first day, Terug on the last; "Zoekt een lift" keeps to those days too): **Ik rijd** (opens the ride form), **Ik zoek een
   lift** or **Ik regel het zelf**. The last two are remembered per trip and direction (`transport_answers`), and tapping
   the answer again takes it back. Whoever asked for a lift and has no seat yet is named under "Zoekt een lift" (not you yourself: your button already says it, and not whoever said nothing); whoever arranges it
-  themselves no longer counts as without a ride anywhere (tile, Hub, admin to-do list and car planning) and reads "Zelf
-  geregeld" on the Vervoer tile. Only your own answer can be set.
+  themselves no longer counts as without a ride anywhere (tile, Hub, admin to-do list and car planning) and is not under Nog doen. Only your own answer can be set.
 - **The Vervoer sheet** shows one day at a time, with three sections under each other:
   **Heen**, **Terug** and, when the trip has a meal, **Eten** (each a small label with its number of
   rides and, for Heen and Terug, its own "Rit aanbieden"; the people without a ride are named in those sections, not in a list of their own). On a multi-day trip day chips pick the
@@ -223,9 +231,12 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   Without one everybody drives home at night: Heen and Terug on each day (`utils/bringCar.ts`, and
   `services/discord_cars.py` for the Discord buttons, where pressing again adds rides that are missing). The rides have `time_known: false`: a clock instead of a time and "Tijd volgt" (for the driver "Vul tijd en plek in") and
   no notification is sent. Such a car is listed as "Auto van …". The driver fills in time and starting point on the ride
-  itself and can change them later ("Rit wijzigen", also the number of seats, never below who is in the car, `PATCH /api/rides/{id}`). Passengers get a personal message when
-  they change and when the ride is deleted (not a category, so it does not depend on the chosen notifications; nothing for
-  a ride of an earlier day).
+  itself and can change them later ("Rit wijzigen", also the number of seats, never below who is in the car, `PATCH /api/rides/{id}`). Everyone in the car, the
+  driver too, gets a personal message when somebody else changes the time or place, deletes the ride or takes them out of it, in the app or in Beheer
+  (`services/change_messages.py`; not a category, so it does not depend on the chosen notifications; nothing for
+  a ride of an earlier day). A driver takes a passenger out with "Haal eruit" on the unfolded row.
+- On a trip of several days the sheet starts with **your own rides**, there and back, whatever day is open; tapping one goes to its day. "Instappen" on the
+  Hub asks the same question ("Hoe kom je er?") when you have no ride yet.
 - **Restaurant rides** are created from a meal that needs transport and can have
   several cars, each with its own seats (`RestaurantRideGroup.tsx` in the Vervoer sheet, `RestaurantDetailActions.tsx` on the activity and ride page:
   your own place with one button, then the cars, then who has none; "Iemand indelen" is one sheet that puts somebody in a car, lets them
@@ -257,8 +268,9 @@ that name; the app calls it an **activiteit**. Anyone can plan one for a trip
 (`TripMealSheet.tsx`); only its creator or an admin can edit or delete it, both from the pencil on
 its page (`MealEditSheet.tsx`; deleting asks first and also removes the ride to its restaurant,
 which has no meaning without it). The
-**Activiteiten** tile lists the next ones, and its "zonder etentje" pill opens the names of the
+**Programma** on the event page lists them, and its "eten nog nergens mee" line opens the names of the
 members who are not at any *meal* yet.
+Whoever signed up gets a personal message when somebody else changes the time or place, or cancels it (`services/change_messages.py`).
 
 - **Soort (category).** Each activity has a category (Eten, Activiteit, Groepsfoto, Spel,
   Con, Concert, ...) from the `meal_categories` table. Admins manage them under
@@ -414,8 +426,10 @@ the form is open; saving waits until nothing is queued.
 add up to the bill exactly, in whole cents (10 euro over three people is 3,34 +
 3,33 + 3,33, the extra cent going to the payer). The payer's own share is settled
 from the start. An expense can be linked to a trip, and the page can be filtered
-per trip. The form pre-selects the event nearest to today and only offers events
-from the last two months on. "Uitgave toevoegen" sits under the balance on a phone and above the list from `xl`; the
+per trip. The form shows the event at the top, pre-selects the one nearest to today and only offers events
+from the last two months on. Under Deelnemers are quick choices: Alleen ik, Mijn auto, Mijn kamer, Iedereen (`utils/splitGroups.ts`).
+The page starts with one sentence, "Je betaalt nog € 18,90 aan Sam en Alex", always over all events, as one payment covers them all; the
+filters stand above the list of expenses, which is all they change. Coming from an event, its expenses are on top. "Uitgave toevoegen" sits under the balance on a phone and above the list from `xl`; the
 page no longer shows a "paid per person" ranking.
 
 **Ritkosten (what passengers owe the driver).** `RideCostsCard` on this page, backed by
@@ -514,7 +528,7 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   planning it); the con location and hotel (Admin → Evenementen) can too — useful for a venue
   whose name geocodes unreliably or not at all (e.g. a hotel chain resolving to the wrong city).
 - **Parkeerplek**: where a driver's car is parked, as its own blue **P** pin — set from Crew ("Parkeerplek",
-  next to "Locatie delen", only offered once there's a car you can set: yourself as a driver, or
+  next to "Locatie delen", offered on every day of an event you go to and on the day of your ride: for yourself, also without a ride, or
   anyone you share a ride with, either direction). Keyed by the driver's name, not a specific ride
   (`app/routers/parking.py`; one row per trip+driver, `UNIQUE (trip_id, driver)` — correcting it
   just updates the same row) — anyone on that driver's ride may set or correct it, it doesn't
@@ -567,16 +581,18 @@ lines (one person per line) and their share is the sum of them; what nobody tick
 ## Search
 
 `components/layout/GlobalSearch.tsx`. The magnifier in the top bar opens a search
-over trips, rides, meals, cosplays and crew. It filters the data the app already
+over trips, rides, meals, cosplays, expenses and crew, and over the **parts of the event** itself ("Op het evenement": hotel, kamer 214,
+parkeren, tickets; `utils/searchSections.ts`). Several words narrow the search, small words are ignored, and only when nothing is
+found a second pass forgives a typo (`utils/textMatch.ts`). It filters the data the app already
 holds in its query cache, so opening it makes no requests.
 
 It also finds **actions** ("Acties": Locatie delen, Parkeerplek opslaan, Rit aanbieden,
-Etentje plannen, Hotelkamers, Cosplay toevoegen, Foto's, Kosten en afrekenen, Instellingen, Meldingen), matched on the
+Etentje plannen, Cosplay toevoegen, Foto's, Kosten en afrekenen, Instellingen, Meldingen), matched on the
 label and on aliases such as "lift" or "diner" (`utils/searchActions.ts`, where a new one is
 added). An action that belongs to a trip acts on the **current trip** (`currentTripId`, as the
 Event tab does) and names it on the card; ride and meal creation are left out once that trip is
 over. The card navigates with `location.state = { action }` and the target page opens its sheet
-through `hooks/useRouteAction.ts` (Crew: ping, parking; the Eten tile: addMeal). Rit aanmaken only opens the Vervoer
+through `hooks/useRouteAction.ts` (Crew: ping, parking; the event page: addMeal, openTicket, openInfo). Rit aanmaken only opens the Vervoer
 sheet, where the member picks Rit aanbieden themselves.
 
 ## Error screens

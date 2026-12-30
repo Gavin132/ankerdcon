@@ -1,41 +1,33 @@
 import { photoDays } from "../../utils/tripPhotos";
 import { useTransportAnswers } from "../../hooks/useRides";
 import { EmptyState } from "../common/EmptyState";
-import { getRideStatus, isTimeOpen } from "../../utils/rides";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { BedDouble, Camera, Car, ChevronRight, CloudSun, FileText, Image as ImageIcon, Info, Plus, Sparkles, Ticket as TicketIcon, Trash2, Upload, Utensils, Wallet } from "lucide-react";
-import { UserAvatar } from "../common/UserAvatar";
+import { useEffect, useRef, useState } from "react";
+import { BedDouble, Camera, Car, CloudSun, FileText, Image as ImageIcon, Info, Sparkles, Ticket as TicketIcon, Trash2, Upload, Wallet } from "lucide-react";
 import { Segmented } from "../common/Segmented";
 import { StartTicketVote, TicketBars, TicketBoughtView, TicketVoteView, choiceLabel } from "./TicketVote";
-import { AvatarStack } from "../common/AvatarStack";
 import { OutlierRow } from "./Outliers";
 import { TicketViewer } from "./TicketViewer";
 import { Button } from "../common/Button";
 import { StoryUploadButton } from "../story/StoryUploadButton";
 import { DayChips } from "./DayChips";
 import { TripSheet } from "./TripSheet";
-import { TripMealSheet } from "./TripMealSheet";
 import { WeatherCard, ClimateAverageCard, WeatherSkeleton } from "../event/WeatherCard";
 import { EventPractical } from "../event/EventPractical";
 import { EventLinks } from "../event/EventLinks";
-import { TileText, TilePill, TileValue, TripTile } from "./TripTile";
-import { useRouteAction } from "../../hooks/useRouteAction";
+import { TilePill, TripTile } from "./TripTile";
+import { MissingPeopleSheet } from "./MissingPeopleSheet";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import { useMyNames } from "../../hooks/useUsers";
-import { activityCount, mealCategory } from "../../utils/mealCategory";
 import { useEventWeather } from "../../hooks/useEventWeather";
 import { useUsers } from "../../hooks/useUsers";
 import { myTicketChoice, tallyTicketPoll } from "../../utils/ticketPoll";
 import { routes } from "../../config/routes";
-import { getNow } from "../../store/time.store";
-import { parseEventDate, splitDateTime, toDateKey, todayKey } from "../../utils/date";
+import { toDateKey, todayKey } from "../../utils/date";
 import { dayShort } from "../../utils/multiDay";
 import { roomPhrase } from "../../utils/rooms";
-import { rideHow } from "../../utils/transportView";
 import { practicalTopics } from "../../utils/practicalInfo";
 import { countOf, formatAmount, formatBytes, ticketSaleLine } from "../../utils/format";
-import { defaultTripDayId, tripGaps, tripInfo, tripMeals, tripRides, tripOutliers, tripPhase, tripRoomGaps, type Trip, type TripDay, type TripPhase } from "../../utils/trips";
+import { defaultTripDayId, tripGaps, tripInfo, tripRides, tripOutliers, tripPhase, tripRoomGaps, type Trip, type TripPhase } from "../../utils/trips";
 import { groupPeople } from "../../utils/people";
 import { useLocalTicketsStore } from "../../store/localTickets.store";
 import { makeTicketThumbnail, type LocalTicket } from "../../utils/localTickets";
@@ -47,87 +39,15 @@ const ADD_BUTTON_CLASS = "icon-btn bg-brand text-brand-on hover:bg-brand hover:t
 const sameName = (names: string[]) => (n: string) => names.some((m) => m.toLowerCase() === n.toLowerCase());
 /** ["Gavin", "Sanne", "Luuk"] → "Gavin, Sanne en Luuk". */
 const joinNames = (names: string[]) => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`);
-const findUser = (users: User[], p: string) => users.find((u) => u.name === p || u.discord_username === p || u.aliases?.includes(p));
-
-/** "2026-09-25 09:00" → "vr 09:00". */
-function dayTime(value: string): string {
-  const [dateKey, time] = splitDateTime(value);
-  const date = parseEventDate(dateKey);
-  return date ? `${dayShort(date)} ${time}` : time;
-}
-
-/** "Straks 21:45" for a meal later today, otherwise just the day and time ("zo 21:45"). */
-export function nextMealText(value: string): string {
-  const [dateKey, time] = splitDateTime(value);
-  return dateKey === toDateKey(getNow()) ? `Straks ${time}` : dayTime(value);
-}
-
-/** The names behind a tile's "N zonder …" pill, each with what they still lack (a ride back, a meal). */
-function MissingPeopleSheet({
-  open,
-  onClose,
-  trip,
-  title,
-  intro,
-  people,
-  footer,
-}: {
-  open: boolean;
-  onClose: () => void;
-  trip: Trip;
-  title: string;
-  intro: string;
-  people: { name: string; detail?: string }[];
-  footer?: ReactNode;
-}) {
-  const { data: users = [] } = useUsers();
-  return (
-    <TripSheet open={open} onClose={onClose} title={title} subtitle={`${trip.title} · ${people.length} ${people.length === 1 ? "persoon" : "personen"}`} footer={footer}>
-      <p className="mb-3 text-[12.5px] text-ink-3">{intro}</p>
-      <ul className="-mx-2 divide-y divide-line">
-        {people.map(({ name, detail }) => {
-          const u = findUser(users, name);
-          return (
-            <li key={name} className="flex items-center gap-3 px-2 py-2.5">
-              <UserAvatar name={u?.name ?? name} user={u} className="h-9 w-9 shrink-0 text-xs" />
-              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{u?.name ?? name}</span>
-              {detail && <span className="shrink-0 text-[12px] font-medium text-ink-3">{detail}</span>}
-            </li>
-          );
-        })}
-      </ul>
-    </TripSheet>
-  );
-}
 
 /* ── Vervoer ─────────────────────────────────────────────────────────────── */
 
-export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { trip: Trip; phase: TripPhase; rides: Ride[]; meals: Meal[]; myNames: string[]; wide?: boolean }) {
+export function TransportTile({ trip, phase, rides, meals }: { trip: Trip; phase: TripPhase; rides: Ride[]; meals: Meal[] }) {
   const { data: users = [] } = useUsers();
   const tripRideList = tripRides(rides, meals, trip).filter((r) => r.direction !== "Restaurant");
   const { data: answers = [] } = useTransportAnswers(trip.id);
   const gaps = tripGaps(trip, rides, meals, users, answers).transport;
   const cars = groupPeople(tripRideList.filter((r) => !r.is_public_transport).map((r) => r.driver), users).length;
-  const isMine = sameName(myNames);
-  // Without a hotel there is a ride each way every day: show the one still to come.
-  const mine = (direction: Ride["direction"]) => {
-    const all = tripRideList
-      .filter((r) => r.direction === direction && [r.driver, ...r.passengers].some(isMine))
-      .sort((a, b) => a.departure_time.localeCompare(b.departure_time));
-    return all.find((r) => getRideStatus(r.departure_time).status !== "past") ?? all[all.length - 1];
-  };
-  /** One line per direction: who you ride with and when, or that there is no ride yet. */
-  const legs: { label: string; ride: Ride | undefined }[] = [
-    ...(phase === "live" ? [] : [{ label: "Heen", ride: mine("Inbound") }]),
-    { label: "Terug", ride: mine("Outbound") },
-  ];
-  const how = (r: Ride) => rideHow(r, isMine);
-  // "Nog geen rit" is for somebody who is coming; who is not only sees a ride they are in anyway.
-  const going = trip.participants.some(isMine);
-  const myLegs = going ? legs : legs.filter((l) => l.ride);
-  const arranged = (label: string) =>
-    answers.some((a) => a.answer === "self" && a.direction === (label === "Heen" ? "Inbound" : "Outbound") && isMine(a.user_name));
-
   const missingBack = gaps.filter((g) => g.items.includes("Terug")).length;
   const missing = phase === "live" ? missingBack : gaps.length;
   // Who the pill counts: once the trip is on, only the ones still without a ride back.
@@ -142,14 +62,16 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
     <TripTile
       icon={Car}
       label="Vervoer"
+      summary={
+        tripRideList.length === 0
+          ? phase === "past" ? "Geen ritten" : "Nog geen ritten"
+          : cars === 0 ? countOf(tripRideList.length, "rit", "ritten") : countOf(cars, "auto", "auto's")
+      }
       to={routes.trip.view(trip.id, "transport")}
-      sheet
-      size={phase === "past" && !wide ? "small" : "wide"}
-      compact={tripRideList.length === 0}
       pill={
         phase !== "past" &&
         missing > 0 && (
-          // The tile itself links to the transport sheet; the pill opens the names instead.
+          // The row itself links to the transport sheet; the pill opens the names instead.
           <button
             type="button"
             aria-label={`Bekijk wie nog geen rit heeft (${missing})`}
@@ -160,36 +82,7 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
           </button>
         )
       }
-    >
-      {/* Your own rides are the headline (the lines below). The number of cars is only the headline once the trip is
-          over, or for somebody who is not in one; there and back with one car is one car, not two rides. */}
-      {tripRideList.length === 0 ? (
-        (phase === "past" || myLegs.length === 0) && <TileText>{phase === "past" ? "Geen ritten" : "Nog geen ritten"}</TileText>
-      ) : phase === "past" ? (
-        <TileValue>
-          {cars === 0
-            ? `${tripRideList.length} ${tripRideList.length === 1 ? "rit" : "ritten"}`
-            : `${cars} ${cars === 1 ? "auto" : "auto's"}`}
-        </TileValue>
-      ) : myLegs.length === 0 ? (
-        <TileText>
-          {cars === 0
-            ? `${tripRideList.length} ${tripRideList.length === 1 ? "rit" : "ritten"}`
-            : `${cars} ${cars === 1 ? "auto" : "auto's"}`} gepland
-        </TileText>
-      ) : null}
-      {phase !== "past" && myLegs.length > 0 && (
-        <ul className="-mx-1.5 divide-y divide-line">
-          {myLegs.map(({ label, ride }) => (
-            <li key={label} className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-2 px-1.5 py-1.5 text-[12.5px]">
-              <span className="font-mono text-xs text-ink-3">{label}</span>
-              <span className={`min-w-0 truncate font-semibold ${ride ? "text-ink" : arranged(label) ? "text-ink-2" : "text-warn"}`}>{ride ? how(ride) : arranged(label) ? "Zelf geregeld" : "Nog geen rit"}</span>
-              {ride && <span className="shrink-0 text-ink-3">{isTimeOpen(ride) ? "tijd volgt" : dayTime(ride.departure_time)}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </TripTile>
+    />
     {/* Outside the tile: it is a link, and a click inside a portalled sheet still bubbles up to it. */}
     <MissingPeopleSheet
       open={missingOpen}
@@ -203,207 +96,40 @@ export function TransportTile({ trip, phase, rides, meals, myNames, wide }: { tr
   );
 }
 
-/* ── Activiteiten (eten, bowlen, groepsfoto, ...) ───────────────────────── */
-
-/** How long after its start a meal still counts as current here — matches
- * MealTodayCard's LINGER_MS on the Hub, so "a meal is over" means the same
- * thing everywhere in the app. */
-const MEAL_LINGER_MS = 3 * 60 * 60 * 1000;
-
-/**
- * Answers "what is planned": every activity of the trip, a meal as much as the
- * group photo. Links straight to each one's own detail page
- * (so it has no single `to` of its own — each row is its own link) and, while
- * the trip isn't over, has a "+" for anyone to plan another one.
- */
-export function FoodTile({ trip, phase, meals, myNames, wide }: { trip: Trip; phase: TripPhase; meals: Meal[]; myNames: string[]; wide?: boolean }) {
-  const viewer = useIsViewer();
-  const isMine = sameName(myNames);
-  const all = tripMeals(meals, trip).sort((a, b) => a.time.localeCompare(b.time));
-  const now = getNow().getTime();
-  const current = all.filter((m) => {
-    const start = new Date(m.time.replace(" ", "T")).getTime();
-    return isNaN(start) || now - start < MEAL_LINGER_MS;
-  });
-  const ahead = current.filter((m) => {
-    const start = new Date(m.time.replace(" ", "T")).getTime();
-    return isNaN(start) || start >= now;
-  });
-  const shown = phase === "live" && ahead.length > 0 ? ahead : current;
-  const { data: users = [] } = useUsers();
-  const missingNames = phase === "upcoming" ? tripGaps(trip, [], meals, users).food : [];
-  const missing = missingNames.length;
-  const [addOpen, setAddOpen] = useState(false);
-  const [missingOpen, setMissingOpen] = useState(false);
-  // The global search's "Activiteit toevoegen" card lands here with the form open.
-  useRouteAction("addMeal", () => {
-    if (phase !== "past") setAddOpen(true);
-  });
-
-  return (
-    <TripTile
-      icon={Utensils}
-      label="Activiteiten"
-      size={phase === "past" && !wide ? "small" : "wide"}
-      pill={
-        missing > 0 && (
-          // The count alone doesn't say who, so it opens the names.
-          <button
-            type="button"
-            onClick={() => setMissingOpen(true)}
-            aria-label={`Bekijk wie nog nergens aan meedoet (${missing})`}
-            className="hit-area shrink-0 rounded-full transition-opacity hover:opacity-80"
-          >
-            <TilePill>{missing} nog nergens bij</TilePill>
-          </button>
-        )
-      }
-      compact={all.length === 0}
-      action={
-        phase !== "past" && !viewer && (
-          <button
-            type="button"
-            onClick={() => setAddOpen(true)}
-            title="Activiteit toevoegen"
-            aria-label="Activiteit toevoegen"
-            className={ADD_BUTTON_CLASS}
-          >
-            <Plus size={16} />
-          </button>
-        )
-      }
-    >
-      {/* The list says what is planned; the headline is only "what is next" on the day itself. */}
-      {all.length === 0 ? (
-        <TileText>{phase === "past" ? "Niets gepland" : "Nog niets gepland"}</TileText>
-      ) : phase === "live" && ahead[0] ? (
-        <TileValue>{nextMealText(ahead[0].time)}</TileValue>
-      ) : phase === "past" ? (
-        <TileValue>{activityCount(all.length)}</TileValue>
-      ) : null}
-      {phase !== "past" && shown.length > 0 && (
-        <ul className="-mx-1.5 divide-y divide-line">
-          {shown.map((m) => (
-            <li key={m.id}>
-              <Link
-                to={routes.meal.view(m.id)}
-                className="grid grid-cols-[62px_minmax(0,1fr)_auto] items-center gap-2 rounded-lg px-1.5 py-1.5 text-[12.5px] transition-colors hover:bg-sunken"
-              >
-                <span className="pt-px font-mono text-xs text-ink-3">{dayTime(m.time)}</span>
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold text-ink">{m.meal_name}</span>
-                  <span className="block text-ink-3">
-                    {mealCategory(m).has_signup
-                      ? `${groupPeople(m.participants, users).length} mee${m.participants.some(isMine) ? ", jij ook" : trip.participants.some(isMine) ? ", jij nog niet" : ""}`
-                      : mealCategory(m).name}
-                  </span>
-                </span>
-                <ChevronRight size={16} className="shrink-0 text-ink-3" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-      <TripMealSheet open={addOpen} onClose={() => setAddOpen(false)} trip={trip} />
-      <MissingPeopleSheet
-        open={missingOpen}
-        onClose={() => setMissingOpen(false)}
-        trip={trip}
-        title="Nergens bij"
-        intro="Deze mensen gaan mee, maar doen nog nergens aan mee. Meld ze aan bij een activiteit (tik erop, dan Voor iemand anders), of plan er een."
-        footer={!viewer && <button type="button" onClick={() => { setMissingOpen(false); setAddOpen(true); }} className="btn-primary w-full px-4"><Plus size={16} /> Activiteit toevoegen</button>}
-        people={missingNames.map((name) => ({ name }))}
-      />
-    </TripTile>
-  );
-}
-
 /* ── Hotel ──────────────────────────────────────────────────────────────── */
 
-export function RoomsTile({ trip, phase, rooms, users, myNames, wide }: { trip: Trip; phase: TripPhase; rooms: HotelRoom[]; users: User[]; myNames: string[]; wide?: boolean }) {
+export function RoomsTile({ trip, phase, rooms, users, myNames }: { trip: Trip; phase: TripPhase; rooms: HotelRoom[]; users: User[]; myNames: string[] }) {
   const isMine = sameName(myNames);
   const myRoom = rooms.find((r) => r.occupants.some(isMine));
   const roommates = myRoom?.occupants.filter((o) => !isMine(o)) ?? [];
   const missing = phase === "upcoming" ? tripRoomGaps(trip, rooms, users).length : 0;
-  const going = trip.participants.some(isMine);
-
+  const summary = myRoom
+    ? `Jij slaapt in ${roomPhrase(myRoom)}${roommates.length ? ` met ${joinNames(roommates)}` : ""}`
+    : rooms.length > 0 ? countOf(rooms.length, "kamer", "kamers") : "Nog geen kamers";
   return (
     <TripTile
       icon={BedDouble}
       label="Hotel"
+      summary={summary}
       to={routes.trip.view(trip.id, "rooms")}
-      sheet
-      size={phase === "past" && !wide ? "small" : "wide"}
-      pill={missing > 0 && <TilePill>{missing} zonder kamer</TilePill>}
-      compact={rooms.length === 0}
-    >
-      {rooms.length === 0 ? (
-        <TileText>Nog geen kamers</TileText>
-      ) : phase === "past" ? (
-        <TileValue>{`${rooms.length} ${rooms.length === 1 ? "kamer" : "kamers"}`}</TileValue>
-      ) : (
-        <div className="flex flex-wrap gap-1.5">
-          {rooms.slice(0, 5).map((r) => (
-            <span
-              key={r.id}
-              className={`flex flex-col gap-1 rounded-lg border-1.5 px-2 pb-1.5 pt-1 ${r === myRoom ? "border-brand-text" : "border-line"}`}
-            >
-              <span className="font-display text-[17px] font-extrabold leading-none text-ink">{r.room_number || r.name || r.occupants[0] || "?"}</span>
-              {r.occupants.length === 0 ? <span className="text-[12px] text-ink-3">leeg</span> : <AvatarStack names={r.occupants} size="xs" max={3} />}
-            </span>
-          ))}
-          {rooms.length > 5 && <span className="self-center font-mono text-[12px] text-ink-3">+{rooms.length - 5}</span>}
-        </div>
-      )}
-      {phase !== "past" && tripInfo(trip).hotel_location && (
-        <TileText><span className="line-clamp-1">{tripInfo(trip).hotel_location}</span></TileText>
-      )}
-      {phase !== "past" && rooms.length > 0 && (myRoom || going) && (
-        <TileText>
-          {myRoom
-            ? `Jij slaapt in ${roomPhrase(myRoom)}${roommates.length ? ` met ${joinNames(roommates)}` : ""}.`
-            : "Jij hebt nog geen kamer."}
-        </TileText>
-      )}
-    </TripTile>
+      pill={missing > 0 && rooms.length > 0 && <TilePill>{missing} zonder kamer</TilePill>}
+    />
   );
 }
 
 /* ── Cosplay ─────────────────────────────────────────────────────────────── */
 
-export function CosplayTile({ trip, cosplays, myNames, wide }: { trip: Trip; cosplays: Cosplay[]; myNames: string[]; wide?: boolean }) {
+export function CosplayTile({ trip, cosplays, myNames }: { trip: Trip; cosplays: Cosplay[]; myNames: string[] }) {
   const ids = new Set(trip.eventIds);
   const list = cosplays.filter((c) => c.linked_event_ids.some((id) => ids.has(id)));
   const mine = list.find((c) => sameName(myNames)(c.user_name));
-  // A "small" (single-column) tile is only wide enough for about 3 of these
-  // before the row would run past the card's edge — capped here rather than
-  // just visually clipped, so the count on the tile still matches what's
-  // actually shown instead of trailing off mid-image.
-  const allImages = list.map((c) => c.inspo_images[0]).filter(Boolean);
-  const images = allImages.slice(0, 2);
-  const moreCount = allImages.length - images.length;
-
   return (
-    <TripTile icon={Sparkles} label="Cosplay" to={routes.trip.view(trip.id, "cosplay")} sheet size={wide ? "wide" : "small"} compact={list.length === 0}>
-      {list.length === 0 ? (
-        <TileText>Nog geen cosplays</TileText>
-      ) : (
-        <>
-          <TileValue>{list.length}</TileValue>
-          <TileText>{list.length === 1 ? "cosplay" : "cosplays"}{mine ? `, jij als ${mine.character_name}` : ""}</TileText>
-        </>
-      )}
-      {images.length > 0 && (
-        <span className="flex min-w-0 items-center gap-1 overflow-hidden">
-          {images.map((src, i) => <img loading="lazy" decoding="async" key={i} src={src} alt="" className="h-11 w-[34px] shrink-0 rounded-md object-cover" />)}
-          {moreCount > 0 && (
-            <span className="flex h-11 shrink-0 items-center justify-center rounded-md bg-sunken px-1.5 font-mono text-[12px] text-ink-3">
-              +{moreCount}
-            </span>
-          )}
-        </span>
-      )}
-    </TripTile>
+    <TripTile
+      icon={Sparkles}
+      label="Cosplay"
+      summary={list.length === 0 ? "Nog geen cosplays" : `${countOf(list.length, "cosplay", "cosplays")}${mine ? `, jij als ${mine.character_name}` : ""}`}
+      to={routes.trip.view(trip.id, "cosplay")}
+    />
   );
 }
 
@@ -432,36 +158,26 @@ export function PhotosTile({ trip, phase, summary, onOpenDay, uploadDayId }: { t
     <TripTile
       icon={Camera}
       label="Foto's"
+      summary={total === 0
+        ? phase === "past" ? "Er zijn geen foto's toegevoegd" : "Voeg de eerste foto toe"
+        : phase === "live" && todayCount > 0 ? `${countOf(total, "foto", "foto's")}, ${todayCount} van vandaag` : countOf(total, "foto", "foto's")}
       to={total > 0 ? routes.trip.view(trip.id, "photos") : undefined}
-      sheet
       action={uploadDayId && !viewer && <StoryUploadButton eventDayId={uploadDayId} className={UPLOAD_BUTTON_CLASS} />}
-      size={phase === "past" ? "full" : "wide"}
-      compact={total === 0}
     >
-      {total === 0 ? (
-        <TileText>{phase === "past" ? "Er zijn geen foto's toegevoegd." : "Voeg de eerste foto toe."}</TileText>
-      ) : (
-        <>
-          <TileValue>{phase === "live" && todayCount > 0 ? `${todayCount} vandaag` : countOf(total, "foto", "foto's")}</TileValue>
-          <TileText>
-            {trip.days.length > 1 || entries.length > 1
-              ? entries.map((x) => `${x.count} op ${dayShort(x.date)}`).join(", ")
-              : `${total} in de story`}
-          </TileText>
-          <span className="flex items-center gap-1.5">
-            {previews.map((x) => (
-              <button
-                key={x.key}
-                type="button"
-                onClick={() => onOpenDay(x.dayId, x.takenOn)}
-                aria-label={`Foto's van ${dayShort(x.date)}`}
-                className="relative rounded-md"
-              >
-                <img loading="lazy" decoding="async" src={x.preview} alt="" className="h-16 w-12 rounded-md object-cover" />
-              </button>
-            ))}
-          </span>
-        </>
+      {previews.length > 0 && (
+        <span className="flex items-center gap-1.5">
+          {previews.map((x) => (
+            <button
+              key={x.key}
+              type="button"
+              onClick={() => onOpenDay(x.dayId, x.takenOn)}
+              aria-label={`Foto's van ${dayShort(x.date)}`}
+              className="relative rounded-md"
+            >
+              <img loading="lazy" decoding="async" src={x.preview} alt="" className="h-16 w-12 rounded-md object-cover" />
+            </button>
+          ))}
+        </span>
       )}
     </TripTile>
   );
@@ -481,60 +197,29 @@ export function tripCosts(trip: Trip, expenses: Expense[], myNames: string[]) {
   return { list, total, myTotal, open };
 }
 
-export function ExpensesTile({ trip, phase, expenses, myNames, wide }: { trip: Trip; phase: TripPhase; expenses: Expense[]; myNames: string[]; wide?: boolean }) {
-  const { list, total, myTotal, open } = tripCosts(trip, expenses, myNames);
-
-  return (
-    <TripTile
-      icon={Wallet}
-      label="Kosten"
-      to={routes.tripExpenses.view(trip.id)}
-      size={wide || (phase === "past" && open > 0) ? "wide" : "small"}
-      pill={open > 0 && <TilePill>Open</TilePill>}
-      compact={list.length === 0}
-    >
-      {/* What you still pay is the headline; the group total is small print. */}
-      {list.length === 0 ? (
-        <TileText>{phase === "past" ? "Geen kosten" : "Nog geen kosten"}</TileText>
-      ) : (
-        <>
-          <TileValue>{open > 0 ? `${formatAmount(open)}` : formatAmount(myTotal)}</TileValue>
-          <TileText>{open > 0 ? `betaal je nog · samen ${formatAmount(total)}` : `jouw deel · samen ${formatAmount(total)}`}</TileText>
-        </>
-      )}
-    </TripTile>
-  );
+export function ExpensesTile({ trip, phase, expenses, myNames }: { trip: Trip; phase: TripPhase; expenses: Expense[]; myNames: string[] }) {
+  const { list, myTotal, open } = tripCosts(trip, expenses, myNames);
+  // Your share that is not paid yet. Not "te betalen": what they owe you comes off it, and Financiën works that out.
+  const summary = list.length === 0
+    ? phase === "past" ? "Geen kosten" : "Nog geen kosten"
+    : open > 0 ? `${formatAmount(open)} van jouw deel staat nog open`
+    : myTotal > 0 ? `Jouw deel is ${formatAmount(myTotal)}` : countOf(list.length, "uitgave", "uitgaven");
+  return <TripTile icon={Wallet} label="Kosten" summary={summary} to={routes.tripExpenses.view(trip.id)} />;
 }
 
 /* ── Weer ────────────────────────────────────────────────────────────────── */
 
-function DayForecast({ trip, day }: { trip: Trip; day: TripDay }) {
-  const { data } = useEventWeather(trip.location, toDateKey(day.date), trip.locationCoords);
-  const max = data ? Math.round(data.kind === "forecast" ? data.data.temp_max : data.data.temp_max_avg) : null;
-  return (
-    <span className="flex flex-col items-center gap-0.5 text-[12px] text-ink-3">
-      <span className="text-[17px] leading-none" aria-hidden>{data?.data.icon ?? "·"}</span>
-      <b className="font-semibold tabular-nums text-ink">{max === null ? "–" : `${max}°`}</b>
-      {dayShort(day.date)}
-    </span>
-  );
-}
-
-export function WeatherTile({ trip, onOpen, wide }: { trip: Trip; onOpen: () => void; wide?: boolean }) {
-  const days = trip.days.filter((d) => toDateKey(d.date) >= todayKey()).slice(0, 4);
-  const first = days[0] ?? trip.days[0];
+export function WeatherTile({ trip, onOpen }: { trip: Trip; onOpen: () => void }) {
+  const first = trip.days.find((d) => toDateKey(d.date) >= todayKey()) ?? trip.days[0];
   const { data } = useEventWeather(trip.location, toDateKey(first.date), trip.locationCoords);
-
+  const max = data && Math.round(data.kind === "forecast" ? data.data.temp_max : data.data.temp_max_avg);
   return (
-    <TripTile icon={CloudSun} label="Weer" onOpen={onOpen} size={wide ? "wide" : "small"} compact={!data}>
-      {data && <TileValue>{`${Math.round(data.kind === "forecast" ? data.data.temp_max : data.data.temp_max_avg)}°`}</TileValue>}
-      <TileText>{data ? `${data.kind === "climate" ? "Gemiddeld, " : ""}${data.data.description.toLowerCase()}` : "Nog geen weer"}</TileText>
-      {days.length > 1 && (
-        <span className="grid grid-cols-4 gap-1">
-          {days.map((d) => <DayForecast key={d.ev.id} trip={trip} day={d} />)}
-        </span>
-      )}
-    </TripTile>
+    <TripTile
+      icon={CloudSun}
+      label="Weer"
+      summary={data ? `${data.kind === "climate" ? "Gemiddeld " : ""}${max}°, ${data.data.description.toLowerCase()}` : "Nog geen weer"}
+      onOpen={onOpen}
+    />
   );
 }
 
@@ -576,23 +261,11 @@ export function hasPracticalInfo(info: CalendarEvent): boolean {
   );
 }
 
-export function PracticalTile({ info, trip, onOpen, wide }: { info: CalendarEvent; trip: Trip; onOpen: () => void; wide?: boolean }) {
+export function PracticalTile({ info, trip, onOpen }: { info: CalendarEvent; trip: Trip; onOpen: () => void }) {
   const { data: users = [] } = useUsers();
-  const topics = practicalTopics(info, tripOutliers(trip, users).length > 0);
-
-  return (
-    <TripTile icon={Info} label="Info" onOpen={onOpen} size={wide ? "wide" : "small"}>
-      {info.special_instructions ? (
-        <>
-          <span><TilePill>Let op</TilePill></span>
-          <TileText><span className="line-clamp-2">{info.special_instructions}</span></TileText>
-        </>
-      ) : (
-        // Without a "Let op" the tile says what is inside, not how many headings there are.
-        <TileText><span className="line-clamp-3 break-words">{topics.join(", ").replace(/^./, (c) => c.toUpperCase())}</span></TileText>
-      )}
-    </TripTile>
-  );
+  // Without a "Let op" the row says what is inside.
+  const topics = practicalTopics(info, tripOutliers(trip, users).length > 0).join(", ").replace(/^./, (c) => c.toUpperCase());
+  return <TripTile icon={Info} label="Info" summary={info.special_instructions ? `Let op: ${info.special_instructions}` : topics} onOpen={onOpen} />;
 }
 
 /** Opened from the Info tile — who's missing which days, plus parking, tickets and the rest. */
@@ -627,12 +300,11 @@ const TICKET_MAX_BYTES = 15 * 1024 * 1024; // 15 MB — generous for a screensho
 const TICKET_ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
 
 /** Answers "have I saved my ticket for this trip" — nothing here ever leaves the device. */
-export function TicketTile({ trip, poll, onOpen, wide }: { trip: Trip; poll?: TicketPoll | null; onOpen: () => void; wide?: boolean }) {
+export function TicketTile({ trip, poll, onOpen }: { trip: Trip; poll?: TicketPoll | null; onOpen: () => void }) {
   const items = useLocalTicketsStore((s) => s.items);
   const hydrate = useLocalTicketsStore((s) => s.hydrate);
   const { data: users = [] } = useUsers();
   const { myNames } = useMyNames();
-  const viewer = useIsViewer();
   useEffect(() => {
     hydrate();
   }, [hydrate]);
@@ -649,39 +321,20 @@ export function TicketTile({ trip, poll, onOpen, wide }: { trip: Trip; poll?: Ti
       <TripTile
         icon={TicketIcon}
         label="Ticketkeuze"
+        summary={`${tally.voters.length === 0 ? "Nog niemand heeft gekozen" : `${tally.voters.length} ${tally.voters.length === 1 ? "heeft" : "hebben"} gekozen`}${sale ? ` · ${ticketSaleLine(sale)}` : ""}`}
         onOpen={onOpen}
-        size="full"
-        pill={myChoice === null && !viewer ? <TilePill>Kies je ticket</TilePill> : undefined}
       >
         <TicketBars tally={tally} myChoice={myChoice} />
-        <TileText>
-          {tally.voters.length === 0 ? "Nog niemand heeft gekozen" : `${tally.voters.length} ${tally.voters.length === 1 ? "heeft" : "hebben"} gekozen`}
-          {sale && ` · ${ticketSaleLine(sale)}`}
-        </TileText>
       </TripTile>
     );
   }
 
+  const saved = count > 0 ? "Bewaard op dit toestel" : "Bewaar hier een foto of pdf van je ticket";
   if (poll?.status === "bought") {
     const mine = choiceLabel(poll, myTicketChoice(poll, myNames));
-    return (
-      <TripTile icon={TicketIcon} label="Mijn ticket" onOpen={onOpen} size={wide ? "wide" : "small"}>
-        <TileValue>{count > 0 ? "Bewaard" : "Gekocht"}</TileValue>
-        <TileText>
-          Gekocht door {poll.buyer}
-          {mine && ` · jij: ${mine}`}
-          {count === 0 && " · bewaar het hier"}
-        </TileText>
-      </TripTile>
-    );
+    return <TripTile icon={TicketIcon} label="Mijn ticket" summary={`Gekocht door ${poll.buyer}${mine ? ` · jij: ${mine}` : ""} · ${count > 0 ? "bewaard op dit toestel" : "bewaar het hier"}`} onOpen={onOpen} />;
   }
-
-  return (
-    <TripTile icon={TicketIcon} label="Mijn ticket" onOpen={onOpen} size={wide ? "wide" : "small"}>
-      <TileValue>{count > 0 ? "Bewaard" : "Nog niet"}</TileValue>
-      <TileText>{count > 0 ? "Alleen op dit toestel opgeslagen" : "Bewaar een foto of PDF van je ticket"}</TileText>
-    </TripTile>
-  );
+  return <TripTile icon={TicketIcon} label="Mijn ticket" summary={saved} onOpen={onOpen} />;
 }
 
 /** One saved ticket: a thumbnail for an image, an icon for a PDF, tap to open full-screen. */

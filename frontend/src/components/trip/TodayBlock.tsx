@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { BedDouble, Car, ChevronRight, MapPin, Ticket, Utensils } from "lucide-react";
+import { BedDouble, Car, MapPin, Ticket, Utensils } from "lucide-react";
 import { routes } from "../../config/routes";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import { mapsUrl } from "../../utils/format";
@@ -13,27 +13,10 @@ import { visibleMeetings } from "../../utils/meetings";
 import { useMeetings } from "../../hooks/useMeetings";
 import { getNow } from "../../store/time.store";
 import { useLocalTicketsStore } from "../../store/localTickets.store";
+import { clock, PLAN_ROW, PlanRowBody } from "./PlanRow";
 import { AddMeeting, MeetingRow } from "./Meetings";
 import type { Trip } from "../../utils/trips";
 import type { Ride } from "../../types";
-
-/** "07:15" of "2027-01-02 07:15:00"; empty when the stored value has no time. */
-const clock = (value: string) => value.slice(11, 16);
-
-const ROW = "flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-sunken";
-
-function Body({ lead, title, sub }: { lead: ReactNode; title: string; sub?: string }) {
-  return (
-    <>
-      <span className="flex w-14 shrink-0 justify-center font-display text-[20px] font-extrabold leading-none tabular-nums text-ink">{lead}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] font-semibold text-ink">{title}</span>
-        {sub && <span className="block truncate text-[12px] text-ink-3">{sub}</span>}
-      </span>
-      <ChevronRight size={16} className="shrink-0 text-ink-3" />
-    </>
-  );
-}
 
 /** The heading over a ride that leaves on a later day: "Morgen", or "do 24". */
 function laterDay(departure: string): string {
@@ -80,8 +63,8 @@ export function TodayBlock({
   const room = plan.room ? plan.room.name || plan.room.room_number : null;
 
   const rideRow = (r: Ride) => (
-    <Link to={routes.ride.view(r.id)} className={ROW}>
-      <Body
+    <Link to={routes.ride.view(r.id)} className={PLAN_ROW}>
+      <PlanRowBody
         lead={(r.time_known !== false && clock(r.departure_time)) || <Car size={20} />}
         title={`${r.direction === "Inbound" ? "Heen" : "Terug"}: ${rideHow(r, isMine)}`}
         sub={r.start_location ? `Vanaf ${r.start_location}` : undefined}
@@ -97,12 +80,15 @@ export function TodayBlock({
       key: m.id,
       at: clock(m.time),
       row: (
-        <Link to={routes.meal.view(m.id)} className={ROW}>
-          <Body lead={clock(m.time) || <Utensils size={20} />} title={m.meal_name} sub={m.location || undefined} />
+        <Link to={routes.meal.view(m.id)} className={PLAN_ROW}>
+          <PlanRowBody lead={clock(m.time) || <Utensils size={20} />} title={m.meal_name} sub={m.location || undefined} />
         </Link>
       ),
     })),
   ].sort((a, b) => a.at.localeCompare(b.at));
+
+  // The Hub keeps its own small headings; on the event page they are the headings of the blocks around it.
+  const heading = showTrip ? "section-label mb-1.5 truncate" : "mb-2 text-[15px] font-semibold text-ink";
 
   return (
     <section aria-label="Vandaag" className="space-y-3">
@@ -121,7 +107,7 @@ export function TodayBlock({
 
       {(items.length > 0 || !viewer) && (
         <div>
-          <h2 className="section-label mb-1.5 truncate">Vandaag{showTrip && ` · ${trip.title}`}</h2>
+          <h2 className={heading}>Vandaag{showTrip && ` · ${trip.title}`}</h2>
           <div className={CARD}>
             {items.map(({ key, row }) => <div key={key}>{row}</div>)}
             {!viewer && <AddMeeting trip={trip} first={meetings.length === 0} />}
@@ -131,18 +117,18 @@ export function TodayBlock({
 
       {plan.rideHome && (
         <div>
-          <h2 className="section-label mb-1.5">{laterDay(plan.rideHome.departure_time)}</h2>
+          <h2 className={heading}>{laterDay(plan.rideHome.departure_time)}</h2>
           <div className={CARD}>{rideRow(plan.rideHome)}</div>
         </div>
       )}
 
       {(plan.room || plan.spots.length > 0 || canPark) && (
         <div>
-          <h2 className="section-label mb-1.5">Handig</h2>
+          <h2 className={heading}>Handig</h2>
           <div className={CARD}>
             {plan.room && (
-              <Link to={routes.trip.view(trip.id, "rooms")} className={ROW}>
-                <Body
+              <Link to={routes.trip.view(trip.id, "rooms")} className={PLAN_ROW}>
+                <PlanRowBody
                   lead={<BedDouble size={20} />}
                   title={room ? `Jouw kamer: ${room}` : "Jouw kamer"}
                   sub={roommates.length > 0 ? `Met ${roommates.join(", ")}` : undefined}
@@ -153,8 +139,8 @@ export function TodayBlock({
               // Who saved the spot only matters when it was not the driver.
               const by = s.placed_by && s.placed_by !== s.driver ? ` · opgeslagen door ${isMine(s.placed_by) ? "jou" : s.placed_by}` : "";
               return (
-                <a key={s.id} href={mapsUrl(`${s.lat},${s.lng}`)} target="_blank" rel="noopener noreferrer" className={ROW}>
-                  <Body
+                <a key={s.id} href={mapsUrl(`${s.lat},${s.lng}`)} target="_blank" rel="noopener noreferrer" className={PLAN_ROW}>
+                  <PlanRowBody
                     lead={<ParkingLead />}
                     title={isMine(s.driver) ? "Jouw auto staat hier" : `Auto van ${s.driver}`}
                     sub={`Open in Maps${by}`}
@@ -163,8 +149,8 @@ export function TodayBlock({
               );
             })}
             {canPark && (
-              <Link to={routes.crew} state={{ action: "parking" }} className={ROW}>
-                <Body lead={<ParkingLead />} title="Parkeerplek opslaan" sub="Zet waar de auto staat, dan vindt iedereen hem terug" />
+              <Link to={routes.crew} state={{ action: "parking" }} className={PLAN_ROW}>
+                <PlanRowBody lead={<ParkingLead />} title="Parkeerplek opslaan" sub="Zet waar de auto staat, dan vindt iedereen hem terug" />
               </Link>
             )}
           </div>

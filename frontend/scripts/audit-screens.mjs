@@ -65,6 +65,7 @@ export const screens = [
   { name: "trip-cosplay-form", path: `${TRIP}?sheet=cosplay`, steps: click(byText(/^Toevoegen$/)) },
   { name: "trip-cosplay-edit", path: `${TRIP}?sheet=cosplay`, role: "admin", steps: then(click((p) => p.locator("[role=dialog] button.card-surface-hover")), click(byText(/^Wijzigen$/))) },
   { name: "trip-meal-form", path: TRIP, steps: click(byLabel(/Activiteit toevoegen/)) },
+  { name: "trip-open-points", path: TRIP, role: "admin", steps: click(byText(/^Wie moet nog wat$/)) },
   { name: "trip-practical", path: TRIP, steps: click(byText(/^Info$/)) },
   // Signed up, so the card starts folded: what is inside it needs the arrow first.
   { name: "trip-card-open", path: TRIP, steps: click((p) => p.locator("button[aria-expanded=false]").filter({ has: p.locator("h1") })) },
