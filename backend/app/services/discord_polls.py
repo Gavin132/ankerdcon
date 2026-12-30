@@ -49,15 +49,18 @@ def poll_message(poll: dict[str, Any], event_name: str, votes: list[dict]) -> di
     title = escape_markdown(event_name)
     # Names in the text must never ping anybody.
     body: dict[str, Any] = {"allowed_mentions": {"parse": []}}
-    if poll.get("status", "open") != "open":
+    state = poll.get("status", "open")
+    if state == "bought":
         return body | {"content": _closed_message(poll, title), "components": []}
 
-    lines = [f"## 🎟️ {title}", "Welk ticket wil je? Klik op een knop hieronder."]
+    lines = [f"## 🎟️ {title}", "Welk ticket wil je? Klik op een knop hieronder." if state == "open" else "**De ticket poll is gesloten.**"]
     for choice, label in _choices(poll):
         count = sum(1 for v in votes if v["choice"] == choice)
         lines += ["", f"**{escape_markdown(label)}**{_price(poll, choice)}", f"`{_bar(count, len(votes))}`  **{count}**"]
     voted = "1 stem" if len(votes) == 1 else f"{len(votes)} stemmen"
-    lines += ["", f"-# {voted} · je kunt je stem nog wijzigen"]
+    lines += ["", f"-# {voted} · je kunt je stem nog wijzigen" if state == "open" else f"-# {voted}"]
+    if state != "open":
+        return body | {"content": "\n".join(lines)[:_MAX_MESSAGE], "components": []}
 
     buttons = [
         {"type": 2, "style": 1 if choice != _UNSURE[0] else 2, "label": label[:80], "custom_id": f"tv:{poll['id']}:{choice}"}

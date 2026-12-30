@@ -222,6 +222,11 @@ export function makeAdapter(fx: Fixtures, delayMs: number): AxiosAdapter {
         const names = (sent.people as { name: string }[]).map((p) => p.name);
         data = { sent: Math.max(1, names.length - 1), unreachable: names.slice(1).slice(-1) };
       }
+      const poll = method === "put" ? path.match(/^\/api\/ticket-polls\/([^/]+)\/closed$/) : null;
+      if (poll) {
+        fx.ticketPolls = fx.ticketPolls.map((p) => (p.trip_id === decodeURIComponent(poll[1]) ? { ...p, status: sent.closed ? "closed" : "open" } : p));
+        data = fx.ticketPolls.find((p) => p.trip_id === decodeURIComponent(poll[1]));
+      }
       if (method === "post" && /^\/api\/ride-costs\/[^/]+\/ask$/.test(path)) data = { asked: sent.names };
       if (method === "put" && /^\/api\/ride-costs\/[^/]+\/paid$/.test(path)) {
         fx.rideCosts = {

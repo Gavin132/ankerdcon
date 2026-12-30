@@ -528,7 +528,8 @@ export interface TicketMark {
 export interface TicketPoll {
   id: string;
   event_id: string;
-  status: "open" | "bought";
+  /** `closed`: everybody can look, only an admin still changes a choice. */
+  status: "open" | "closed" | "bought";
   options: TicketPollOption[];
   votes: TicketPollVote[];
   buyer: string | null;

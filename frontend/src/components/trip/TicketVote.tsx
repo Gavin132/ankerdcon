@@ -7,10 +7,10 @@ import { Button } from "../common/Button";
 import { NamePicker } from "../common/NamePicker";
 import { ClosedRow } from "./ClosedRow";
 import { SheetDanger } from "./SheetDanger";
-import { SheetRows } from "./SheetRow";
+import { SheetRow, SheetRows } from "./SheetRow";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import {
-  useCastTicketVote, useDeleteTicketPoll, useOpenTicketPoll, useTicketsBought, useWithdrawTicketVote,
+  useCastTicketVote, useCloseTicketPoll, useDeleteTicketPoll, useOpenTicketPoll, useTicketsBought, useWithdrawTicketVote,
 } from "../../hooks/useTicketPoll";
 import { useMyNames, useUsers } from "../../hooks/useUsers";
 import { toast } from "../../store/toast.store";
@@ -94,7 +94,9 @@ export function TicketVoteView({ trip, poll }: { trip: Trip; poll: TicketPoll })
   const myChoice = myTicketChoice(poll, myNames);
   const missing = notVotedYet(tripPeople(trip, users), tally);
   const withdraw = useWithdrawTicketVote(trip.id);
-  const canVote = !viewer && !!me;
+  const closed = poll.status === "closed";
+  // Closed: to look at. An admin can still put a choice right.
+  const canVote = !viewer && !!me && (!closed || me.is_admin);
   // Whose vote the buttons below show and change: yours, or the member you are filling it in for.
   const [forName, setForName] = useState("");
   const [forOther, setForOther] = useState(false);
@@ -128,10 +130,16 @@ export function TicketVoteView({ trip, poll }: { trip: Trip; poll: TicketPoll })
   return (
     <div className="space-y-8">
       <div>
+      {closed && (
+        <p className="mb-4 rounded-xl bg-sunken px-4 py-3 text-[13px] leading-relaxed text-ink-2">
+          <b className="block text-ink">De ticket poll is gesloten.</b>
+          {canVote ? "Leden kunnen niets meer veranderen, jij als beheerder wel." : "Moet je keuze nog anders? Vraag het een beheerder."}
+        </p>
+      )}
       {info.ticket_sale_start && (
         <p className="text-[13px] text-ink-2 first-letter:uppercase">{ticketSaleLine(info.ticket_sale_start)}.</p>
       )}
-        <p className={`section-label ${info.ticket_sale_start ? "mt-4" : ""}`}>{other ? `Welk ticket wil ${other.name}?` : "Welk ticket wil jij?"}</p>
+        <p className={`section-label ${info.ticket_sale_start ? "mt-4" : ""}`}>{other ? `Welk ticket wil ${other.name}?` : canVote ? "Welk ticket wil jij?" : "Wie wil welk ticket?"}</p>
         <SheetRows className="mt-1" label="Tickets">
         {tally.options.map(({ option, people }) => (
           <ChoiceButton
@@ -192,6 +200,8 @@ function AdminClose({ trip, poll }: { trip: Trip; poll: TicketPoll }) {
   const { data: users = [] } = useUsers();
   const bought = useTicketsBought(trip.id);
   const remove = useDeleteTicketPoll(trip.id);
+  const close = useCloseTicketPoll(trip.id);
+  const closed = poll.status === "closed";
   const [buyer, setBuyer] = useState("");
   const [optionId, setOptionId] = useState<string>(poll.options[0]?.id ?? "");
   const [open, setOpen] = useState(false);
@@ -211,6 +221,15 @@ function AdminClose({ trip, poll }: { trip: Trip; poll: TicketPoll }) {
   return (
     <div>
       <SheetRows label="Voor beheerders">
+        <SheetRow
+          title={closed ? "Poll weer openen" : "Poll sluiten"}
+          sub={closed ? "Dan kan iedereen weer kiezen" : "Iedereen kan nog kijken, niemand meer kiezen"}
+          disabled={close.isPending}
+          onClick={() => close.mutate(!closed, {
+            onSuccess: () => toast("success", closed ? "De ticket poll is weer open." : "De ticket poll is gesloten."),
+            onError: (e) => toast("error", errorText(e, "Dat lukte niet. Probeer het opnieuw.")),
+          })}
+        />
         <ClosedRow label="Tickets gekocht?" emptyLabel="Invullen" open={open} onToggle={() => setOpen((v) => !v)}>
           <div>
             <span className="field-label">Wie heeft ze gekocht?</span>
@@ -260,6 +279,7 @@ export function TicketBoughtView({ trip, poll }: { trip: Trip; poll: TicketPoll 
         )}
         {mine && <p className="mt-0.5 text-[13px] text-ink-2">Jij koos: {mine}</p>}
       </div>
+      <TicketBars tally={tallyTicketPoll(poll, users)} myChoice={myTicketChoice(poll, myNames)} />
       <p className="text-[15px] leading-relaxed text-ink-2">Betalen regel je met {buyer ?? "de koper"} via Financiën.</p>
       {me?.is_admin && <DeleteVote onDelete={() => remove.mutate()} />}
     </div>

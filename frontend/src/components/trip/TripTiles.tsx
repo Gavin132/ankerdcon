@@ -1,7 +1,7 @@
 import { photoDays } from "../../utils/tripPhotos";
 import { useTransportAnswers } from "../../hooks/useRides";
 import { useEffect, useRef, useState } from "react";
-import { BedDouble, Camera, Car, CloudSun, FileText, Image as ImageIcon, Info, Sparkles, Ticket as TicketIcon, Trash2, Wallet } from "lucide-react";
+import { BedDouble, Camera, Car, CloudSun, FileText, Image as ImageIcon, Info, Lock, Sparkles, Ticket as TicketIcon, Trash2, Wallet } from "lucide-react";
 import { Segmented } from "../common/Segmented";
 import { StartTicketVote, TicketBars, TicketBoughtView, TicketVoteView, choiceLabel } from "./TicketVote";
 import { OutlierList } from "./Outliers";
@@ -330,6 +330,10 @@ export function TicketTile({ trip, poll, onOpen }: { trip: Trip; poll?: TicketPo
     const mine = choiceLabel(poll, myTicketChoice(poll, myNames));
     return <TripTile icon={TicketIcon} label="Mijn ticket" summary={`Gekocht door ${poll.buyer}${mine ? ` · jij: ${mine}` : ""} · ${count > 0 ? "bewaard op dit toestel" : "bewaar het hier"}`} onOpen={onOpen} />;
   }
+  if (poll?.status === "closed") {
+    const mine = choiceLabel(poll, myTicketChoice(poll, myNames));
+    return <TripTile icon={TicketIcon} label="Mijn ticket" summary={`Ticketkeuze gesloten${mine ? ` · jij: ${mine}` : ""} · ${count > 0 ? "bewaard op dit toestel" : "bewaar je ticket hier"}`} onOpen={onOpen} />;
+  }
   return <TripTile icon={TicketIcon} label="Mijn ticket" summary={saved} onOpen={onOpen} />;
 }
 
@@ -429,9 +433,9 @@ export function TicketSheet({
   // is saved) people come here for their own ticket.
   useEffect(() => {
     if (open) setView(poll?.status === "open" && !live && !hasSavedTicket ? "buy" : "mine");
-    // Decided when it opens, not again when a ticket is added.
+    // Decided when it opens (and the poll is there), not again when a ticket is added or an admin closes the poll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, poll?.status]);
+  }, [open, !!poll]);
   // The vote is a view of its own when there is one, or when an admin can start one.
   const hasBuy = !mineOnly && (!!poll || !!me?.is_admin);
   const shown = hasBuy ? view : "mine";
@@ -492,7 +496,7 @@ export function TicketSheet({
           <Segmented
             label="Ticket"
             fill
-            options={[{ value: "mine", label: "Mijn ticket" }, { value: "buy", label: "Ticketkeuze" }]}
+            options={[{ value: "mine", label: "Mijn ticket" }, { value: "buy", label: poll && poll.status !== "open" ? <span className="inline-flex items-center gap-1.5 text-ink-3"><Lock size={12} aria-hidden /> Ticketkeuze</span> : "Ticketkeuze", ariaLabel: poll && poll.status !== "open" ? "Ticketkeuze, gesloten" : undefined }]}
             value={shown}
             onChange={setView}
           />
@@ -505,7 +509,7 @@ export function TicketSheet({
       >
         {shown === "buy" && (
           <>
-            {poll?.status === "open" && <TicketVoteView trip={trip} poll={poll} />}
+            {(poll?.status === "open" || poll?.status === "closed") && <TicketVoteView trip={trip} poll={poll} />}
             {poll?.status === "bought" && <TicketBoughtView trip={trip} poll={poll} />}
             {!poll && <StartTicketVote trip={trip} />}
           </>

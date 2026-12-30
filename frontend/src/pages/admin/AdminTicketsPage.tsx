@@ -8,6 +8,7 @@ import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
 import { TripSheet } from "../../components/trip/TripSheet";
 import { StartTicketVote, TicketBoughtView, TicketVoteView, choiceLabel } from "../../components/trip/TicketVote";
 import { routes } from "../../config/routes";
+import { useIsDesktop } from "../../hooks/useIsWideScreen";
 import { useExpenses } from "../../hooks/useExpenses";
 import { useSetTicketMark, useTicketMarks, useTicketPoll } from "../../hooks/useTicketPoll";
 import { useUsers } from "../../hooks/useUsers";
@@ -43,6 +44,7 @@ export function AdminTicketsPage({ trip }: { trip: Trip }) {
   // The ticket requests: ticked by their description to begin with; the admin can correct it for what is on screen.
   const [picked, setPicked] = useState<string[] | null>(null);
   const [open, setOpen] = useState(false);
+  const desktop = useIsDesktop();
   const [view, setView] = useState<View>("has");
   const [name, setName] = useState("");
   /** The person was opened from the list in the sheet: "back" goes there. */
@@ -98,7 +100,7 @@ export function AdminTicketsPage({ trip }: { trip: Trip }) {
       </p>
 
       <AdminRows>
-        <SheetRow title="Ticket poll" right={!poll ? "Starten" : poll.status === "open" ? "Loopt" : "Gekocht"} onClick={() => show("poll")} />
+        <SheetRow title="Ticket poll" right={!poll ? "Starten" : { open: "Loopt", closed: "Gesloten", bought: "Gekocht" }[poll.status]} onClick={() => show("poll")} />
       </AdminRows>
 
       {/* The payment requests decide who has a ticket, not the vote: so say it when tickets were bought that are on none yet. */}
@@ -115,7 +117,10 @@ export function AdminTicketsPage({ trip }: { trip: Trip }) {
         </div>
       )}
 
-      {missing.length > 0 && <AdminRows>{missing.map((r) => personRow(r))}</AdminRows>}
+      {/* On a computer who has one and who has not are beside each other. */}
+      <div className="space-y-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-6 xl:space-y-0">
+      <div className="space-y-5">
+      {missing.length > 0 && <AdminRows label={desktop ? "Nog geen ticket" : undefined}>{missing.map((r) => personRow(r))}</AdminRows>}
 
       {unmatched.length > 0 && (
         <AdminRows label="Wel een betaalverzoek, niet aangemeld">
@@ -125,10 +130,15 @@ export function AdminTicketsPage({ trip }: { trip: Trip }) {
         </AdminRows>
       )}
 
+      </div>
+      <div className="space-y-5">
+      {desktop && has.length > 0 && <AdminRows label={`Heeft een ticket (${has.length})`}>{has.map((r) => personRow(r))}</AdminRows>}
       <AdminRows>
-        <SheetRow title="Heeft een ticket" right={has.length} onClick={() => show("has")} />
+        {!desktop && <SheetRow title="Heeft een ticket" right={has.length} onClick={() => show("has")} />}
         <SheetRow title="Betaalverzoeken" sub="Welke uitgaven voor tickets zijn" right={ticketExpenses.length} onClick={() => show("requests")} />
       </AdminRows>
+      </div>
+      </div>
 
       <TripSheet open={open} onClose={() => setOpen(false)} title={titles[view]} viewKey={view} onBack={view === "person" && fromList ? () => setView("has") : undefined}>
         {view === "has" && (has.length === 0
@@ -157,7 +167,7 @@ export function AdminTicketsPage({ trip }: { trip: Trip }) {
           </>
         ))}
 
-        {view === "poll" && (!poll ? <StartTicketVote trip={trip} /> : poll.status === "open" ? <TicketVoteView trip={trip} poll={poll} /> : <TicketBoughtView trip={trip} poll={poll} />)}
+        {view === "poll" && (!poll ? <StartTicketVote trip={trip} /> : poll.status === "bought" ? <TicketBoughtView trip={trip} poll={poll} /> : <TicketVoteView trip={trip} poll={poll} />)}
 
         {view === "person" && row && (
           <div className="space-y-8">

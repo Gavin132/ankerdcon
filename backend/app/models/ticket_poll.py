@@ -38,6 +38,10 @@ class CastVoteRequest(BaseModel):
     choice: str = Field(..., min_length=1, max_length=40)
 
 
+class CloseTicketPollRequest(BaseModel):
+    closed: bool
+
+
 class TicketsBoughtRequest(BaseModel):
     buyer: str = Field(..., min_length=1, max_length=100)
     option_id: str = Field(..., min_length=1, max_length=40)

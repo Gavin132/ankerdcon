@@ -39,6 +39,12 @@ export async function markTicketsBought(tripId: string, buyer: string, optionId:
   return data;
 }
 
+/** Stops the voting, or opens it again. */
+export async function closeTicketPoll(tripId: string, closed: boolean): Promise<TicketPoll> {
+  const { data } = await apiClient.put<TicketPoll>(apiRoutes.ticketPolls.closed(tripId), { closed });
+  return data;
+}
+
 export async function deleteTicketPoll(tripId: string): Promise<void> {
   await apiClient.delete(apiRoutes.ticketPolls.trip(tripId));
 }

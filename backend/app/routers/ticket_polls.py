@@ -14,6 +14,7 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
+from app import dependencies
 from app import messages as M
 from app.config import Settings, get_settings
 from app.constants import Tables
@@ -22,6 +23,7 @@ from app.core.logging import get_logger
 from app.dependencies import _own_names, _profile_exists, act_for_anyone, get_admin_user, get_current_user
 from app.models.ticket_poll import (
     CastVoteRequest,
+    CloseTicketPollRequest,
     OpenTicketPollRequest,
     SetTicketMarkRequest,
     TicketMark,
@@ -42,6 +44,7 @@ _DB_ERROR = "Databasefout. Probeer het opnieuw."
 _NO_EVENT = "Evenement niet gevonden."
 _NO_POLL = "Er is geen ticket poll voor dit evenement."
 _CLOSED = "De tickets zijn al gekocht. Je kunt niet meer stemmen."
+_NOT_OPEN = "De ticket poll is gesloten. Moet je keuze nog anders, vraag het een beheerder."
 _BAD_CHOICE = "Dat ticket staat niet in de poll. Kies een ticket uit de lijst."
 # Besides the ticket options, a member can say they do not know yet. Somebody who is not going just does not vote.
 _UNSURE = "unsure"
@@ -94,6 +97,14 @@ def _open_poll(trip_id: str) -> dict[str, Any]:
     if not poll:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=_NO_POLL)
     return poll
+
+
+def _must_accept_votes(poll: dict[str, Any], current_user: str) -> None:
+    """Once bought it is over for everybody; closed, only an admin still corrects a choice."""
+    if poll["status"] == "bought":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CLOSED)
+    if poll["status"] != "open" and not dependencies._is_admin(current_user):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_NOT_OPEN)
 
 
 def _tell_the_trip(background_tasks: BackgroundTasks, settings: Settings, event_id: str, content: str) -> None:
@@ -165,8 +176,7 @@ def cast_ticket_vote(
     settings: Settings = Depends(get_settings),
 ) -> None:
     poll = _open_poll(trip_id)
-    if poll["status"] != "open":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CLOSED)
+    _must_accept_votes(poll, current_user)
     # Members ask around and fill the vote in for each other, so any member's name is accepted.
     voter = act_for_anyone(current_user, body.user_name, adding=True)
     if body.choice not in {o["id"] for o in poll.get("options") or []} | {_UNSURE}:
@@ -191,14 +201,42 @@ def withdraw_ticket_vote(
 ) -> None:
     """Take a vote back, your own or (like casting one) somebody else's. Withdrawing none is not an error."""
     poll = _open_poll(trip_id)
-    if poll["status"] != "open":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CLOSED)
+    _must_accept_votes(poll, current_user)
     voter = act_for_anyone(current_user, user_name)
     try:
         supabase.table(Tables.TICKET_VOTES).delete().eq("poll_id", poll["id"]).eq("voter", voter).execute()
     except Exception as e:
         raise _db_error(f"withdraw the vote of {voter}", e)
     background_tasks.add_task(refresh_poll, settings.discord_bot_token, poll["id"])
+
+
+@router.put(TicketPollRoutes.CLOSED, response_model=TicketPoll)
+def close_ticket_poll(
+    trip_id: str,
+    body: CloseTicketPollRequest,
+    background_tasks: BackgroundTasks,
+    settings: Settings = Depends(get_settings),
+    admin: str = Depends(get_admin_user),
+) -> TicketPoll:
+    """Stop the voting while everybody can still look at it, or open it again. Nobody gets a message."""
+    poll = _open_poll(trip_id)
+    if poll["status"] == "bought":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CLOSED)
+    try:
+        rows = (
+            supabase.table(Tables.TICKET_POLLS)
+            .update({"status": "closed" if body.closed else "open"})
+            .eq("id", poll["id"])
+            .eq("status", poll["status"])
+            .execute()
+            .data
+        )
+    except Exception as e:
+        raise _db_error(f"close or open the poll {poll['id']} (has migration v2.61 run?)", e)
+    if not rows:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="De poll is net veranderd. Ververs de pagina.")
+    background_tasks.add_task(refresh_poll, settings.discord_bot_token, poll["id"])
+    return _view(rows[0])
 
 
 @router.post(TicketPollRoutes.BOUGHT, response_model=TicketPoll)
@@ -210,7 +248,7 @@ def tickets_bought(
     admin: str = Depends(get_admin_user),
 ) -> TicketPoll:
     poll = _open_poll(trip_id)
-    if poll["status"] != "open":
+    if poll["status"] == "bought":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CLOSED)
     option = next((o for o in poll.get("options") or [] if o["id"] == body.option_id), None)
     if option is None:

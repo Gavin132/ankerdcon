@@ -8,6 +8,7 @@ from fastapi import BackgroundTasks, HTTPException
 from app import dependencies
 from app.models.ticket_poll import (
     CastVoteRequest,
+    CloseTicketPollRequest,
     OpenTicketPollRequest,
     SetTicketMarkRequest,
     TicketOption,
@@ -15,6 +16,7 @@ from app.models.ticket_poll import (
 )
 from app.routers import ticket_polls as router
 from app.services import notification_service
+from app.services.discord_polls import poll_message
 
 _ids = itertools.count(1)
 
@@ -244,7 +246,7 @@ def test_a_database_error_is_a_503(db, monkeypatch):
     assert e.value.status_code == 503
 
 
-@pytest.mark.parametrize("route", ["open_ticket_poll", "tickets_bought", "delete_ticket_poll"])
+@pytest.mark.parametrize("route", ["open_ticket_poll", "close_ticket_poll", "tickets_bought", "delete_ticket_poll"])
 def test_only_admins_may_open_buy_or_delete(route):
     """The endpoints depend on get_admin_user, which refuses a member."""
     import inspect
@@ -274,3 +276,41 @@ def test_marks_are_for_admins_only():
     for dep in (router.get_ticket_marks, router.set_ticket_mark):
         params = dep.__defaults__ or ()
         assert any(getattr(p, "dependency", None) is get_admin_user for p in params)
+
+
+def close(closed=True):
+    return router.close_ticket_poll("E", CloseTicketPollRequest(closed=closed), BackgroundTasks(), SETTINGS, "Admin")
+
+
+def test_a_closed_poll_can_be_read_but_only_an_admin_still_changes_it(db):
+    open_poll()
+    router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), BackgroundTasks(), "Sam", SETTINGS)
+    assert close().status == "closed"
+    for change in (
+        lambda: router.cast_ticket_vote("E", CastVoteRequest(choice="o2"), BackgroundTasks(), "Sam", SETTINGS),
+        lambda: router.withdraw_ticket_vote("E", BackgroundTasks(), None, "Sam", SETTINGS),
+    ):
+        with pytest.raises(HTTPException) as e:
+            change()
+        assert e.value.status_code == 409 and "gesloten" in e.value.detail
+    router.cast_ticket_vote("E", CastVoteRequest(user_name="Sam", choice="o2"), BackgroundTasks(), "Admin", SETTINGS)
+    assert [(v.voter, v.choice) for v in router.get_ticket_poll("E", "Sam").votes] == [("Sam", "o2")]
+
+
+def test_a_closed_poll_opens_again_or_gets_its_buyer(db):
+    open_poll()
+    close()
+    assert close(False).status == "open"
+    router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), BackgroundTasks(), "Sam", SETTINGS)
+    close()
+    assert router.tickets_bought("E", TicketsBoughtRequest(buyer="Sam", option_id="o1"), BackgroundTasks(), SETTINGS, "Admin").status == "bought"
+    with pytest.raises(HTTPException) as e:
+        close(False)
+    assert e.value.status_code == 409
+
+
+def test_the_discord_message_of_a_closed_poll_keeps_the_counts_without_buttons():
+    poll = {"id": "p", "status": "closed", "options": [{"id": "o1", "label": "Za", "price": 50}]}
+    message = poll_message(poll, "Con", [{"choice": "o1"}])
+    assert message["components"] == []
+    assert "gesloten" in message["content"] and "**1**" in message["content"]
