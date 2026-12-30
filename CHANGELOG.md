@@ -5,6 +5,12 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [Unreleased]
+- **Admins: Beheer uses the whole screen on a computer.** Mensen is a table of who misses what, Vervoer has the map beside the cars, Tickets
+  shows who has one beside who has not, Geld shows people and expenses together, and every event on the start page has its numbers.
+- **A ticket poll can be closed** without saying who bought the tickets. Everybody can still look (the tab has a lock), only an admin can
+  change a choice, and the sheet opens on "Mijn ticket". After the tickets are bought the votes can be read too.
+- **Story:** on a phone "Voeg toe" also takes a photo or video with the camera, which goes straight into the story.
+- **The event page on a computer** no longer has a half-empty column when nothing is planned yet.
 - **Signing off** for an event, a day or an activity asks whether to also give up what is still yours there: your seat, your own car, your
   activities and your bed. *Alles vrijgeven* does it in one tap, and drivers hear about it. "Afmelden" is now also there for events of several days.
 - **Betaald is easier to put right:** "Al ontvangen" can be undone, and when somebody says they paid there is "Niet ontvangen" next to

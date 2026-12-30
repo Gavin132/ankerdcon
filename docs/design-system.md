@@ -343,12 +343,17 @@ A field that takes either of two things is one field with a hint ("Waar?": a nam
 
 ## Beheer
 
+**On a phone it is for checking something, on a computer for planning.** From `xl` (`useIsDesktop`) a page takes the screen and shows
+beside each other what is one tap further on a phone: `OpenPointsTable`, the map next to the cars, both lists of tickets and of payments.
+`AdminList` puts its rows in two columns there (`single` when it already stands beside something). A page that is one short form stays
+`width="narrow"`. The phone layout does not change with it.
+
 An admin page shows the list or the answer, and hides the tools until they are asked for.
 
 - **`AdminPage`** is the frame, **`AdminHead`** the title with at most one main button. In a section with more pages the title is the switch
   between them.
 - **`AdminList`** is every list: rows without buttons of their own. A tap opens the item, and it is changed or deleted there. Filters,
-  selecting, sorting and rare actions are behind one button, "Opties". Search appears from 11 rows, "Toon meer" after 25.
+  selecting, sorting and rare actions are behind one button, "Opties". Search appears from 11 rows, "Toon meer" after 24.
   The phone's back gesture ends selecting or sorting before it leaves the page.
 - **`AdminRows`** is a short list on an event's page, **`AdminPick`** one choice out of several ("Heen, di 19 jan"), and **`AdminBack`** leads
   from a part of a tab back to the tab (`?view=`).

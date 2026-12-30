@@ -20,6 +20,7 @@ been applied. (Migrations v2.19 (apart from its last line, below) and v2.25 up t
 
 - [ ] Run `db/migrations/migration_v2.59_booking_and_ride_link.sql` **before** the deploy. Without it saving an event in
       Beheer and asking for ride costs fail.
+- [ ] Run `db/migrations/migration_v2.61_close_ticket_poll.sql`, before or after the deploy. Until then "Poll sluiten" fails.
 - [ ] Run `db/migrations/migration_v2.60_ride_cost_paid.sql`, before or after the deploy. Until then ticking off who paid their ride costs fails.
 - [ ] Run `db/migrations/migration_v2.58_impersonation_log.sql`, before or after the deploy. Until then the Logboek under
       Admin > Inloggen als gebruiker cannot be loaded and keeps nothing.
