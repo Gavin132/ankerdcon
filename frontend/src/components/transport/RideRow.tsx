@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useEffect, useState } from "react";
 import { useClockTick } from "../../hooks/useClockTick";
 import { Link } from "react-router-dom";
@@ -46,13 +47,15 @@ interface RideRowProps {
   onToggle: () => void;
   /** A driver may still take their ride back (the trip isn't over). */
   canDelete?: boolean;
+  /** Its time, place or seats are being changed and not saved yet. */
+  onDirty?: (dirty: boolean) => void;
 }
 
 /**
  * One ride in the Vervoer sheet: time, driver and where from on a single line,
  * with the rest (who rides along, parking, getting in or out) one tap away.
  */
-export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDelete = false }: RideRowProps) {
+export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDelete = false, onDirty }: RideRowProps) {
   const viewer = useIsViewer();
   const [othersOpen, setOthersOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -122,8 +125,8 @@ export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDe
     try {
       await deleteMutation.mutateAsync(ride.id);
       toast("success", "Rit verwijderd.");
-    } catch {
-      toast("error", "Kon de rit niet verwijderen. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de rit niet verwijderen. Probeer opnieuw."));
     }
   }
 
@@ -170,7 +173,7 @@ export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDe
                     lead={<UserAvatar name={resolveName(name)} className="h-8 w-8 text-[10px]" />}
                     title={resolveName(name)}
                     action={
-                      <button type="button" disabled={signup.pending} onClick={() => void signup.removeOthers([name])} aria-label={`${resolveName(name)} uit de auto halen`} className="hit-area text-[13px] font-semibold text-brand-text hover:underline">
+                      <button type="button" disabled={signup.pending} onClick={() => void signup.takeOut(name)} aria-label={`${resolveName(name)} uit de auto halen`} className="hit-area text-[13px] font-semibold text-brand-text hover:underline">
                         Eruit halen
                       </button>
                     }
@@ -189,7 +192,7 @@ export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDe
             {/* The driver reads their own note; everybody else sees where the car was saved, and the note only until then. */}
             {!isMyRide && parkedSpot ? <ParkedCarLink spot={parkedSpot} /> : ride.parking_info ? <p>Parkeren: {ride.parking_info}</p> : null}
 
-            {(toFillIn || editing) && <FillInRide ride={ride} onDone={() => setEditing(false)} />}
+            {(toFillIn || editing) && <FillInRide ride={ride} onDirty={onDirty} onDone={() => setEditing(false)} />}
 
             <div className="space-y-2">
               {!viewer && canAct && signup.canJoinSelf && <Button className="w-full" loading={signup.joining} onClick={signup.joinSelf}>{signup.joinLabel}</Button>}
@@ -211,9 +214,9 @@ export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDe
                 title="Rit verwijderen?"
                 message={otherPassengers.length > 0 ? `${joinNames(otherPassengers)} ${otherPassengers.length === 1 ? "verliest dan een plek" : "verliezen dan hun plek"}.` : "De rit verdwijnt voor iedereen."}
                 // The passengers of a car are given another one first; that sheet asks by itself.
-                direct={needsRehoming(ride)}
+                direct={needsRehoming(ride, users)}
                 disabled={deleteMutation.isPending}
-                onConfirm={() => (needsRehoming(ride) ? setRemoveOpen(true) : void handleDelete())}
+                onConfirm={() => (needsRehoming(ride, users) ? setRemoveOpen(true) : void handleDelete())}
               />
             )}
           </div>

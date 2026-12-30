@@ -19,7 +19,7 @@ const minutesOf = (value: string) => value.replace("T", " ").slice(0, 16);
  * the event only what is still to come, without what the "Vandaag" block above it already shows (`today`).
  */
 export function tripProgram(trip: Trip, { rides, meals, myNames, today }: { rides: Ride[]; meals: Meal[]; myNames: string[]; today?: TodayPlan }): ProgramDay[] {
-  const shown = new Set([...(today?.rides ?? []), ...(today?.rideHome ? [today.rideHome] : []), ...(today?.meals ?? [])].map((x) => x.id));
+  const shown = new Set([...(today?.rides ?? []), ...(today?.rideHome ? [today.rideHome] : []), ...(today?.meals ?? []), ...(today?.tomorrow ?? [])].map((x) => x.id));
   const now = getNow();
   const from = tripPhase(trip) === "live" ? `${toDateKey(now)} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` : "";
   const items: ProgramItem[] = [

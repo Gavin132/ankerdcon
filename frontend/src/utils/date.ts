@@ -47,6 +47,9 @@ export function splitDateTime(value: string): [string, string] {
   return [date, time.slice(0, 5)];
 }
 
+/** A way home at 01:30 belongs to the evening before: people pick the day they were there. From five on it is that morning. */
+export const isAfterMidnight = (time: string): boolean => /^0[0-4]:/.test(time);
+
 /** "yyyy-mm-ddTHH:mm", the value shape a datetime-local input (or a split date+time pair) needs. */
 export function toDateTimeLocal(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");

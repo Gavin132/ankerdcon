@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { triggerBlobDownload } from "../../utils/downloadFile";
 import { createPortal } from "react-dom";
@@ -243,8 +244,8 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
     try {
       await navigator.clipboard.writeText(imageUrl);
       toast("success", "Link gekopieerd!");
-    } catch {
-      toast("error", "Kon niet delen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon niet delen."));
     }
   }
 
@@ -254,8 +255,8 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
       const blob = await downloadStoryPhoto(photo.id);
       const ext = photo.image_url.split("?")[0].split(".").pop() || "jpg";
       triggerBlobDownload(blob, `ankerd-story-${photo.created_at.slice(0, 10)}.${ext}`);
-    } catch {
-      toast("error", "Kon het bestand niet downloaden.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon het bestand niet downloaden."));
     } finally {
       setDownloadingId(null);
     }
@@ -265,8 +266,8 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
     setDownloadingAll(true);
     try {
       await downloadAllStoryPhotos(activeEventDayId, activeTakenOn);
-    } catch {
-      toast("error", "Kon de foto's niet downloaden.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de foto's niet downloaden."));
     } finally {
       setDownloadingAll(false);
     }

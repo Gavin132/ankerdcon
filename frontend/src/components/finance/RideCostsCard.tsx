@@ -19,7 +19,7 @@ const SHOW_DAYS_AFTER = 90;
 /**
  * Ritkosten on the Financiën page: for each recent trip, what passengers owe you for driving
  * (open it to enter the bill and see who pays what) and what you owe the drivers you rode
- * with, by the driver's payment link when there is one. An overview, not a ledger: who has paid is not kept.
+ * with, by the driver's payment link when there is one. The driver ticks off who paid; it stays apart from Afrekenen.
  *
  * `tripFilter` is the page's own trip filter (a trip id, "none" or null).
  */
@@ -52,7 +52,8 @@ export function RideCostsCard({ tripFilter, className = "" }: { tripFilter: stri
     const driving = data.as_driver
       .filter((s) => relevant(s.trip_id) && s.group.length > 0)
       .map((s) => {
-        const owed = s.passengers.reduce((sum, p) => sum + p.amount, 0);
+        const open = s.passengers.filter((p) => !p.paid);
+        const owed = open.reduce((sum, p) => sum + p.amount, 0);
         const waiting = !s.amount;
         return {
           key: `d-${s.trip_id}`,
@@ -63,8 +64,10 @@ export function RideCostsCard({ tripFilter, className = "" }: { tripFilter: stri
             ? "Vul in wat het rijden kostte"
             : s.passengers.length === 0
               ? "Te weinig om te delen"
-              : `${s.passengers.length} ${s.passengers.length === 1 ? "persoon betaalt" : "personen betalen"} jou`,
-          amount: !waiting && s.passengers.length > 0 ? owed : null,
+              : open.length === 0
+                ? "Iedereen heeft betaald"
+                : `${open.length} ${open.length === 1 ? "persoon moet" : "personen moeten"} je nog betalen`,
+          amount: !waiting && open.length > 0 ? owed : null,
           // Only "fill in the bill" is something to do; otherwise the amount says what you get.
           pill: waiting ? { text: "Invullen", tone: "warn" as FinancePillTone } : undefined,
           tone: "owed" as FinanceTone,
@@ -75,10 +78,10 @@ export function RideCostsCard({ tripFilter, className = "" }: { tripFilter: stri
       .map((l) => ({
         key: `p-${l.trip_id}-${l.driver}`,
         tripId: null as string | null,
-        line: (l.payment_url ? l : null) as PassengerCostLine | null,
-        title: `Jij betaalt ${l.driver}`,
+        line: (l.payment_url && !l.paid ? l : null) as PassengerCostLine | null,
+        title: l.paid ? `Betaald aan ${l.driver}` : `Jij betaalt ${l.driver}`,
         sub: title(l.trip_id),
-        amount: l.amount,
+        amount: l.paid ? null : l.amount,
         pill: undefined,
         tone: "owe" as FinanceTone,
       }));
@@ -138,7 +141,7 @@ export function RideCostsCard({ tripFilter, className = "" }: { tripFilter: stri
           <>
             <p className="font-display text-[40px] font-extrabold leading-tight tabular-nums text-ink">{formatAmount(paying.line.amount)}</p>
             <p className="mt-2 text-[13px] leading-snug text-ink-2">
-              Je gaat naar {linkInfo(paying.url)?.host}: controleer daar het bedrag. Hier blijft het staan, ook als je betaald hebt.
+              Je gaat naar {linkInfo(paying.url)?.host}: controleer daar het bedrag. Het verdwijnt hier zodra {paying.line.driver} aangeeft dat je betaald hebt.
             </p>
           </>
         )}

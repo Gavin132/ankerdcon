@@ -68,6 +68,7 @@ export const QUERY_KEYS = {
   /** Prefix: every trip's parking spots. */
   parkingAll: ["parking"] as const,
   parking: (tripId: string) => ["parking", tripId] as const,
+  meetingsAll: ["meetings"] as const,
   meetings: (tripId: string) => ["meetings", tripId] as const,
   carCallUnsure: (tripId: string) => ["car-call-unsure", tripId] as const,
   ticketPoll: (tripId: string) => ["ticket-poll", tripId] as const,

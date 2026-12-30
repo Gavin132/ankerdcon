@@ -21,6 +21,8 @@ const MARK = "ankerdSheet";
 function onPopState() {
   if (stepping) {
     stepping = false;
+    // Another overlay closed while this step was on its way: its entry is still there.
+    stepBack();
     detachIfIdle();
     return;
   }

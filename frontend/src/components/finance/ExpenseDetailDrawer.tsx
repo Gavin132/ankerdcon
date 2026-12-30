@@ -1,10 +1,12 @@
+import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { TripSheet } from "../trip/TripSheet";
 import { SheetDanger } from "../trip/SheetDanger";
 import { SheetRow, SheetRows } from "../trip/SheetRow";
 import { Button } from "../common/Button";
 import { UserAvatar } from "../common/UserAvatar";
-import { useClaimShare, useConfirmShare, useDeleteExpense } from "../../hooks/useExpenses";
+import { useSettleUp } from "../../hooks/useSettlements";
+import { useClaimShare, useConfirmShare, useDeleteExpense, useReopenShare } from "../../hooks/useExpenses";
 import { CreateExpenseDrawer } from "./CreateExpenseDrawer";
 import { OwnShareForm } from "./OwnShareForm";
 import { ReceiptClaims } from "./ReceiptClaims";
@@ -12,7 +14,7 @@ import { useIsViewer } from "../../hooks/useIsViewer";
 import { linkInfo } from "../../utils/paymentLink";
 import { useCurrentUser } from "../../hooks/useUsers";
 import { formatAmount, formatDate } from "../../utils/format";
-import { toast } from "../../store/toast.store";
+import { toast, toastUndo } from "../../store/toast.store";
 import { findUser, isOwnName } from "../../utils/people";
 import type { Expense, User } from "../../types";
 
@@ -47,7 +49,9 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
 
   const claimMutation   = useClaimShare();
   const confirmMutation = useConfirmShare();
+  const reopenMutation  = useReopenShare();
   const deleteMutation  = useDeleteExpense();
+  const { data: settle } = useSettleUp();
 
   const isPayer = isOwnName(myNames, expense?.paid_by);
   const payer   = expense ? findUser(users, expense.paid_by) : undefined;
@@ -58,17 +62,29 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
     try {
       await claimMutation.mutateAsync(shareId);
       toast("success", "Betaling gemarkeerd als verzonden.");
-    } catch {
-      toast("error", "Kon status niet bijwerken.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon status niet bijwerken."));
     }
   }
 
   async function handleConfirm(shareId: string) {
     try {
       await confirmMutation.mutateAsync(shareId);
-      toast("success", "Betaling bevestigd!");
-    } catch {
-      toast("error", "Kon status niet bijwerken.");
+      toastUndo("Ontvangen, staat als betaald.", () => reopenMutation.mutate({ shareId, seen: "confirmed" }, {
+        onSuccess: () => toast("success", "Teruggezet."),
+        onError: (e) => toast("error", errorText(e, "Terugzetten lukte niet. Probeer het opnieuw.")),
+      }));
+    } catch (e) {
+      toast("error", errorText(e, "Kon status niet bijwerken."));
+    }
+  }
+
+  async function handleNotReceived(shareId: string, name: string) {
+    try {
+      await reopenMutation.mutateAsync({ shareId, seen: "claimed" });
+      toast("success", `${name} krijgt bericht dat het nog niet binnen is.`);
+    } catch (e) {
+      toast("error", errorText(e, "Kon status niet bijwerken."));
     }
   }
 
@@ -79,8 +95,8 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
       toast("success", `"${expense.description}" verwijderd.`);
       setEditing(false);
       onClose();
-    } catch {
-      toast("error", "Kon de uitgave niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de uitgave niet verwijderen."));
     }
   }
 
@@ -93,6 +109,12 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
     paidCount > 0 ? ` ${paidCount === 1 ? "1 persoon heeft al betaald of dat gemeld; die betaling verdwijnt" : `${paidCount} personen hebben al betaald of dat gemeld; die betalingen verdwijnen`} mee.` : ""
   } Dit kan niet ongedaan worden gemaakt.`;
   const link           = expense.payment_url ? linkInfo(expense.payment_url) : null;
+
+  // What is left between you two after what they owe you: paying this one part in full would then be too much.
+  const myOpenShare = !isPayer && expense.shares.find((s) => isOwnName(myNames, s.participant) && s.status === "pending" && !s.settlement_id);
+  const between = myOpenShare ? settle?.items.find((i) => i.counterparty_id === payer?.id && i.currency === expense.currency) : undefined;
+  const leftToPay = between ? (between.direction === "i_owe" ? between.amount : 0) : null;
+  const tooMuch = !!myOpenShare && leftToPay !== null && leftToPay < myOpenShare.amount - 0.005;
 
   return (
     <TripSheet
@@ -120,7 +142,7 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
           </a>
         )}
 
-        {link && (
+        {link && !isPayer && (
           <a
             href={expense.payment_url!}
             target="_blank"
@@ -129,6 +151,14 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
           >
             Betalen via {link.provider ?? "betaallink"}
           </a>
+        )}
+
+        {tooMuch && (
+          <p className="notice-warn px-4 py-3 text-[13px] leading-snug text-ink">
+            {leftToPay! > 0
+              ? `${expense.paid_by} is jou ook nog iets schuldig. Samen blijft er ${formatAmount(leftToPay!, expense.currency)} over: betaal dat in één keer via Afrekenen.`
+              : `${expense.paid_by} is jou minstens zoveel schuldig. Je hoeft dit niet te betalen: streep het weg via Afrekenen.`}
+          </p>
         )}
 
         {/* ── Shares list ─────────────────────────────────────── */}
@@ -146,18 +176,18 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
                 const canClaim  = isMe && !isOwnPart && !inSettlement && share.status === "pending";
                 // Straight from pending too, for cash handed over in person.
                 const canConfirm = isPayer && !isOwnPart && !inSettlement && share.status !== "confirmed";
-                const isLoading = claimMutation.isPending || confirmMutation.isPending;
+                const isLoading = claimMutation.isPending || confirmMutation.isPending || reopenMutation.isPending;
+                const saysPaid = canConfirm && share.status === "claimed";
 
                 // The one button of the row, at most.
                 const action = canClaim ? (
                   <button type="button" onClick={() => handleClaim(share.id)} disabled={isLoading} className={`${link ? "btn-soft" : "btn-primary"} btn-compact px-3`}>
                     Ik heb betaald
                   </button>
-                ) : canConfirm ? (
-                  // Somebody who says they paid is waiting on you: that is the main button. Marking an unpaid share as
-                  // received (cash handed over) is the exception, so it is the quiet one.
-                  <button type="button" onClick={() => handleConfirm(share.id)} disabled={isLoading} className={`${share.status === "claimed" ? "btn-primary" : "btn-soft"} btn-compact px-3`}>
-                    {share.status === "claimed" ? "Ontvangen" : "Al ontvangen"}
+                ) : canConfirm && !saysPaid ? (
+                  // Cash handed over: the exception, so the quiet button. Who says they paid gets two of their own, below.
+                  <button type="button" onClick={() => handleConfirm(share.id)} disabled={isLoading} className="btn-soft btn-compact px-3">
+                    Al ontvangen
                   </button>
                 ) : inSettlement && share.settlement_id && settlementIds.includes(share.settlement_id) ? (
                   <button type="button" onClick={() => onOpenSettlement(share.settlement_id!)} className="btn-soft btn-compact px-3">
@@ -172,7 +202,14 @@ export function ExpenseDetailDrawer({ expense, onClose, users, myNames, settleme
                     title={isMe ? "Jij" : share.participant}
                     sub={<><span className="font-semibold tabular-nums text-ink">{formatAmount(share.amount, expense.currency)}</span> · <span className={cfg.tone}>{cfg.label}</span></>}
                     action={action}
-                  />
+                  >
+                    {saysPaid && (
+                      <div className="grid grid-cols-2 gap-2 px-5 pb-3">
+                        <button type="button" onClick={() => void handleNotReceived(share.id, share.participant)} disabled={isLoading} className="btn-soft px-3">Niet ontvangen</button>
+                        <button type="button" onClick={() => handleConfirm(share.id)} disabled={isLoading} className="btn-primary px-3">Ontvangen</button>
+                      </div>
+                    )}
+                  </SheetRow>
                 );
               })}
             </SheetRows>

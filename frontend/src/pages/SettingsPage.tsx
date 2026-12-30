@@ -1,3 +1,4 @@
+import { errorText } from "../utils/errorText";
 import { Fragment, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DetailTopbar } from "../components/detail/DetailTopbar";
@@ -105,8 +106,8 @@ export function SettingsPage() {
       await qc.invalidateQueries({ queryKey: QUERY_KEYS.currentUser });
       await qc.invalidateQueries({ queryKey: QUERY_KEYS.loginProviders });
       toast("success", "Discord is ontkoppeld.");
-    } catch {
-      toast("error", "Kon Discord niet ontkoppelen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon Discord niet ontkoppelen. Probeer het opnieuw."));
     } finally {
       setUnlinking(false);
     }
@@ -116,8 +117,8 @@ export function SettingsPage() {
     setExporting(true);
     try {
       await downloadMyData();
-    } catch {
-      toast("error", "Kon je gegevens niet downloaden. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon je gegevens niet downloaden. Probeer het opnieuw."));
     } finally {
       setExporting(false);
     }

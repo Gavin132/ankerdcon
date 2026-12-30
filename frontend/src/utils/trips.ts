@@ -1,6 +1,6 @@
 import type { CalendarEvent, HotelRoom, Meal, Ride, User, TransportAnswer } from "../types";
 import { groupPeople, isIn, type Person } from "./people";
-import { daysBetween, parseEventDate, toDateKey, todayKey } from "./date";
+import { daysBetween, parseEventDate, toDateKey, todayKey, isAfterMidnight } from "./date";
 import { formatDateRange, groupCalendarEntries } from "./multiDay";
 import { isMealItem } from "./mealCategory";
 
@@ -273,6 +273,24 @@ export function defaultTripDayId(trip: Trip): string {
   if (todayDay) return todayDay.ev.id;
   const ahead = trip.days.find((d) => toDateKey(d.date) > today);
   return (ahead ?? trip.days[0]).ev.id;
+}
+
+/**
+ * The day of the same trip a time falls on, so an activity on Saturday is not kept under Friday. What is after midnight
+ * belongs to the evening before when `night` is set (a way home, a party). Undefined when the trip has no such day.
+ */
+export function dayOfTime(events: CalendarEvent[], linkedId: string | undefined, dateTime: string, night = false): string | undefined {
+  const linked = events.find((e) => e.id === linkedId);
+  const trip = linked && buildTrip(events, tripIdOf(linked));
+  if (!trip) return undefined;
+  const on = (key: string) => trip.days.find((d) => toDateKey(d.date) === key)?.ev.id;
+  if (night && isAfterMidnight(dateTime.slice(11))) {
+    const before = new Date(`${dateTime.slice(0, 10)}T12:00:00`);
+    before.setDate(before.getDate() - 1);
+    const evening = Number.isNaN(before.getTime()) ? undefined : on(toDateKey(before));
+    if (evening) return evening;
+  }
+  return on(dateTime.slice(0, 10));
 }
 
 /** Meals linked to any day of the trip (or only `dayId`, when given). */

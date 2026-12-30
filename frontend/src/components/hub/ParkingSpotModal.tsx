@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useEffect, useState } from "react";
 import { Check, Crosshair } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
@@ -85,8 +86,8 @@ export function ParkingSpotModal({ open, onClose, tripId, manageableDrivers, own
       await setMutation.mutateAsync({ driver, lat: coords!.lat, lng: coords!.lng });
       toast("success", `Parkeerplek van ${driver} opgeslagen.`);
       onClose();
-    } catch {
-      toast("error", "Kon parkeerplek niet opslaan. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon parkeerplek niet opslaan. Probeer opnieuw."));
     }
   }
 

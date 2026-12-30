@@ -98,7 +98,7 @@ export function CalendarPage() {
                 users={users}
                 myNames={myNames}
                 onJoin={tripRsvp.joinTrip}
-                onToggleDay={(_, day) => tripRsvp.toggleDay(day)}
+                onToggleDay={(trip, day) => tripRsvp.toggleDay(trip, day)}
               />
             ) : (
               <div className="card-surface">
@@ -181,7 +181,7 @@ export function CalendarPage() {
         trip={manageTrip}
         users={users}
         onClose={() => setManageTripId(null)}
-        onConfirm={manageRsvp}
+        onConfirm={(mode, names, dayIds) => { if (manageTrip) void manageRsvp(manageTrip, mode, names, dayIds); }}
       />
     </div>
   );

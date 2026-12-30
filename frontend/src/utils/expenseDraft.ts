@@ -24,7 +24,7 @@ export interface ExpenseDraft {
 
 /** Something was filled in by hand. The form fills in the day, the payer and the event by itself: that alone is not worth bringing back. */
 export function isDraftFilled(d: ExpenseDraft): boolean {
-  return !!(Number(d.form.amount) || String(d.form.description ?? "").trim() || d.manualRows.length || d.paymentUrl || d.receiptUrl || d.receiptRows.length || d.fixedAmountStr);
+  return !!(String(d.form.amount ?? "").trim() || String(d.form.description ?? "").trim() || d.manualRows.length || d.paymentUrl || d.receiptUrl || d.receiptRows.length || d.fixedAmountStr);
 }
 
 /** Keeps the form, or forgets it while there is nothing in it: an empty form must not open by itself after a reload. */

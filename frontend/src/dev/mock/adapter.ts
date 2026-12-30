@@ -222,6 +222,13 @@ export function makeAdapter(fx: Fixtures, delayMs: number): AxiosAdapter {
         const names = (sent.people as { name: string }[]).map((p) => p.name);
         data = { sent: Math.max(1, names.length - 1), unreachable: names.slice(1).slice(-1) };
       }
+      if (method === "post" && /^\/api\/ride-costs\/[^/]+\/ask$/.test(path)) data = { asked: sent.names };
+      if (method === "put" && /^\/api\/ride-costs\/[^/]+\/paid$/.test(path)) {
+        fx.rideCosts = {
+          ...fx.rideCosts,
+          as_driver: fx.rideCosts.as_driver.map((d) => ({ ...d, passengers: d.passengers.map((p) => (p.name === sent.name ? { ...p, paid: sent.paid } : p)) })),
+        };
+      }
       const merge = method === "post" ? path.match(/^\/api\/admin\/users\/([^/]+)\/merge$/) : null;
       if (merge) {
         const body = typeof config.data === "string" ? JSON.parse(config.data) : (config.data ?? {});

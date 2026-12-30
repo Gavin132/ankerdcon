@@ -17,9 +17,15 @@ const PROVIDERS: [string, string][] = [
   ["knab.nl", "Knab"],
 ];
 
+/** What was typed, with the https people leave out: "tikkie.me/pay/x". */
+export const fullLink = (raw: string): string => {
+  const url = raw.trim();
+  return url && !/^[a-z][a-z0-9+.-]*:/i.test(url) ? `https://${url}` : url;
+};
+
 /** Empty is fine (an IBAN alone works); otherwise it has to be an https link to one of the providers above. */
 export function paymentLinkProblem(raw: string): string | null {
-  const url = raw.trim();
+  const url = fullLink(raw);
   if (!url) return null;
   try {
     const u = new URL(url);

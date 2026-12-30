@@ -86,6 +86,10 @@ export const screens = [
   { name: "trip-past", path: "/trips/trip-hdcc25" },
   { name: "trip-travel-day", path: "/trips/trip-dokomi" },
 
+  { name: "trip-switcher", path: TRIP, steps: click(byText(/^Andere evenementen/)) },
+  // Signing off with a seat, a dinner and a bed still yours: the question with three answers.
+  { name: "trip-sign-off", path: TRIP, scenario: "upcoming", steps: then(click((p) => p.locator("button[aria-expanded=false]").filter({ hasText: /HMIA/ })), click((p) => p.locator("article").filter({ hasText: /HMIA/ }).getByRole("button", { name: /^Afmelden$/ }))) },
+
   // ── Detail pages ───────────────────────────────────────────────────────────
   { name: "meal", path: "/meals/m-dinner" },
   { name: "meal-long-title", path: "/meals/m-escape" },
@@ -97,6 +101,7 @@ export const screens = [
   { name: "meal-undo-toast", path: "/meals/m-dinner", steps: click(byText(/^\s*Afmelden$/)) },
   { name: "meal-assign-sheet", path: "/meals/m-dinner", steps: click(byText(/Iemand indelen/)) },
   { name: "ride", path: "/rides/r-1" },
+  { name: "ride-edit", path: "/rides/r-4", steps: click(byLabel(/^Rit wijzigen$/)) },
   { name: "ride-remove-sheet", path: "/rides/r-1", role: "admin", steps: click(byLabel(/^Rit verwijderen$/)) },
   { name: "ride-restaurant", path: "/rides/r-7" },
   { name: "ride-viewer", path: "/rides/r-1", role: "viewer" },
@@ -184,6 +189,7 @@ export const screens = [
   { name: "admin-trip-edit", path: `${ADMIN_TRIP}?tab=more`, role: "admin", steps: click(byText(/^Gegevens en dagen/)) },
   { name: "admin-trip-edit-days", path: `${ADMIN_TRIP}?tab=more`, role: "admin", steps: then(click(byText(/^Gegevens en dagen/)), click(byText(/^Dagen/))) },
   { name: "admin-trip-edit-tickets", path: `${ADMIN_TRIP}?tab=more`, role: "admin", steps: then(click(byText(/^Gegevens en dagen/)), click(byText(/^Tickets en links/))) },
+  { name: "admin-trip-edit-move", path: `${ADMIN_TRIP}?tab=more`, role: "admin", steps: then(click(byText(/^Gegevens en dagen/)), click(byText(/^Dagen/)), click(byText(/Hele evenement verplaatsen/))) },
   { name: "admin-trip-gone", path: "/admin/trip/weg", role: "admin" },
   { name: "admin-parking", path: "/admin/parking", role: "admin" },
   { name: "admin-parking-open", path: "/admin/parking", role: "admin", steps: click((p) => p.locator("main .sheet-rows button")) },

@@ -1,4 +1,6 @@
+import { errorText } from "../utils/errorText";
 import { useCancelRsvp, useRsvpMeal } from "./useMeals";
+import { useRelease } from "./useRelease";
 import { useCurrentUser, useMyNames } from "./useUsers";
 import { toast, toastUndo } from "../store/toast.store";
 import { ownEntries, whoText } from "../utils/signup";
@@ -10,6 +12,7 @@ export function useMealSignup(meal: Meal | undefined) {
   const cancel = useCancelRsvp();
   const { data: me } = useCurrentUser();
   const { myNames } = useMyNames();
+  const release = useRelease();
 
   const mine = ownEntries(meal?.participants ?? [], myNames);
 
@@ -18,8 +21,8 @@ export function useMealSignup(meal: Meal | undefined) {
     try {
       await rsvp.mutateAsync({ id: meal.id, payload: { user_names: names } });
       return true;
-    } catch {
-      toast("error", "Kon je niet aanmelden. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon je niet aanmelden. Probeer opnieuw."));
       return false;
     }
   }
@@ -29,8 +32,8 @@ export function useMealSignup(meal: Meal | undefined) {
     try {
       await cancel.mutateAsync({ id: meal.id, payload: { user_names: names } });
       return true;
-    } catch {
-      toast("error", "Kon de aanmelding niet annuleren. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de aanmelding niet annuleren. Probeer opnieuw."));
       return false;
     }
   }
@@ -40,9 +43,23 @@ export function useMealSignup(meal: Meal | undefined) {
     toastUndo("Je bent aangemeld.", () => void remove([me.name]));
   }
 
+  /** Off the activity, and out of the car that goes there when they say so. Null when they stay. */
+  async function signOff(who: "me" | string[], names: string[]) {
+    if (!meal) return null;
+    const given = await release.ask(who, { names, meal, mayTakeCars: true });
+    if (given === null || !(await remove(names))) return null;
+    if (given !== "nothing") await release.release(given);
+    return given;
+  }
+
   async function leaveSelf() {
-    if (!me || mine.length === 0 || !(await remove(mine))) return;
-    toastUndo("Je bent afgemeld.", () => void add([me.name]));
+    if (!me || mine.length === 0) return;
+    const given = await signOff("me", mine);
+    if (given === null) return;
+    if (!release.canRestore(given)) toast("success", "Je bent afgemeld en je auto is weg.");
+    else toastUndo("Je bent afgemeld.", async () => {
+      if ((await add([me.name])) && given !== "nothing") await release.restore(given);
+    });
   }
 
   async function addOthers(names: string[]) {
@@ -52,7 +69,7 @@ export function useMealSignup(meal: Meal | undefined) {
   }
 
   async function removeOthers(names: string[]) {
-    const ok = await remove(names);
+    const ok = (await signOff(names, names)) !== null;
     if (ok) toast("success", `${whoText(names)} ${names.length === 1 ? "is" : "zijn"} afgemeld.`);
     return ok;
   }

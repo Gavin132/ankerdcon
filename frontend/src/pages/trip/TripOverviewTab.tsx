@@ -42,7 +42,7 @@ import {
   CosplayTile, ExpensesTile, PhotosTile, PracticalSheet, PracticalTile, RoomsTile, TicketSheet, TicketTile, TransportTile, WeatherSheet, WeatherTile,
   hasPracticalInfo,
 } from "../../components/trip/TripTiles";
-import { buildTrips, daysUntil, tripInfo, tripOutliers, tripPhase, tripUploadDay, type Trip, type TripDay, type TripPhase } from "../../utils/trips";
+import { buildTrips, tripInfo, tripOutliers, tripPhase, tripUploadDay, type Trip, type TripDay, type TripPhase } from "../../utils/trips";
 import { useTrip } from "./tripContext";
 import { TripPhotosSheet } from "../../components/trip/TripPhotosSheet";
 import { TripTransportSheet } from "./TripTransportTab";
@@ -120,7 +120,7 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
   async function onToggleDay(day: TripDay) {
     // Never fold the card away under the finger that is choosing days.
     setCardChoice(true);
-    const joined = await toggleDay(day);
+    const joined = await toggleDay(trip, day);
     if (joined) setJustJoined(true);
   }
 
@@ -132,8 +132,8 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
     transport: <TransportTile trip={trip} phase={phase} rides={rides} meals={meals} />,
     rooms: trip.isHotel && <RoomsTile trip={trip} phase={phase} rooms={rooms} users={users} myNames={myNames} />,
     cosplay: trip.hasCon && <CosplayTile trip={trip} cosplays={cosplays} myNames={myNames} />,
-    // A forecast weeks ahead is a guess; it shows from ten days before.
-    weather: !!trip.location && daysUntil(trip) <= 10 && <WeatherTile trip={trip} onOpen={() => setWeatherOpen(true)} />,
+    // Far ahead it says what is usual that time of year, close by it is the forecast.
+    weather: !!trip.location && <WeatherTile trip={trip} onOpen={() => setWeatherOpen(true)} />,
     // Before the event there is nothing to photograph yet.
     photos: (phase !== "upcoming" || hasPhotos) && (
       <PhotosTile trip={trip} phase={phase} summary={storySummary} onOpenDay={(dayId, takenOn = null) => setViewing({ dayId, takenOn })} uploadDayId={uploadDay?.ev.id} />
@@ -206,7 +206,7 @@ function TripOverviewPanel({ trip, active }: { trip: Trip; active: boolean }) {
         trip={active && manageOpen ? trip : null}
         users={users}
         onClose={() => setManageOpen(false)}
-        onConfirm={manageRsvp}
+        onConfirm={(mode, names, dayIds) => void manageRsvp(trip, mode, names, dayIds)}
       />
 
       {active && (

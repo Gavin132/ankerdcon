@@ -26,6 +26,8 @@ interface TripSheetProps {
   guard?: boolean;
   /** The same question for a form that knows itself that something changed (a switch, a chosen day), typed or not. */
   dirty?: boolean;
+  /** A list to pick from: on a wide screen it stays a small drawer and scrolls inside. */
+  short?: boolean;
   children: React.ReactNode;
 }
 
@@ -42,7 +44,7 @@ let scrollLocks = 0;
  * than one internal view (e.g. a list and an add-form) without stacking a
  * second overlay on top — only the header's X fully closes it.
  */
-export function TripSheet({ open, onClose, title, subtitle, onBack, footer, headerExtra, viewKey, stacked, guard = false, dirty = false, children }: TripSheetProps) {
+export function TripSheet({ open, onClose, title, subtitle, onBack, footer, headerExtra, viewKey, stacked, guard = false, dirty = false, short = false, children }: TripSheetProps) {
   // What was asked for while there was something typed: it waits for a yes in the footer.
   const [asking, setAsking] = useState<"close" | "back" | null>(null);
   const typed = useRef(false);
@@ -57,7 +59,7 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
   openRef.current = open;
   // The back gesture has used up the history entry when the sheet stays open after all: a new one is taken.
   const [entry, setEntry] = useState(0);
-  const askOnceOwned = useRef(false);
+  const askOnceOwned = useRef<"close" | "back" | null>(null);
 
   useEffect(() => {
     typed.current = false;
@@ -124,9 +126,15 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
       setAsking("close");
       return;
     }
-    if (ownsEntry.current) window.history.back();
-    else onClose();
+    if (ownsEntry.current) {
+      closing.current = true;
+      window.history.back();
+    } else onClose();
   };
+  // Closing by the X also goes through the history: that step back must close, where the phone's own goes to the previous view.
+  const closing = useRef(false);
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
   // The latest onClose, for the history entry taken when the sheet opened (its own copy would be stale).
@@ -175,17 +183,23 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
     if (!open) return;
     return openBackEntry(
       () => {
-        if (mustAskRef.current()) {
-          askOnceOwned.current = true;
-          setEntry((n) => n + 1);
-        } else onCloseRef.current();
+        const back = !closing.current && !!onBackRef.current;
+        closing.current = false;
+        if (mustAskRef.current()) askOnceOwned.current = back ? "back" : "close";
+        else if (back) onBackRef.current!();
+        else {
+          onCloseRef.current();
+          return;
+        }
+        setEntry((n) => n + 1);
       },
       (owns) => {
         ownsEntry.current = owns;
         if (!owns || !askOnceOwned.current) return;
-        askOnceOwned.current = false;
+        const wanted = askOnceOwned.current;
+        askOnceOwned.current = null;
         // A second back press while the question is up means "never mind".
-        setAsking((now) => (now ? null : "close"));
+        setAsking((now) => (now ? null : wanted));
       },
     );
     // One history entry for the sheet's whole open lifetime, unless going back was turned into a question.
@@ -243,7 +257,7 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, head
             aria-modal="true"
             aria-label={title}
             tabIndex={-1}
-            className="flex w-full flex-col overflow-hidden outline-none rounded-t-sheet border-t-1.5 border-x-1.5 border-line bg-surface sm:border-x-1.5"
+            className={`flex w-full flex-col overflow-hidden outline-none rounded-t-sheet border-t-1.5 border-x-1.5 border-line bg-surface sm:border-x-1.5 ${short ? "lg:!max-h-[min(70dvh,560px)]" : ""}`}
             style={{ maxHeight: `calc(85dvh - ${Math.max(index, 0) * PEEK_PX}px)` }}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}

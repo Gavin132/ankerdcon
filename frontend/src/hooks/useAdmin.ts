@@ -43,6 +43,7 @@ import {
   removeAdminPassenger,
   updateAdminEvent,
   updateAdminEventDay,
+  moveAdminEvent,
   updateAdminEventGroup,
   updateAdminMeal,
   updateAdminRide,
@@ -438,12 +439,28 @@ export function useAdminCreateEventDay() {
   });
 }
 
+/** What hangs on a day moves with it. */
+function invalidateMoved(qc: ReturnType<typeof useQueryClient>) {
+  invalidateEventQueries(qc);
+  for (const queryKey of [QUERY_KEYS.rides, QUERY_KEYS.adminRides, QUERY_KEYS.meals, QUERY_KEYS.adminMeals, QUERY_KEYS.rideCosts, QUERY_KEYS.meetingsAll]) {
+    void qc.invalidateQueries({ queryKey });
+  }
+}
+
+export function useAdminMoveEvent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, firstDate }: { eventId: string; firstDate: string }) => moveAdminEvent(eventId, firstDate),
+    onSuccess: () => invalidateMoved(qc),
+  });
+}
+
 export function useAdminUpdateEventDay() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ dayId, payload }: { dayId: string; payload: { date?: string; has_con?: boolean } }) =>
       updateAdminEventDay(dayId, payload),
-    onSuccess: () => invalidateEventQueries(qc),
+    onSuccess: () => invalidateMoved(qc),
   });
 }
 

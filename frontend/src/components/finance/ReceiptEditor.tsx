@@ -1,7 +1,9 @@
+import { errorText } from "../../utils/errorText";
 import { useRef, useState } from "react";
 import { Camera, Plus, ScanText, X } from "lucide-react";
 import { scanReceipt, uploadReceipt } from "../../services/expenses.service";
 import { preparePhoto } from "../../utils/imageCompression";
+import { parsePrice, priceText } from "../../utils/price";
 import { formatAmount } from "../../utils/format";
 import { toast } from "../../store/toast.store";
 import { OptionalMark } from "../common/OptionalMark";
@@ -14,7 +16,7 @@ export interface ReceiptRow {
   amount: string;
 }
 
-export const rowAmount = (row: ReceiptRow) => Number(row.amount.replace(",", ".")) || 0;
+export const rowAmount = (row: ReceiptRow) => parsePrice(row.amount) ?? 0;
 export const filledRows = (rows: ReceiptRow[]) => rows.filter((r) => r.label.trim() && rowAmount(r) > 0);
 const newRow = (label = "", amount = ""): ReceiptRow => ({ id: Math.random().toString(36).slice(2, 10), label, amount });
 
@@ -51,7 +53,7 @@ export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUse
       setPhoto(prepared);
       if (filledRows(latestRows.current).length === 0) void read(prepared);
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Uploaden mislukt. Probeer het opnieuw.");
+      toast("error", errorText(e, "Uploaden mislukt. Probeer het opnieuw."));
     } finally {
       setUploading(false);
     }
@@ -64,11 +66,11 @@ export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUse
       if (receipt.lines.length === 0) {
         toast("info", "Geen regels gevonden op de foto. Typ ze zelf, of probeer een scherpere foto.");
       } else if (filledRows(latestRows.current).length === 0) {
-        onRows(receipt.lines.map((l) => newRow(l.label, l.amount.toFixed(2).replace(".", ","))));
+        onRows(receipt.lines.map((l) => newRow(l.label, priceText(l.amount))));
       }
       onRead(receipt);
-    } catch {
-      toast("error", "De bon lezen is niet gelukt. Typ de regels zelf.");
+    } catch (e) {
+      toast("error", errorText(e, "De bon lezen is niet gelukt. Typ de regels zelf."));
     } finally {
       setReading(false);
     }
@@ -107,7 +109,7 @@ export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUse
             onChange={(e) => change(row.id, { label: e.target.value })}
           />
           <input
-            className="input-field w-24 shrink-0"
+            className={`input-field w-24 shrink-0 ${parsePrice(row.amount) === null ? "input-invalid" : ""}`}
             aria-label={`Prijs van onderdeel ${i + 1}`}
             type="text"
             inputMode="decimal"
@@ -133,7 +135,7 @@ export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUse
         )}
       </div>
       {rows.length > 0 && (
-        <p className="text-xs text-ink-3">Controleer de regels met de bon. Elk onderdeel kan door één persoon gekozen worden.</p>
+        <p className="text-xs text-ink-3">{sum > 0 && Math.round(sum * 100) < Math.round(total * 100) && `De regels zijn samen ${formatAmount(sum, currency)}: ${formatAmount(total - sum, currency)} van het totaal staat nog nergens. `}Controleer de regels met de bon. Elk onderdeel kan door één persoon gekozen worden.</p>
       )}
     </div>
   );

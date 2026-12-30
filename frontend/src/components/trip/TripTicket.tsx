@@ -186,13 +186,13 @@ export function TripTicket({
           </span>
           </TripParticipants>
           {/* Quiet and next to "Jij en 3 anderen", where it is about you; not in the stub with the countdown. */}
-          {going && phase !== "past" && trip.days.length === 1 && !viewer && (
+          {going && phase !== "past" && !viewer && (
             <button
               type="button"
               onClick={onLeave}
               className="hit-area shrink-0 text-[12.5px] font-semibold text-ink-2 transition-colors hover:text-ink hover:underline"
             >
-              Toch niet? Afmelden
+              {trip.days.length === 1 ? "Toch niet? Afmelden" : "Afmelden"}
             </button>
           )}
         </div>
@@ -222,7 +222,7 @@ export function TripTicket({
         )}
 
         {/* A multi-day trip has its button under the day boxes; a single day has it here. */}
-        {phase !== "past" && trip.days.length === 1 && !viewer && !going && (
+        {phase !== "past" && !viewer && !going && (
           <div className="flex flex-col items-end gap-2 md:items-stretch">
             <button type="button" onClick={onJoin} className="btn-primary px-4">
               <Ticket size={16} />

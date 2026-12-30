@@ -55,3 +55,8 @@ export async function claimShare(shareId: string): Promise<void> {
 export async function confirmShare(shareId: string): Promise<void> {
   await apiClient.post(apiRoutes.expenses.confirmShare(shareId));
 }
+
+/** Takes a payment back. `seen` is what the screen showed: "claimed" says it never arrived (they get a message), "confirmed" undoes "Ontvangen". */
+export async function reopenShare(shareId: string, seen: "claimed" | "confirmed"): Promise<void> {
+  await apiClient.post(apiRoutes.expenses.reopenShare(shareId), { status: seen });
+}

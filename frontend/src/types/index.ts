@@ -179,6 +179,11 @@ export interface UpdateRideRequest {
   start_location: string;
   /** The driver included; left out, the car keeps its seats. */
   total_seats?: number;
+  /** Left out, they stay as they are; empty clears them. */
+  end_location?: string;
+  parking_info?: string;
+  /** False: the time still follows, only the rest is saved. */
+  time_known?: false;
 }
 
 export interface CreateRideRequest {
@@ -284,6 +289,8 @@ export type RestaurantUnassignRequest = OneOrMoreNames;
 export interface RidePassengerCost {
   name: string;
   amount: number;
+  /** The driver ticked that this one paid. */
+  paid?: boolean;
 }
 
 export interface DriverCostSheet {
@@ -309,6 +316,8 @@ export interface PassengerCostLine {
   trip_id: string;
   driver: string;
   amount: number;
+  /** The driver ticked that you paid. */
+  paid?: boolean;
   payment_url?: string | null;
 }
 

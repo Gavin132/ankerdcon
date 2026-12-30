@@ -227,8 +227,8 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     let blob: Blob;
     try {
       blob = await compressImage(file);
-    } catch {
-      toast("error", "Kon afbeelding niet verwerken. Probeer een andere afbeelding.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon afbeelding niet verwerken. Probeer een andere afbeelding."));
       setImageField(index, { uploading: false });
       return;
     }
@@ -341,8 +341,8 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
       await createMutation.mutateAsync({ user_name: selectedUser, ...payload });
       setView("list");
       toast("success", `${values.character_name} toegevoegd!`);
-    } catch {
-      toast("error", "Kon cosplay niet opslaan. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon cosplay niet opslaan. Probeer opnieuw."));
     }
   }
 
@@ -361,8 +361,8 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
       setDetailCosplay(null);
       setView("list");
       toast("success", "Cosplay verwijderd.");
-    } catch {
-      toast("error", "Verwijderen mislukt.");
+    } catch (e) {
+      toast("error", errorText(e, "Verwijderen mislukt."));
     }
   }
 

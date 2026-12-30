@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
@@ -71,8 +72,8 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
       toast("success", `${meal.meal_name} verwijderd.`);
       onClose();
       onDeleted();
-    } catch {
-      toast("error", "Kon de activiteit niet verwijderen. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de activiteit niet verwijderen. Probeer opnieuw."));
     }
   }
 
@@ -97,8 +98,8 @@ export function MealEditSheet({ open, onClose, meal, events, onDeleted }: MealEd
       });
       toast("success", "Activiteit bijgewerkt!");
       onClose();
-    } catch {
-      toast("error", "Kon de activiteit niet opslaan. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de activiteit niet opslaan. Probeer opnieuw."));
     }
   }
 

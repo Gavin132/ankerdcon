@@ -54,8 +54,8 @@ export function useRestaurantCars(ride: Ride, linkedMeal?: Meal) {
       await unassignMutation.mutateAsync({ id: ride.id, payload: { user_names: names } });
       toast("info", names.length === 1 ? `${names[0]} uitgestapt` : `${names.length} personen uitgestapt`);
       return true;
-    } catch {
-      toast("error", "Kon niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon niet verwijderen."));
       return false;
     }
   }
@@ -96,8 +96,8 @@ export function useRestaurantCars(ride: Ride, linkedMeal?: Meal) {
         await unassignMutation.mutateAsync({ id: ride.id, payload: { user_names: [name] } });
         if (!wasSeated) await leaveSeatMutation.mutateAsync({ id: ride.id, payload: { user_names: [name] } });
         if (!wasOnMeal && linkedMeal) await cancelRsvpMutation.mutateAsync({ id: linkedMeal.id, payload: { user_names: [name] } });
-      } catch {
-        toast("error", "Kon het niet terugdraaien.");
+      } catch (e) {
+        toast("error", errorText(e, "Kon het niet terugdraaien."));
       }
     });
   }
@@ -109,8 +109,8 @@ export function useRestaurantCars(ride: Ride, linkedMeal?: Meal) {
     if (names.length === 0) return;
     try {
       await unassignMutation.mutateAsync({ id: ride.id, payload: { user_names: names } });
-    } catch {
-      toast("error", "Kon niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon niet verwijderen."));
       return;
     }
     toastUndo("Je bent uitgestapt.", () => void moveSelf(names[0], driverName));

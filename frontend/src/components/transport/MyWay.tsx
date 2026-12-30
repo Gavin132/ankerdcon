@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Car, Footprints, Hand } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { TransportAnswer } from "../../types";
@@ -17,6 +18,14 @@ export function MyWay({ direction, answer, everyDay, onDrive, onAnswer }: {
   onDrive?: () => void;
   onAnswer: (answer: Answer | null) => void;
 }) {
+  const last = useRef({ answer: null as Answer | null, at: 0 });
+  /** Tapping your answer again takes it back, but the second tap of a double tap is no change of mind. */
+  function tap(to: Answer) {
+    const now = Date.now();
+    if (last.current.answer === to && now - last.current.at < 700) return;
+    last.current = { answer: to, at: now };
+    onAnswer(answer === to ? null : to);
+  }
   const question = direction === "Inbound" ? "Hoe kom je er?" : "Hoe ga je naar huis?";
   const choice = (icon: LucideIcon, label: string, on: boolean, onClick: () => void, pressed?: boolean) => {
     const Icon = icon;
@@ -39,8 +48,8 @@ export function MyWay({ direction, answer, everyDay, onDrive, onAnswer }: {
       <p className="text-[15px] text-ink">{question}</p>
       <div className={`grid gap-2 ${onDrive ? "grid-cols-3" : "grid-cols-2"}`}>
         {onDrive && choice(Car, "Ik rijd", false, onDrive)}
-        {choice(Hand, "Ik zoek een lift", answer === "lift", () => onAnswer(answer === "lift" ? null : "lift"), answer === "lift")}
-        {choice(Footprints, "Ik regel het zelf", answer === "self", () => onAnswer(answer === "self" ? null : "self"), answer === "self")}
+        {choice(Hand, "Ik zoek een lift", answer === "lift", () => tap("lift"), answer === "lift")}
+        {choice(Footprints, "Ik regel het zelf", answer === "self", () => tap("self"), answer === "self")}
       </div>
       {answer && (
         <p className="text-[13px] text-ink-2">

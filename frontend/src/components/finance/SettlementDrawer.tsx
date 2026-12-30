@@ -9,6 +9,7 @@ import {
   useMarkSettlementPaid,
   useConfirmSettlement,
   useWithdrawSettlement,
+  useUndoSettlement,
   useAskForPaymentRequest,
 } from "../../hooks/useSettlements";
 import { formatAmount, formatDate } from "../../utils/format";
@@ -18,8 +19,9 @@ import { amountLines, billLink } from "../../utils/finance";
 import { ownNames } from "../../utils/people";
 import { getNow } from "../../store/time.store";
 import { ShareTip } from "./ShareTip";
-import { toast } from "../../store/toast.store";
-import { linkInfo, paymentLinkProblem } from "../../utils/paymentLink";
+import { toast, toastUndo } from "../../store/toast.store";
+import { errorText } from "../../utils/errorText";
+import { fullLink, linkInfo, paymentLinkProblem } from "../../utils/paymentLink";
 import { describeSettlement, type SettleTarget } from "./SettleUpCard";
 import type { User } from "../../types";
 
@@ -34,10 +36,6 @@ interface Props {
 
 function formatIban(iban: string) {
   return iban.replace(/(.{4})/g, "$1 ").trim();
-}
-
-function errorText(err: unknown, fallback: string) {
-  return err instanceof Error && err.message ? err.message : fallback;
 }
 
 function CopyField({ label, value, display }: { label: string; value: string; display?: string }) {
@@ -78,6 +76,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
   const paid     = useMarkSettlementPaid();
   const confirm  = useConfirmSettlement();
   const withdraw = useWithdrawSettlement();
+  const undo     = useUndoSettlement();
   const ask      = useAskForPaymentRequest();
   const busy = create.isPending || paid.isPending || confirm.isPending || withdraw.isPending || ask.isPending;
 
@@ -105,6 +104,23 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
     try {
       await action();
       toast("success", success);
+      onClose();
+    } catch (err) {
+      toast("error", errorText(err, fallback));
+    }
+  }
+
+  /** "Ontvangen" closes everything between you two on one tap, so it has a way back. */
+  async function settle(action: () => Promise<{ id: string } | void>, id: string | null, success: string, fallback: string) {
+    try {
+      const made = await action();
+      const settlementId = id ?? (made ? made.id : null);
+      if (settlementId) {
+        toastUndo(success, () => undo.mutate(settlementId, {
+          onSuccess: () => toast("success", "Teruggezet."),
+          onError: (err) => toast("error", errorText(err, "Terugzetten lukte niet. Probeer het opnieuw.")),
+        }));
+      } else toast("success", success);
       onClose();
     } catch (err) {
       toast("error", errorText(err, fallback));
@@ -146,7 +162,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       body = <Note>Wat jullie elkaar schuldig zijn valt precies tegen elkaar weg ({covers}). Streep het weg, dan staat het niet meer open.</Note>;
       footer = (
         <Button className="w-full" loading={busy}
-          onClick={() => run(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "received" }), "Afgesloten.", "Kon niet afsluiten. Probeer het opnieuw.")}>
+          onClick={() => settle(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "received" }), null, "Weggestreept.", "Kon niet afsluiten. Probeer het opnieuw.")}>
           Wegstrepen
         </Button>
       );
@@ -181,7 +197,8 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
             <label className="field-label" htmlFor="settle-link">Betaallink</label>
             <input
               id="settle-link"
-              type="url"
+              type="text"
+              autoCapitalize="none"
               inputMode="url"
               className="input-field"
               placeholder="https://…"
@@ -222,12 +239,12 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
           <Button className="w-full" loading={busy}
             onClick={() => !canSend ? setTried(true) : run(() => create.mutateAsync({
               counterparty_id: otherId, currency, action: "request",
-              request_url: requestUrl.trim() || undefined, iban: iban.trim() || undefined, account_name: accountName.trim() || undefined,
+              request_url: fullLink(requestUrl) || undefined, iban: iban.trim() || undefined, account_name: accountName.trim() || undefined,
             }), `Verzoek verstuurd naar ${otherName}.`, "Kon het verzoek niet versturen.")}>
             Verzoek sturen
           </Button>
           <Button variant="soft" className="w-full" disabled={busy}
-            onClick={() => run(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "received" }), "Betaald.", "Kon niet bijwerken. Probeer het opnieuw.")}>
+            onClick={() => settle(() => create.mutateAsync({ counterparty_id: otherId, currency, action: "received" }), null, `Ontvangen van ${otherName}.`, "Kon niet bijwerken. Probeer het opnieuw.")}>
             Al ontvangen
           </Button>
         </div>
@@ -289,7 +306,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       footer = (
         <div className="space-y-2">
           <Button className="w-full" loading={busy}
-            onClick={() => run(() => confirm.mutateAsync(s.id), "Ontvangen, staat als betaald.", "Kon niet bevestigen. Probeer het opnieuw.")}>
+            onClick={() => settle(() => confirm.mutateAsync(s.id), s.id, "Ontvangen, staat als betaald.", "Kon niet bevestigen. Probeer het opnieuw.")}>
             Ontvangen
           </Button>
           <Button variant="soft" className="w-full" disabled={busy}
@@ -307,7 +324,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       footer = (
         <div className="space-y-2">
           <Button className="w-full" loading={busy}
-            onClick={() => run(() => confirm.mutateAsync(s.id), "Ontvangen, staat als betaald.", "Kon niet bevestigen. Probeer het opnieuw.")}>
+            onClick={() => settle(() => confirm.mutateAsync(s.id), s.id, "Ontvangen, staat als betaald.", "Kon niet bevestigen. Probeer het opnieuw.")}>
             Ontvangen bevestigen
           </Button>
           <Button variant="soft" className="w-full" disabled={busy}

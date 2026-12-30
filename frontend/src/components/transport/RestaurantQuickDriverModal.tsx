@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useEffect, useState } from "react";
 import { TripSheet } from "../trip/TripSheet";
 import { SheetSection } from "../trip/SheetSection";
@@ -81,10 +82,10 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
       if (!attendees.includes(driver)) {
         await claimMutation.mutateAsync({ id: rideId, payload: { user_name: driver } });
       }
-      toast("success", "Je rijdt mee!");
+      toast("success", "Je auto staat erbij.");
       onClose();
-    } catch {
-      toast("error", "Kon de rit niet aanmaken. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de rit niet aanmaken. Probeer opnieuw."));
     }
   }
 
@@ -92,7 +93,7 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
 
   const footer = !alreadyDriving && (
     <Button onClick={onSubmit} loading={isPending} className="w-full">
-      {existingRide ? `Rijd mee met ${seats} plaatsen` : `Rit aanmaken met ${seats} plaatsen`}
+      {existingRide ? `Ik rijd, met ${seats} plaatsen` : `Rit aanmaken met ${seats} plaatsen`}
     </Button>
   );
 

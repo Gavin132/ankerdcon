@@ -1,3 +1,4 @@
+import { errorText } from "../utils/errorText";
 import { LoadFailed } from "../components/common/LoadFailed";
 import { useState } from "react";
 import { SomeoneElseSheet } from "../components/common/SomeoneElseSheet";
@@ -5,7 +6,7 @@ import { useRideSignup } from "../hooks/useRideSignup";
 import { getRideStatus } from "../utils/rides";
 import { whoText } from "../utils/signup";
 import { useParams } from "react-router-dom";
-import { Car, Trash2 } from "lucide-react";
+import { Car, Pencil, Trash2 } from "lucide-react";
 import { useDeleteRide, useRides } from "../hooks/useRides";
 import { askConfirm } from "../store/confirm.store";
 import { useCalendar } from "../hooks/useCalendar";
@@ -22,6 +23,9 @@ import { RemoveCarSheet } from "../components/ride/RemoveCarSheet";
 import { needsRehoming } from "../utils/rehome";
 import { RideActions } from "../components/ride/RideActions";
 import { RestaurantDetailActions } from "../components/ride/RestaurantDetailActions";
+import { FillInRide } from "../components/transport/FillInRide";
+import { TripSheet } from "../components/trip/TripSheet";
+import { useIsViewer } from "../hooks/useIsViewer";
 import { DetailSkeleton } from "../components/common/Skeleton";
 
 export function RideDetailPage() {
@@ -40,6 +44,9 @@ export function RideDetailPage() {
   const deleteRide = useDeleteRide();
   const [othersOpen, setOthersOpen] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editDirty, setEditDirty] = useState(false);
+  const viewer = useIsViewer();
   const linkedEvent = ride?.linked_event_id ? events.find((e) => e.id === ride.linked_event_id) : undefined;
   const linkedMeal = ride?.linked_meal_id ? meals.find((m) => m.id === ride.linked_meal_id) : undefined;
 
@@ -79,10 +86,10 @@ export function RideDetailPage() {
     }
   }
 
-  // Admins can take away anybody's ride here; a driver does that on the ride's row under Vervoer.
+  // An admin can change or take away anybody's ride here, a driver their own.
   async function onDelete() {
     if (!ride) return;
-    if (needsRehoming(ride)) {
+    if (needsRehoming(ride, users)) {
       setRemoveOpen(true);
       return;
     }
@@ -101,8 +108,8 @@ export function RideDetailPage() {
       await deleteRide.mutateAsync(ride.id);
       toast("success", "Rit verwijderd.");
       goBack();
-    } catch {
-      toast("error", "Kon de rit niet verwijderen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de rit niet verwijderen. Probeer het opnieuw."));
     }
   }
 
@@ -130,6 +137,8 @@ export function RideDetailPage() {
   }
 
   const isPT = ride.is_public_transport;
+  // The one ride to an activity holds everybody's cars: only an admin takes that away.
+  const mayChange = !viewer && (!!me?.is_admin || (!isRestaurant && signup.isDriver));
   const departed = ["recent", "past"].includes(getRideStatus(ride.departure_time).status);
 
   return (
@@ -139,10 +148,17 @@ export function RideDetailPage() {
         plainTitle
         backTo={routes.currentTrip.tab("transport")}
         onShare={onShare}
-        actions={me?.is_admin && (
+        actions={mayChange && (
+          <>
+          {!isRestaurant && !isPT && !departed && (
+            <button type="button" className="icon-btn" aria-label="Rit wijzigen" onClick={() => setEditOpen(true)}>
+              <Pencil size={16} />
+            </button>
+          )}
           <button type="button" className="icon-btn text-bad" aria-label="Rit verwijderen" disabled={deleteRide.isPending} onClick={onDelete}>
             <Trash2 size={16} />
           </button>
+          </>
         )}
       />
       <div className="mx-auto max-w-3xl space-y-5">
@@ -171,6 +187,9 @@ export function RideDetailPage() {
         )}
       </div>
 
+      <TripSheet open={editOpen} onClose={() => setEditOpen(false)} title="Rit wijzigen" dirty={editDirty}>
+        {editOpen && <FillInRide ride={ride} onDirty={setEditDirty} onDone={() => setEditOpen(false)} />}
+      </TripSheet>
       <RemoveCarSheet rides={[ride]} open={removeOpen} onClose={() => setRemoveOpen(false)} onRemoved={goBack} />
 
       {!isRestaurant && (

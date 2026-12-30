@@ -52,7 +52,7 @@ describe("tripProgram", () => {
 
   it("during the event leaves out what is over and what Vandaag shows", () => {
     useTimeStore.getState().setOverride(new Date("2027-01-16T12:00:00"));
-    const today = { rides: [], rideHome: rides[2], spots: [], room: undefined, meals: [] };
+    const today = { rides: [], rideHome: rides[2], spots: [], room: undefined, meals: [], tomorrow: [] };
     expect(tripProgram(trip, { rides, meals, myNames: base.myNames, today }).flatMap((d) => d.items.map((i) => i.id))).toEqual(["m", "m2"]);
   });
 });

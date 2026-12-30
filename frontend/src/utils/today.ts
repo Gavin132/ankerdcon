@@ -1,7 +1,7 @@
 import { isOwnName } from "./people";
 import { getRideStatus } from "./rides";
 import { getNow } from "../store/time.store";
-import { toDateKey, todayKey } from "./date";
+import { daysBetween, toDateKey, todayKey } from "./date";
 import { tripMeals, tripRides, type Trip } from "./trips";
 import type { HotelRoom, Meal, ParkingSpot, Ride } from "../types";
 
@@ -15,6 +15,8 @@ export interface TodayPlan {
   room: HotelRoom | undefined;
   /** Today's activities you take part in, earliest first, until three hours after they start. */
   meals: Meal[];
+  /** Tomorrow's activities you take part in: read tonight, not at breakfast. */
+  tomorrow: Meal[];
 }
 
 interface Input {
@@ -44,14 +46,18 @@ export function todayPlan(trip: Trip, { rides, meals, rooms, spots, myNames }: I
   const rideHome = tripRides(rides, meals, trip)
     .filter((r) => r.direction === "Outbound" && aboard(r) && !todays.some((t) => t.id === r.id) && getRideStatus(r.departure_time).status !== "past")
     .sort((a, b) => a.departure_time.localeCompare(b.departure_time))[0];
+  const next = trip.days[trip.days.indexOf(today) + 1];
+  const tomorrow = next && daysBetween(todayKey(), toDateKey(next.date)) === 1 ? next.ev.id : null;
+  const mine = (m: Meal) => m.participants.some((p) => isOwnName(myNames, p));
   return {
+    tomorrow: tomorrow ? tripMeals(meals, trip, tomorrow).filter(mine).sort((a, b) => a.time.localeCompare(b.time)) : [],
     rideHome,
     // A car that left more than two hours ago is no longer "today's ride"; one without a time yet stays.
     rides: todays,
     spots: spots.filter((s) => myDrivers.includes(s.driver.toLowerCase())),
     room: rooms.find((r) => r.occupants.some((o) => isOwnName(myNames, o))),
     meals: tripMeals(meals, trip, today.ev.id)
-      .filter((m) => m.participants.some((p) => isOwnName(myNames, p)) && !longGone(m.time))
+      .filter((m) => mine(m) && !longGone(m.time))
       .sort((a, b) => a.time.localeCompare(b.time)),
   };
 }

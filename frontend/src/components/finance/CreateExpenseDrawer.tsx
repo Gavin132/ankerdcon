@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SharedDetails } from "./SharedLinkSheet";
 import { ShareTip } from "./ShareTip";
@@ -24,23 +25,28 @@ import { UserAvatar } from "../common/UserAvatar";
 import { useCreateExpense, useUpdateExpense } from "../../hooks/useExpenses";
 import { useUsers, useActingPermissions } from "../../hooks/useUsers";
 import { todayKey } from "../../utils/date";
+import { BAD_PRICE, parsePrice, priceText } from "../../utils/price";
 import { formatAmount, formatDayShort } from "../../utils/format";
 import { closestEventId } from "../../utils/closestEvent";
 import { toast } from "../../store/toast.store";
-import { paymentLinkProblem } from "../../utils/paymentLink";
+import { fullLink, paymentLinkProblem } from "../../utils/paymentLink";
 import { clearExpenseDraft, loadExpenseDraft, saveExpenseDraft } from "../../utils/expenseDraft";
 import type { CreateExpenseShareInput, Expense, User } from "../../types";
 
 // ── Form schema ───────────────────────────────────────────────────────────────
 const schema = z.object({
   paid_by:     z.string().min(1, "Verplicht"),
-  amount:      z.coerce.number().positive("Voer een positief bedrag in"),
+  // Typed text, or a number that was filled in for you.
+  amount:      z.preprocess((v) => (typeof v === "string" ? parsePrice(v) ?? NaN : v), z.number({ invalid_type_error: BAD_PRICE, required_error: BAD_PRICE }).positive("Vul dit nog in.")),
   currency:    z.string().min(1),
   description: z.string().min(1, "Verplicht"),
   date:        z.string().min(1, "Verplicht"),
   linked_event_id: z.string().optional(),
 });
 type FormValues = z.infer<typeof schema>;
+
+/** An amount in the form is what is in its field: text ("22,50"). It is a number once it is checked. */
+const asField = (amount: number) => priceText(amount) as unknown as number;
 
 const ERR = "field-error";
 
@@ -169,7 +175,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
       setPaymentUrl(initialPaymentUrl);
     }
     if (initialDetails?.amount) {
-      setValue("amount", initialDetails.amount);
+      setValue("amount", asField(initialDetails.amount));
       setValue("currency", "EUR");
     }
     if (initialDetails?.description) setValue("description", initialDetails.description);
@@ -180,16 +186,21 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     if (!open || !expense) return;
     reset({
       description: expense.description,
-      amount: expense.amount,
+      amount: asField(expense.amount),
       currency: expense.currency,
       date: expense.date.slice(0, 10),
       paid_by: expense.paid_by,
       linked_event_id: expense.linked_event_id ?? "",
     });
-    setSplitMode(expense.open_split ? "zelf" : "handmatig");
+    // Stored as amounts. All the same, but for the odd cent, it was an equal split and opens as one.
+    const cents = expense.shares.map((x) => Math.round(x.amount * 100));
+    const even = cents.length > 1 && Math.max(...cents) - Math.min(...cents) <= 1 && expense.shares.every((x) => users.some((u) => u.name === x.participant));
+    setSplitMode(expense.open_split ? "zelf" : even ? "gelijk" : "handmatig");
+    participantsTouched.current = true;
+    setSplitParticipants(expense.shares.map((x) => x.participant));
     setPaymentUrl(expense.payment_url ?? "");
     setReceiptUrl(expense.receipt_url ?? "");
-    setReceiptRows((expense.receipt_items ?? []).map((i) => ({ id: i.id, label: i.label, amount: String(i.amount) })));
+    setReceiptRows((expense.receipt_items ?? []).map((i) => ({ id: i.id, label: i.label, amount: priceText(i.amount) })));
     setManualRows(expense.shares.map((s) => ({ participant: s.participant, amount: s.amount })));
     // Only when it opens: a refetch of the list must not throw away what is being typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -214,7 +225,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setSplitParticipants(guessedEvent ? (me ? [me] : []) : tripNames);
   }, [open, expense, tripNames, guessedEvent, me]);
 
-  const totalAmount = Number(watch("amount")) || 0;
+  const totalAmount = parsePrice(String(watch("amount") ?? "")) ?? 0;
   const currency    = watch("currency") || "EUR";
   const totalRef    = useRef(totalAmount);
   totalRef.current  = totalAmount;
@@ -230,11 +241,11 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   });
 
   // ── Computed shares ───────────────────────────────────────────
-  const orderCosts = fromTickets ? parseFloat(orderCostsStr) || 0 : 0;
+  const orderCosts = fromTickets ? parsePrice(orderCostsStr) ?? 0 : 0;
   // With ticket prices the total follows from them: a person taken off or added, or order costs typed, moves it.
   const ticketTotal = Math.round((manualRows.reduce((s, r) => s + r.amount, 0) + orderCosts) * 100) / 100;
   useEffect(() => {
-    if (open && fromTickets && splitMode === "handmatig") setValue("amount", ticketTotal, { shouldValidate: true });
+    if (open && fromTickets && splitMode === "handmatig") setValue("amount", asField(ticketTotal), { shouldValidate: true });
   }, [open, fromTickets, splitMode, ticketTotal, setValue]);
 
   function buildShares(): CreateExpenseShareInput[] {
@@ -251,8 +262,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
       return splitParticipants.map((p) => ({ participant: p, amount: amountOf.get(p)! / 100 }));
     }
     if (splitMode === "vast") {
-      const fixed = parseFloat(fixedAmountStr);
-      if (splitParticipants.length === 0 || isNaN(fixed) || fixed <= 0) return [];
+      const fixed = parsePrice(fixedAmountStr);
+      if (splitParticipants.length === 0 || !fixed) return [];
       return splitParticipants.map((p) => ({ participant: p, amount: fixed }));
     }
     return splitMode === "zelf" ? [] : addOrderCosts(manualRows, orderCosts, watch("paid_by"));
@@ -288,11 +299,25 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
 
   // ── Actions ───────────────────────────────────────────────────
   function addManualRow() {
-    const amt = parseFloat(manualAmountStr);
-    if (!manualName || isNaN(amt) || amt <= 0) return;
+    const amt = parsePrice(manualAmountStr);
+    if (!manualName || !amt) {
+      toast("error", !manualName ? "Kies eerst een naam uit de lijst." : BAD_PRICE);
+      return;
+    }
     setManualRows((prev) => [...prev, { participant: manualName, amount: amt }]);
     setManualName("");
     setManualAmountStr("");
+  }
+
+  /** Another way to split keeps the people, and the amounts there were. */
+  function changeSplit(to: SplitMode) {
+    if (to === "handmatig" && manualRows.length === 0) setManualRows(shares.map((x) => ({ participant: x.participant, amount: x.amount })));
+    if (splitMode === "handmatig" && manualRows.length > 0 && (to === "gelijk" || to === "vast")) {
+      pickParticipants(manualRows.map((x) => x.participant).filter((n) => userNames.includes(n)));
+      setManualRows([]);
+      setFromTickets(false);
+    }
+    setSplitMode(to);
   }
 
   function removeManualRow(i: number) {
@@ -306,7 +331,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setFromTickets(true);
     setOrderCostsStr("");
     setManualRows(bill.shares);
-    setValue("amount", bill.total, { shouldValidate: true });
+    setValue("amount", asField(bill.total), { shouldValidate: true });
     setValue("currency", "EUR");
     setValue("linked_event_id", trip.days[0].ev.id);
     // Not over a description somebody typed; one filled in for another trip's tickets does change.
@@ -346,7 +371,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
         linked_event_id: values.linked_event_id || undefined,
         shares: buildShares(),
         open_split,
-        payment_url: paymentUrl.trim() || undefined,
+        payment_url: fullLink(paymentUrl) || undefined,
         receipt_url: (open_split && receiptUrl) || undefined,
         // On a change always sent, so that removing every line removes them.
         receipt_items: open_split && (receiptRows.length > 0 || expense?.receipt_items)
@@ -358,7 +383,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
       toast("success", expense ? `"${values.description}" aangepast.` : `"${values.description}" toegevoegd!`);
       handleClose();
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Kon de uitgave niet opslaan. Probeer opnieuw.");
+      toast("error", errorText(e, "Kon de uitgave niet opslaan. Probeer opnieuw."));
     }
   }
 
@@ -420,10 +445,9 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
             <div className="flex gap-2">
               <input
                 id="expense-amount"
-                type="number"
+                type="text"
                 inputMode="decimal"
-                step="0.01"
-                min="0"
+                autoComplete="off"
                 readOnly={locked}
                 className={`input-field flex-1 ${errors.amount ? "input-invalid" : ""} ${locked ? "bg-sunken" : ""}`}
                 placeholder="0,00"
@@ -434,7 +458,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                 <span className="flex shrink-0 items-center rounded-xl bg-sunken px-3 font-mono text-sm font-semibold text-ink-2">{currency}</span>
               )}
             </div>
-            {errors.amount && <p className={ERR}>Vul dit nog in.</p>}
+            {errors.amount && <p className={ERR}>{errors.amount.message}</p>}
             {/* A payment request often asks for one person's part, and this field is the whole bill. */}
             {!!initialDetails?.amount && totalAmount === initialDetails.amount && (
               <p className="field-hint">Uit de gedeelde link. Is dit het hele bedrag, en niet het deel van één persoon?</p>
@@ -460,12 +484,12 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               onRows={setReceiptRows}
               currency={currency}
               total={totalAmount}
-              onUseSum={(sum) => setValue("amount", sum, { shouldValidate: true })}
+              onUseSum={(sum) => setValue("amount", asField(sum), { shouldValidate: true })}
               onRead={({ total, date }) => {
                 // Only a new expense without an amount yet: an existing one keeps what it says.
                 if (expense || totalRef.current > 0) return;
                 if (total) {
-                  setValue("amount", total, { shouldValidate: true, shouldDirty: true });
+                  setValue("amount", asField(total), { shouldValidate: true, shouldDirty: true });
                   toast("success", `Totaal ${formatAmount(total, currency)} ingevuld van de bon.`);
                 }
                 if (date) setValue("date", date);
@@ -496,19 +520,18 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               <div>
                 <label className={SL}>Bedrag per persoon</label>
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.01"
-                  min="0"
+                  autoComplete="off"
                   className="input-field"
                   placeholder="0,00"
                   value={fixedAmountStr}
                   onChange={(e) => setFixedAmountStr(e.target.value)}
                 />
               </div>
-              {splitParticipants.length > 0 && parseFloat(fixedAmountStr) > 0 && (
+              {splitParticipants.length > 0 && (parsePrice(fixedAmountStr) ?? 0) > 0 && (
                 <p className={`text-[13px] tabular-nums ${Math.abs(remaining) < 0.01 ? "text-ok" : "text-warn"}`}>
-                    {splitParticipants.length} × {formatAmount(parseFloat(fixedAmountStr), currency)} = {formatAmount(sharesSum, currency)}
+                    {splitParticipants.length} × {formatAmount(parsePrice(fixedAmountStr) ?? 0, currency)} = {formatAmount(sharesSum, currency)}
                     {Math.abs(remaining) >= 0.01 && ` · verschil: ${formatAmount(Math.abs(remaining), currency)}`}
                   </p>
               )}
@@ -522,10 +545,9 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                   <label className={SL} htmlFor="expense-order-costs">Bestelkosten, alle bestellingen samen</label>
                   <input
                     id="expense-order-costs"
-                    type="number"
+                    type="text"
                     inputMode="decimal"
-                    step="0.01"
-                    min="0"
+                    autoComplete="off"
                     className="input-field"
                     placeholder="0,00"
                     value={orderCostsStr}
@@ -581,10 +603,9 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                   />
                   <div className="flex gap-2">
                     <input
-                      type="number"
+                      type="text"
                       inputMode="decimal"
-                      step="0.01"
-                      min="0"
+                      autoComplete="off"
                       className="input-field flex-1"
                       placeholder={`Bedrag (${currency})`}
                       value={manualAmountStr}
@@ -621,7 +642,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                   role="radio"
                   aria-checked={on}
                   tabIndex={on ? 0 : -1}
-                  onClick={() => setSplitMode(m.id)}
+                  onClick={() => changeSplit(m.id)}
                   onKeyDown={(e) => {
                     // A radio group is one Tab stop and moves with the arrow keys.
                     if (!["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"].includes(e.key)) return;
@@ -629,7 +650,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                     const modes = SPLIT_MODES.filter((x) => !expense || (x.id === "zelf") === !!expense.open_split);
                     const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
                     const next = modes[(modes.findIndex((x) => x.id === m.id) + step + modes.length) % modes.length];
-                    setSplitMode(next.id);
+                    changeSplit(next.id);
                     (e.currentTarget.parentElement?.querySelector(`[data-split="${next.id}"]`) as HTMLElement | null)?.focus();
                   }}
                   data-split={m.id}
@@ -659,6 +680,9 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               placeholder="Zoek naam…"
               invalid={!!errors.paid_by}
             />
+            {actable(userNames).length < userNames.length && (
+              <p className="field-hint">Je kunt alleen invullen wat je zelf betaald hebt. Betaalde iemand anders, dan voegt die persoon het toe, of een admin.</p>
+            )}
           </ClosedRow>}
           <ClosedRow label="Evenement" answer={events.find((e) => e.id === linkedEventId)?.event_name} emptyLabel="Geen" open={row === "event"} onToggle={() => toggleRow("event")}>
             <EventPicker
@@ -678,8 +702,9 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
           <input
             id="expense-link"
             aria-label="Betaallink"
-            type="url"
+            type="text"
             inputMode="url"
+            autoCapitalize="none"
             className="input-field"
             placeholder="https://…"
             maxLength={500}

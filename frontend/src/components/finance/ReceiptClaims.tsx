@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { SheetRows } from "../trip/SheetRow";
 import { Check } from "lucide-react";
 import { useClaimReceiptItem } from "../../hooks/useExpenses";
@@ -22,7 +23,7 @@ export function ReceiptClaims({ expense, myNames, readOnly }: { expense: Expense
     try {
       await claim.mutateAsync({ itemId, claim: take, me: me?.name ?? myNames[0] ?? "" });
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Opslaan is niet gelukt. Probeer opnieuw.");
+      toast("error", errorText(e, "Opslaan is niet gelukt. Probeer opnieuw."));
     }
   }
 

@@ -1,10 +1,13 @@
-import { useCurrentUser, useMyNames } from "./useUsers";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCurrentUser, useMyNames, useUsers } from "./useUsers";
 import { useLeaveCalendarEventBulk, useRsvpCalendarEventBulk } from "./useCalendar";
-import { useRides } from "./useRides";
-import { askConfirm } from "../store/confirm.store";
-import { toastUndo } from "../store/toast.store";
+import { useRelease } from "./useRelease";
+import { getHotelRooms } from "../services/calendar.service";
+import { QUERY_KEYS, STALE_TIME } from "../constants";
+import { toast, toastUndo } from "../store/toast.store";
 import { listNames } from "../utils/format";
-import { isOwnName } from "../utils/people";
+import { groupPeople } from "../utils/people";
+import type { HotelRoom } from "../types";
 import { dayShort } from "../utils/multiDay";
 import type { Trip, TripDay } from "../utils/trips";
 
@@ -22,7 +25,9 @@ export function useTripRsvp() {
   const { data: me } = useCurrentUser();
   const rsvpMutation = useRsvpCalendarEventBulk();
   const leaveMutation = useLeaveCalendarEventBulk();
-  const { data: rides = [] } = useRides();
+  const { data: users = [] } = useUsers();
+  const release = useRelease();
+  const qc = useQueryClient();
 
   /** Every name the signed-in user can appear under in `participants`. */
   const { myNames } = useMyNames();
@@ -62,54 +67,71 @@ export function useTripRsvp() {
     });
   }
 
-  /** Signing off leaves your ride standing with people in it, so that is said first. True to go on. */
-  async function sureAboutRides(dayIds: string[]): Promise<boolean> {
-    const riders = [...new Set(
-      rides
-        .filter((r) => r.vehicle_type === "Car" && r.direction !== "Restaurant" && dayIds.includes(r.linked_event_id ?? "") && isOwnName(myNames, r.driver))
-        .flatMap((r) => r.passengers)
-        .filter((p) => !isOwnName(myNames, p)),
-    )];
-    if (riders.length === 0) return true;
-    return askConfirm({
-      title: "Er rijdt nog iemand mee",
-      message: `${listNames(riders)} ${riders.length === 1 ? "rijdt" : "rijden"} met je mee. Je rit blijft staan als je je afmeldt: haal hem weg onder Vervoer als je niet meer rijdt.`,
-      confirmLabel: "Toch afmelden",
-      cancelLabel: "Annuleren",
+  /** Whether these days are all they still go to: then nothing of the trip is left, the bed included. */
+  const roomsWhenDone = async (trip: Trip, dayIds: string[], isThem: (name: string) => boolean): Promise<{ dayId?: string; rooms: HotelRoom[] }> => {
+    const dayId = trip.days.find((d) => d.ev.is_hotel)?.ev.id;
+    if (!dayId || trip.days.some((d) => !dayIds.includes(d.ev.id) && d.ev.participants.some(isThem))) return { rooms: [] };
+    try {
+      return { dayId, rooms: await qc.fetchQuery({ queryKey: QUERY_KEYS.hotelRooms(dayId), queryFn: () => getHotelRooms(dayId), staleTime: STALE_TIME }) };
+    } catch {
+      return { rooms: [] };
+    }
+  };
+
+  /** Signs yourself off these days, and what hangs on them when you say so. False when you stay after all. */
+  async function signOff(trip: Trip, days: TripDay[], text: string): Promise<boolean> {
+    const removed = days.map((d) => ({ id: d.ev.id, names: myNamesOn(d) })).filter((d) => d.names.length > 0);
+    const dayIds = removed.map((d) => d.id);
+    const { dayId, rooms } = await roomsWhenDone(trip, dayIds, (n) => myNames.includes(n));
+    const given = await release.ask("me", { names: myNames, dayIds, rooms, mayTakeCars: true });
+    if (given === null) return false;
+    for (const d of removed) if (!(await leave(d.id, d.names))) return false;
+    if (given !== "nothing") await release.release(given, dayId);
+    // A car that was taken away cannot be put back with everybody in it, so there is no undo that says it does.
+    if (!release.canRestore(given)) toast("success", `${text}. Je auto is ook weg.`);
+    else toastUndo(given === "nothing" ? text : `${text}. Je plekken zijn vrij.`, () => {
+      void (async () => {
+        for (const d of removed) if (!(await rsvp(d.id, d.names))) return;
+        if (given !== "nothing") await release.restore(given, dayId);
+      })();
     });
+    return true;
   }
 
   /** Sign yourself off every day of the trip, under whichever name you're listed. */
   async function leaveTrip(trip: Trip) {
-    const removed = trip.days.map((d) => ({ id: d.ev.id, names: myNamesOn(d) })).filter((d) => d.names.length > 0);
-    if (!(await sureAboutRides(removed.map((d) => d.id)))) return;
-    for (const d of removed) if (!(await leave(d.id, d.names))) return;
-    toastUndo(`Afgemeld voor ${trip.title}`, () => {
-      void (async () => { for (const d of removed) await rsvp(d.id, d.names); })();
-    });
+    await signOff(trip, trip.days, `Afgemeld voor ${trip.title}`);
   }
 
   /** Sign yourself up for one day, or off it when you're already going. Returns true when you joined. */
-  async function toggleDay(day: TripDay): Promise<boolean> {
+  async function toggleDay(trip: Trip, day: TripDay): Promise<boolean> {
     if (!me) return false;
     const label = `${dayShort(day.date)} ${day.date.getDate()}`;
     const listed = myNamesOn(day);
     if (listed.length > 0) {
-      if (!(await sureAboutRides([day.ev.id]))) return true;
-      if (!(await leave(day.ev.id, listed))) return true;
-      toastUndo(`Afgemeld voor ${label}`, () => void rsvp(day.ev.id, listed));
-      return false;
+      return !(await signOff(trip, [day], `Afgemeld voor ${label}`));
     }
     if (!(await rsvp(day.ev.id, [me.name]))) return false;
     toastUndo(`Aangemeld voor ${label}`, () => void leave(day.ev.id, [me.name]));
     return true;
   }
 
-  async function manageRsvp(mode: "join" | "leave", names: string[], eventIds: string[]) {
-    for (const id of eventIds) {
-      if (mode === "join") await rsvp(id, names);
-      else await leave(id, names);
+  /** The same for anyone, picked in the sheet. Only an admin can take somebody else's car away. */
+  async function manageRsvp(trip: Trip, mode: "join" | "leave", names: string[], eventIds: string[]) {
+    if (mode === "join") {
+      for (const id of eventIds) if (!(await rsvp(id, names))) return;
+      return;
     }
+    const onlyMe = names.every((n) => myNames.includes(n));
+    const shown = groupPeople(names, users).map((p) => p.name);
+    const { dayId, rooms } = names.length === 1 || eventIds.length === trip.days.length
+      ? await roomsWhenDone(trip, eventIds, (n) => names.includes(n))
+      : { dayId: undefined, rooms: [] };
+    const given = await release.ask(onlyMe ? "me" : shown, { names, dayIds: eventIds, rooms, mayTakeCars: onlyMe || !!me?.is_admin });
+    if (given === null) return;
+    for (const id of eventIds) if (!(await leave(id, names))) return;
+    if (given !== "nothing") await release.release(given, dayId);
+    toast("success", `${onlyMe ? "Je bent" : `${listNames(shown)} ${shown.length === 1 ? "is" : "zijn"}`} afgemeld${given === "nothing" ? "" : ", en de plekken zijn vrij"}.`);
   }
 
   return { me, myNames, joinTrip, leaveTrip, toggleDay, manageRsvp };

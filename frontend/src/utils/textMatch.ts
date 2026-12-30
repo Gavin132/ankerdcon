@@ -49,7 +49,9 @@ export function matchesText(words: string[], fields: (string | null | undefined)
   if (words.length === 0) return false;
   const text = fields.filter(Boolean).map((f) => normalizeText(f!)).join(" ");
   const parts = text.split(" ");
+  // "escaperoom" finds "Escape room".
+  const glued = parts.join("");
   return words.every((w) =>
-    (prefix || w.length < 3 ? parts.some((p) => p.startsWith(w)) : text.includes(w)) || (loose && parts.some((p) => almostStartsWith(p, w))),
+    (prefix || w.length < 3 ? parts.some((p) => p.startsWith(w)) : text.includes(w) || (w.length >= 6 && glued.includes(w))) || (loose && parts.some((p) => almostStartsWith(p, w))),
   );
 }

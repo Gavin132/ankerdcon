@@ -87,10 +87,8 @@ export function NamePicker(props: NamePickerProps) {
     if (isMulti) return;
     setTimeout(() => {
       const active = document.activeElement;
-      if (!containerRef.current?.contains(active) && !menuRef.current?.contains(active)) {
-        setOpen(false);
-        setQuery("");
-      }
+      // What was typed stays: emptied, the field would show the old name again as if that was chosen.
+      if (!containerRef.current?.contains(active) && !menuRef.current?.contains(active)) setOpen(false);
     }, 150);
   }
 
@@ -157,6 +155,12 @@ export function NamePicker(props: NamePickerProps) {
   }
 
   const singleValue = !isMulti ? (props as SingleProps).value : "";
+
+  // Typed and never picked: nobody is chosen. The form around it does not save until somebody is, or the field is empty.
+  const unpicked = !isMulti && query.trim().length > 0;
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(unpicked ? "Kies een naam uit de lijst." : "");
+  }, [unpicked]);
 
   return (
     <div ref={containerRef} className="space-y-1.5">
@@ -228,13 +232,13 @@ export function NamePicker(props: NamePickerProps) {
         />
         <input
           ref={inputRef}
-          className={`input-field pl-8 ${props.invalid ? "input-invalid" : ""}`}
+          className={`input-field pl-8 ${props.invalid || (unpicked && !open) ? "input-invalid" : ""}`}
           autoFocus={props.autoFocus}
           enterKeyHint="search"
           autoCorrect="off"
           placeholder={placeholder}
           aria-label={props.multiple ? undefined : props.ariaLabel}
-          value={open ? query : !isMulti && singleValue ? singleValue : query}
+          value={open || unpicked ? query : singleValue}
           onChange={(e) => {
             setQuery(e.target.value);
             setOpen(true);
@@ -260,6 +264,8 @@ export function NamePicker(props: NamePickerProps) {
           autoComplete="off"
         />
       </div>
+
+      {unpicked && !open && <p role="alert" className="field-error">Nog niemand gekozen: kies een naam uit de lijst.</p>}
 
       {/* ── Options list — portaled so it escapes any clipping/scrolling ancestor ── */}
       {showMenu && menuRect && createPortal(

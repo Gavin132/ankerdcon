@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { SeatPicker } from "../common/SeatPicker";
 import { ToggleRow } from "../common/ToggleRow";
@@ -43,8 +44,8 @@ export function useBringCar(trip: Trip, driver: string, onDone: () => void) {
       rememberSeats(seats);
       toast("success", "Je auto staat erbij. Vul later de vertrektijd in.");
       onDone();
-    } catch {
-      toast("error", "Kon je auto niet aanbieden. Kijk welke rit er al staat en probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon je auto niet aanbieden. Kijk welke rit er al staat en probeer opnieuw."));
     }
   }
 

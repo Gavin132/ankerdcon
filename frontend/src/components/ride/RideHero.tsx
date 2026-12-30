@@ -5,6 +5,7 @@ import { UserAvatar } from "../common/UserAvatar";
 import { HeroActions, HeroChip, HeroButton, heroChipClass } from "../common/HeroActions";
 import { HeroPeople } from "../common/HeroPeople";
 import { useIsViewer } from "../../hooks/useIsViewer";
+import { ridersOf } from "../../utils/rehome";
 import { findUser } from "../../utils/people";
 import { formatDateTime } from "../../utils/format";
 import { isTimeOpen, getRideStatus, formatCountdown, rideLocationLabel, rideVehicleIcon } from "../../utils/rides";
@@ -162,7 +163,7 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, signup, onOther
 
         {/* Passengers + sign-up */}
         {showSignup && (
-          <HeroPeople names={ride.passengers} singular="meerijder" plural="meerijders">
+          <HeroPeople names={isPT ? ride.passengers : ridersOf(ride, users)} singular="meerijder" plural="meerijders">
             {(canAct || canLeaveNow) && (
               <HeroActions>
                 {canAct && hasOthers && (

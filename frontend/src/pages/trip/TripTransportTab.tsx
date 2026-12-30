@@ -69,6 +69,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   }
   const [activeDayId, setActiveDayId] = useState(() => trip.days[0].ev.id);
   const [expandedRideId, setExpandedRideId] = useState<string | null>(null);
+  const [editDirty, setEditDirty] = useState(false);
   const [historyOpen, setHistoryOpen] = useState<Direction[]>([]);
   const { data: allRides, isLoading } = useRides();
   const { data: users } = useUsers();
@@ -212,6 +213,7 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
         expanded={expandedRideId === ride.id}
         onToggle={() => setExpandedRideId((prev) => (prev === ride.id ? null : ride.id))}
         canDelete={!readOnly && !isTripOver(trip)}
+        onDirty={expandedRideId === ride.id ? setEditDirty : undefined}
       />
     );
   }
@@ -330,17 +332,28 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
       onClose={onClose}
       viewKey={view}
       guard={view === "form"}
+      dirty={editDirty}
       onBack={view === "form" ? () => setView("list") : undefined}
       title={view === "form" ? form.title : "Vervoer"}
       headerExtra={view === "list" && trip.days.length > 1 ? (
-        <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
+        <div>
+          <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
+          {trip.days.some((d) => dayNeedsAttention(d.ev.id)) && (
+            <p aria-hidden className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-2"><span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-fill" /> Op die dag moet nog iemand een rit regelen.</p>
+          )}
+        </div>
       ) : view === "form" && bringCarShown && !form.restaurant ? (
         // Only while you drive nothing on this trip yet: two ways into the same "Rit aanbieden".
         <Segmented
           fill
           label="Hoe wil je je rit aanbieden?"
           value={way}
-          onChange={setWay}
+          onChange={(next) => {
+            // The seats you just picked count in the other form too.
+            if (next === "single") form.setSeats(bringCar.seats);
+            else bringCar.setSeats(form.seats);
+            setWay(next);
+          }}
           options={[{ value: "quick", label: "Snel" }, { value: "single", label: "Met tijd en plek" }]}
         />
       ) : undefined}

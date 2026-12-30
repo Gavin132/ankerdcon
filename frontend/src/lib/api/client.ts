@@ -105,6 +105,24 @@ apiClient.interceptors.response.use(
   },
 );
 
+/**
+ * Why the server refused, in its own words (Dutch), or "" when it gave no reason meant for people: no answer at all, a
+ * gateway's page, or the list of fields of a malformed request. Every screen then says what did not work (`errorText`).
+ */
+async function serverReason(data: unknown): Promise<string> {
+  let body = data;
+  // A download that is refused still arrives as a file.
+  if (typeof Blob !== "undefined" && body instanceof Blob) {
+    try {
+      body = JSON.parse(await body.text());
+    } catch {
+      return "";
+    }
+  }
+  const { detail, message } = (body ?? {}) as { detail?: unknown; message?: unknown };
+  return typeof detail === "string" ? detail : typeof message === "string" ? message : "";
+}
+
 // ── Token Refresh Variables ────────────────────────────────────────
 
 let isRefreshing = false;
@@ -188,16 +206,13 @@ apiClient.interceptors.response.use(
     // 3. Your standard API Error formatting and 403 handling
     if (axios.isAxiosError(error)) {
       const status = error.response?.status ?? 0;
-      const message =
-        error.response?.data?.detail ??
-        error.response?.data?.message ??
-        error.message;
+      const message = await serverReason(error.response?.data);
 
       if (isAccessDenied(error) && useAuthStore.getState().isAuthenticated) {
         useAuthStore.getState().setForbidden();
       }
 
-      return Promise.reject(new ApiError(status, String(message)));
+      return Promise.reject(new ApiError(status, message));
     }
 
     return Promise.reject(error);

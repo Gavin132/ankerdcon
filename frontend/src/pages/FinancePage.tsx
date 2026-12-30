@@ -16,6 +16,7 @@ import { SettlementDrawer } from "../components/finance/SettlementDrawer";
 import { RideCostsCard } from "../components/finance/RideCostsCard";
 import { useIsViewer } from "../hooks/useIsViewer";
 import { useSettleUp } from "../hooks/useSettlements";
+import { toast } from "../store/toast.store";
 import { useExpenses } from "../hooks/useExpenses";
 import { useMyNames, useUsers } from "../hooks/useUsers";
 import { useCalendar } from "../hooks/useCalendar";
@@ -95,6 +96,15 @@ export function FinancePage() {
   }
   const openExpenseId = detailExpenseId ?? linkedExpenseId;
   const detailExpense: Expense | null = allExpenses.find((e) => e.id === openExpenseId) ?? null;
+
+  // A link to an expense that was deleted meanwhile, or was never yours to see: say so, instead of just opening the page.
+  const deadLink = !!linkedExpenseId && !isLoading && !isError && !allExpenses.some((e) => e.id === linkedExpenseId);
+  useEffect(() => {
+    if (!deadLink) return;
+    toast("info", "Deze uitgave bestaat niet meer.", "dead-expense");
+    closeExpense();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deadLink]);
 
   function openExpense(id: string) {
     setDetailExpenseId(id);

@@ -7,7 +7,8 @@ import { buildTrips, tripPhase, type Trip, type TripPhase } from "../../utils/tr
 import { TripSheet } from "./TripSheet";
 import { EmptyState } from "../common/EmptyState";
 
-const PAST_SHOWN = 8;
+/** The past only grows: a few at first, then a few more per tap. */
+const PAST_STEP = 5;
 
 const PHASE_LABEL: Record<TripPhase, string | null> = { live: "Nu bezig", upcoming: null, past: null };
 
@@ -44,16 +45,17 @@ function TripRow({ trip, current, going, onPick }: { trip: Trip; current: boolea
  */
 export function TripSwitcher({ open, onClose, currentId, myNames }: { open: boolean; onClose: () => void; currentId: string; myNames: string[] }) {
   const { data: events = [] } = useCalendar();
-  const [showAllPast, setShowAllPast] = useState(false);
+  const [pastCount, setPastCount] = useState(PAST_STEP);
 
   const trips = buildTrips(events);
   const ahead = trips.filter((t) => tripPhase(t) !== "past").sort((a, b) => a.days[0].date.getTime() - b.days[0].date.getTime());
   const past = trips.filter((t) => tripPhase(t) === "past").sort((a, b) => b.days[0].date.getTime() - a.days[0].date.getTime());
   const goingTo = (t: Trip) => t.participants.some((p) => myNames.includes(p));
-  const pastShown = showAllPast ? past : past.slice(0, PAST_SHOWN);
+  const pastShown = past.slice(0, pastCount);
+  const more = Math.min(PAST_STEP, past.length - pastShown.length);
 
   return (
-    <TripSheet open={open} onClose={onClose} title="Evenementen">
+    <TripSheet open={open} onClose={onClose} title="Evenementen" short>
       {ahead.length > 0 && (
         <section>
           <p className="section-label mb-1">Nu en binnenkort</p>
@@ -68,9 +70,9 @@ export function TripSwitcher({ open, onClose, currentId, myNames }: { open: bool
           <ul className="sheet-rows -mx-5">
             {pastShown.map((t) => <TripRow key={t.id} trip={t} current={t.id === currentId} going={goingTo(t)} onPick={onClose} />)}
           </ul>
-          {past.length > PAST_SHOWN && !showAllPast && (
-            <button type="button" onClick={() => setShowAllPast(true)} className="hit-area mt-2 text-xs font-semibold text-brand-text hover:underline">
-              Toon alle {past.length}
+          {more > 0 && (
+            <button type="button" onClick={() => setPastCount((n) => n + PAST_STEP)} className="btn-soft mt-3 w-full">
+              Toon nog {more}
             </button>
           )}
         </section>

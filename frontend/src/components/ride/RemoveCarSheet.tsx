@@ -35,10 +35,10 @@ export function RemoveCarSheet({ rides, open, onClose, onRemoved, stacked }: Rem
   const plans = rides.map((ride) => ({
     ride,
     cars: carsInstead(ride, all),
-    choice: { ...suggestCars(ride, all), ...picked[ride.id] },
+    choice: { ...suggestCars(ride, all, users), ...picked[ride.id] },
   }));
   const overfull = plans.map((p) => overfullCar(p.ride, all, p.choice)).find(Boolean);
-  const without = [...new Set(plans.flatMap((p) => ridersOf(p.ride).filter((n) => !p.choice[n]).map(nameOf)))];
+  const without = [...new Set(plans.flatMap((p) => ridersOf(p.ride, users).filter((n) => !p.choice[n]).map(nameOf)))];
   const driver = rides[0] ? nameOf(rides[0].driver) : "";
 
   async function submit() {
@@ -48,7 +48,7 @@ export function RemoveCarSheet({ rides, open, onClose, onRemoved, stacked }: Rem
         if (!all.some((r) => r.id === ride.id)) continue;
         await remove.mutateAsync({
           id: ride.id,
-          moves: ridersOf(ride).filter((n) => choice[n]).map((name) => ({ name, ride_id: choice[name] })),
+          moves: ridersOf(ride, users).filter((n) => choice[n]).map((name) => ({ name, ride_id: choice[name] })),
         });
       }
       toast("success", without.length > 0 ? "Auto verwijderd. Niet iedereen heeft een andere auto." : "Auto verwijderd, iedereen heeft een andere auto.");
@@ -76,14 +76,14 @@ export function RemoveCarSheet({ rides, open, onClose, onRemoved, stacked }: Rem
       {plans.map(({ ride, cars, choice }) => (
         <SheetSection key={ride.id} className="space-y-2">
           <p className="section-label">
-            {ridersOf(ride).length === 0
+            {ridersOf(ride, users).length === 0
               ? `${ride.direction === "Inbound" ? "Heen" : "Terug"}: niemand rijdt mee`
               : `Wie rijdt ${ride.direction === "Inbound" ? "heen" : "terug"} met wie mee?`}
           </p>
-          {ridersOf(ride).length > 0 && cars.length === 0 && (
-            <p className="text-[13px] text-ink-2">Er is geen andere auto met plek. {ridersOf(ride).map(nameOf).join(", ")} moet{ridersOf(ride).length > 1 && "en"} zelf iets anders zoeken.</p>
+          {ridersOf(ride, users).length > 0 && cars.length === 0 && (
+            <p className="text-[13px] text-ink-2">Er is geen andere auto met plek. {ridersOf(ride, users).map(nameOf).join(", ")} moet{ridersOf(ride, users).length > 1 && "en"} zelf iets anders zoeken.</p>
           )}
-          {cars.length > 0 && ridersOf(ride).map((name) => (
+          {cars.length > 0 && ridersOf(ride, users).map((name) => (
             <div key={name} className="flex items-center gap-3">
               <UserAvatar name={nameOf(name)} user={findUser(users, name)} className="h-8 w-8 shrink-0 text-[12px]" />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{nameOf(name)}</span>

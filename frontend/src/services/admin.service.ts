@@ -220,7 +220,7 @@ export interface AdminUpdateRidePayload {
   start_location?: string;
   total_seats?: number;
   parking_info?: string;
-  end_location?: string;
+  end_location?: string | null;
   car_available?: boolean;
   action_required?: boolean;
 }
@@ -379,6 +379,11 @@ export async function updateAdminEventDay(
   await apiClient.put(apiRoutes.admin.events.dayById(dayId), payload);
 }
 
+/** Moves the whole event, so that its first day falls on `firstDate`. Sign-ups, rides, activities and rooms go along. */
+export async function moveAdminEvent(eventId: string, firstDate: string): Promise<void> {
+  await apiClient.post(apiRoutes.admin.events.move(eventId), { first_date: firstDate });
+}
+
 export async function deleteAdminEventDay(dayId: string): Promise<void> {
   await apiClient.delete(apiRoutes.admin.events.dayById(dayId));
 }
@@ -477,7 +482,10 @@ export async function setAdminShareStatus(shareId: string, status: ExpenseShare[
 }
 
 /** A personal Discord message to each of these people about what they still have to arrange for an event. */
-export async function remindPeople(tripId: string, people: { name: string; items: OpenPoint[] }[]): Promise<{ sent: number; unreachable: string[] }> {
-  const { data } = await apiClient.post<{ sent: number; unreachable: string[] }>(apiRoutes.admin.remind(tripId), { people });
+/** `unreachable`: no Discord known or messages off. `refused`: Discord did not pass it on. `problem`: it is the bot, not them. */
+export interface RemindResult { sent: number; unreachable: string[]; refused: string[]; problem: string | null }
+
+export async function remindPeople(tripId: string, people: { name: string; items: OpenPoint[] }[]): Promise<RemindResult> {
+  const { data } = await apiClient.post<RemindResult>(apiRoutes.admin.remind(tripId), { people });
   return data;
 }

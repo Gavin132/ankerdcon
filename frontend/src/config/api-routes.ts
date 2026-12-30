@@ -62,6 +62,7 @@ export const apiRoutes = {
     base:     "/api/ride-costs",
     trip:     (tripId: string) => `/api/ride-costs/${encodeURIComponent(tripId)}`,
     ask:      (tripId: string) => `/api/ride-costs/${encodeURIComponent(tripId)}/ask`,
+    paid:     (tripId: string) => `/api/ride-costs/${encodeURIComponent(tripId)}/paid`,
   },
 
   // ── Payments ─────────────────────────────────────────────────────
@@ -76,6 +77,7 @@ export const apiRoutes = {
     receiptScan:  "/api/expenses/receipt/scan",
     claimShare:   (shareId: string) => `/api/expenses/shares/${shareId}/claim`,
     confirmShare: (shareId: string) => `/api/expenses/shares/${shareId}/confirm`,
+    reopenShare:  (shareId: string) => `/api/expenses/shares/${shareId}/reopen`,
   },
   settlements: {
     base:    "/api/settlements/",
@@ -83,6 +85,7 @@ export const apiRoutes = {
     byId:    (id: string) => `/api/settlements/${id}`,
     paid:    (id: string) => `/api/settlements/${id}/paid`,
     confirm: (id: string) => `/api/settlements/${id}/confirm`,
+    undo:    (id: string) => `/api/settlements/${id}/undo`,
   },
 
   // ── Calendar ─────────────────────────────────────────────────────
@@ -210,6 +213,7 @@ export const apiRoutes = {
       bulkDelete:   "/api/admin/events/bulk-delete",
       bulkSetGroup: "/api/admin/events/bulk-set-group",
       allDays:      "/api/admin/event-days",
+      move:         (eventId: string) => `/api/admin/events/${eventId}/move`,
       days:         (eventId: string) => `/api/admin/events/${eventId}/days`,
       dayById:      (dayId: string) => `/api/admin/event-days/${dayId}`,
       dayParticipant: (dayId: string, p: string) => `/api/admin/event-days/${dayId}/participants/${encodeURIComponent(p)}`,

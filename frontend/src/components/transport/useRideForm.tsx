@@ -16,8 +16,9 @@ import { rememberSeats } from "../../utils/carSeats";
 import { useUsers, useCurrentUser } from "../../hooks/useUsers";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useMeals } from "../../hooks/useMeals";
+import { errorText } from "../../utils/errorText";
 import { toast } from "../../store/toast.store";
-import { toDateKey, todayKey, parseEventDate, splitDateTime } from "../../utils/date";
+import { isAfterMidnight, toDateKey, todayKey, parseEventDate, splitDateTime } from "../../utils/date";
 import { getNow } from "../../store/time.store";
 import { tripRides, type Trip } from "../../utils/trips";
 import { dayOfDirection, directionOfDay } from "../../utils/transportView";
@@ -170,9 +171,14 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
       if (values.direction === "Restaurant") return values.departure_time!;
       const linkedEvent = events.find((e) => e.id === values.linked_event_id);
       const eventDate = linkedEvent ? parseEventDate(linkedEvent.date) : null;
-      const dateKey = eventDate ? toDateKey(eventDate) : "";
-      return `${dateKey}T${values.ride_time}`;
+      if (!eventDate) return `T${values.ride_time}`;
+      if (values.direction === "Outbound" && isAfterMidnight(values.ride_time ?? "")) eventDate.setDate(eventDate.getDate() + 1);
+      return `${toDateKey(eventDate)}T${values.ride_time}`;
     })();
+    if (new Date(departureTime).getTime() < getNow().getTime()) {
+      toast("error", "Die tijd is al geweest. Kies een latere tijd.");
+      return;
+    }
     try {
       await createMutation.mutateAsync({
         direction: values.direction as Direction,
@@ -188,13 +194,13 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
         linked_event_id: values.linked_event_id || undefined,
         linked_meal_id: values.linked_meal_id || undefined,
       });
-      if (values.driver === currentUser?.name) rememberSeats(values.total_seats);
+      if (values.driver === currentUser?.name && values.direction !== "Restaurant") rememberSeats(values.total_seats);
       // Back on the list, looking at the ride that was just added.
       reset();
       toast("success", "Rit toegevoegd aan het schema!");
       onSaved(values.direction as Direction, values.linked_event_id);
-    } catch {
-      toast("error", "Kon de rit niet toevoegen. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de rit niet toevoegen. Probeer opnieuw."));
     }
   }
 
@@ -212,6 +218,8 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
 
   return {
     open,
+    seats: Number(watch("total_seats")) || usualSeats(),
+    setSeats: (n: number) => setValue("total_seats", n),
     restaurant,
     title: restaurant ? "Route toevoegen" : "Rit aanbieden",
     footer: (
@@ -283,6 +291,9 @@ export function useRideForm(trip: Trip, onSaved: (direction: Direction, dayId: s
               </div>
             ) : (
               <input type="time" className={`input-field ${errors.ride_time ? "input-invalid" : ""}`} {...register("ride_time")} />
+            )}
+            {!restaurant && formDirection === "Outbound" && isAfterMidnight(watch("ride_time") ?? "") && (
+              <p className="field-hint">Na middernacht: dat is de nacht ná deze dag.</p>
             )}
             {(errors.ride_time || errors.departure_time) && (
               <p className="field-error mt-1">{(errors.ride_time ?? errors.departure_time)?.message}</p>

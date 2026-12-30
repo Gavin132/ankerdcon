@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useRef, useState } from "react";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { AliasInput } from "../../components/common/AliasInput";
@@ -42,7 +43,7 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
       setAvatarImgErr(false);
       toast("success", "Profielfoto bijgewerkt!");
     } catch (err) {
-      toast("error", err instanceof Error && err.message ? err.message : "Kon profielfoto niet uploaden.");
+      toast("error", errorText(err, "Kon profielfoto niet uploaden."));
     }
   }
 
@@ -50,8 +51,8 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
     try {
       await deleteAvatarMutation.mutateAsync();
       toast("success", "Profielfoto verwijderd, terug naar Discord/Google.");
-    } catch {
-      toast("error", "Kon profielfoto niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon profielfoto niet verwijderen."));
     }
   }
 
@@ -68,8 +69,8 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
     try {
       await uploadBannerMutation.mutateAsync({ blob, mimeType: isGif ? "image/gif" : "image/jpeg", position: isGif ? position : undefined });
       toast("success", "Banner bijgewerkt!");
-    } catch {
-      toast("error", "Kon banner niet uploaden.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon banner niet uploaden."));
     }
   }
 
@@ -77,8 +78,8 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
     try {
       await deleteBannerMutation.mutateAsync();
       toast("success", "Banner verwijderd.");
-    } catch {
-      toast("error", "Kon banner niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon banner niet verwijderen."));
     }
   }
 

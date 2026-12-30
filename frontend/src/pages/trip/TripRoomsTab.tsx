@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { BedDouble, X } from "lucide-react";
 import {
@@ -19,10 +20,9 @@ import { SheetDanger } from "../../components/trip/SheetDanger";
 import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
 import { Collapse } from "../../components/common/Collapse";
 import { Button } from "../../components/common/Button";
-import { ApiError } from "../../lib/api/client";
-import { toast } from "../../store/toast.store";
+import { toast, toastUndo } from "../../store/toast.store";
 import { askConfirm } from "../../store/confirm.store";
-import { stayRange } from "../../utils/trips";
+import { isTripOver, stayRange } from "../../utils/trips";
 import { tripInfo, tripRoomGaps } from "../../utils/trips";
 import { findUser, groupPeople } from "../../utils/people";
 import {
@@ -111,7 +111,7 @@ function RoomModal({
       onClose();
     } catch (err) {
       // A refusal that says what is wrong ("more people than beds", "unknown member") is shown as it is.
-      toast("error", err instanceof ApiError && err.status === 400 ? err.message : "Kon kamer niet opslaan.");
+      toast("error", errorText(err, "Kon kamer niet opslaan."));
     }
   }
 
@@ -219,8 +219,8 @@ function BulkRoomModal({
       toast("success", `${totalRooms} ${totalRooms === 1 ? "kamer" : "kamers"} aangemaakt.`);
       setBatches([{ count: "", capacity: "" }]);
       onClose();
-    } catch {
-      toast("error", "Kon kamers niet aanmaken.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon kamers niet aanmaken."));
     }
   }
 
@@ -307,15 +307,16 @@ interface RoomRowProps {
   /** Whether the member may change anything (not a read-only member). */
   canEdit: boolean;
   /** You already sleep in a room: choosing another one moves you. */
-  haveRoom: boolean;
+  myRoom: HotelRoom | undefined;
   /** Some room has a number: then every row keeps the space for one. */
   numbered: boolean;
   onEdit: (room: HotelRoom) => void;
 }
 
 /** A room: its number, who sleeps there and whether there is a bed left. The rest is one tap away. */
-function RoomRow({ room, eventId, users, currentUserName, myNames, duplicates, canEdit, haveRoom, numbered, onEdit }: RoomRowProps) {
+function RoomRow({ room, eventId, users, currentUserName, myNames, duplicates, canEdit, myRoom, numbered, onEdit }: RoomRowProps) {
   const [open, setOpen] = useState(false);
+  const haveRoom = !!myRoom;
   const assignRoom = useAssignHotelRoom();
   const leaveRoom = useLeaveHotelRoom();
 
@@ -332,9 +333,14 @@ function RoomRow({ room, eventId, users, currentUserName, myNames, duplicates, c
       // A person sleeps in one room: the backend moves me out of my other room and says so.
       const { moved } = await assignRoom.mutateAsync({ eventId, roomId: room.id, userNames: [currentUserName], alsoNames: myNames });
       const movedText = roomMoveMessage(moved, room.room_number);
-      toast(movedText ? "info" : "success", movedText || "Je slaapt in deze kamer.");
+      toastUndo(movedText || "Je slaapt in deze kamer.", () => {
+        const back = myRoom
+          ? assignRoom.mutateAsync({ eventId, roomId: myRoom.id, userNames: [currentUserName], alsoNames: myNames })
+          : leaveRoom.mutateAsync({ eventId, roomId: room.id, userName: currentUserName });
+        back.catch((e: unknown) => toast("error", errorText(e, "Terugzetten lukte niet. Kijk of je bed er nog is.")));
+      });
     } catch (err) {
-      toast("error", err instanceof ApiError && err.status === 400 ? err.message : "Kon je niet aanmelden voor deze kamer. Mogelijk zit hij al vol.");
+      toast("error", errorText(err, "Kon je niet aanmelden voor deze kamer. Mogelijk zit hij al vol."));
     }
   }
 
@@ -344,8 +350,8 @@ function RoomRow({ room, eventId, users, currentUserName, myNames, duplicates, c
     if (!sure) return;
     try {
       for (const userName of myStoredNames) await leaveRoom.mutateAsync({ eventId, roomId: room.id, userName });
-    } catch {
-      toast("error", "Kon je niet afmelden van deze kamer.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon je niet afmelden van deze kamer."));
     }
   }
 
@@ -442,8 +448,8 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
       await deleteRoom.mutateAsync({ eventId: id!, roomId: room.id });
       toast("success", `${roomHeading(room)} verwijderd.`);
       setModalRoom(null);
-    } catch {
-      toast("error", "Kon kamer niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon kamer niet verwijderen."));
     }
   }
 
@@ -485,7 +491,7 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
             myNames={myNames}
             duplicates={duplicates}
             canEdit={canEdit}
-            haveRoom={rooms.some(isMine)}
+            myRoom={rooms.find(isMine)}
             numbered={numbered}
             onEdit={setModalRoom}
           />
@@ -501,7 +507,7 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
       onClose={onClose}
       title="Hotel"
       subtitle={stayRange(trip)}
-      footer={canEdit ? <button type="button" onClick={() => setModalRoom("new")} className="btn-soft w-full">Nieuwe kamer</button> : undefined}
+      footer={canEdit && (isAdmin || !isTripOver(trip)) ? <button type="button" onClick={() => setModalRoom("new")} className="btn-soft w-full">Nieuwe kamer</button> : undefined}
     >
       <div className="space-y-8">
         {/* Rooms made before "a person sleeps in one room" can still hold somebody twice: they fix it by picking a room again. */}

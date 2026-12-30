@@ -41,8 +41,8 @@ export function useRideSignup(ride: Ride | undefined) {
     try {
       await leave.mutateAsync({ id: ride.id, payload: { user_names: names } });
       return true;
-    } catch {
-      toast("error", "Kon je niet uitschrijven. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon je niet uitschrijven. Probeer opnieuw."));
       return false;
     }
   }
@@ -55,6 +55,9 @@ export function useRideSignup(ride: Ride | undefined) {
       toastUndo(`Je rijdt nu mee met ${ride.driver}, niet meer met ${from.driver}.`, () => void add([me.name], from, true));
       return;
     }
+    // A train and a car the same way: allowed, but nobody means to.
+    const both = rides.find((r) => r.id !== ride.id && r.direction === ride.direction && r.linked_event_id === ride.linked_event_id && r.is_public_transport !== ride.is_public_transport && ownEntries([r.driver, ...r.passengers], myNames).length > 0);
+    if (both && ride.direction !== "Restaurant") toast("info", both.is_public_transport ? "Je staat ook nog bij het ov die kant op. Stap daar uit als je met de auto gaat." : `Je staat ook nog in de auto van ${both.driver} die kant op. Stap daar uit als je met het ov gaat.`);
     toastUndo(ride.is_public_transport ? "Je reist mee." : `Je rijdt mee met ${ride.driver}.`, () => void remove([me.name]));
   }
 
@@ -67,6 +70,11 @@ export function useRideSignup(ride: Ride | undefined) {
     const ok = await add(names);
     if (ok) toast("success", `${whoText(names)} ${names.length === 1 ? "staat" : "staan"} in de rit!`);
     return ok;
+  }
+
+  /** The driver takes somebody out on one tap, so it has a way back. */
+  async function takeOut(name: string) {
+    if (await remove([name])) toastUndo(`${name} zit niet meer in de auto.`, () => void add([name]));
   }
 
   async function removeOthers(names: string[]) {
@@ -85,6 +93,7 @@ export function useRideSignup(ride: Ride | undefined) {
     leaveSelf,
     addOthers,
     removeOthers,
+    takeOut,
     joining: claim.isPending,
     leaving: leave.isPending,
     pending: claim.isPending || leave.isPending,

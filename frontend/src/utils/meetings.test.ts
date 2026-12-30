@@ -12,4 +12,9 @@ describe("visibleMeetings", () => {
       "2027-01-03 18:00",
     ]);
   });
+
+  it("shows one set for after midnight already in the evening", () => {
+    const list = [at("2027-01-04 01:00"), at("2027-01-04 09:00")];
+    expect(visibleMeetings(list, new Date("2027-01-03T23:00:00")).map((m) => m.meet_at)).toEqual(["2027-01-04 01:00"]);
+  });
 });

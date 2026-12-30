@@ -11,7 +11,7 @@ export function ConfirmHost() {
   const request = useConfirmStore((s) => s.request);
   const answer = useConfirmStore((s) => s.answer);
   // Going back answers "no".
-  useBackClose(!!request, () => answer(false));
+  useBackClose(!!request, () => answer("no"));
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Focus lands on the safe answer ("Annuleren"), so Enter on the button that asked cannot confirm it again; Tab stays in
@@ -19,9 +19,9 @@ export function ConfirmHost() {
   useEffect(() => {
     if (!request) return;
     const opener = document.activeElement as HTMLElement | null;
-    const frame = requestAnimationFrame(() => dialogRef.current?.querySelector<HTMLElement>("button")?.focus());
+    const frame = requestAnimationFrame(() => dialogRef.current?.querySelector<HTMLElement>("[data-safe]")?.focus());
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") answer(false);
+      if (e.key === "Escape") answer("no");
       if (e.key === "Tab") trapTab(e, dialogRef.current);
     };
     document.addEventListener("keydown", onKey);
@@ -42,7 +42,7 @@ export function ConfirmHost() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            onClick={() => answer(false)}
+            onClick={() => answer("no")}
           />
           <motion.div
             ref={dialogRef}
@@ -59,11 +59,13 @@ export function ConfirmHost() {
           >
             <h2 className="font-display text-[28px] font-extrabold uppercase leading-none text-ink">{request.title}</h2>
             <p className="mt-2 text-[15px] leading-relaxed text-ink-2">{request.message}</p>
-            <div className="mt-6 grid grid-cols-2 gap-2">
-              <Button variant="soft" onClick={() => answer(false)}>
+            {/* Three answers do not fit beside each other on a phone: then they are under each other, "no" last. */}
+            <div className={`mt-6 grid gap-2 ${request.altLabel ? "grid-cols-1" : "grid-cols-2"}`}>
+              {request.altLabel && <Button variant="soft" onClick={() => answer("alt")}>{request.altLabel}</Button>}
+              <Button variant="soft" data-safe className={request.altLabel ? "order-last" : ""} onClick={() => answer("no")}>
                 {request.cancelLabel}
               </Button>
-              <Button variant={request.destructive ? "danger" : "primary"} onClick={() => answer(true)}>
+              <Button className={request.altLabel ? "order-first" : ""} variant={request.destructive ? "danger" : "primary"} onClick={() => answer("yes")}>
                 {request.confirmLabel}
               </Button>
             </div>

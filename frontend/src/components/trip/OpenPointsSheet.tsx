@@ -8,6 +8,7 @@ import { useMyNames } from "../../hooks/useUsers";
 import { remindPeople } from "../../services/admin.service";
 import { askConfirm } from "../../store/confirm.store";
 import { toast } from "../../store/toast.store";
+import { remindSummary } from "../../utils/remindSummary";
 import { errorText } from "../../utils/errorText";
 import { countOf } from "../../utils/format";
 import { openPointsLine, OPEN_POINT_FILTERS, peopleMissing, type OpenPointsFilter, type OpenPointsRow } from "../../utils/openPoints";
@@ -47,9 +48,9 @@ export function OpenPointsSheet({ open, onClose, trip, rows, title = "Wie moet n
 
   const remind = useMutation({
     mutationFn: () => remindPeople(trip.id, picked.map((r) => ({ name: r.person.name, items: r.items }))),
-    onSuccess: ({ sent, unreachable }) => {
-      const who = `${sent} ${sent === 1 ? "persoon krijgt" : "mensen krijgen"} een bericht op Discord.`;
-      toast(sent > 0 ? "success" : "error", unreachable.length > 0 ? `${who} Niet bereikt: ${unreachable.join(", ")}.` : who);
+    onSuccess: (result) => {
+      const { sent } = result;
+      toast(sent > 0 ? "success" : "error", remindSummary(result));
       if (sent > 0) onClose();
     },
     onError: (e) => toast("error", errorText(e, "Kon geen herinnering sturen. Probeer opnieuw.")),

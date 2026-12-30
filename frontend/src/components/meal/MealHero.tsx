@@ -6,6 +6,7 @@ import { formatAmount, formatDateTime, titleCaseClass } from "../../utils/format
 import { routes } from "../../config/routes";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import { useIsOnList } from "../../hooks/useIsOnList";
+import { getRideStatus } from "../../utils/rides";
 import { mealCategory } from "../../utils/mealCategory";
 import type { CalendarEvent, Meal } from "../../types";
 
@@ -23,6 +24,8 @@ export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick, onOthe
   const participants = meal.participants ?? [];
   const onList = useIsOnList(participants);
   const category = mealCategory(meal);
+  // Long over: who was there can still be put right with "Voor iemand anders".
+  const over = getRideStatus(meal.time).minutesUntil < -12 * 60;
 
   return (
     <section className="overflow-hidden rounded-hero border-2 border-outline bg-hero text-hero-ink">
@@ -71,7 +74,7 @@ export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick, onOthe
         {/* Who is coming and the sign-up: only for kinds of activity people sign up for (not the group photo).
             First whether you are going, in words: "Aanmelden" (one tap, yourself) until you are on the list, then "Je gaat
             mee" with "Afmelden" beside it. "Voor iemand anders" opens the name picker (members may act for anyone). */}
-        {category.has_signup && !viewer && onList !== null && (
+        {category.has_signup && !viewer && onList !== null && (onList || !over) && (
           <div className="mt-5">
             {onList ? (
               <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-hero-ink/10 py-1.5 pl-3.5 pr-1.5">

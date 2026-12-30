@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { parsePrice } from "../../utils/price";
 import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
@@ -81,8 +82,8 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
       });
       toast("success", `${name.trim()} toegevoegd`);
       onClose();
-    } catch {
-      toast("error", "Kon de activiteit niet toevoegen. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de activiteit niet toevoegen. Probeer opnieuw."));
     }
   }
 

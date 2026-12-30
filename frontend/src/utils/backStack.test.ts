@@ -176,4 +176,22 @@ describe("openBackEntry", () => {
     win.history.back();
     expect(close).toHaveBeenCalledTimes(1);
   });
+
+  it("gets a new overlay its entry after two closed right after each other", () => {
+    const { win, depth } = fakeWindow();
+    const go = win.history.go.bind(win.history);
+    win.history.go = (by: number) => void globalThis.setTimeout(() => go(by), 15); // a real browser takes a moment
+    const a = openBackEntry(() => {});
+    vi.runAllTimers();
+    const b = openBackEntry(() => {});
+    vi.runAllTimers();
+    b();
+    vi.advanceTimersByTime(5);
+    a();
+    vi.runAllTimers();
+    expect(depth()).toBe(0);
+    openBackEntry(() => {});
+    vi.runAllTimers();
+    expect(depth()).toBe(1);
+  });
 });

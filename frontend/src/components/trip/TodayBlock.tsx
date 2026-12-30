@@ -16,7 +16,7 @@ import { useLocalTicketsStore } from "../../store/localTickets.store";
 import { clock, PLAN_ROW, PlanRowBody } from "./PlanRow";
 import { AddMeeting, MeetingRow } from "./Meetings";
 import type { Trip } from "../../utils/trips";
-import type { Ride } from "../../types";
+import type { Meal, Ride } from "../../types";
 
 /** The heading over a ride that leaves on a later day: "Morgen", or "do 24". */
 function laterDay(departure: string): string {
@@ -38,7 +38,7 @@ const CARD = "card-surface divide-y divide-line overflow-hidden";
 
 /**
  * On the day itself (Hub and event page): the ticket, then everything of today in the order it happens (your ride, the
- * meeting points, your activities), then your ride home under the day it leaves, and last what has no time: your room
+ * meeting points, your activities), then tomorrow's activities and your ride home under their day, and last what has no time: your room
  * and where the cars are parked. Hub and event page show the same block; only the Hub says which trip it is.
  */
 export function TodayBlock({
@@ -72,6 +72,18 @@ export function TodayBlock({
     </Link>
   );
 
+  const mealRow = (m: Meal) => (
+    <Link to={routes.meal.view(m.id)} className={PLAN_ROW}>
+      <PlanRowBody lead={clock(m.time) || <Utensils size={20} />} title={m.meal_name} sub={m.location || undefined} />
+    </Link>
+  );
+  // What comes after today, under its own day.
+  const later = [
+    ...plan.tomorrow.map((m) => ({ key: m.id, at: m.time.replace(" ", "T"), row: mealRow(m) })),
+    ...(plan.rideHome ? [{ key: plan.rideHome.id, at: plan.rideHome.departure_time.replace(" ", "T"), row: rideRow(plan.rideHome) }] : []),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+  const laterDays = [...new Set(later.map((l) => laterDay(l.at)))];
+
   // One list by the clock; what has no time yet comes first, as it can be any moment.
   const items: { key: string; at: string; row: ReactNode }[] = [
     ...plan.rides.map((r) => ({ key: r.id, at: r.time_known === false ? "" : clock(r.departure_time), row: rideRow(r) })),
@@ -79,11 +91,7 @@ export function TodayBlock({
     ...plan.meals.map((m) => ({
       key: m.id,
       at: clock(m.time),
-      row: (
-        <Link to={routes.meal.view(m.id)} className={PLAN_ROW}>
-          <PlanRowBody lead={clock(m.time) || <Utensils size={20} />} title={m.meal_name} sub={m.location || undefined} />
-        </Link>
-      ),
+      row: mealRow(m),
     })),
   ].sort((a, b) => a.at.localeCompare(b.at));
 
@@ -115,12 +123,12 @@ export function TodayBlock({
         </div>
       )}
 
-      {plan.rideHome && (
-        <div>
-          <h2 className={heading}>{laterDay(plan.rideHome.departure_time)}</h2>
-          <div className={CARD}>{rideRow(plan.rideHome)}</div>
+      {laterDays.map((day) => (
+        <div key={day}>
+          <h2 className={heading}>{day}</h2>
+          <div className={CARD}>{later.filter((l) => laterDay(l.at) === day).map(({ key, row }) => <div key={key}>{row}</div>)}</div>
         </div>
-      )}
+      ))}
 
       {(plan.room || plan.spots.length > 0 || canPark) && (
         <div>

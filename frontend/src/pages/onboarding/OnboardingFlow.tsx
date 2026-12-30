@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, ArrowLeft, Check } from "lucide-react";
@@ -83,7 +84,7 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
       setStep(4);
     } catch (e) {
       // Most likely a nickname somebody else already has: back to where it can be changed.
-      toast("error", e instanceof Error && e.message ? e.message : "Kon je profiel niet opslaan. Probeer het opnieuw.");
+      toast("error", errorText(e, "Kon je profiel niet opslaan. Probeer het opnieuw."));
       goTo(2);
     } finally {
       setSubmitting(false);

@@ -1,3 +1,4 @@
+import { errorText } from "../utils/errorText";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { routes } from "../config/routes";
@@ -497,6 +498,11 @@ export function ProfilePage() {
 
   const blocker = useUnsavedChangesGuard(isDirty);
 
+  // Text is saved when you leave its field, and the phone's back gesture leaves the page without leaving the field.
+  useEffect(() => {
+    if (blocker.state === "blocked") (document.activeElement as HTMLElement | null)?.blur();
+  }, [blocker.state]);
+
   function onBannerFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -517,8 +523,8 @@ export function ProfilePage() {
       setDraftBannerPosition(bannerPosition);
       setSavedSnapshot((prev) => prev && { ...prev, bannerPosition });
       toast("success", "Banner bijgewerkt!");
-    } catch {
-      toast("error", "Kon banner niet uploaden.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon banner niet uploaden."));
     }
   }
 
@@ -528,8 +534,8 @@ export function ProfilePage() {
       setDraftBannerPosition("");
       setSavedSnapshot((prev) => prev && { ...prev, bannerPosition: "" });
       toast("success", "Banner verwijderd.");
-    } catch {
-      toast("error", "Kon banner niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon banner niet verwijderen."));
     }
   }
 
@@ -541,7 +547,7 @@ export function ProfilePage() {
       await uploadAvatarMutation.mutateAsync(await prepareAvatarFile(f));
       toast("success", "Profielfoto bijgewerkt!");
     } catch (err) {
-      toast("error", err instanceof Error && err.message ? err.message : "Kon profielfoto niet uploaden.");
+      toast("error", errorText(err, "Kon profielfoto niet uploaden."));
     }
   }
 
@@ -549,8 +555,8 @@ export function ProfilePage() {
     try {
       await deleteAvatarMutation.mutateAsync();
       toast("success", "Profielfoto verwijderd, terug naar Discord/Google.");
-    } catch {
-      toast("error", "Kon profielfoto niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon profielfoto niet verwijderen."));
     }
   }
 
@@ -596,7 +602,7 @@ export function ProfilePage() {
       } catch (err) {
         setSavedSnapshot((prev) => prev && { ...prev, ...before });
         setSaveState("error");
-        toast("error", err instanceof Error && err.message ? err.message : "Kon je profiel niet opslaan. Probeer het opnieuw.");
+        toast("error", errorText(err, "Kon je profiel niet opslaan. Probeer het opnieuw."));
       }
     });
   }

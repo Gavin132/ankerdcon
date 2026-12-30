@@ -1,9 +1,17 @@
 import { shareWhileInFlight } from "../lib/inFlight";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { getRides, createRide, updateRide, deleteRide, removeRide, tellRideLate, claimSeat, leaveSeat, addRestaurantDriver, leaveRestaurantDriver, assignToDriver, unassignFromDriver, getTransportAnswers, setTransportAnswer } from "../services/rides.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
 import { namesOf } from "../utils/names";
 import type { Ride, CreateRideRequest, ClaimSeatRequest, RestaurantDriverRequest, LeaveRestaurantDriverRequest, RestaurantAssignRequest, RestaurantUnassignRequest, UpdateRideRequest, SeatMove, TransportAnswer } from "../types";
+
+/** Everything that shows rides: Beheer keeps its own list. */
+function refreshRides(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides });
+  void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminRides });
+  // Who was in the car is who shares its costs.
+  void qc.invalidateQueries({ queryKey: QUERY_KEYS.rideCosts });
+}
 
 export function useRides() {
   return useQuery({
@@ -17,7 +25,7 @@ export function useCreateRide() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateRideRequest) => createRide(payload),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => refreshRides(qc),
   });
 }
 
@@ -25,7 +33,7 @@ export function useUpdateRide() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateRideRequest }) => updateRide(id, payload),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => refreshRides(qc),
   });
 }
 
@@ -33,7 +41,7 @@ export function useDeleteRide() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteRide(id),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => refreshRides(qc),
   });
 }
 
@@ -42,7 +50,7 @@ export function useRemoveRide() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, moves }: { id: string; moves: SeatMove[] }) => removeRide(id, moves),
-    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSettled: () => refreshRides(qc),
   });
 }
 
@@ -75,7 +83,7 @@ export function useClaimSeat() {
         if (before) qc.setQueryData<Ride[]>(queryKey, (old) => old?.map((r) => (r.id === id ? before : r)));
       });
     },
-    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSettled: () => refreshRides(qc),
   });
 }
 
@@ -103,7 +111,7 @@ export function useLeaveSeat() {
         if (before) qc.setQueryData<Ride[]>(queryKey, (old) => old?.map((r) => (r.id === id ? before : r)));
       });
     },
-    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSettled: () => refreshRides(qc),
   });
 }
 
@@ -112,7 +120,7 @@ export function useAddRestaurantDriver() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: RestaurantDriverRequest }) =>
       addRestaurantDriver(id, payload),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => refreshRides(qc),
   });
 }
 
@@ -121,7 +129,7 @@ export function useLeaveRestaurantDriver() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: LeaveRestaurantDriverRequest }) =>
       leaveRestaurantDriver(id, payload),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => refreshRides(qc),
   });
 }
 
@@ -130,7 +138,7 @@ export function useAssignToDriver() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: RestaurantAssignRequest }) =>
       assignToDriver(id, payload),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => refreshRides(qc),
   });
 }
 
@@ -139,7 +147,7 @@ export function useUnassignFromDriver() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: RestaurantUnassignRequest }) =>
       unassignFromDriver(id, payload),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.rides }),
+    onSuccess: () => refreshRides(qc),
   });
 }
 

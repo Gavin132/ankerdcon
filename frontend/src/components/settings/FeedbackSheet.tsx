@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useEffect, useState } from "react";
 import { TripSheet } from "../trip/TripSheet";
 import { SheetSection } from "../trip/SheetSection";
@@ -49,7 +50,7 @@ export function FeedbackSheet({ open, onClose }: { open: boolean; onClose: () =>
       setAnonymous(false);
       onClose();
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Versturen is niet gelukt. Probeer het opnieuw.");
+      toast("error", errorText(e, "Versturen is niet gelukt. Probeer het opnieuw."));
     }
   }
 

@@ -10,6 +10,7 @@ import { computeAllActions } from "../../utils/actionItems";
 import { useSettleUp } from "../../hooks/useSettlements";
 import { useRideCosts } from "../../hooks/useRideCosts";
 import { useCurrentUser, useMyNames, useUsers } from "../../hooks/useUsers";
+import { getRideStatus } from "../../utils/rides";
 import { buildTrip, currentTripId, isTripOver, tripGaps } from "../../utils/trips";
 import { formatAmount, formatDate, formatTime } from "../../utils/format";
 import { useIsViewer } from "../../hooks/useIsViewer";
@@ -95,17 +96,22 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
       });
     }
     const othersMissing = gaps.transport.filter((g) => g.name !== myName);
-    // Somebody else without a ride is yours to fix when your car has room.
+    // Somebody else without a ride is yours to fix when your car goes their way, has room and has not left yet.
+    const missing = (way: "Heen" | "Terug") => othersMissing.filter((g) => g.items.includes(way)).length;
     const myOpenCars = rides.filter(
-      (r) => trip.eventIds.includes(r.linked_event_id ?? "") && myNames.includes(r.driver) && !r.is_full && !r.is_public_transport,
+      (r) => trip.eventIds.includes(r.linked_event_id ?? "") && myNames.includes(r.driver) && !r.is_full && !r.is_public_transport
+        && r.direction !== "Restaurant" && missing(r.direction === "Inbound" ? "Heen" : "Terug") > 0
+        && (r.time_known === false || !["recent", "past"].includes(getRideStatus(r.departure_time).status)),
     );
-    const free = myOpenCars.reduce((sum, r) => sum + r.seats_left, 0);
-    if (myOpenCars.length > 0 && othersMissing.length > 0) {
+    const looking = othersMissing.filter((g) => myOpenCars.some((r) => g.items.includes(r.direction === "Inbound" ? "Heen" : "Terug"))).length;
+    // Heen and terug are the same seats: the fullest car says how many can really come along.
+    const free = Math.min(...myOpenCars.map((r) => r.seats_left));
+    if (myOpenCars.length > 0) {
       items.push({
         key: "transport",
         tone: "calm",
         icon: <Bus size={16} />,
-        title: `${othersMissing.length === 1 ? "1 persoon zoekt" : `${othersMissing.length} mensen zoeken`} nog een rit`,
+        title: `${looking === 1 ? "1 persoon zoekt" : `${looking} mensen zoeken`} nog een rit`,
         where: `${trip.title} · jij hebt nog ${free} ${free === 1 ? "plek" : "plekken"}`,
         go: () => navigate(routes.trip.view(trip.id, "transport")),
       });
@@ -146,7 +152,7 @@ export function ForYouPanel({ events, rides, meals, expenses, myName, className 
       tone: "warn",
       icon: <Wallet size={16} />,
       title: `Betaal ${formatAmount(item.amount, item.currency)} aan ${item.counterparty}`,
-      where: "Eén betaling voor alles samen",
+      where: (rideCosts?.as_passenger ?? []).some((l) => !l.paid && l.driver === item.counterparty) ? "Alle uitgaven samen · ritkosten apart" : "Eén betaling voor alle uitgaven",
       go: () => navigate(routes.settleWith.view(item.counterparty_id)),
     });
   }

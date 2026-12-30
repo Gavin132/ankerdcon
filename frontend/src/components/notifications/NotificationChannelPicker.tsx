@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState, type ReactNode } from "react";
 import { Bell, BellOff, Check, Download, ShieldOff } from "lucide-react";
 import { usePush } from "../../hooks/usePush";
@@ -77,7 +78,7 @@ export function NotificationChannelPicker({ allowDm, onAllowDmChange, hasDiscord
       await testMutation.mutateAsync();
       setTestSent(true);
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Kon geen testmelding sturen. Probeer het opnieuw.");
+      toast("error", errorText(e, "Kon geen testmelding sturen. Probeer het opnieuw."));
     }
   }
 

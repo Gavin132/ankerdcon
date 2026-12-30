@@ -11,11 +11,13 @@ import { useIsViewer } from "../../hooks/useIsViewer";
 import { askConfirm } from "../../store/confirm.store";
 import { toast } from "../../store/toast.store";
 import { getNow } from "../../store/time.store";
-import { toDateKey, toDateTimeLocal } from "../../utils/date";
+import { isAfterMidnight, toDateKey, toDateTimeLocal } from "../../utils/date";
 import { isOwnName } from "../../utils/people";
 import type { Trip } from "../../utils/trips";
 import type { Meeting, MeetingAnswer } from "../../types";
 
+
+const clockNow = () => toDateTimeLocal(getNow()).slice(11, 16);
 
 /** The row under today's list that sets a meeting point (`first`: there is none yet, so it says what it is for). */
 export function AddMeeting({ trip, first }: { trip: Trip; first: boolean }) {
@@ -141,8 +143,15 @@ function NewMeetingSheet({ trip, dayId, open, onClose }: { trip: Trip; dayId: st
     e.preventDefault();
     setTried(true);
     if (!time || !place.trim()) return;
+    if (time < clockNow() && !isAfterMidnight(time)) {
+      toast("error", "Die tijd is al geweest. Kies een latere tijd.");
+      return;
+    }
     try {
-      await create.mutateAsync({ day_id: dayId, meet_at: `${toDateTimeLocal(getNow()).slice(0, 10)}T${time}`, place: place.trim(), purpose: purpose.trim() || undefined });
+      // "01:00" said in the evening is tonight.
+      const at = getNow();
+      if (time < clockNow()) at.setDate(at.getDate() + 1);
+      await create.mutateAsync({ day_id: dayId, meet_at: `${toDateKey(at)}T${time}`, place: place.trim(), purpose: purpose.trim() || undefined });
       toast("success", "Verzamelpunt gedeeld.");
       close();
     } catch (err) {
@@ -171,6 +180,7 @@ function NewMeetingSheet({ trip, dayId, open, onClose }: { trip: Trip; dayId: st
               value={place}
               onChange={(e) => setPlace(e.target.value)}
             />
+            {tried && !place.trim() && <p role="alert" className="field-error">Vul in waar jullie verzamelen.</p>}
           </div>
           <div>
             <label className="field-label" htmlFor="meeting-time">Hoe laat?</label>
@@ -181,6 +191,7 @@ function NewMeetingSheet({ trip, dayId, open, onClose }: { trip: Trip; dayId: st
               value={time}
               onChange={(e) => setTime(e.target.value)}
             />
+            {tried && !time && <p role="alert" className="field-error">Vul de tijd in.</p>}
           </div>
           <div>
             <label className="field-label" htmlFor="meeting-purpose">Waarvoor? <OptionalMark /></label>

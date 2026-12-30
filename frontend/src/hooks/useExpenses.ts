@@ -6,6 +6,7 @@ import {
   updateExpense, setOwnShare, claimReceiptItem,
   claimShare,
   confirmShare,
+  reopenShare,
 } from "../services/expenses.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
 import type { CreateExpenseRequest, Expense } from "../types";
@@ -84,7 +85,11 @@ export function useClaimShare() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (shareId: string) => claimShare(shareId),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    // Afrekenen works its amounts out from the shares.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses });
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.settlements });
+    },
   });
 }
 
@@ -92,6 +97,21 @@ export function useConfirmShare() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (shareId: string) => confirmShare(shareId),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    // Afrekenen works its amounts out from the shares.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses });
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.settlements });
+    },
+  });
+}
+
+export function useReopenShare() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ shareId, seen }: { shareId: string; seen: "claimed" | "confirmed" }) => reopenShare(shareId, seen),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses });
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.settlements });
+    },
   });
 }

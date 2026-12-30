@@ -11,6 +11,7 @@ import {
 } from "../services/badges.service";
 import type { CreateBadgePayload, UpdateBadgePayload } from "../services/badges.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
+import type { Badge } from "../types";
 
 export function useBadges() {
   return useQuery({
@@ -67,7 +68,14 @@ export function useReorderBadges() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (items: { id: string; display_order: number }[]) => reorderBadges(items),
-    onSuccess: () => {
+    // Shown at once: a second tap on an arrow would otherwise still work from the old order.
+    onMutate: async (items) => {
+      await qc.cancelQueries({ queryKey: QUERY_KEYS.adminBadges });
+      const place = new Map(items.map((i) => [i.id, i.display_order]));
+      qc.setQueryData<Badge[]>(QUERY_KEYS.adminBadges, (old) =>
+        old?.map((b) => ({ ...b, display_order: place.get(b.id) ?? b.display_order })).sort((a, b) => a.display_order - b.display_order));
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: QUERY_KEYS.adminBadges });
       qc.invalidateQueries({ queryKey: QUERY_KEYS.badges });
     },
