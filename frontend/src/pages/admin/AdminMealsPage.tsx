@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
@@ -15,7 +16,7 @@ import {
 } from "../../hooks/useAdmin";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useMealCategories } from "../../hooks/useMeals";
-import { defaultTripDayId, tripMeals, type Trip } from "../../utils/trips";
+import { dayOfTime, defaultTripDayId, tripMeals, type Trip } from "../../utils/trips";
 import { ClosedRow } from "../../components/trip/ClosedRow";
 import { SheetRows } from "../../components/trip/SheetRow";
 import { AdminDrawer } from "./AdminDrawer";
@@ -123,8 +124,8 @@ function MealDrawer({
         toast("success", `${values.meal_name} aangemaakt.`);
       }
       onClose();
-    } catch {
-      toast("error", "Kon activiteit niet opslaan.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon activiteit niet opslaan."));
     }
   }
 
@@ -133,8 +134,8 @@ function MealDrawer({
     try {
       await removeParticipant.mutateAsync({ mealId: meal.id, participant: p });
       toast("success", `${p} verwijderd.`);
-    } catch {
-      toast("error", "Kon deelnemer niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon deelnemer niet verwijderen."));
     }
   }
 
@@ -154,7 +155,7 @@ function MealDrawer({
           isEdit={isEdit}
         />
       }
-      remove={isEdit ? { label: "Activiteit verwijderen", title: `${meal.meal_name} verwijderen?`, message: "Aanmeldingen en ritten hiernaartoe gaan mee.", onConfirm: () => onRemove(meal) } : undefined}
+      remove={isEdit ? { label: "Activiteit verwijderen", title: `${meal.meal_name} verwijderen?`, message: "Aanmeldingen en ritten hiernaartoe verdwijnen ook. Wie was aangemeld krijgt een bericht.", onConfirm: () => onRemove(meal) } : undefined}
     >
       <form
         id="meal-form"
@@ -173,7 +174,7 @@ function MealDrawer({
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className={L}>Datum & tijd</label>
-            <input {...register("time")} type="datetime-local" className={`${F} ${errors.time ? "input-invalid" : ""}`} />
+            <input {...register("time", { onChange: (e) => { const day = dayOfTime(allEvents, watch("linked_event_id"), e.target.value, true); if (day) setValue("linked_event_id", day, { shouldDirty: true }); } })} type="datetime-local" className={`${F} ${errors.time ? "input-invalid" : ""}`} />
           </div>
           <div>
             <label className={L}>Kosten (€)</label>
@@ -352,8 +353,8 @@ export function AdminMealsPage({ trip }: { trip?: Trip }) {
       await deleteMutation.mutateAsync(meal.id);
       toast("success", `${meal.meal_name} verwijderd.`);
       setDrawer(null);
-    } catch {
-      toast("error", "Kon de activiteit niet verwijderen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de activiteit niet verwijderen. Probeer het opnieuw."));
     }
   }
 
@@ -381,7 +382,7 @@ export function AdminMealsPage({ trip }: { trip?: Trip }) {
 
       <MealDrawer
         key={typeof drawer === "object" && drawer !== null ? drawer.id : (drawer ?? "none")}
-        meal={drawer}
+        meal={drawer && drawer !== "new" ? allMeals.find((m) => m.id === drawer.id) ?? drawer : drawer}
         defaultEventId={trip && defaultTripDayId(trip)}
         onClose={() => setDrawer(null)}
         onRemove={(m) => void remove(m)}

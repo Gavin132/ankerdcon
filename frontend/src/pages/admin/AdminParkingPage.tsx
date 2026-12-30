@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useMemo, useRef, useState } from "react";
 import type L from "leaflet";
 import { ParkingCircle } from "lucide-react";
@@ -59,7 +60,7 @@ export function AdminParkingPage({ trip: only }: { trip?: Trip }) {
   const tripsWithSpots = trips.filter((t) => spots.some((s) => s.trip_id === t.id));
 
   const onMove = (id: string, lat: number, lng: number) =>
-    move.mutate({ id, lat, lng }, { onError: () => toast("error", "Kon de parkeerplek niet verplaatsen. Probeer opnieuw.") });
+    move.mutate({ id, lat, lng }, { onError: (e) => toast("error", errorText(e, "Kon de parkeerplek niet verplaatsen. Probeer opnieuw.")) });
 
   /** The spot whose sheet is open. */
   const [openId, setOpenId] = useState<string | null>(null);
@@ -84,7 +85,7 @@ export function AdminParkingPage({ trip: only }: { trip?: Trip }) {
     });
     if (!ok) return;
     setSheetOpen(false);
-    remove.mutate(id, { onError: () => toast("error", "Kon de parkeerplek niet wissen. Probeer opnieuw.") });
+    remove.mutate(id, { onError: (e) => toast("error", errorText(e, "Kon de parkeerplek niet wissen. Probeer opnieuw.")) });
   }
 
   return (

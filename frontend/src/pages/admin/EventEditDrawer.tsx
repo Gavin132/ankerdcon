@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState, useRef } from "react";
 import { useForm, Controller, type FieldErrors } from "react-hook-form";
 import { z } from "zod";
@@ -16,6 +17,7 @@ import {
   useAdminCreateEventDay,
   useAdminUpdateEventDay,
   useAdminDeleteEventDay,
+  useAdminMoveEvent,
   useAdminRemoveEventParticipant,
   useAdminEventGroups,
 } from "../../hooks/useAdmin";
@@ -33,12 +35,15 @@ import { uploadEventCoverImage } from "../../services/storage.service";
 import { DrawerFooter } from "./components/DrawerFooter";
 import { askConfirm } from "../../store/confirm.store";
 import { countOf, formatAmount, formatDate } from "../../utils/format";
-import { parseEventDate } from "../../utils/date";
+import { parseEventDate, toDateKey } from "../../utils/date";
+import { fullLink } from "../../utils/paymentLink";
+import { BAD_PRICE, parsePrice } from "../../utils/price";
 
 const optStr = z.preprocess((v) => (v == null ? "" : v), z.string());
+// "www.dokomi.de" is what people type; the https is added for them.
 const optUrl = z.preprocess(
-  (v) => (v == null ? "" : v),
-  z.string().url("Voer een geldige URL in").or(z.literal("")),
+  (v) => (typeof v === "string" ? fullLink(v) : ""),
+  z.string().url("Dit is geen link. Plak het hele adres, zoals https://dokomi.de.").or(z.literal("")),
 );
 
 const eventSchema = z.object({
@@ -70,10 +75,14 @@ function DaysSection({ eventId, days }: { eventId: string; days: EventDay[] }) {
   const createDay = useAdminCreateEventDay();
   const updateDay = useAdminUpdateEventDay();
   const deleteDay = useAdminDeleteEventDay();
+  const moveEvent = useAdminMoveEvent();
   const removeParticipant = useAdminRemoveEventParticipant();
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const [newDate, setNewDate] = useState("");
   const [newHasCon, setNewHasCon] = useState(true);
+  /** The day (or "all") that is getting another date, and that date. */
+  const [moving, setMoving] = useState<string | null>(null);
+  const [toDate, setToDate] = useState("");
 
   const sorted = [...days].sort(
     (a, b) => (parseEventDate(a.date)?.getTime() ?? 0) - (parseEventDate(b.date)?.getTime() ?? 0),
@@ -89,16 +98,57 @@ function DaysSection({ eventId, days }: { eventId: string; days: EventDay[] }) {
       toast("success", "Dag toegevoegd.");
       setNewDate("");
       setNewHasCon(true);
-    } catch {
-      toast("error", "Kon dag niet toevoegen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon dag niet toevoegen."));
     }
   }
+
+  const keyOf = (day: EventDay) => { const d = parseEventDate(day.date); return d ? toDateKey(d) : ""; };
+  function startMove(id: string, from: string) {
+    setMoving(moving === id ? null : id);
+    setToDate(from);
+  }
+
+  async function handleMove() {
+    const day = sorted.find((d) => d.id === moving);
+    const from = keyOf(day ?? sorted[0]);
+    if (!toDate || toDate === from) {
+      toast("error", "Kies een andere datum.");
+      return;
+    }
+    const going = new Set((day ? [day] : sorted).flatMap((d) => d.participants)).size;
+    const ok = await askConfirm({
+      title: day || sorted.length === 1 ? `Verplaatsen naar ${formatDate(toDate)}?` : `Begint dan op ${formatDate(toDate)}?`,
+      message: `Aanmeldingen, ritten, activiteiten en kamers blijven staan en gaan mee naar de nieuwe datum.${going > 0 ? ` ${countOf(going, "persoon krijgt", "mensen krijgen")} een bericht.` : ""}`,
+      confirmLabel: "Verplaatsen",
+      cancelLabel: "Annuleren",
+    });
+    if (!ok) return;
+    try {
+      if (day) await updateDay.mutateAsync({ dayId: day.id, payload: { date: toDate } });
+      else await moveEvent.mutateAsync({ eventId, firstDate: toDate });
+      toast("success", day ? "Dag verplaatst." : "Evenement verplaatst.");
+      setMoving(null);
+    } catch (e) {
+      toast("error", errorText(e, "Verplaatsen lukte niet. Probeer het opnieuw."));
+    }
+  }
+
+  const moveForm = (label: string) => (
+    <div className="flex items-end gap-2 pb-2">
+      <div className="min-w-0 flex-1">
+        <label className={L} htmlFor="move-to">{label}</label>
+        <input id="move-to" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className={F} />
+      </div>
+      <button type="button" onClick={() => void handleMove()} disabled={updateDay.isPending || moveEvent.isPending} className="btn-primary shrink-0 px-4">Verplaatsen</button>
+    </div>
+  );
 
   async function handleToggleCon(day: EventDay) {
     try {
       await updateDay.mutateAsync({ dayId: day.id, payload: { has_con: !day.has_con } });
-    } catch {
-      toast("error", "Kon dag niet bijwerken.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon dag niet bijwerken."));
     }
   }
 
@@ -106,7 +156,7 @@ function DaysSection({ eventId, days }: { eventId: string; days: EventDay[] }) {
     // Rides, meals and sign-ups hang on a day, so this one asks first.
     const ok = await askConfirm({
       title: "Dag verwijderen?",
-      message: `${formatDate(day.date)} wordt verwijderd. Aanmeldingen en ritten van deze dag gaan mee.`,
+      message: `${formatDate(day.date)} wordt verwijderd${day.participants.length > 0 ? `, met ${countOf(day.participants.length, "aanmelding", "aanmeldingen")}` : ""}. Staan er nog ritten of activiteiten op deze dag, dan kan het niet: haal die eerst weg. Andere datum? Kies dan Verplaatsen.`,
       confirmLabel: "Verwijderen",
       cancelLabel: "Annuleren",
       destructive: true,
@@ -115,8 +165,8 @@ function DaysSection({ eventId, days }: { eventId: string; days: EventDay[] }) {
     try {
       await deleteDay.mutateAsync(day.id);
       toast("success", "Dag verwijderd.");
-    } catch {
-      toast("error", "Kon dag niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon dag niet verwijderen."));
     }
   }
 
@@ -125,8 +175,8 @@ function DaysSection({ eventId, days }: { eventId: string; days: EventDay[] }) {
     if (!ok) return;
     try {
       await removeParticipant.mutateAsync({ dayId, participant: name });
-    } catch {
-      toast("error", "Kon deelnemer niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon deelnemer niet verwijderen."));
     }
   }
 
@@ -138,10 +188,16 @@ function DaysSection({ eventId, days }: { eventId: string; days: EventDay[] }) {
             <li key={day.id} className="py-2 first:pt-0">
               <div className="flex min-h-11 items-center gap-3">
                 <span className="min-w-0 flex-1 text-[15px] font-semibold text-ink">{formatDate(day.date)}</span>
+                {sorted.length > 1 && (
+                  <button type="button" onClick={() => startMove(day.id, keyOf(day))} aria-expanded={moving === day.id} aria-label={`Dag ${formatDate(day.date)} verplaatsen`} className="hit-area text-[13px] font-semibold text-brand-text hover:underline">
+                    Verplaatsen
+                  </button>
+                )}
                 <button type="button" onClick={() => handleDeleteDay(day)} disabled={deleteDay.isPending} aria-label={`Dag ${formatDate(day.date)} verwijderen`} className="hit-area text-[13px] font-semibold text-bad hover:underline">
                   Verwijderen
                 </button>
               </div>
+              {moving === day.id && moveForm("Nieuwe datum")}
               <div className="flex items-center justify-between gap-3">
                 <label className={CHECK_ROW}>
                   <input type="checkbox" checked={day.has_con} onChange={() => handleToggleCon(day)} className="cb" />
@@ -164,6 +220,14 @@ function DaysSection({ eventId, days }: { eventId: string; days: EventDay[] }) {
             </li>
           ))}
         </ul>
+      )}
+      {sorted.length > 0 && (
+        <div>
+          {moving === "all" && moveForm(sorted.length > 1 ? "Nieuwe eerste dag" : "Nieuwe datum")}
+          <button type="button" onClick={() => startMove("all", keyOf(sorted[0]))} aria-expanded={moving === "all"} className="btn-soft w-full">
+            {moving === "all" ? "Toch niet verplaatsen" : "Hele evenement verplaatsen"}
+          </button>
+        </div>
       )}
       <div>
         <label className={L} htmlFor="new-day">Nieuwe dag</label>
@@ -215,8 +279,11 @@ export function EventEditDrawer({
   const imageFileRef = useRef<HTMLInputElement>(null);
 
   function addTicketType() {
-    const price = parseFloat(ttPrice);
-    if (!ttTitle.trim() || isNaN(price) || price < 0) return;
+    const price = parsePrice(ttPrice);
+    if (!ttTitle.trim() || price === null) {
+      toast("error", price === null ? BAD_PRICE : "Geef het ticket een naam.");
+      return;
+    }
     setTicketTypes((prev) => [...prev, { title: ttTitle.trim(), price }]);
     setTtTitle("");
     setTtPrice("");
@@ -306,8 +373,8 @@ export function EventEditDrawer({
         return;
       }
       onClose();
-    } catch {
-      toast("error", "Kon evenement niet opslaan.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon evenement niet opslaan."));
     }
   }
 
@@ -315,7 +382,7 @@ export function EventEditDrawer({
   const currentImageUrl = watch("image_url");
   const isHotel = watch("is_hotel");
   const ticketTypesDirty = JSON.stringify(ticketTypes) !== JSON.stringify(initialTicketTypes.current);
-  const dirty = isDirty || ticketTypesDirty;
+  const dirty = isDirty || ticketTypesDirty || !!ttTitle.trim();
 
   async function handleImageFile(file: File) {
     if (!file.type.startsWith("image/")) {
@@ -325,7 +392,7 @@ export function EventEditDrawer({
     setImageUploading(true);
     try {
       const url = await uploadEventCoverImage(file);
-      setValue("image_url", url, { shouldValidate: true });
+      setValue("image_url", url, { shouldValidate: true, shouldDirty: true });
     } catch (err) {
       console.error("[event-cover upload]", err);
       toast("error", "Afbeelding kon niet worden geüpload. Probeer het opnieuw.");
@@ -361,8 +428,8 @@ export function EventEditDrawer({
           </div>
           <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className={L}>Groep</label>
-            <select {...register("event_group_id")} className={F}>
+            <label className={L} htmlFor="ev-event_group_id">Groep</label>
+            <select id="ev-event_group_id" {...register("event_group_id")} className={F}>
               <option value="">Geen</option>
               {eventGroups.map((g) => (
                 <option key={g.id} value={g.name}>{g.name}</option>
@@ -370,8 +437,8 @@ export function EventEditDrawer({
             </select>
           </div>
           <div>
-            <label className={L}>Soort</label>
-            <select {...register("event_type")} className={F}>
+            <label className={L} htmlFor="ev-event_type">Soort</label>
+            <select id="ev-event_type" {...register("event_type")} className={F}>
               <option value="">Geen</option>
               {Object.entries(EVENT_TYPE_LABEL).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
@@ -383,7 +450,7 @@ export function EventEditDrawer({
 
         {/* Everything else is a row with its answer; one is open at a time and the fields stay mounted. */}
         <SheetRows className="mt-5" label="Gegevens">
-          <ClosedRow label="Dagen" answer={days.length > 0 ? countOf(days.length, "dag", "dagen") : undefined} open={row === "days"} onToggle={() => toggleRow("days")}>
+          <ClosedRow label="Dagen" answer={!isEdit ? "Na het opslaan" : days.length > 0 ? countOf(days.length, "dag", "dagen") : undefined} open={row === "days"} onToggle={() => toggleRow("days")}>
             {editEvent
               ? <DaysSection eventId={editEvent.id} days={days} />
               : <p className="text-[15px] text-ink-2">Sla het evenement eerst op. Daarna voeg je hier de dagen toe.</p>}
@@ -405,8 +472,8 @@ export function EventEditDrawer({
             />
           </div>
           <div>
-            <label className={L}>Google Maps-link <OptionalMark /></label>
-            <input {...register("location_maps_url")} className={F} placeholder="https://maps.app.goo.gl/…" />
+            <label className={L} htmlFor="ev-location_maps_url">Google Maps-link <OptionalMark /></label>
+            <input id="ev-location_maps_url" {...register("location_maps_url")} className={F} placeholder="https://maps.app.goo.gl/…" />
             <p className="field-hint">Alleen nodig als de kaart de verkeerde plek vindt.</p>
           </div>
           </ClosedRow>
@@ -436,8 +503,8 @@ export function EventEditDrawer({
           )}
           {isHotel && (
             <div>
-              <label className={L}>Google Maps-link hotel <OptionalMark /></label>
-              <input {...register("hotel_location_maps_url")} className={F} placeholder="https://maps.app.goo.gl/…" />
+              <label className={L} htmlFor="ev-hotel_location_maps_url">Google Maps-link hotel <OptionalMark /></label>
+              <input id="ev-hotel_location_maps_url" {...register("hotel_location_maps_url")} className={F} placeholder="https://maps.app.goo.gl/…" />
               <p className="field-hint">Alleen nodig als de kaart de verkeerde plek vindt.</p>
             </div>
           )}
@@ -450,9 +517,9 @@ export function EventEditDrawer({
           )}
           {isHotel && (
             <div>
-              <label className={L}>Hotelinfo</label>
+              <label className={L} htmlFor="ev-hotel_info">Hotelinfo</label>
               <textarea
-                {...register("hotel_info")}
+                id="ev-hotel_info" {...register("hotel_info")}
                 rows={3}
                 className={`${F} resize-none`}
                 placeholder="Bijv. inchecktijd vanaf 15:00, code voor de kluisjes, ontbijt inbegrepen…"
@@ -463,24 +530,24 @@ export function EventEditDrawer({
           <ClosedRow label="Tickets en links" answer={ticketTypes.length > 0 ? countOf(ticketTypes.length, "ticketsoort", "ticketsoorten") : watch("ticket_url") || watch("website") ? "Ingevuld" : undefined} open={row === "tickets"} onToggle={() => toggleRow("tickets")}>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={L}>Website</label>
-              <input {...register("website")} className={F} placeholder="https://…" />
+              <label className={L} htmlFor="ev-website">Website</label>
+              <input id="ev-website" {...register("website")} className={F} placeholder="https://…" />
               {errors.website && (
                 <p className="field-error">{errors.website.message}</p>
               )}
             </div>
             <div>
-              <label className={L}>Ticketlink</label>
-              <input {...register("ticket_url")} className={F} placeholder="https://…" />
+              <label className={L} htmlFor="ev-ticket_url">Ticketlink</label>
+              <input id="ev-ticket_url" {...register("ticket_url")} className={F} placeholder="https://…" />
               {errors.ticket_url && (
                 <p className="field-error">{errors.ticket_url.message}</p>
               )}
             </div>
           </div>
           <div>
-            <label className={L}>Ticketverkoop start</label>
+            <label className={L} htmlFor="ev-ticket_sale_start">Ticketverkoop start</label>
             <input
-              {...register("ticket_sale_start")}
+              id="ev-ticket_sale_start" {...register("ticket_sale_start")}
               type="datetime-local"
               className={F}
             />
@@ -517,6 +584,7 @@ export function EventEditDrawer({
                 onChange={(e) => setTtTitle(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTicketType())}
                 className="input-field min-w-0 flex-1"
+                aria-label="Naam van het ticket"
                 placeholder="Dagticket"
               />
               <div className="relative w-28 shrink-0">
@@ -524,14 +592,15 @@ export function EventEditDrawer({
                   €
                 </span>
                 <input
-                  type="number"
-                  min={0}
-                  step={0.01}
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-label="Prijs"
                   value={ttPrice}
                   onChange={(e) => setTtPrice(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addTicketType())}
                   className="input-field pl-7 pr-3"
-                  placeholder="89.50"
+                  placeholder="89,50"
                 />
               </div>
               <button
@@ -567,7 +636,7 @@ export function EventEditDrawer({
                 className={F}
                 placeholder="https://…"
                 value={currentImageUrl ?? ""}
-                onChange={(e) => setValue("image_url", e.target.value, { shouldValidate: true })}
+                onChange={(e) => setValue("image_url", e.target.value, { shouldValidate: true, shouldDirty: true })}
               />
             ) : (
               <>
@@ -622,7 +691,7 @@ export function EventEditDrawer({
                 <img loading="lazy" decoding="async" src={currentImageUrl} alt="Voorbeeld" className="w-full h-28 object-cover" />
                 <button
                   type="button"
-                  onClick={() => setValue("image_url", "", { shouldValidate: true })}
+                  onClick={() => setValue("image_url", "", { shouldValidate: true, shouldDirty: true })}
                   aria-label="Afbeelding verwijderen"
                   className="icon-btn absolute right-1.5 top-1.5 !h-8 !w-8 bg-hero/70 !text-hero-ink hover:!bg-hero"
                 >
@@ -632,9 +701,9 @@ export function EventEditDrawer({
             )}
           </div>
           <div>
-            <label className={L}>Beschrijving</label>
+            <label className={L} htmlFor="ev-description">Beschrijving</label>
             <textarea
-              {...register("description")}
+              id="ev-description" {...register("description")}
               rows={3}
               className={`${F} resize-none`}
               placeholder="Korte beschrijving van het evenement…"
@@ -643,36 +712,36 @@ export function EventEditDrawer({
           </ClosedRow>
           <ClosedRow label="Praktische info" answer={practical > 0 ? countOf(practical, "onderwerp", "onderwerpen") : undefined} open={row === "info"} onToggle={() => toggleRow("info")}>
           <div>
-            <label className={L}>Parkeerinformatie</label>
+            <label className={L} htmlFor="ev-parking_info">Parkeerinformatie</label>
             <textarea
-              {...register("parking_info")}
+              id="ev-parking_info" {...register("parking_info")}
               rows={2}
               className={`${F} resize-none`}
               placeholder="Parkeerplaats P1, bereikbaar via afslag 5…"
             />
           </div>
           <div>
-            <label className={L}>Speciale instructies</label>
+            <label className={L} htmlFor="ev-special_instructions">Speciale instructies</label>
             <textarea
-              {...register("special_instructions")}
+              id="ev-special_instructions" {...register("special_instructions")}
               rows={2}
               className={`${F} resize-none`}
               placeholder="Neem afslag 5 voor de snelste route…"
             />
           </div>
           <div>
-            <label className={L}>Wat meenemen</label>
+            <label className={L} htmlFor="ev-what_to_bring">Wat meenemen</label>
             <textarea
-              {...register("what_to_bring")}
+              id="ev-what_to_bring" {...register("what_to_bring")}
               rows={2}
               className={`${F} resize-none`}
               placeholder="ID, tickets, poncho, zonnebrandcrème…"
             />
           </div>
           <div>
-            <label className={L}>Kluisjes</label>
+            <label className={L} htmlFor="ev-locker_info">Kluisjes</label>
             <textarea
-              {...register("locker_info")}
+              id="ev-locker_info" {...register("locker_info")}
               rows={2}
               className={`${F} resize-none`}
               placeholder="Locatie, afmeting, kosten…"

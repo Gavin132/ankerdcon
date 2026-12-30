@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState, useRef } from "react";
 import { ShieldCheck, Upload, Link, Check } from "lucide-react";
 import { UserAvatar } from "../../components/common/UserAvatar";
@@ -57,7 +58,7 @@ function BadgeDrawer({
   function takeAway(name: string) {
     const owner = owners.find((u) => u.name === name);
     if (!isEdit || !owner?.id) return;
-    unassign.mutate({ userId: owner.id, badgeId: badge.id }, { onError: () => toast("error", "Kon de badge niet weghalen. Probeer het opnieuw.") });
+    unassign.mutate({ userId: owner.id, badgeId: badge.id }, { onError: (e) => toast("error", errorText(e, "Kon de badge niet weghalen. Probeer het opnieuw.")) });
   }
 
   const initialForm = useRef<BadgeFormState>(
@@ -84,8 +85,8 @@ function BadgeDrawer({
     try {
       const url = await uploadBadgeImage(file);
       setForm((f) => ({ ...f, image_url: url }));
-    } catch {
-      toast("error", "Kon de afbeelding niet uploaden. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de afbeelding niet uploaden. Probeer het opnieuw."));
     } finally {
       setUploading(false);
     }
@@ -107,8 +108,8 @@ function BadgeDrawer({
         toast("success", `${form.name} aangemaakt.`);
       }
       onClose();
-    } catch {
-      toast("error", "Kon de badge niet opslaan. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de badge niet opslaan. Probeer het opnieuw."));
     }
   }
 
@@ -249,8 +250,8 @@ function AssignDrawer({ open, onClose, users, badges }: { open: boolean; onClose
   function toggle(badge: Badge) {
     if (!user?.id) return;
     const ids = { userId: user.id, badgeId: badge.id };
-    if ((user.badge_ids ?? []).includes(badge.id)) unassign.mutate(ids, { onError: () => toast("error", "Kon de badge niet weghalen. Probeer het opnieuw.") });
-    else assign.mutate(ids, { onError: () => toast("error", "Kon de badge niet toekennen. Probeer het opnieuw.") });
+    if ((user.badge_ids ?? []).includes(badge.id)) unassign.mutate(ids, { onError: (e) => toast("error", errorText(e, "Kon de badge niet weghalen. Probeer het opnieuw.")) });
+    else assign.mutate(ids, { onError: (e) => toast("error", errorText(e, "Kon de badge niet toekennen. Probeer het opnieuw.")) });
   }
 
   return (
@@ -306,8 +307,8 @@ export function AdminBadgesPage() {
       await deleteBadge.mutateAsync(badge.id);
       toast("success", `${badge.name} verwijderd.`);
       setDrawer(null);
-    } catch {
-      toast("error", "Kon de badge niet verwijderen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de badge niet verwijderen. Probeer het opnieuw."));
     }
   }
 
@@ -316,7 +317,7 @@ export function AdminBadgesPage() {
     const [moved] = next.splice(index, 1);
     next.splice(index + by, 0, moved);
     reorderBadges.mutate(next.map((b, i) => ({ id: b.id, display_order: i })), {
-      onError: () => toast("error", "Kon de volgorde niet opslaan. Probeer het opnieuw."),
+      onError: (e) => toast("error", errorText(e, "Kon de volgorde niet opslaan. Probeer het opnieuw.")),
     });
   }
 

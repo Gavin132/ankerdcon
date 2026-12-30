@@ -1,8 +1,10 @@
+import { errorText } from "../../../utils/errorText";
 import { useState } from "react";
 import { Button } from "../../../components/common/Button";
 import { TripSheet } from "../../../components/trip/TripSheet";
 import { SheetSection } from "../../../components/trip/SheetSection";
 import { NamePicker } from "../../../components/common/NamePicker";
+import { Segmented } from "../../../components/common/Segmented";
 import { SeatPicker } from "../../../components/common/SeatPicker";
 import { useCreateRide } from "../../../hooks/useRides";
 import { useUsers } from "../../../hooks/useUsers";
@@ -10,12 +12,13 @@ import { toast } from "../../../store/toast.store";
 import { carRegistrations } from "../../../utils/bringCar";
 import type { Trip } from "../../../utils/trips";
 
-/** Admins: registers a car, there and back, for somebody else: a placeholder profile, or a member who is not on the app yet. */
+/** Admins: registers a car, there and back or one of the two, for somebody else: a placeholder profile, or a member who is not on the app yet. */
 export function RegisterCarFor({ trip, drivers }: { trip: Trip; drivers: string[] }) {
   const { data: users = [] } = useUsers();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [seats, setSeats] = useState(4);
+  const [way, setWay] = useState<"both" | "Inbound" | "Outbound">("both");
   const create = useCreateRide();
 
   async function register() {
@@ -28,12 +31,12 @@ export function RegisterCarFor({ trip, drivers }: { trip: Trip; drivers: string[
       return;
     }
     try {
-      for (const ride of carRegistrations(trip, name, seats, users)) await create.mutateAsync(ride);
-      toast("success", `De auto van ${name} staat erbij, heen en terug.`);
+      for (const ride of carRegistrations(trip, name, seats, users, way === "both" ? undefined : way)) await create.mutateAsync(ride);
+      toast("success", `De auto van ${name} staat erbij, ${way === "both" ? "heen en terug" : way === "Inbound" ? "alleen heen" : "alleen terug"}.`);
       setOpen(false);
       setName("");
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Kon de auto niet aanmelden. Probeer opnieuw.");
+      toast("error", errorText(e, "Kon de auto niet aanmelden. Probeer opnieuw."));
     }
   }
 
@@ -44,7 +47,7 @@ export function RegisterCarFor({ trip, drivers }: { trip: Trip; drivers: string[
       </button>
       <TripSheet
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={() => { setOpen(false); setName(""); setSeats(4); setWay("both"); }}
         title="Auto voor een ander"
         dirty={!!name}
         footer={
@@ -54,9 +57,8 @@ export function RegisterCarFor({ trip, drivers }: { trip: Trip; drivers: string[
         }
       >
         <SheetSection className="space-y-4">
-          <p className="text-[13px] text-ink-2">
-            Maakt een rit heen en een rit terug, nog zonder tijd.
-          </p>
+          <Segmented fill label="Welke kant op" value={way} onChange={setWay} options={[{ value: "both", label: "Heen en terug" }, { value: "Inbound", label: "Heen" }, { value: "Outbound", label: "Terug" }]} />
+          <p className="text-[13px] text-ink-2">De tijd vult de bestuurder later in.</p>
           <div>
             <p className="field-label">Wie rijdt?</p>
             <NamePicker options={users.map((u) => u.name)} value={name} onChange={setName} placeholder="Zoek naam…" />

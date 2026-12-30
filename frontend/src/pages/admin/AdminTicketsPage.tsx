@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AdminPage } from "./components/AdminPage";
@@ -64,7 +65,7 @@ export function AdminTicketsPage({ trip }: { trip: Trip }) {
   const saveMark = (who: string, value: boolean | null, onSuccess?: () => void) =>
     setMark.mutate(
       { name: who, hasTicket: value },
-      { onSuccess, onError: (e) => toast("error", e instanceof Error && e.message ? e.message : "Kon dit niet opslaan. Probeer opnieuw.") },
+      { onSuccess, onError: (e) => toast("error", errorText(e, "Kon dit niet opslaan. Probeer opnieuw.")) },
     );
   // The person moves to the other list, so say where they went.
   const mark = (r: TicketRow, value: boolean | null) =>

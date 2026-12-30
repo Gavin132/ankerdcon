@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { Layers } from "lucide-react";
 import {
@@ -34,8 +35,8 @@ function GroupDrawer({ group, onClose }: { group: Group | "new" | null; onClose:
       else await create.mutateAsync(trimmed);
       toast("success", `Groep "${trimmed}" ${existing ? "bijgewerkt" : "aangemaakt"}.`);
       onClose();
-    } catch {
-      toast("error", "Kon de groep niet opslaan. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de groep niet opslaan. Probeer het opnieuw."));
     }
   }
 
@@ -45,8 +46,8 @@ function GroupDrawer({ group, onClose }: { group: Group | "new" | null; onClose:
       await remove.mutateAsync(existing.id);
       toast("success", `Groep "${existing.name}" verwijderd.`);
       onClose();
-    } catch {
-      toast("error", "Kon de groep niet verwijderen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de groep niet verwijderen. Probeer het opnieuw."));
     }
   }
 

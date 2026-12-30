@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { Euro } from "lucide-react";
 import { useExpenses } from "../../hooks/useExpenses";
@@ -103,7 +104,7 @@ export function AdminBetalingenPage({ trip }: { trip?: Trip }) {
       toast("success", "Status bijgewerkt.");
     } catch (e) {
       // The server says why, for instance that the share is part of an open settlement.
-      toast("error", e instanceof Error && e.message ? e.message : "Bijwerken mislukt. Probeer het opnieuw.");
+      toast("error", errorText(e, "Bijwerken mislukt. Probeer het opnieuw."));
     }
   }
 
@@ -111,8 +112,8 @@ export function AdminBetalingenPage({ trip }: { trip?: Trip }) {
     try {
       await updateExpense.mutateAsync({ id, linkedEventId: eventId });
       toast("success", "Evenement bijgewerkt.");
-    } catch {
-      toast("error", "Bijwerken mislukt. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Bijwerken mislukt. Probeer het opnieuw."));
     }
   }
 
@@ -121,8 +122,8 @@ export function AdminBetalingenPage({ trip }: { trip?: Trip }) {
       await deleteExpense.mutateAsync(id);
       toast("success", "Uitgave verwijderd.");
       setOpen(null);
-    } catch {
-      toast("error", "Verwijderen mislukt. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Verwijderen mislukt. Probeer het opnieuw."));
     }
   }
 

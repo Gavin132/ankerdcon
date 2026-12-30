@@ -22,13 +22,14 @@ export function AdminTopbar({ onToggleDesktop }: { onToggleDesktop: () => void }
         >
           <ChevronLeft size={20} />
         </button>
+        {/* Beside the sidebar it folds. */}
+        <button type="button" onClick={onToggleDesktop} className="icon-btn -ml-2 hidden lg:flex" aria-label="Menu in- of uitklappen">
+          <Menu size={16} />
+        </button>
         {/* The page's own title is the h1 below; the bar only says where you are. */}
         <p className="min-w-0 flex-1 truncate font-display text-[22px] font-extrabold uppercase leading-none tracking-[0.02em] text-ink">
           Beheer
         </p>
-        <button type="button" onClick={onToggleDesktop} className="icon-btn hidden lg:flex" aria-label="Menu in- of uitklappen">
-          <Menu size={16} />
-        </button>
         {/* Only while the app is on another time; it is switched on under Testen. */}
         <TimeTravelControl variant="icon" onlyWhenOn />
         <div className="lg:hidden">

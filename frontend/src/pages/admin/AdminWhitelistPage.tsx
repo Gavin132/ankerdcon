@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { ListChecks } from "lucide-react";
 import { useAdminWhitelist, useCreateWhitelistEntry, useDeleteWhitelistEntry } from "../../hooks/useWhitelist";
@@ -32,8 +33,8 @@ function AddDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
       });
       toast("success", "Toegevoegd aan de toegangslijst.");
       onClose();
-    } catch {
-      toast("error", "Kon niet toevoegen. Staat deze persoon er al op? Controleer het Discord ID of e-mailadres en probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon niet toevoegen. Staat deze persoon er al op? Controleer het Discord ID of e-mailadres en probeer het opnieuw."));
     }
   }
 
@@ -80,8 +81,8 @@ export function AdminWhitelistPage() {
     try {
       await remove.mutateAsync(id);
       toast("success", "Van de toegangslijst gehaald.");
-    } catch {
-      toast("error", "Kon niet verwijderen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon niet verwijderen. Probeer het opnieuw."));
     }
   }
 

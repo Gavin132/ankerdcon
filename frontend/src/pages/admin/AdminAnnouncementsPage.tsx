@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState, useRef } from "react";
 import { Megaphone } from "lucide-react";
 import {
@@ -81,8 +82,8 @@ function AnnouncementDrawer({
         toast("success", "Aankondiging geplaatst.");
       }
       onClose();
-    } catch {
-      toast("error", "Kon de aankondiging niet opslaan. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de aankondiging niet opslaan. Probeer het opnieuw."));
     }
   }
 
@@ -173,15 +174,15 @@ export function AdminAnnouncementsPage() {
       await deleteAnnouncement.mutateAsync(a.id);
       toast("success", "Aankondiging verwijderd.");
       setDrawer(null);
-    } catch {
-      toast("error", "Kon de aankondiging niet verwijderen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de aankondiging niet verwijderen. Probeer het opnieuw."));
     }
   }
 
   function toggleActive(a: Announcement) {
     updateAnnouncement.mutate(
       { id: a.id, active: !a.active },
-      { onError: () => toast("error", "Kon de status niet wijzigen. Probeer het opnieuw.") },
+      { onError: (e) => toast("error", errorText(e, "Kon de status niet wijzigen. Probeer het opnieuw.")) },
     );
   }
 

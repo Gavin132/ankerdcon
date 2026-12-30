@@ -1,3 +1,4 @@
+import { errorText } from "../../../utils/errorText";
 import { X } from "lucide-react";
 import { NamePicker } from "../../../components/common/NamePicker";
 import { useAdminAssignReceiptItem } from "../../../hooks/useAdmin";
@@ -16,7 +17,7 @@ export function ReceiptLines({ expense }: { expense: Expense }) {
     try {
       await assign.mutateAsync({ id: expense.id, itemId, participant });
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Toewijzen is niet gelukt. Probeer opnieuw.");
+      toast("error", errorText(e, "Toewijzen is niet gelukt. Probeer opnieuw."));
     }
   }
 

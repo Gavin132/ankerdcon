@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState, useRef } from "react";
 import { Sparkles } from "lucide-react";
 import {
@@ -73,8 +74,8 @@ function ChangelogDrawer({
         toast("success", "Item geplaatst.");
       }
       onClose();
-    } catch {
-      toast("error", "Kon het item niet opslaan. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon het item niet opslaan. Probeer het opnieuw."));
     }
   }
 
@@ -150,8 +151,8 @@ export function AdminChangelogPage() {
       await deleteEntry.mutateAsync(entry.id);
       toast("success", "Item verwijderd.");
       setDrawer(null);
-    } catch {
-      toast("error", "Kon het item niet verwijderen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon het item niet verwijderen. Probeer het opnieuw."));
     }
   }
 

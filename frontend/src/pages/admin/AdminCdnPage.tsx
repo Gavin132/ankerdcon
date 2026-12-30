@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -29,6 +30,7 @@ const KIND_LABEL: Record<string, string> = {
   "event-cover": "Evenementcovers",
   upload: "Uploads",
   receipt: "Bonnen",
+  avatar: "Profielfoto's",
   other: "Overig",
 };
 
@@ -110,7 +112,7 @@ export function AdminCdnPage() {
       await downloadCdnZip({ kind: kind ?? undefined, event: eventId ?? undefined }, setDownloaded);
       toast("success", "Zip gedownload.");
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Downloaden mislukt. Probeer het opnieuw.");
+      toast("error", errorText(e, "Downloaden mislukt. Probeer het opnieuw."));
     } finally {
       setDownloaded(null);
     }
@@ -157,7 +159,7 @@ export function AdminCdnPage() {
 
       {isError ? (
         <div className="card-surface p-5 text-sm text-bad">
-          {error instanceof Error ? error.message : "Kon de bucket niet uitlezen."}
+          {errorText(error, "Kon de opslag niet uitlezen.")}
         </div>
       ) : (
         <>

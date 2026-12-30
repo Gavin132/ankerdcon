@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useRef, useState } from "react";
 import type L from "leaflet";
 import { UserAvatar } from "../../components/common/UserAvatar";
@@ -112,7 +113,7 @@ export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Tr
   /** Every ride of this driver's car on the trip: somebody who does not come after all drives neither way. */
   const carOf = (driver: string) =>
     rides.filter((r) => r.vehicle_type === "Car" && r.direction !== "Restaurant" && trip.eventIds.includes(r.linked_event_id ?? "") && nameOf(r.driver) === nameOf(driver));
-  const mustRehome = !!car && carOf(car.driver).some(needsRehoming);
+  const mustRehome = !!car && carOf(car.driver).some((r) => needsRehoming(r, users));
 
   async function removeCar(driver: string) {
     if (mustRehome) {
@@ -126,27 +127,45 @@ export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Tr
       toast("success", `De auto van ${driver} is weggehaald.`);
       setCarOpen(false);
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Kon de auto niet weghalen. Probeer opnieuw.");
+      toast("error", errorText(e, "Kon de auto niet weghalen. Probeer opnieuw."));
     }
   }
 
   function toggleOnMap(ride: Ride) {
-    if (pinOf.has(ride.id)) {
-      deletePin.mutate(ride.id, failed("Kon de auto niet van de kaart halen. Probeer opnieuw."));
+    const pin = pinOf.get(ride.id);
+    if (pin) {
+      deletePin.mutate(ride.id, {
+        ...failed("Kon de auto niet van de kaart halen. Probeer opnieuw."),
+        onSuccess: () => toastUndo(`De auto van ${nameOf(ride.driver)} is van de kaart.`, () => setPin.mutate({ rideId: ride.id, lat: pin.lat, lng: pin.lng })),
+      });
       return;
     }
     // Next to the event (or in the middle of the country); the admin drags it from there.
-    const at = venue ? { lat: venue.lat + 0.04, lng: venue.lng } : { lat: 52.1, lng: 5.3 };
+    // Each a little further along, so a second car does not land on top of the first.
+    const beside = { lat: 0.04, lng: 0.03 * mapCars.length };
+    const at = { lat: (venue?.lat ?? 52.1) + beside.lat, lng: (venue?.lng ?? 5.3) + beside.lng };
     setPin.mutate({ rideId: ride.id, ...at }, {
       ...failed("Kon de auto niet op de kaart zetten. Probeer opnieuw."),
-      onSuccess: () => { setCarOpen(false); onView("map"); },
+      onSuccess: () => { setCarOpen(false); if (view !== "map") onView("map"); },
     });
   }
 
+  const legPick = (
+    <AdminPick
+      label="Heen of terug, en welke dag"
+      value={leg.key}
+      onChange={(key) => { const l = legs.find((x) => x.key === key); if (l) setStored({ tripId: trip.id, dayIndex: l.dayIndex, direction: l.direction }); }}
+      options={legs.map((l) => ({ value: l.key, label: l.plan.withoutSeat.length > 0 ? `${l.name} (${l.plan.withoutSeat.length} zonder plek)` : l.name }))}
+    >
+      {leg.name}
+    </AdminPick>
+  );
+
   if (view === "map") {
     return (
-      <div className="space-y-3">
-        <p className="text-[15px] font-semibold text-ink">{leg.name}</p>
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-5 lg:space-y-0">
+        <div className="space-y-3">
+        {legPick}
         <PlanningMap
           ref={map}
           venue={venue}
@@ -154,8 +173,26 @@ export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Tr
           onMove={(rideId, lat, lng) => setPin.mutate({ rideId, lat, lng }, failed("Kon de plek niet opslaan. Probeer opnieuw."))}
         />
         <p className="text-[13px] text-ink-2">
-          {mapCars.length === 0 ? "Tik in de lijst op een auto en kies \"Zet op kaart\"." : "Sleep een auto naar waar die vertrekt."}{touchMap && " Verschuif de kaart met twee vingers."}
+          {mapCars.length === 0 ? "Zet een auto op de kaart en sleep hem naar waar die vertrekt." : "Sleep een auto naar waar die vertrekt."}{touchMap && " Verschuif de kaart met twee vingers."}
         </p>
+        </div>
+        {plan.cars.length === 0 ? <p className="text-[15px] text-ink-2">Er zijn nog geen auto's voor deze rit.</p> : (
+          <AdminRows label={direction === "Inbound" ? "Auto's heen" : "Auto's terug"}>
+            {plan.cars.map((r) => (
+              <SheetRow
+                key={r.id}
+                lead={<UserAvatar name={r.driver} className="h-9 w-9 text-xs" />}
+                title={nameOf(r.driver)}
+                sub={[r.start_location || "Plek onbekend", free(r) > 0 ? `${free(r)} vrij` : "vol"].join(" · ")}
+                action={
+                  <button type="button" disabled={setPin.isPending || deletePin.isPending} onClick={() => toggleOnMap(r)} className={`${pinOf.has(r.id) ? "btn-soft" : "btn-primary"} !px-3`}>
+                    {pinOf.has(r.id) ? "Van kaart" : "Zet op kaart"}
+                  </button>
+                }
+              />
+            ))}
+          </AdminRows>
+        )}
       </div>
     );
   }
@@ -174,14 +211,7 @@ export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Tr
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <AdminPick
-          label="Heen of terug, en welke dag"
-          value={leg.key}
-          onChange={(key) => { const l = legs.find((x) => x.key === key); if (l) setStored({ tripId: trip.id, dayIndex: l.dayIndex, direction: l.direction }); }}
-          options={legs.map((l) => ({ value: l.key, label: l.plan.withoutSeat.length > 0 ? `${l.name} (${l.plan.withoutSeat.length} zonder plek)` : l.name }))}
-        >
-          {leg.name}
-        </AdminPick>
+        {legPick}
         <div>
           <p className="flex items-baseline gap-2.5">
             {short > 0 && <span className="font-display text-[40px] font-extrabold leading-none tabular-nums text-ink">{short}</span>}

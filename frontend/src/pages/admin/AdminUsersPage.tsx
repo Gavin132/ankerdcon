@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -80,7 +81,7 @@ function UserCreateDrawer({ open, onClose }: { open: boolean; onClose: () => voi
       toast("success", `${values.name} toegevoegd.`);
       close();
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Kon gebruiker niet aanmaken.");
+      toast("error", errorText(e, "Kon gebruiker niet aanmaken."));
     }
   }
 
@@ -238,7 +239,7 @@ function UserEditDrawer({
       toast("success", `${user!.name} bijgewerkt.`);
       onClose();
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Kon gebruiker niet bijwerken.");
+      toast("error", errorText(e, "Kon gebruiker niet bijwerken."));
     }
   }
 
@@ -246,8 +247,8 @@ function UserEditDrawer({
     try {
       await navigator.clipboard.writeText(id);
       toast("success", "Discord ID gekopieerd.");
-    } catch {
-      toast("error", "Kopiëren lukte niet. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kopiëren lukte niet. Probeer het opnieuw."));
     }
   }
 
@@ -255,6 +256,12 @@ function UserEditDrawer({
   // The server refuses to sign in as another admin, or as somebody who is switched off.
   const canSignInAs = !!user && !user.is_admin && user.is_active !== false && user.name !== me?.name;
   const dirty = isDirty || aliasesDirty || !!aliasInput.trim();
+  /** Merging is another sheet: what was typed here would be gone. */
+  async function merge() {
+    if (!user) return;
+    if (dirty && !(await askConfirm({ title: "Wijzigingen weggooien?", message: "Je hebt hier iets aangepast dat nog niet is opgeslagen.", confirmLabel: "Weggooien", cancelLabel: "Terug", destructive: true }))) return;
+    onMerge(user);
+  }
 
   return (
     <AdminDrawer
@@ -274,7 +281,7 @@ function UserEditDrawer({
           isEdit
         />
       }
-      remove={user ? { label: "Lid verwijderen", title: `${user.name} verwijderen?`, message: "Dit kan niet ongedaan worden gemaakt. Alleen de toegang blokkeren? Zet dan Account actief uit.", onConfirm: () => onRemove(user) } : undefined}
+      remove={user ? { label: "Lid verwijderen", title: `${user.name} verwijderen?`, message: "Deze persoon gaat van alle ritten, activiteiten, dagen en kamers af. Dit kan niet ongedaan worden gemaakt. Alleen de toegang blokkeren? Zet dan Account actief uit.", onConfirm: () => onRemove(user) } : undefined}
     >
       {user && (
         <form
@@ -286,7 +293,7 @@ function UserEditDrawer({
             {canSignInAs && (
               <SheetRow title={`Inloggen als ${user.name}`} sub="De app gebruiken op hun naam" onClick={() => void impersonate(user)} disabled={impersonating} />
             )}
-            {user.is_placeholder && <SheetRow title="Samenvoegen met een lid" sub="Nog niemand logde in met dit tijdelijke profiel" onClick={() => onMerge(user)} />}
+            {user.is_placeholder && <SheetRow title="Samenvoegen met een lid" sub="Nog niemand logde in met dit tijdelijke profiel" onClick={() => void merge()} />}
             {user.discord_id && <SheetRow title="Discord ID" sub={user.discord_id} onClick={() => void copyId(user.discord_id!)} right="Kopiëren" />}
           </SheetRows>
           )}
@@ -420,8 +427,8 @@ export function AdminUsersPage() {
       await deleteMutation.mutateAsync(user.id!);
       toast("success", `${user.name} verwijderd.`);
       setEditing(null);
-    } catch {
-      toast("error", "Kon dit lid niet verwijderen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon dit lid niet verwijderen. Probeer het opnieuw."));
     }
   }
 
@@ -448,8 +455,8 @@ export function AdminUsersPage() {
       await bulkDeactivateMutation.mutateAsync(ids);
       toast("success", `${countOf(ids.length, "lid", "leden")} gedeactiveerd.`);
       done();
-    } catch {
-      toast("error", "Kon de leden niet deactiveren. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de leden niet deactiveren. Probeer het opnieuw."));
     }
   }
 

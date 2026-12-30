@@ -1,3 +1,4 @@
+import { errorText } from "../../../utils/errorText";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { TripSheet } from "../../../components/trip/TripSheet";
@@ -34,7 +35,7 @@ export function CarCallSheet({ open, onClose, tripId: fixedTripId }: { open: boo
       toast("success", "Het bericht staat in Discord.");
       onClose();
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Posten in Discord is niet gelukt. Probeer opnieuw.");
+      toast("error", errorText(e, "Posten in Discord is niet gelukt. Probeer opnieuw."));
     } finally {
       setBusy(false);
     }

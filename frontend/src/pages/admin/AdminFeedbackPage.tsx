@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { MessageSquareText } from "lucide-react";
 import { useAdminFeedback, useDeleteFeedback, useUpdateFeedback } from "../../hooks/useFeedback";
@@ -32,7 +33,7 @@ export function AdminFeedbackPage() {
   const item = items.find((f) => f.id === openId) ?? last;
 
   function setStatus(f: Feedback, status: FeedbackStatus) {
-    update.mutate({ id: f.id, status }, { onError: () => toast("error", "Kon de status niet wijzigen. Probeer het opnieuw.") });
+    update.mutate({ id: f.id, status }, { onError: (e) => toast("error", errorText(e, "Kon de status niet wijzigen. Probeer het opnieuw.")) });
   }
 
   async function destroy(id: string) {
@@ -40,8 +41,8 @@ export function AdminFeedbackPage() {
       await remove.mutateAsync(id);
       setOpenId(null);
       toast("success", "Feedback verwijderd.");
-    } catch {
-      toast("error", "Kon de feedback niet verwijderen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de feedback niet verwijderen. Probeer het opnieuw."));
     }
   }
 

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { errorText } from "../../../utils/errorText";
+import { useEffect, useState } from "react";
 import { Button } from "../../../components/common/Button";
 import { DayChips } from "../../../components/trip/DayChips";
 import { NamePicker } from "../../../components/common/NamePicker";
@@ -15,6 +16,9 @@ export function BulkSignUp({ trip, open, onClose }: { trip: Trip; open: boolean;
   const bulkRsvp = useAdminBulkRsvpEvent();
   const [dayId, setDayId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
+
+  // Closed without saving: the next time starts empty.
+  useEffect(() => { if (!open) { setSelected([]); setDayId(null); } }, [open]);
 
   const days = trip.days.filter((d) => !dayId || d.ev.id === dayId);
   /** Whether somebody is on a day, under any name they are stored by. */
@@ -36,8 +40,8 @@ export function BulkSignUp({ trip, open, onClose }: { trip: Trip; open: boolean;
       toast("success", `${countOf(picked.length, "persoon", "mensen")} aangemeld.`);
       setSelected([]);
       onClose();
-    } catch {
-      toast("error", "Kon niet iedereen aanmelden. Kijk wie er op de lijst staat en probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon niet iedereen aanmelden. Kijk wie er op de lijst staat en probeer het opnieuw."));
     }
   }
 

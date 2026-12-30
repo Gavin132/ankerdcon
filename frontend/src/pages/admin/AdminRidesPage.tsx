@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { isTimeOpen } from "../../utils/rides";
 import { useState } from "react";
 import { useForm, Controller } from "react-hook-form";
@@ -19,7 +20,7 @@ import { RemoveCarSheet } from "../../components/ride/RemoveCarSheet";
 import { needsRehoming } from "../../utils/rehome";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useMeals } from "../../hooks/useMeals";
-import { defaultTripDayId, tripRides, type Trip } from "../../utils/trips";
+import { dayOfTime, defaultTripDayId, tripRides, type Trip } from "../../utils/trips";
 import { parseEventDate, toDateKey, todayKey } from "../../utils/date";
 import { findUser, groupPeople } from "../../utils/people";
 import { listNames } from "../../utils/format";
@@ -54,7 +55,9 @@ const rideSchema = z.object({
   parking_info: z.string().optional(),
   action_required: z.boolean().optional(),
   linked_event_id: z.string().optional(),
-}).refine((v) => v.direction === "Restaurant" || !!v.driver, { path: ["driver"], message: "Chauffeur is verplicht" });
+  /** The one ride to an activity with everybody's cars in it: it has no driver of its own. */
+  shared: z.boolean().optional(),
+}).refine((v) => v.shared || !!v.driver.trim(), { path: ["driver"], message: "Chauffeur is verplicht" });
 type RideForm = z.infer<typeof rideSchema>;
 
 // ── Ride drawer ───────────────────────────────────────────────────────────────
@@ -108,6 +111,7 @@ export function RideDrawer({
       parking_info: isEdit ? ride.parking_info : "",
       action_required: isEdit ? ride.action_required : false,
       linked_event_id: isEdit ? (ride.linked_event_id ?? "") : defaultEventId,
+      shared: isEdit && ride.direction === "Restaurant" && !ride.driver,
     },
   });
   const vehicleType = watch("vehicle_type");
@@ -117,19 +121,19 @@ export function RideDrawer({
   // The ride to an activity is one row with everybody's cars in it, so it has no driver or seats of its own.
   const sharedCars = isEdit && ride.direction === "Restaurant" && !ride.driver;
 
-  async function onSubmit(values: RideForm) {
-    const payload = { ...values, ...(sharedCars && { driver: undefined, total_seats: undefined }), linked_event_id: values.linked_event_id || undefined };
+  async function onSubmit({ shared: _shared, ...values }: RideForm) {
+    const payload = { ...values, end_location: values.end_location?.trim() || null, ...(sharedCars && { driver: undefined, total_seats: undefined }), linked_event_id: values.linked_event_id || null };
     try {
       if (isEdit) {
         await updateMutation.mutateAsync({ id: ride.id, ...payload });
         toast("success", "Rit bijgewerkt.");
       } else {
-        await createMutation.mutateAsync(payload);
+        await createMutation.mutateAsync({ ...payload, end_location: payload.end_location ?? undefined, linked_event_id: payload.linked_event_id ?? undefined, driver: values.driver, total_seats: values.total_seats });
         toast("success", "Rit aangemaakt.");
       }
       onClose();
-    } catch {
-      toast("error", "Kon rit niet opslaan.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon rit niet opslaan."));
     }
   }
 
@@ -138,8 +142,8 @@ export function RideDrawer({
     try {
       await removePassenger.mutateAsync({ rideId: ride.id, passenger: p });
       toast("success", `${p} verwijderd.`);
-    } catch {
-      toast("error", "Kon passagier niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon passagier niet verwijderen."));
     }
   }
 
@@ -161,7 +165,7 @@ export function RideDrawer({
           isEdit={isEdit}
         />
       }
-      remove={isEdit && onRemove ? { label: "Rit verwijderen", title: "Rit verwijderen?", onConfirm: () => onRemove(ride), direct: needsRehoming(ride) } : undefined}
+      remove={isEdit && onRemove ? { label: "Rit verwijderen", title: "Rit verwijderen?", onConfirm: () => onRemove(ride), direct: needsRehoming(ride, allUsers) } : undefined}
     >
       <form
         id="ride-form"
@@ -172,7 +176,8 @@ export function RideDrawer({
           <div>
             <label className={L}>Richting</label>
             <select {...register("direction")} className={FS}>
-              {DIRECTIONS.map((d) => (
+              {/* A ride to an activity is made on the activity itself ("Ik kan rijden"), where everybody's cars are in one ride. */}
+              {DIRECTIONS.filter((d) => d !== "Restaurant" || (isEdit && ride.direction === "Restaurant")).map((d) => (
                 <option key={d} value={d}>
                   {DIRECTION_LABEL[d]}
                 </option>
@@ -216,11 +221,12 @@ export function RideDrawer({
               />
             )}
           />
+          {errors.driver && <p role="alert" className="field-error">Kies wie er rijdt.</p>}
         </div>}
 
         <div>
           <label className={L}>Vertrektijd</label>
-          <input {...register("departure_time")} type="datetime-local" className={`${F} ${errors.departure_time ? "input-invalid" : ""}`} />
+          <input {...register("departure_time", { onChange: (e) => { const day = dayOfTime(allEvents, watch("linked_event_id"), e.target.value, watch("direction") === "Outbound"); if (day) setValue("linked_event_id", day, { shouldDirty: true }); } })} type="datetime-local" className={`${F} ${errors.departure_time ? "input-invalid" : ""}`} />
         </div>
 
         <div>
@@ -350,7 +356,7 @@ export function AdminRidesPage({ trip }: { trip?: Trip }) {
   }
 
   async function remove(ride: Ride) {
-    if (needsRehoming(ride)) {
+    if (needsRehoming(ride, users)) {
       setDrawer(null);
       setLeavingCar([ride]);
       setLeavingOpen(true);
@@ -360,8 +366,8 @@ export function AdminRidesPage({ trip }: { trip?: Trip }) {
       await deleteMutation.mutateAsync(ride.id);
       toast("success", "Rit verwijderd.");
       setDrawer(null);
-    } catch {
-      toast("error", "Kon de rit niet verwijderen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de rit niet verwijderen. Probeer het opnieuw."));
     }
   }
 
@@ -411,7 +417,8 @@ export function AdminRidesPage({ trip }: { trip?: Trip }) {
       <CarCallSheet open={carCall} onClose={() => setCarCall(false)} />
       <RideDrawer
         key={typeof drawer === "object" && drawer !== null ? drawer.id : (drawer ?? "none")}
-        ride={drawer}
+        // As it is now: a passenger taken off it is gone from the list below too.
+        ride={drawer && drawer !== "new" ? allRides.find((r) => r.id === drawer.id) ?? drawer : drawer}
         defaultEventId={trip && defaultTripDayId(trip)}
         onClose={() => setDrawer(null)}
         onRemove={(r) => void remove(r)}

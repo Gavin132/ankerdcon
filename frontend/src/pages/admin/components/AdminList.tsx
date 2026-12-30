@@ -89,16 +89,18 @@ export function AdminList<T>({
   const [busy, setBusy] = useState(false);
 
   const canSearch = !!matches && (items.length >= SEARCH_FROM || !!query);
-  const q = canSearch ? query.trim().toLowerCase() : "";
+  const q = canSearch && mode !== "move" ? query.trim().toLowerCase() : "";
   const found = q && matches ? items.filter((i) => matches(i, q)) : items;
-  const shown = showAll || mode === "move" ? found : found.slice(0, FIRST);
+  const shown = showAll || mode !== "open" ? found : found.slice(0, FIRST);
   // What was deleted or filtered away meanwhile is not selected any more.
-  const selected = picked.filter((id) => found.some((i) => idOf(i) === id));
+  const selected = picked.filter((id) => items.some((i) => idOf(i) === id));
+
+  const allPicked = found.length > 0 && found.every((i) => selected.includes(idOf(i)));
 
   const stop = () => { setMode("open"); setPicked([]); };
   // The phone's back gesture ends the selecting or sorting, not the page.
   useBackClose(mode !== "open", stop);
-  const start = (next: "select" | "move") => { setOptionsOpen(false); setQuery(""); setMode(next); };
+  const start = (next: "select" | "move") => { setOptionsOpen(false); if (next === "move") setQuery(""); setMode(next); };
 
   async function deleteSelected() {
     if (!onDeleteMany) return;
@@ -222,10 +224,11 @@ export function AdminList<T>({
             </p>
             <button type="button" className="btn-primary px-4" onClick={stop}>Klaar</button>
           </div>
+          {mode === "select" && canSearch && <AdminSearch value={query} onChange={setQuery} placeholder={`Zoek in ${countOf(items.length, noun[0], noun[1])}`} />}
           {mode === "move" ? moveHint && <p className="text-[13px] text-ink-2">{moveHint}</p> : (
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn-soft flex-1 px-3" onClick={() => setPicked(selected.length === found.length ? [] : found.map(idOf))}>
-                {selected.length === found.length ? "Geen" : "Alles"}
+              <button type="button" className="btn-soft flex-1 px-3" onClick={() => setPicked(allPicked ? selected.filter((id) => !found.some((i) => idOf(i) === id)) : [...new Set([...selected, ...found.map(idOf)])])}>
+                {allPicked ? "Geen" : "Alles"}
               </button>
               {selected.length > 0 && bulkActions?.(selected, stop)}
               {onDeleteMany && (

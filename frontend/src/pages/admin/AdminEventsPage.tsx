@@ -1,3 +1,4 @@
+import { errorText } from "../../utils/errorText";
 import { useMemo, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import type { Event, EventDay } from "../../types";
@@ -80,8 +81,8 @@ export function AdminEventsPage() {
       await remove.mutateAsync(ev.id);
       toast("success", `${ev.event_name} verwijderd.`);
       setDrawerId(null);
-    } catch {
-      toast("error", "Kon het evenement niet verwijderen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon het evenement niet verwijderen. Probeer het opnieuw."));
     }
   }
 
@@ -92,8 +93,8 @@ export function AdminEventsPage() {
       toast("success", `${countOf(grouping.ids.length, "evenement", "evenementen")} ${name ? `in ${name} gezet` : "uit de groep gehaald"}.`);
       grouping.done();
       setGrouping(null);
-    } catch {
-      toast("error", "Kon de groep niet instellen. Probeer het opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de groep niet instellen. Probeer het opnieuw."));
     }
   }
 
