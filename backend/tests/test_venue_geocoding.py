@@ -251,7 +251,7 @@ def test_admin_update_meal_regeocodes_a_changed_location(monkeypatch):
     monkeypatch.setattr(admin_router, "supabase", db)
     monkeypatch.setattr(admin_router, "resolve_location", _fake_resolve_location)
     body = AdminUpdateMealRequest(location="Jaarbeurs Utrecht")
-    asyncio.run(admin_router.admin_update_meal("m1", body, "admin"))
+    asyncio.run(admin_router.admin_update_meal("m1", body, BackgroundTasks(), "admin"))
     assert db.rows[0]["location_lat"] == 52.09
 
 
@@ -260,5 +260,5 @@ def test_admin_update_meal_setting_only_maps_url_keeps_the_existing_location_tex
     monkeypatch.setattr(admin_router, "supabase", db)
     monkeypatch.setattr(admin_router, "resolve_location", _fake_resolve_location)
     body = AdminUpdateMealRequest(maps_url="https://maps.app.goo.gl/meal")
-    asyncio.run(admin_router.admin_update_meal("m1", body, "admin"))
+    asyncio.run(admin_router.admin_update_meal("m1", body, BackgroundTasks(), "admin"))
     assert db.rows[0]["location_lat"] == 52.15

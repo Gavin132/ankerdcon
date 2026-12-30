@@ -1,0 +1,124 @@
+"""Personal messages about something you signed up for that changed: your ride, your activity.
+
+These are not a category somebody could have switched off: it is their own seat or table. They go to everyone in it
+except whoever made the change, and never about something that is already over.
+"""
+
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from app import messages as M
+from app.config import get_settings
+from app.constants import Tables
+from app.core.database import supabase
+from app.core.logging import get_logger
+from app.services import notification_service
+from app.services.discord_bot import escape_markdown
+
+logger = get_logger(__name__)
+
+
+def is_over(when: str) -> bool:
+    """Something of an earlier day: changing or clearing it away is bookkeeping, nothing to message anyone about."""
+    # By the Dutch date: the server runs on UTC, so for two hours around midnight a ride would be over early or late.
+    return when[:10] < datetime.now(ZoneInfo("Europe/Amsterdam")).date().isoformat()
+
+
+def _minute(when: object) -> str:
+    return str(when or "").replace("T", " ")[:16]
+
+
+def _day(when: object) -> str:
+    """"2027-01-16 09:00" as 16-01-2027."""
+    parts = str(when or "")[:10].split("-")
+    return "-".join(reversed(parts)) if len(parts) == 3 else str(when or "")
+
+
+def _when(when: object) -> str:
+    text = _minute(when)
+    return f"{_day(text)} om {text[11:]}" if len(text) > 10 else _day(text)
+
+
+def tell(names: list[str], actor: str, content: str, title: str) -> None:
+    """One message to each of these people, except the one who did it. Never raises: it runs after the answer."""
+    wanted = {n for n in names if n}
+    if not wanted - {actor}:
+        return
+    try:
+        profiles = supabase.table(Tables.PROFILES).select("id, name, discord_username, aliases").execute().data or []
+    except Exception as e:
+        logger.error("Change message (%s): could not look up who to tell: %s", title, e)
+        return
+    token = get_settings().discord_bot_token
+    for row in profiles:
+        # A list keeps the name somebody had when they signed up, so an older name of theirs is them too.
+        theirs = {row.get("name"), row.get("discord_username"), *(row.get("aliases") or [])}
+        if actor in theirs or not theirs & wanted:
+            continue
+        notification_service.send_personal_dm(token, row["id"], content, title)
+
+
+def ride_people(ride: dict) -> list[str]:
+    """Everyone in a ride: the driver, who rides along, and for a restaurant ride the people in each of its cars."""
+    names = [ride.get("driver"), *(ride.get("passengers") or [])]
+    for car in ride.get("restaurant_drivers") or []:
+        names += [car.get("name"), *(car.get("passengers") or [])]
+    return [n for n in names if n]
+
+
+def ride_changed(before: dict, updates: dict, actor: str) -> None:
+    """The time or the place somebody has to be at changed."""
+    after = {**before, **updates}
+    if is_over(str(after.get("departure_time") or "")):
+        return
+    # A car whose time was not known yet and now is: that is news too.
+    moved = before.get("time_known") is False and after.get("time_known") is not False
+    if not moved and _minute(before.get("departure_time")) == _minute(after.get("departure_time")) \
+            and (before.get("start_location") or "") == (after.get("start_location") or ""):
+        return
+    content = M.DM_RIDE_CHANGED.format(
+        driver=escape_markdown(after.get("driver") or ""),
+        departure_time="tijd volgt" if after.get("time_known") is False else _when(after.get("departure_time")),
+        start_location=escape_markdown(after.get("start_location") or "volgt nog"),
+    )
+    tell(ride_people(before), actor, content, "Rit aangepast")
+
+
+def ride_deleted(ride: dict, actor: str) -> None:
+    departure = str(ride.get("departure_time") or "")
+    if not departure or is_over(departure):
+        return
+    content = M.DM_RIDE_DELETED.format(driver=escape_markdown(ride.get("driver") or ""), departure_day=_day(departure))
+    tell(ride_people(ride), actor, content, "Rit verwijderd")
+
+
+def ride_seat_lost(ride: dict, names: list[str], actor: str) -> None:
+    """Somebody else took these people out of the car."""
+    departure = str(ride.get("departure_time") or "")
+    if not departure or is_over(departure):
+        return
+    content = M.DM_RIDE_SEAT_LOST.format(driver=escape_markdown(ride.get("driver") or ""), departure_day=_day(departure))
+    tell(names, actor, content, "Je zit niet meer in de rit")
+
+
+def activity_changed(before: dict, updates: dict, actor: str) -> None:
+    after = {**before, **updates}
+    if is_over(str(after.get("time") or "")):
+        return
+    if _minute(before.get("time")) == _minute(after.get("time")) and (before.get("location") or "") == (after.get("location") or ""):
+        return
+    location = after.get("location")
+    content = M.DM_MEAL_CHANGED.format(
+        meal_name=escape_markdown(after.get("meal_name") or "Activiteit"),
+        time=_when(after.get("time")),
+        location_line=f"\n📍 {escape_markdown(location)}" if location else "",
+    )
+    tell(before.get("participants") or [], actor, content, "Activiteit aangepast")
+
+
+def activity_deleted(meal: dict, actor: str) -> None:
+    when = str(meal.get("time") or "")
+    if not when or is_over(when):
+        return
+    content = M.DM_MEAL_DELETED.format(meal_name=escape_markdown(meal.get("meal_name") or "Activiteit"), time=_when(when))
+    tell(meal.get("participants") or [], actor, content, "Activiteit gaat niet door")

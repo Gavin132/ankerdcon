@@ -11,7 +11,7 @@ from app.core.meal_categories import default_category_id, list_meals_with_catego
 from app.dependencies import act_for_anyone_bulk, get_current_user, require_owner_or_admin
 from app.models.meal import CreateMealRequest, Meal, RsvpRequest, UpdateMealRequest
 from app.routes import MealRoutes
-from app.services import notification_service
+from app.services import change_messages, notification_service
 from app.services.discord_bot import escape_markdown
 from app.services.geocoding_service import resolve_location
 from app import messages as M
@@ -200,7 +200,7 @@ async def update_meal(
 ) -> None:
     """Let whoever created a meal — or an admin — correct it afterwards."""
     try:
-        row = await run_in_threadpool(lambda: supabase.table(Tables.MEALS).select("created_by").eq("id", meal_id).execute())
+        row = await run_in_threadpool(lambda: supabase.table(Tables.MEALS).select("*").eq("id", meal_id).execute())
     except Exception as e:
         logger.error("Failed to fetch meal %s for update: %s", meal_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -230,6 +230,7 @@ async def update_meal(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maaltijd niet gevonden.")
     if "location" in updates or "maps_url" in updates:
         background_tasks.add_task(_move_pin, meal_id, dict(updates))
+    background_tasks.add_task(change_messages.activity_changed, row.data[0], dict(updates), current_user)
 
 
 async def _move_pin(meal_id: str, updates: dict) -> None:
@@ -243,9 +244,9 @@ async def _move_pin(meal_id: str, updates: dict) -> None:
 
 
 @router.delete(MealRoutes.DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def delete_meal(meal_id: str, current_user: str = Depends(get_current_user)) -> None:
+def delete_meal(meal_id: str, background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user)) -> None:
     try:
-        row = supabase.table(Tables.MEALS).select("created_by").eq("id", meal_id).execute()
+        row = supabase.table(Tables.MEALS).select("*").eq("id", meal_id).execute()
     except Exception as e:
         logger.error("Failed to fetch meal %s for delete: %s", meal_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -265,3 +266,4 @@ def delete_meal(meal_id: str, current_user: str = Depends(get_current_user)) -> 
     except Exception as e:
         logger.error("Failed to delete meal %s: %s", meal_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    background_tasks.add_task(change_messages.activity_deleted, row.data[0], current_user)

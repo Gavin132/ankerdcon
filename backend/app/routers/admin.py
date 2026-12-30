@@ -53,6 +53,7 @@ from app.routers.calendar import _hotel_group_key
 from app.routers.expenses import assign_receipt_item, expense_in_open_settlement, share_in_open_settlement
 from app.routers.rides import _notify_ride_created
 from app.routers.settlements import confirm_settlement_of_share
+from app.services import change_messages
 from app.services.geocoding_service import resolve_location
 from app.models.meal import Meal
 from app.models.rides import CreateRideRequest, Ride
@@ -671,6 +672,17 @@ def admin_delete_plan_pin(ride_id: str, _: str = Depends(get_admin_user)) -> Non
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
 
+def _row_before(table: str, row_id: str) -> dict:
+    """A ride or activity as it is before a change, to tell its people what is different. Not being able to read it is
+    no reason to refuse the change; then nobody is told."""
+    try:
+        rows = supabase.table(table).select("*").eq("id", row_id).execute().data
+        return rows[0] if rows else {}
+    except Exception as e:
+        logger.warning("Could not read %s %s before changing it: %s", table, row_id, e)
+        return {}
+
+
 # ── Rides ──────────────────────────────────────────────────────────────────────
 
 @router.get(AdminRoutes.RIDES, response_model=list[Ride])
@@ -706,23 +718,20 @@ def admin_create_ride(
 def admin_update_ride(
     ride_id: str,
     body: AdminUpdateRideRequest,
-    _: str = Depends(get_admin_user),
+    background_tasks: BackgroundTasks,
+    admin: str = Depends(get_admin_user),
 ) -> None:
     updates = build_updates(body, nullable_fields={"linked_event_id"})
     if not updates:
         return
+    before = _row_before(Tables.RIDES, ride_id)
     # A time an admin picks for a car without one makes it known (23:59 is the stand-in it had).
     if "departure_time" in updates and not str(updates["departure_time"]).endswith("23:59"):
-        try:
-            current = supabase.table(Tables.RIDES).select("*").eq("id", ride_id).execute().data
-        except Exception as e:
-            logger.error("Failed to read ride %s: %s", ride_id, e)
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-        if current and current[0].get("time_known") is False:
+        if before.get("time_known") is False:
             updates["time_known"] = True
         # A new departure time gets its own reminder.
-        if current and current[0].get("reminded_at"):
-            old = str(current[0].get("departure_time") or "").replace(" ", "T")[:16]
+        if before.get("reminded_at"):
+            old = str(before.get("departure_time") or "").replace(" ", "T")[:16]
             if old != str(updates["departure_time"]).replace(" ", "T")[:16]:
                 updates["reminded_at"] = None
     try:
@@ -732,23 +741,28 @@ def admin_update_ride(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rit niet gevonden.")
+    background_tasks.add_task(change_messages.ride_changed, before, dict(updates), admin)
 
 
 @router.delete(AdminRoutes.RIDE_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def admin_delete_ride(ride_id: str, _: str = Depends(get_admin_user)) -> None:
+def admin_delete_ride(ride_id: str, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user)) -> None:
+    before = _row_before(Tables.RIDES, ride_id)
     try:
         supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute()
     except Exception as e:
         logger.error("Failed to delete ride %s: %s", ride_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    background_tasks.add_task(change_messages.ride_deleted, before, admin)
 
 
 @router.post(AdminRoutes.RIDES_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
-def admin_bulk_delete_rides(body: BulkDeleteRidesRequest, _: str = Depends(get_admin_user)) -> None:
+def admin_bulk_delete_rides(body: BulkDeleteRidesRequest, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user)) -> None:
     failed = 0
     for ride_id in body.ride_ids:
         try:
+            before = _row_before(Tables.RIDES, ride_id)
             supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute()
+            background_tasks.add_task(change_messages.ride_deleted, before, admin)
         except Exception as e:
             logger.error("Failed to delete ride %s during bulk delete: %s", ride_id, e)
             failed += 1
@@ -756,9 +770,11 @@ def admin_bulk_delete_rides(body: BulkDeleteRidesRequest, _: str = Depends(get_a
 
 
 @router.delete(AdminRoutes.RIDE_PASSENGER, status_code=status.HTTP_204_NO_CONTENT)
-def admin_remove_passenger(ride_id: str, passenger: str, _: str = Depends(get_admin_user)) -> None:
+def admin_remove_passenger(
+    ride_id: str, passenger: str, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user),
+) -> None:
     try:
-        resp = supabase.table(Tables.RIDES).select("passengers").eq("id", ride_id).execute()
+        resp = supabase.table(Tables.RIDES).select("*").eq("id", ride_id).execute()
     except Exception as e:
         logger.error("Failed to fetch ride %s for passenger removal: %s", ride_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -770,6 +786,8 @@ def admin_remove_passenger(ride_id: str, passenger: str, _: str = Depends(get_ad
     except Exception as e:
         logger.error("Failed to update passengers for ride %s: %s", ride_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if passenger in (resp.data[0].get("passengers") or []):
+        background_tasks.add_task(change_messages.ride_seat_lost, resp.data[0], [passenger], admin)
 
 
 # ── Meals ──────────────────────────────────────────────────────────────────────
@@ -810,7 +828,8 @@ async def admin_create_meal(body: AdminCreateMealRequest, _: str = Depends(get_a
 async def admin_update_meal(
     meal_id: str,
     body: AdminUpdateMealRequest,
-    _: str = Depends(get_admin_user),
+    background_tasks: BackgroundTasks,
+    admin: str = Depends(get_admin_user),
 ) -> None:
     updates = build_updates(body, nullable_fields={
         "linked_event_id", "website", "menu_url", "maps_url", "description",
@@ -820,6 +839,7 @@ async def admin_update_meal(
         return
     if updates.get("category_id"):
         await run_in_threadpool(require_category, updates["category_id"])
+    before = await run_in_threadpool(_row_before, Tables.MEALS, meal_id)
     await _resolve_update_coords(Tables.MEALS, meal_id, updates, "location", "maps_url")
     try:
         resp = await run_in_threadpool(lambda: supabase.table(Tables.MEALS).update(updates).eq("id", meal_id).execute())
@@ -828,6 +848,7 @@ async def admin_update_meal(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maaltijd niet gevonden.")
+    background_tasks.add_task(change_messages.activity_changed, before, dict(updates), admin)
 
 
 def _delete_meal(meal_id: str) -> None:
@@ -838,20 +859,24 @@ def _delete_meal(meal_id: str) -> None:
 
 
 @router.delete(AdminRoutes.MEAL_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def admin_delete_meal(meal_id: str, _: str = Depends(get_admin_user)) -> None:
+def admin_delete_meal(meal_id: str, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user)) -> None:
+    before = _row_before(Tables.MEALS, meal_id)
     try:
         _delete_meal(meal_id)
     except Exception as e:
         logger.error("Failed to delete meal %s: %s", meal_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    background_tasks.add_task(change_messages.activity_deleted, before, admin)
 
 
 @router.post(AdminRoutes.MEALS_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
-def admin_bulk_delete_meals(body: BulkDeleteMealsRequest, _: str = Depends(get_admin_user)) -> None:
+def admin_bulk_delete_meals(body: BulkDeleteMealsRequest, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user)) -> None:
     failed = 0
     for meal_id in body.meal_ids:
         try:
+            before = _row_before(Tables.MEALS, meal_id)
             _delete_meal(meal_id)
+            background_tasks.add_task(change_messages.activity_deleted, before, admin)
         except Exception as e:
             logger.error("Failed to delete meal %s during bulk delete: %s", meal_id, e)
             failed += 1

@@ -1,5 +1,3 @@
-from datetime import datetime
-from zoneinfo import ZoneInfo
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
@@ -30,7 +28,7 @@ from app.models.rides import (
     UpdateRideRequest,
 )
 from app.routes import RideRoutes
-from app.services import notification_service
+from app.services import change_messages, notification_service
 from app.services.discord_bot import escape_markdown
 from app import messages as M
 from app.core.database import supabase
@@ -101,27 +99,6 @@ def _notify_ride_created(settings: Settings, body: CreateRideRequest, driver: st
         ),
         eligible,
     )
-
-
-def _is_over(departure_time: str) -> bool:
-    """A ride of an earlier day: changing or clearing it away is bookkeeping, nothing to message anyone about."""
-    # By the Dutch date: the server runs on UTC, so for two hours around midnight a ride would be over early or late.
-    return departure_time[:10] < datetime.now(ZoneInfo("Europe/Amsterdam")).date().isoformat()
-
-
-def _tell_passengers(settings: Settings, ride: dict, actor: str, content: str, title: str) -> None:
-    """A personal message to everyone who rides along, except the one who made the change. Not a category they could
-    have switched off: it is their own seat."""
-    names = [n for n in ride.get("passengers") or [] if n not in (actor, ride.get("driver"))]
-    if not names:
-        return
-    try:
-        rows = supabase.table(Tables.PROFILES).select("id, name").in_("name", names).execute().data or []
-    except Exception as e:
-        logger.error("Ride message: failed to look up passengers of %s: %s", ride.get("id"), e)
-        return
-    for row in rows:
-        notification_service.send_personal_dm(settings.discord_bot_token, row["id"], content, title)
 
 
 def _get_ride_or_404(ride_id: str, fields: str = "*") -> dict:
@@ -276,18 +253,7 @@ def update_ride(
     except Exception as e:
         logger.error("Failed to update ride %s: %s", ride_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    changed = (
-        row.get("time_known") is False
-        or str(row.get("departure_time", "")).replace(" ", "T")[:16] != body.departure_time
-        or row.get("start_location") != body.start_location
-    )
-    if changed and not _is_over(body.departure_time):
-        content = M.DM_RIDE_CHANGED.format(
-            driver=escape_markdown(row.get("driver") or ""),
-            departure_time=body.departure_time.replace("T", " "),
-            start_location=escape_markdown(body.start_location),
-        )
-        background_tasks.add_task(_tell_passengers, settings, row, current_user, content, "Rit aangepast")
+    background_tasks.add_task(change_messages.ride_changed, row, changes, current_user)
     return _get_ride_or_404(ride_id)
 
 
@@ -308,10 +274,7 @@ def delete_ride(
     except Exception as e:
         logger.error("Failed to delete ride %s: %s", ride_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    departure = str(row.get("departure_time") or "")
-    if departure and not _is_over(departure):
-        content = M.DM_RIDE_DELETED.format(driver=escape_markdown(row.get("driver") or ""), departure_day=departure[:10])
-        background_tasks.add_task(_tell_passengers, settings, row, current_user, content, "Rit verwijderd")
+    background_tasks.add_task(change_messages.ride_deleted, row, current_user)
 
 
 def _seats_elsewhere(ride_id: str, names: list[str]) -> list[tuple[str, dict, list[str], bool]]:
@@ -383,13 +346,20 @@ def claim_seat(ride_id: str, body: ClaimSeatRequest, current_user: str = Depends
 
 
 @router.post(RideRoutes.LEAVE, response_model=Ride)
-def leave_seat(ride_id: str, body: ClaimSeatRequest, current_user: str = Depends(get_current_user)) -> Ride:
+def leave_seat(
+    ride_id: str, body: ClaimSeatRequest, background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user),
+) -> Ride:
     names = set(act_for_anyone_bulk(current_user, body.names))
+    # Whoever is taken out by somebody else hears it: they would be waiting for a car that is not coming for them.
+    before = _get_ride_or_404(ride_id) if names - {current_user} else {}
     update_list(
         Tables.RIDES, ride_id, "passengers",
         lambda passengers, _row: [p for p in passengers if p not in names] if names & set(passengers) else None,
         not_found="Rit niet gevonden.",
     )
+    lost = [p for p in before.get("passengers") or [] if p in names]
+    if lost:
+        background_tasks.add_task(change_messages.ride_seat_lost, before, lost, current_user)
     return _get_ride_or_404(ride_id)
 
 

@@ -59,8 +59,20 @@ DM_EVENT_REMINDER_DAY_OF = "🎉 **Vandaag is het zover: {event_name}!**{locatio
 DM_RIDE_CREATED = "🚗 **{driver} heeft een nieuwe rit aangemaakt**\n🕐 Vertrek: {departure_time}\n📍 Vanaf: {start_location}\n\nOpen de app om je aan te melden."
 DM_RIDE_REMINDER_DRIVER = "🚗 **Je vertrekt om {time} vanaf {start_location}**\n{riders_line}"
 DM_RIDE_REMINDER_PASSENGER = "🚗 **{driver} vertrekt om {time} vanaf {start_location}**\nZorg dat je er op tijd bent."
-DM_RIDE_CHANGED = "🚗 **{driver} heeft de rit aangepast**\n🕐 Vertrek: {departure_time}\n📍 Vanaf: {start_location}"
-DM_RIDE_DELETED = "🚗 **{driver} heeft de rit van {departure_day} verwijderd**\nJe hebt hiervoor nu geen plek meer. Zoek in de app een andere rit."
+DM_RIDE_CHANGED = "🚗 **De rit van {driver} is aangepast**\n🕐 Vertrek: {departure_time}\n📍 Vanaf: {start_location}"
+DM_RIDE_DELETED = "🚗 **De rit van {driver} op {departure_day} gaat niet door**\nJe hebt hiervoor nu geen plek meer. Zoek in de app een andere rit."
+DM_RIDE_SEAT_LOST = "🚗 **Je zit niet meer in de rit van {driver} op {departure_day}**\nHeb je nog vervoer nodig? Zoek in de app een andere rit."
+DM_MEAL_CHANGED = "📌 **{meal_name} is aangepast**\n🕐 {time}{location_line}"
+DM_MEAL_DELETED = "📌 **{meal_name} gaat niet door**\nHet stond gepland op {time}."
+# What an admin can remind somebody of, in the words of the message (see routers/admin_reminders.py).
+OPEN_POINTS = {
+    "ticket": "Je hebt nog geen ticket",
+    "ride_there": "Je hebt nog geen rit heen",
+    "ride_back": "Je hebt nog geen rit terug",
+    "room": "Je hebt nog geen kamer",
+    "payment": "Je hebt nog iets te betalen (zie Financiën)",
+}
+DM_OPEN_POINTS = "👋 **Dit staat voor jou nog open voor {event_name}**\n{points}\n\nRegel het in de app.{link_line}"
 DM_MEETING = "📍 **Verzamelen om {time} bij {place}**{purpose_line}\nVan {creator}. Laat in de app weten of je komt."
 DM_EXPENSE_CREATED = "💸 **{paid_by} heeft een nieuwe uitgave toegevoegd**\n💰 {amount:.2f} {currency} — {description}\n\nOpen de app om je aandeel te verrekenen."
 DM_TEST_NOTIFICATION = "🔔 **Testmelding**\nDit is een proefbericht van Ankerd Con. Zie je dit, dan werken je meldingen."

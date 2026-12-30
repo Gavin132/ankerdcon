@@ -27,6 +27,7 @@ def test_an_admin_registers_a_car_for_a_placeholder_and_puts_people_in_it(monkey
     from app.dependencies import get_current_user
     from app import dependencies
     from app.routers import rides as rides_router
+    from app.services import change_messages
     from tests.test_settlements_flow import FakeSupabase
 
     fake = FakeSupabase()
@@ -45,7 +46,7 @@ def test_an_admin_registers_a_car_for_a_placeholder_and_puts_people_in_it(monkey
         return self._add(lambda r: r.get(col) == wanted)
 
     monkeypatch.setattr(type(fake.table("x")), "filter", filter_array)
-    for module in (rides_router, atomic, dependencies):
+    for module in (rides_router, atomic, dependencies, change_messages):
         monkeypatch.setattr(module, "supabase", fake)
     main.app.dependency_overrides[get_current_user] = lambda: "Admin"
     try:
@@ -73,6 +74,7 @@ def test_an_admin_registers_a_car_for_a_placeholder_and_puts_people_in_it(monkey
         assert client.patch(f"/api/rides/{ride['id']}", json=later).status_code == 200
         assert client.patch(f"/api/rides/{ride['id']}", json=later).status_code == 200  # same again: no second message
         assert client.delete(f"/api/rides/{ride['id']}").status_code == 204
-        assert told == [("r", "Rit aangepast"), ("r", "Rit verwijderd")]
+        # Placeholder drives, and did not make the change either.
+        assert told == [("p", "Rit aangepast"), ("r", "Rit aangepast"), ("p", "Rit verwijderd"), ("r", "Rit verwijderd")]
     finally:
         main.app.dependency_overrides.clear()
