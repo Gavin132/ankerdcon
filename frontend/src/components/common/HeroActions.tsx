@@ -12,7 +12,7 @@ const TONES: Record<HeroTone, string> = {
 
 /** Class string of a chip, for when the chip is a `Link` or a `button` instead of a `span`. */
 export function heroChipClass(tone: HeroTone = "neutral") {
-  return `inline-flex items-center gap-1.5 rounded-md border px-2 py-[3px] font-mono text-xs font-semibold uppercase tracking-[0.05em] ${TONES[tone]}`;
+  return `inline-flex items-center gap-1.5 rounded-md border px-2 py-[3px] text-xs font-semibold ${TONES[tone]}`;
 }
 
 interface HeroChipProps extends HTMLAttributes<HTMLSpanElement> {

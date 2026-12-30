@@ -391,14 +391,14 @@
     @apply mt-1.5 text-xs text-bad;
   }
 
-  /* Small uppercase mono label above a group ("Voor jou", "Deze week"). */
+  /* The label above a group ("Voor jou", "Deze week"), in plain sentence case. */
   .section-label {
-    @apply font-mono text-[12px] font-semibold uppercase tracking-[0.09em] text-ink-3;
+    @apply text-[13px] font-semibold text-ink-2 first-letter:uppercase;
   }
 
   /* The quieter sibling of `.section-label`: kickers above a title and table headers. */
   .label-quiet {
-    @apply font-mono text-xs font-medium uppercase tracking-[0.06em] text-ink-3;
+    @apply text-xs font-medium text-ink-3;
   }
 
   /* Table header cell (admin tables). */
@@ -406,9 +406,9 @@
     @apply label-quiet whitespace-nowrap border-b-1.5 border-line px-4 py-2 text-left;
   }
 
-  /* Small uppercase tag next to a name ("Gast", "Kijker"). */
+  /* Small tag next to a name ("Gast", "Kijker"). */
   .tag {
-    @apply inline-flex items-center rounded-md border border-line px-1.5 font-mono text-xs uppercase tracking-[0.05em] text-ink-2;
+    @apply inline-flex items-center rounded-md border border-line px-1.5 text-xs font-medium text-ink-2;
   }
 
   .input-field {
