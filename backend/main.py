@@ -22,7 +22,7 @@ from app.core.dedupe import prevent_double_saves
 from app.core.database import supabase
 from app.core.logging import configure_logging, get_logger
 from app.core.security import add_security_headers, limit_body_size, rate_limit
-from app.routers import admin, admin_content, admin_media, announcements, badges, calendar, changelog, cosplays, discord_interactions, expenses, feedback, link_preview, meal_categories, meals, meetings, parking, push, ride_costs, rides, settlements, stories, ticket_polls, users, weather
+from app.routers import admin, admin_content, admin_media, admin_reminders, announcements, badges, calendar, changelog, cosplays, discord_interactions, expenses, feedback, link_preview, meal_categories, meals, meetings, parking, push, ride_costs, rides, settlements, stories, ticket_polls, users, weather
 from app.services.avatar_refresh import refresh_discord_avatars
 from app.services.impersonation_log import record_changes
 from app.services.reminder_scheduler import (
@@ -244,6 +244,7 @@ app.include_router(stories.router,   prefix=API_PREFIX)
 app.include_router(admin.router,     prefix=API_PREFIX)
 app.include_router(admin_content.router, prefix=API_PREFIX)
 app.include_router(admin_media.router, prefix=API_PREFIX)
+app.include_router(admin_reminders.router, prefix=API_PREFIX)
 app.include_router(weather.router,   prefix=API_PREFIX)
 app.include_router(parking.router,   prefix=API_PREFIX)
 app.include_router(meetings.router,  prefix=API_PREFIX)

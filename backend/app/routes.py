@@ -180,6 +180,7 @@ class DiscordRoutes:
 class AdminRoutes:
     PREFIX = "/admin"
     STATS = "/stats"
+    TRIP_REMIND = "/trips/{trip_id}/remind"  # POST, a personal message about what somebody still has to arrange
 
     # CDN — everything in the photo bucket
     CDN = "/cdn"
