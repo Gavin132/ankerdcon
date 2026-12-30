@@ -11,7 +11,9 @@ import { AdminHead } from "./AdminHead";
 import { AdminSearch } from "./AdminSearch";
 
 /** Rows shown before "Toon meer". */
-const FIRST = 25;
+const FIRST = 24;
+/** On a computer two rows beside each other: less scrolling, and the value stays near its name. */
+const TWO_COLUMNS = "xl:grid xl:grid-cols-2 xl:gap-px xl:divide-y-0 xl:bg-line xl:[&>*:last-child:nth-child(odd)]:col-span-2 xl:[&>*]:bg-surface";
 /** A list that fits on a screen needs no search field. */
 const SEARCH_FROM = 11;
 
@@ -70,6 +72,8 @@ interface Props<T> {
   emptyIcon: ReactNode;
   emptyTitle?: string;
   emptyText?: string;
+  /** Beside something else already: one column on a computer too. */
+  single?: boolean;
 }
 
 /**
@@ -79,7 +83,7 @@ interface Props<T> {
  */
 export function AdminList<T>({
   title, top, items, noun, isLoading, idOf, row, onOpen, linkOf, groupOf, matches, onNew, newLabel, filters, filterText, onClearFilter,
-  options = [], onDeleteMany, bulkActions, onMove, moveHint, emptyIcon, emptyTitle, emptyText,
+  options = [], onDeleteMany, bulkActions, onMove, moveHint, emptyIcon, emptyTitle, emptyText, single,
 }: Props<T>) {
   const [query, setQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -258,7 +262,7 @@ export function AdminList<T>({
         groups.map((g, i) => (
           <section key={`${g.heading}-${i}`} className="space-y-2">
             {g.heading && <h2 className="section-label">{g.heading}</h2>}
-            <ul className="card-surface divide-y divide-line overflow-hidden">{g.rows.map(renderRow)}</ul>
+            <ul className={`card-surface divide-y divide-line overflow-hidden ${!single && mode !== "move" && g.rows.length > 1 ? TWO_COLUMNS : ""}`}>{g.rows.map(renderRow)}</ul>
           </section>
         ))
       )}

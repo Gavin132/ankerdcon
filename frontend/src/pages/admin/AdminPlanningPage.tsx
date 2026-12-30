@@ -8,6 +8,7 @@ import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
 import { TripSheet } from "../../components/trip/TripSheet";
 import { useAdminUsers, useDeletePlanPin, usePlanPins, useSetPlanPin } from "../../hooks/useAdmin";
 import { useClaimSeat, useDeleteRide, useLeaveSeat, useRides, useTransportAnswers } from "../../hooks/useRides";
+import { useIsDesktop } from "../../hooks/useIsWideScreen";
 import { useStoredState } from "../../hooks/useStoredState";
 import { toast, toastUndo } from "../../store/toast.store";
 import type { Ride } from "../../types";
@@ -55,6 +56,7 @@ export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Tr
   const deletePin = useDeletePlanPin();
   const { data: answers = [] } = useTransportAnswers(trip.id);
   const map = useRef<L.Map>(null);
+  const desktop = useIsDesktop();
 
   // Whose seat or which car the sheet is about; kept while it slides away.
   const [seatFor, setSeatFor] = useState("");
@@ -146,7 +148,7 @@ export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Tr
     const at = { lat: (venue?.lat ?? 52.1) + beside.lat, lng: (venue?.lng ?? 5.3) + beside.lng };
     setPin.mutate({ rideId: ride.id, ...at }, {
       ...failed("Kon de auto niet op de kaart zetten. Probeer opnieuw."),
-      onSuccess: () => { setCarOpen(false); if (view !== "map") onView("map"); },
+      onSuccess: () => { setCarOpen(false); if (view !== "map" && !desktop) onView("map"); },
     });
   }
 
@@ -161,11 +163,8 @@ export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Tr
     </AdminPick>
   );
 
-  if (view === "map") {
-    return (
-      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-5 lg:space-y-0">
-        <div className="space-y-3">
-        {legPick}
+  const mapView = (
+    <>
         <PlanningMap
           ref={map}
           venue={venue}
@@ -175,6 +174,16 @@ export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Tr
         <p className="text-[13px] text-ink-2">
           {mapCars.length === 0 ? "Zet een auto op de kaart en sleep hem naar waar die vertrekt." : "Sleep een auto naar waar die vertrekt."}{touchMap && " Verschuif de kaart met twee vingers."}
         </p>
+    </>
+  );
+  const offMap = plan.cars.filter((r) => !pinOf.has(r.id));
+
+  if (view === "map") {
+    return (
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-5 lg:space-y-0">
+        <div className="space-y-3">
+        {legPick}
+        {mapView}
         </div>
         {plan.cars.length === 0 ? <p className="text-[15px] text-ink-2">Er zijn nog geen auto's voor deze rit.</p> : (
           <AdminRows label={direction === "Inbound" ? "Auto's heen" : "Auto's terug"}>
@@ -209,6 +218,7 @@ export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Tr
 
   const short = plan.withoutSeat.length;
   return (
+    <div className="xl:grid xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:items-start xl:gap-6">
     <div className="space-y-6">
       <div className="space-y-3">
         {legPick}
@@ -257,11 +267,32 @@ export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Tr
       )}
 
       <AdminRows>
-        <SheetRow title="Kaart" sub="Waar de auto's vertrekken" onClick={() => onView("map")} />
+        {!desktop && <SheetRow title="Kaart" sub="Waar de auto's vertrekken" onClick={() => onView("map")} />}
         {visitors.length > 0 && <SheetRow title="Later of eerder weg" right={visitors.length} onClick={() => onView("visitors")} />}
         <SheetRow title="Alle ritten" right={tripRides(rides, meals, trip).length} onClick={() => onView("rides")} />
         <SheetRow title="Parkeerplekken" right={parkedCars} onClick={() => onView("parking")} />
       </AdminRows>
+    </div>
+
+      {/* On a computer the map is beside the lists, so who has no seat and which car passes there are in one view. */}
+      {desktop && (
+        <section aria-label="Kaart" className="sticky top-20 space-y-3">
+          {mapView}
+          {offMap.length > 0 && (
+            <AdminRows label="Nog niet op de kaart">
+              {offMap.map((r) => (
+                <SheetRow
+                  key={r.id}
+                  lead={<UserAvatar name={r.driver} className="h-9 w-9 text-xs" />}
+                  title={nameOf(r.driver)}
+                  sub={r.start_location || "Plek onbekend"}
+                  action={<button type="button" disabled={setPin.isPending} onClick={() => toggleOnMap(r)} className="btn-soft !px-3">Zet op kaart</button>}
+                />
+              ))}
+            </AdminRows>
+          )}
+        </section>
+      )}
 
       <TripSheet open={seatOpen} onClose={() => setSeatOpen(false)} title={`Auto voor ${seatFor}`} subtitle={leg.name}>
         <SheetRows label="Auto's met plek">

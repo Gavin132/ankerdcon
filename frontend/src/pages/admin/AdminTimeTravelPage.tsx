@@ -11,7 +11,7 @@ export function AdminTimeTravelPage() {
   const setOverride = useTimeStore((s) => s.setOverride);
 
   return (
-    <AdminPage>
+    <AdminPage width="narrow">
       <AdminHead title="Tijdreis" />
       <p className="text-[15px] text-ink-2">Laat de app denken dat het een ander moment is, om iets te testen. Alleen in deze browser.</p>
       <TimeTravelControl variant="button" />

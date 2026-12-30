@@ -6,6 +6,7 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { useAdminStats, useAdminUsers } from "../../hooks/useAdmin";
 import { useAdminAnnouncements } from "../../hooks/useAnnouncements";
 import { useAdminFeedback } from "../../hooks/useFeedback";
+import { useIsDesktop } from "../../hooks/useIsWideScreen";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useTripOpenPoints } from "../../hooks/useTripOpenPoints";
 import { useExpenses } from "../../hooks/useExpenses";
@@ -40,8 +41,8 @@ function useOpenLines(trip: Trip) {
   return { people, notes, isLoading };
 }
 
-/** The first event: under way, or the next one. Every number leads to the names behind it. */
-function NextTrip({ trip }: { trip: Trip }) {
+/** An event with what is open. On a phone only the first (under way, or the next one). Every number leads to the names behind it. */
+function NextTrip({ trip, half }: { trip: Trip; /** Two cards beside each other: the numbers get two to a line. */ half?: boolean }) {
   const { data: users = [] } = useUsers();
   const { people, notes, isLoading } = useOpenLines(trip);
   return (
@@ -60,9 +61,9 @@ function NextTrip({ trip }: { trip: Trip }) {
       ) : (
         <>
           {people.length > 0 && (
-            <div className="grid grid-cols-2 gap-px border-t-1.5 border-line bg-line sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
+            <div className={`grid grid-cols-2 gap-px border-t-1.5 border-line bg-line ${half ? "" : "sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none"}`}>
               {people.map((k) => (
-                <Link key={k.id} to={k.to} className="flex items-baseline gap-2 bg-surface px-4 py-3 transition-colors last:odd:col-span-2 hover:bg-sunken sm:last:odd:col-span-1">
+                <Link key={k.id} to={k.to} className={`flex items-baseline gap-2 bg-surface px-4 py-3 transition-colors last:odd:col-span-2 hover:bg-sunken ${half ? "" : "sm:last:odd:col-span-1"}`}>
                   <span className="font-display text-[28px] font-extrabold leading-none tabular-nums text-ink">{k.count}</span>
                   <span className="text-[13px] text-ink-2">{k.label}</span>
                 </Link>
@@ -101,6 +102,7 @@ function TripRow({ trip }: { trip: Trip }) {
 /** Beheer opens here: your events with what is still open for each, and below them what is not about one event. */
 export function AdminHomePage() {
   const navigate = useNavigate();
+  const desktop = useIsDesktop();
   const { data: events = [], isLoading } = useCalendar();
   const { data: users = [] } = useAdminUsers();
   const { data: stats } = useAdminStats();
@@ -130,6 +132,9 @@ export function AdminHomePage() {
         <button type="button" aria-label="Nieuw evenement" onClick={() => navigate(routes.admin.events, { state: { action: "addEvent" } satisfies RouteActionState })} className="btn-primary shrink-0 px-4">Nieuw</button>
       </AdminHead>
 
+      {/* On a computer every event shows its numbers, with what is not about one event beside them. */}
+      <div className="space-y-5 xl:grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start xl:gap-6 xl:space-y-0">
+      <div className="space-y-5">
       {isLoading ? (
         <div className="h-44 animate-pulse rounded-2xl bg-sunken" />
       ) : next ? (
@@ -138,12 +143,20 @@ export function AdminHomePage() {
         <div className="card-surface"><EmptyState compact icon={<CalendarDays size={22} />} title="Geen aankomende evenementen" /></div>
       )}
 
-      {later.length > 0 && (
+      {later.length > 0 && desktop && (
+        <section aria-label="Later" className="grid grid-cols-2 items-start gap-5">
+          {later.map((t) => <NextTrip key={t.id} trip={t} half />)}
+        </section>
+      )}
+      {later.length > 0 && !desktop && (
         <section aria-label="Later" className="card-surface divide-y divide-line overflow-hidden">
           {later.map((t) => <TripRow key={t.id} trip={t} />)}
         </section>
       )}
 
+      </div>
+
+      <div className="space-y-5">
       {unpaid.length > 0 && (
         <section aria-labelledby="admin-unpaid" className="space-y-2">
           <p id="admin-unpaid" className="section-label">Geweest, nog niet alles betaald</p>
@@ -179,6 +192,8 @@ export function AdminHomePage() {
           ))}
         </div>
       </section>
+      </div>
+      </div>
     </AdminPage>
   );
 }

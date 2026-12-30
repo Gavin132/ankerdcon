@@ -55,7 +55,7 @@ export function AdminScreensPage() {
   const [open, setOpen] = useState<ScreenKey | null>(null);
 
   return (
-    <AdminPage>
+    <AdminPage width="narrow">
       <AdminHead title="Schermen" />
 
       <AdminRows label="Zo ziet een lid het">

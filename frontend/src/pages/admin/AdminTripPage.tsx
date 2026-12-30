@@ -9,6 +9,7 @@ import { OpenPointsSheet } from "../../components/trip/OpenPointsSheet";
 import { SheetDanger } from "../../components/trip/SheetDanger";
 import { SheetRow } from "../../components/trip/SheetRow";
 import { useAdminDeleteEvent, useAdminEventDays, useAdminParking } from "../../hooks/useAdmin";
+import { useIsDesktop } from "../../hooks/useIsWideScreen";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useCosplays } from "../../hooks/useCosplays";
 import { useMeals } from "../../hooks/useMeals";
@@ -28,6 +29,7 @@ import { AdminTicketsPage } from "./AdminTicketsPage";
 import { TripEventEditor } from "./TripEventEditor";
 import { AdminPage } from "./components/AdminPage";
 import { AdminBack, AdminPick, AdminRows } from "./components/AdminRows";
+import { OpenPointsTable } from "./components/OpenPointsTable";
 import { BulkSignUp } from "./components/BulkSignUp";
 
 const TABS: { value: AdminTripTab; label: string }[] = [
@@ -43,6 +45,7 @@ const SHOWS: OpenPointsFilter[] = ["ride", "ticket", "room", "payment"];
 /** Who still has to do what, to remind them, and signing others up. */
 function PeopleTab({ trip, show }: { trip: Trip; show: string | null }) {
   const { rows, isLoading } = useTripOpenPoints(trip);
+  const desktop = useIsDesktop();
   const [chosen, setChosen] = useState<OpenPointsFilter>(SHOWS.find((s) => s === show) ?? "all");
   const [reminding, setReminding] = useState(false);
   /** Tapped in the list: the message goes to them alone, unless others are ticked too. */
@@ -72,11 +75,14 @@ function PeopleTab({ trip, show }: { trip: Trip; show: string | null }) {
               <AdminPick label="Wat er mist" value={filter} onChange={setChosen} options={options.map((o) => ({ value: o.value, label: `${o.name} (${o.count})` }))} />
             )}
           </div>
-          <AdminRows>
+          {/* The table shows everything a person misses, also what the choice above leaves out. */}
+          {desktop ? (
+            <OpenPointsTable all={rows} rows={rows.filter((r) => shown.some((s) => s.person.name === r.person.name))} onOpen={remind} />
+          ) : <AdminRows>
             {shown.map((r) => (
               <SheetRow key={r.person.name} lead={<UserAvatar name={r.person.name} user={r.person.user} className="h-9 w-9 text-xs" />} title={r.person.name} sub={openPointsLine(r)} onClick={() => remind(r.person.name)} />
             ))}
-          </AdminRows>
+          </AdminRows>}
         </>
       )}
       {!isTripOver(trip) && <AdminRows><SheetRow title="Anderen aanmelden" sub="Voor alle dagen, of voor één dag" onClick={() => setAdding(true)} /></AdminRows>}
@@ -92,10 +98,12 @@ const TRANSPORT_VIEWS: TransportView[] = ["planning", "map", "visitors", "rides"
 /** The planning, and what opens from it (`view` in the address, so "back" returns). An event that is over has nothing left to plan. */
 function TransportTab({ trip, view, onView }: { trip: Trip; view: string | null; onView: (view: string | null) => void }) {
   const over = isTripOver(trip);
+  // There the map is on the planning itself.
+  const desktop = useIsDesktop();
   const { data: spots = [] } = useAdminParking();
   const parked = spots.filter((s) => s.trip_id === trip.id).length;
   const home = over ? "rides" : "planning";
-  const shown = TRANSPORT_VIEWS.find((v) => v === view) ?? home;
+  const shown = TRANSPORT_VIEWS.find((v) => v === view && !(desktop && v === "map")) ?? home;
   const open = (v: TransportView) => onView(v === home ? null : v);
   return (
     <div className="space-y-4">
@@ -113,6 +121,7 @@ function TransportTab({ trip, view, onView }: { trip: Trip; view: string | null;
 
 function MoreTab({ trip, view, onView, onEdit }: { trip: Trip; view: string | null; onView: (view: string | null) => void; onEdit: () => void }) {
   const navigate = useNavigate();
+  const desktop = useIsDesktop();
   const { data: days = [] } = useAdminEventDays();
   const { data: meals = [] } = useMeals();
   const { data: cosplays = [] } = useCosplays();
@@ -130,7 +139,7 @@ function MoreTab({ trip, view, onView, onEdit }: { trip: Trip; view: string | nu
     }
   }
 
-  if (view === "activities") {
+  if (view === "activities" && !desktop) {
     return (
       <div className="space-y-4">
         <AdminBack label="Meer" onClick={() => onView(null)} />
@@ -139,10 +148,11 @@ function MoreTab({ trip, view, onView, onEdit }: { trip: Trip; view: string | nu
     );
   }
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] xl:items-start xl:gap-6 xl:space-y-0">
+      <div className="space-y-6">
       <AdminRows>
         <SheetRow title="Gegevens en dagen" sub="Naam, plek, tickets, praktische info" onClick={onEdit} />
-        <SheetRow title="Activiteiten" right={tripMeals(meals, trip).length} onClick={() => onView("activities")} />
+        {!desktop && <SheetRow title="Activiteiten" right={tripMeals(meals, trip).length} onClick={() => onView("activities")} />}
         {trip.hasCon && <SheetRow title="Cosplays" sub="Opent in de app" right={cosplays.filter((c) => c.linked_event_ids.some((id) => trip.eventIds.includes(id))).length} to={routes.trip.view(trip.id, "cosplay")} />}
         {trip.isHotel && <SheetRow title="Kamers" sub="Opent in de app" to={routes.trip.view(trip.id, "rooms")} />}
         <SheetRow title="Bekijken in de app" to={routes.trip.view(trip.id)} />
@@ -156,6 +166,13 @@ function MoreTab({ trip, view, onView, onEdit }: { trip: Trip; view: string | nu
           onConfirm={() => void deleteTrip()}
         />
       </div>
+      </div>
+      {desktop && (
+        <section className="space-y-2">
+          <h2 className="section-label">Activiteiten</h2>
+          <AdminMealsPage trip={trip} />
+        </section>
+      )}
     </div>
   );
 }
@@ -224,7 +241,7 @@ export function AdminTripPage() {
         value={tab}
         onChange={(t) => setParams(t === "people" ? {} : { tab: t }, { replace: true })}
         options={TABS}
-        className="[&>button]:!px-1 sm:[&>button]:!px-3"
+        className="xl:max-w-2xl [&>button]:!px-1 sm:[&>button]:!px-3"
       />
 
       <div key={`${trip.id}-${tab}-${params.get("show") ?? ""}`}>

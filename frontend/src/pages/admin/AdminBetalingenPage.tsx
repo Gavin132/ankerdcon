@@ -17,6 +17,8 @@ import { tripExpenses } from "../../utils/ticketOverview";
 import type { Trip } from "../../utils/trips";
 import { AdminDrawer } from "./AdminDrawer";
 import { AdminList } from "./components/AdminList";
+import { AdminHead } from "./components/AdminHead";
+import { useIsDesktop } from "../../hooks/useIsWideScreen";
 import { AdminPage } from "./components/AdminPage";
 import { ReceiptLines } from "./components/ReceiptLines";
 import { F, L } from "./styles";
@@ -62,6 +64,7 @@ const amountOf = (e: Expense, status: Status) => sum(e.shares, status) + (status
 
 /** All expenses, or those of one event inside its page (`trip`): what is open, by person or by expense. */
 export function AdminBetalingenPage({ trip }: { trip?: Trip }) {
+  const desktop = useIsDesktop();
   const { data: allExpenses = [], isLoading } = useExpenses();
   const { data: events = [] } = useCalendar();
   const { data: users = [] } = useUsers();
@@ -145,15 +148,13 @@ export function AdminBetalingenPage({ trip }: { trip?: Trip }) {
           {formatAmount(unclaimedTotal)} is nog door niemand gekozen
         </button>
       )}
-      <Segmented fill label="Weergave" value={by} onChange={setBy} options={[{ value: "person", label: "Per persoon" }, { value: "expense", label: "Per uitgave" }]} />
+      {!desktop && <Segmented fill label="Weergave" value={by} onChange={setBy} options={[{ value: "person", label: "Per persoon" }, { value: "expense", label: "Per uitgave" }]} />}
     </div>
   );
 
-  const shared = { title: trip ? undefined : "Betalingen", top, isLoading, emptyIcon: <Euro size={22} />, emptyTitle: expenses.length === 0 ? "Nog geen uitgaven" : status === "pending" ? "Alles is betaald" : "Niets in deze lijst" };
+  const shared = { title: trip || desktop ? undefined : "Betalingen", top: desktop ? undefined : top, single: desktop, isLoading, emptyIcon: <Euro size={22} />, emptyTitle: expenses.length === 0 ? "Nog geen uitgaven" : status === "pending" ? "Alles is betaald" : "Niets in deze lijst" };
 
-  return (
-    <AdminPage embedded={!!trip}>
-      {by === "person" ? (
+  const perPerson = (
         <AdminList
           key="person"
           {...shared}
@@ -169,7 +170,8 @@ export function AdminBetalingenPage({ trip }: { trip?: Trip }) {
           onOpen={(p) => show("person", p.name)}
           matches={(p, q) => p.name.toLowerCase().includes(q)}
         />
-      ) : (
+  );
+  const perExpense = (
         <AdminList
           key="expense"
           {...shared}
@@ -186,7 +188,20 @@ export function AdminBetalingenPage({ trip }: { trip?: Trip }) {
           onOpen={(e) => show("expense", e.id)}
           matches={(e, q) => `${e.description} ${e.paid_by}`.toLowerCase().includes(q)}
         />
-      )}
+  );
+
+  return (
+    <AdminPage embedded={!!trip}>
+      {desktop ? (
+        <>
+          {!trip && <AdminHead title="Betalingen" />}
+          {top}
+          <div className="grid grid-cols-2 items-start gap-6">
+            <section className="space-y-2"><h2 className="section-label">Per persoon</h2>{perPerson}</section>
+            <section className="space-y-2"><h2 className="section-label">Per uitgave</h2>{perExpense}</section>
+          </div>
+        </>
+      ) : by === "person" ? perPerson : perExpense}
 
       <AdminDrawer
         open={open !== null && (!!person || !!expense)}

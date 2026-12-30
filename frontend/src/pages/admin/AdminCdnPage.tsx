@@ -124,7 +124,7 @@ export function AdminCdnPage() {
   ];
 
   return (
-    <AdminPage width="wide">
+    <AdminPage>
       <AdminHead title="Opslag">
         <button type="button" className="icon-btn !h-11 !w-11" aria-label="Opties" title="Opties" onClick={() => setOptions(true)}><SlidersHorizontal size={18} /></button>
         <button type="button" onClick={() => setUploading(true)} className="btn-primary shrink-0 px-4">Uploaden</button>
