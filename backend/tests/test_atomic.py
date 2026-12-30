@@ -3,7 +3,7 @@
 A stand-in table holds one row; `race` runs between a read and the write that
 follows, the way a second request would."""
 import pytest
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 
 from app.core import atomic
 from app.routers import rides
@@ -134,7 +134,7 @@ def test_two_people_cannot_take_the_last_seat(monkeypatch):
     # That check reads too, and the race has to fall after the read the seat is taken on.
     monkeypatch.setattr(rides, "_seats_elsewhere", lambda *_: [])
     with pytest.raises(HTTPException) as e:
-        rides.claim_seat("r1", ClaimSeatRequest(user_name="Bo"), current_user="Bo")
+        rides.claim_seat("r1", ClaimSeatRequest(user_name="Bo"), BackgroundTasks(), current_user="Bo")
     assert e.value.status_code == 400 and e.value.detail == "Rit is vol."
     assert t.rows["r1"]["passengers"] == ["Sam", "Alex"]
 

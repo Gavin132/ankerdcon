@@ -57,7 +57,7 @@ class _Query:
 
 class FakeDb:
     def __init__(self, **tables):
-        self.tables = {n: [] for n in ("rides", "meals", "event_days", "events", "ride_costs")}
+        self.tables = {n: [] for n in ("rides", "meals", "event_days", "events", "ride_costs", "profiles")}
         self.tables.update(tables)
 
     def table(self, name):

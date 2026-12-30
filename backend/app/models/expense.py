@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
@@ -107,3 +109,8 @@ class CreateExpenseRequest(BaseModel):
 class SetOwnShareRequest(BaseModel):
     """What you owe on an open bill. 0 takes you off it again."""
     amount: float = Field(ge=0)
+
+
+class ReopenShareRequest(BaseModel):
+    # What it said on the screen.
+    status: Literal["claimed", "confirmed"]

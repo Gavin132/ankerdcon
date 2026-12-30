@@ -143,3 +143,9 @@ def test_a_time_on_another_day_than_the_chosen_one_is_refused(db):
     settings = type("S", (), {"discord_bot_token": "t"})()
     with pytest.raises(HTTPException):
         meetings.create_meeting("trip1", body, BackgroundTasks(), "Sam", settings)
+
+
+def test_the_night_after_the_day_still_counts_as_that_day():
+    assert meetings._on_day("2099-01-04T01:00", "2099-01-03")
+    assert not meetings._on_day("2099-01-04T06:00", "2099-01-03")
+    assert not meetings._on_day("2099-01-05T01:00", "2099-01-03")

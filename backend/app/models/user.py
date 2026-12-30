@@ -148,8 +148,11 @@ class UpdatePreferencesRequest(BaseModel):
     @field_validator("phone_number")
     @classmethod
     def valid_phone(cls, v: str | None) -> str | None:
-        if not v or not v.strip():
+        if v is None:
             return None
+        # Emptied, which is not the same as left out.
+        if not v.strip():
+            return ""
         stripped = re.sub(r"[\s\-().]", "", v.strip())
         if not re.match(r"^\+?[0-9]{7,15}$", stripped):
             raise ValueError("Voer een geldig telefoonnummer in (bijv. +31 6 12345678)")

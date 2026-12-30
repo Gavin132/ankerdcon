@@ -85,6 +85,11 @@ class UpdateRideRequest(BaseModel):
     start_location: str = Field(min_length=1, max_length=200)
     # Left out: the car keeps the seats it has. The driver counts as one.
     total_seats: int | None = Field(default=None, ge=1, le=100)
+    # Left out: they stay as they are. Empty clears them.
+    end_location: str | None = Field(default=None, max_length=200)
+    parking_info: str | None = Field(default=None, max_length=500)
+    # False: only the place or the seats are filled in, the time still follows.
+    time_known: bool | None = None
 
 
 class ClaimSeatRequest(OneOrMoreNames):

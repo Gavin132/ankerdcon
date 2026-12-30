@@ -218,18 +218,40 @@ def confirm_settlement(row: dict, profiles: list[dict], background_tasks: Backgr
         }).eq("id", settlement_id).in_("status", list(_OPEN)).execute().data
     except Exception as e:
         raise _db_error(f"confirm settlement {settlement_id}", e)
-    if not done:
+    # Confirmed before, but it stopped there and its shares never followed: finish that.
+    if not done and not _shares_left_behind(settlement_id):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Deze afrekening is net al bevestigd of ingetrokken. Ververs de pagina.",
         )
-    _update_shares(settlement_id, {"status": "confirmed", "confirmed_at": now})
+    try:
+        _update_shares(settlement_id, {"status": "confirmed", "confirmed_at": now})
+    except HTTPException:
+        # Back to how it was, or the debt is gone from every list while its shares still say it is open.
+        if done and row["status"] in _OPEN:
+            before = {k: row.get(k) for k in ("status", "confirmed_at", "request_url", "iban", "account_name")}
+            try:
+                supabase.table(Tables.SETTLEMENTS).update(before).eq("id", settlement_id).execute()
+            except Exception as e:
+                logger.error("Settlements: could not put %s back after a failed confirmation: %s", settlement_id, e)
+        raise
 
     names = {p["id"]: p["name"] for p in profiles}
     _dm(background_tasks, settings, row["from_user_id"], M.DM_SETTLEMENT_CONFIRMED.format(
         creditor=escape_markdown(names.get(row["to_user_id"], "Iemand")),
         amount=float(row["amount"]), currency=escape_markdown(row["currency"]),
     ), "Betaling bevestigd")
+
+
+def _shares_left_behind(settlement_id: str) -> bool:
+    """A confirmed settlement of which some shares are not confirmed."""
+    try:
+        rows = supabase.table(Tables.EXPENSE_SHARES).select("status").eq("settlement_id", settlement_id).execute().data or []
+        row = supabase.table(Tables.SETTLEMENTS).select("status").eq("id", settlement_id).execute().data
+    except Exception as e:
+        raise _db_error(f"check settlement {settlement_id}", e)
+    return bool(row) and row[0]["status"] == "confirmed" and any(r["status"] != "confirmed" for r in rows)
+
 
 def confirm_settlement_of_share(share_id: str, background_tasks: BackgroundTasks, settings: Settings) -> None:
     """For an admin confirming one share of an open settlement: the money covers all of them."""
@@ -477,9 +499,15 @@ def mark_paid(
 
     now = _utcnow()
     try:
-        supabase.table(Tables.SETTLEMENTS).update({"status": "claimed", "claimed_at": now}).eq("id", settlement_id).execute()
+        # Only from "requested": the receiver may have confirmed it a moment ago.
+        done = (
+            supabase.table(Tables.SETTLEMENTS).update({"status": "claimed", "claimed_at": now})
+            .eq("id", settlement_id).eq("status", "requested").execute().data
+        )
     except Exception as e:
         raise _db_error(f"claim settlement {settlement_id}", e)
+    if not done:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Deze afrekening is net veranderd. Ververs de pagina.")
     _update_shares(settlement_id, {"status": "claimed", "claimed_at": now})
 
     names = {p["id"]: p["name"] for p in profiles}
@@ -504,11 +532,63 @@ def confirm(
     row = _settlement(settlement_id)
     if row["to_user_id"] != me["id"] and not me.get("is_admin"):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Alleen de ontvanger kan dit bevestigen.")
-    if row["status"] == "confirmed":
+    if row["status"] == "confirmed" and not _shares_left_behind(settlement_id):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Deze afrekening is al bevestigd.")
 
     confirm_settlement(row, profiles, background_tasks, settings)
     return {"status": "confirmed"}
+
+
+# Long enough to notice a slip of the finger; later it is history that others have counted on.
+_UNDO_SECONDS = 15 * 60
+
+
+@router.post(SettlementRoutes.UNDO, status_code=status.HTTP_204_NO_CONTENT)
+def undo_confirm(
+    settlement_id: str,
+    background_tasks: BackgroundTasks,
+    current_user: str = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    """The receiver takes "ontvangen" back, just after saying it. What the payer had reported stands again; without
+    such a report the amount is simply open."""
+    profiles = _profiles()
+    me = _me(profiles, current_user)
+    row = _settlement(settlement_id)
+    if row["to_user_id"] != me["id"] and not me.get("is_admin"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Alleen de ontvanger kan dit terugdraaien.")
+    at = str(row.get("confirmed_at") or "")
+    if row["status"] != "confirmed" or not at:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Deze afrekening is niet (meer) bevestigd.")
+    if (datetime.now(UTC) - datetime.fromisoformat(at)).total_seconds() > _UNDO_SECONDS:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Terugdraaien kan tot een kwartier erna.")
+
+    table = supabase.table(Tables.SETTLEMENTS)
+    try:
+        if row.get("claimed_at"):
+            table.update({"status": "claimed", "confirmed_at": None}).eq("id", settlement_id).execute()
+            _update_shares(settlement_id, {"status": "claimed", "confirmed_at": None})
+        else:
+            covered = [
+                r["id"] for r in
+                supabase.table(Tables.EXPENSE_SHARES).select("id").eq("settlement_id", settlement_id).execute().data or []
+            ]
+            # The shares first: left behind without their settlement they would count as paid for good.
+            if covered:
+                supabase.table(Tables.EXPENSE_SHARES).update({
+                    "settlement_id": None, "status": "pending", "claimed_at": None, "confirmed_at": None,
+                }).in_("id", covered).execute()
+            table.delete().eq("id", settlement_id).execute()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise _db_error(f"undo settlement {settlement_id}", e)
+    if float(row["amount"]) > 0:
+        names = {p["id"]: p["name"] for p in profiles}
+        _dm(background_tasks, settings, row["from_user_id"], M.DM_SETTLEMENT_UNDONE.format(
+            creditor=escape_markdown(names.get(row["to_user_id"], "Iemand")), amount=float(row["amount"]),
+            currency=escape_markdown(row["currency"]), link_line=_link_line(settings),
+        ), "Bevestiging teruggedraaid")
 
 
 @router.delete(SettlementRoutes.DETAIL, status_code=status.HTTP_204_NO_CONTENT)

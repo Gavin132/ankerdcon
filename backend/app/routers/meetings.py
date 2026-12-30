@@ -7,7 +7,7 @@ spots they are kept per trip, under the id the frontend uses for the trip.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
 import re
 from zoneinfo import ZoneInfo
 
@@ -65,6 +65,17 @@ def list_meetings(trip_id: str, _: str = Depends(get_current_user)) -> list[Meet
     ]
 
 
+def _on_day(meet_at: str, day: str) -> bool:
+    """On the day itself, or in the night after it: "01:00" said in the evening is still that day out."""
+    if meet_at[:10] == day:
+        return True
+    try:
+        night = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
+    except ValueError:
+        return False
+    return meet_at[:10] == night and meet_at[11:13] < "05"
+
+
 @router.post(MeetingRoutes.BY_TRIP, response_model=Meeting, status_code=status.HTTP_201_CREATED)
 def create_meeting(
     trip_id: str,
@@ -86,7 +97,7 @@ def create_meeting(
         # participants of another trip, with text the member chose.
         if trip_id not in (day[0].get("id"), day[0].get("event_id")):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Deze dag hoort niet bij dit evenement.")
-        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(day[0].get("date") or "")) and body.meet_at[:10] != day[0]["date"]:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(day[0].get("date") or "")) and not _on_day(body.meet_at, day[0]["date"]):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="De tijd valt niet op de gekozen dag.")
         row = supabase.table(Tables.MEETING_POINTS).insert({
             "trip_id": trip_id, "day_id": body.day_id, "meet_at": body.meet_at.replace("T", " "),

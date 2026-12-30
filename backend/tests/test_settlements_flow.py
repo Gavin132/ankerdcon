@@ -68,7 +68,9 @@ class _Query:
 
     def filter(self, col, op, val):
         assert op == "eq"
-        return self._add(lambda r: r.get(col) == json.loads(val))
+        # A text[] column is compared as "{...}", a jsonb one as JSON (app/core/atomic.py).
+        want = json.loads(f"[{val[1:-1]}]") if re.fullmatch(r'\{("([^"\\]|\\.)*"(,"([^"\\]|\\.)*")*)?\}', val) else json.loads(val)
+        return self._add(lambda r: r.get(col) == want)
 
     def is_(self, col, val):
         assert val == "null"

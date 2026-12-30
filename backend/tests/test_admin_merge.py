@@ -13,7 +13,7 @@ from app.core import atomic
 from app.dependencies import get_current_user
 from app.routers import admin as admin_router
 from app.routers import users as users_router
-from app.services import profile_merge
+from app.services import profile_merge, trip_days
 
 _ids = itertools.count(1)
 
@@ -122,7 +122,7 @@ def placeholder(id_, name, **extra):
 @pytest.fixture
 def env(monkeypatch):
     fake = FakeSupabase()
-    for module in (admin_router, users_router, profile_merge, atomic, dependencies):
+    for module in (admin_router, users_router, profile_merge, atomic, dependencies, trip_days):
         monkeypatch.setattr(module, "supabase", fake)
     fake.db["profiles"] = [
         real("admin", "Ada", is_admin=True),

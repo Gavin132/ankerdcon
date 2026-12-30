@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 
 from pydantic import BaseModel, Field, field_validator
 from app.core.validation import ImageUrl, WebUrl
@@ -97,6 +98,7 @@ class AdminUpdateRideRequest(BaseModel):
     driver: str | None = None
     departure_time: str | None = None
     start_location: str | None = None
+    end_location: str | None = Field(default=None, max_length=200)
     total_seats: int | None = None
     parking_info: str | None = None
     maps_link: str | None = None
@@ -193,6 +195,11 @@ class CreateEventDayRequest(BaseModel):
 class UpdateEventDayRequest(BaseModel):
     date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     has_con: bool | None = None
+
+
+class MoveEventRequest(BaseModel):
+    """The new date of its first day."""
+    first_date: date
 
 
 class EventGroup(BaseModel):

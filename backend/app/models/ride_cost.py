@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field
 class RidePassengerCost(BaseModel):
     name: str
     amount: float
+    # Ticked off by the driver (migration v2.60).
+    paid: bool = False
 
 
 class DriverCostSheet(BaseModel):
@@ -35,6 +37,7 @@ class PassengerCostLine(BaseModel):
     driver: str
     amount: float
     payment_url: str | None = None
+    paid: bool = False
 
 
 class RideCostOverview(BaseModel):
@@ -51,3 +54,12 @@ class SetRideCostRequest(BaseModel):
 class AskRideCostRequest(BaseModel):
     names: list[str] = Field(min_length=1, max_length=100)
     payment_url: str | None = Field(default=None, max_length=500)
+
+
+class RideCostAsked(BaseModel):
+    asked: list[str]
+
+
+class RideCostPaidRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    paid: bool

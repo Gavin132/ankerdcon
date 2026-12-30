@@ -66,18 +66,29 @@ def admin_create_announcement(
 
 @router.put(AdminRoutes.ANNOUNCEMENT_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_update_announcement(
-    announcement_id: str, body: UpdateAnnouncementRequest, _: str = Depends(get_admin_user)
+    announcement_id: str,
+    body: UpdateAnnouncementRequest,
+    background_tasks: BackgroundTasks,
+    _: str = Depends(get_admin_user),
+    settings: Settings = Depends(get_settings),
 ) -> None:
     updates = {k: v for k, v in body.model_dump().items() if v is not None}
     if not updates:
         return
     try:
+        before = supabase.table(Tables.ANNOUNCEMENTS).select("notify_discord").eq("id", announcement_id).execute().data
         resp = supabase.table(Tables.ANNOUNCEMENTS).update(updates).eq("id", announcement_id).execute()
     except Exception as e:
         logger.error("Failed to update announcement %s: %s", announcement_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Aankondiging niet gevonden.")
+    # Switched on later: it is posted now. It was on already: then it is in Discord, and once is enough.
+    if body.notify_discord and before and not before[0].get("notify_discord"):
+        background_tasks.add_task(
+            discord_service.notify_announcement, settings.discord_webhook_url, settings.app_url,
+            message=resp.data[0]["message"], severity=resp.data[0]["severity"],
+        )
 
 
 @router.delete(AdminRoutes.ANNOUNCEMENT_DETAIL, status_code=status.HTTP_204_NO_CONTENT)

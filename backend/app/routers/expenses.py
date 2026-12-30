@@ -16,17 +16,18 @@ from app.core.paging import fetch_all
 from app.core.uploads import clean_image, read_capped
 from app.services import receipt_scan
 from app.routers.settlements import valid_payment_url
-from app.dependencies import act_as, get_current_user, require_owner_or_admin
+from app.dependencies import _own_names, act_as, get_current_user, require_owner_or_admin
 from app.models.expense import (
     ClaimItemRequest,
     CreateExpenseRequest,
     CreateExpenseShareInput,
     Expense,
+    ReopenShareRequest,
     SetOwnShareRequest,
 )
 from app.routes import ExpenseRoutes
 from app.core.database import supabase
-from app.services import notification_service
+from app.services import change_messages, notification_service
 from app.services.discord_bot import escape_markdown
 from app import messages as M
 
@@ -76,6 +77,9 @@ def _store_receipt(content: bytes) -> dict:
 async def upload_receipt(file: UploadFile = File(...), _: str = Depends(get_current_user)):
     content = await read_capped(file, _RECEIPT_MAX_BYTES)
     return await run_in_threadpool(_store_receipt, content)
+
+
+_JUST_CHANGED = "Dit is net veranderd. Ververs de pagina."
 _IN_SETTLEMENT = "Dit aandeel zit in een afrekening; rond die af onder Afrekenen."
 
 
@@ -297,8 +301,10 @@ def set_own_share(expense_id: str, body: SetOwnShareRequest, current_user: str =
     if expense.get("receipt_items"):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Kies je onderdelen van de bon.")
 
-    mine = next((s for s in shares if s["participant"] == current_user), None)
-    is_payer = current_user == expense["paid_by"]
+    # Filled in before a rename it stands under the name of then.
+    me = _own_names(current_user) | {current_user}
+    mine = next((s for s in shares if s["participant"] in me), None)
+    is_payer = expense["paid_by"] in me
     if mine and not is_payer and (mine["status"] != "pending" or mine.get("settlement_id")):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -383,18 +389,22 @@ async def scan_receipt(file: UploadFile = File(...), _: str = Depends(get_curren
 def claim_item(expense_id: str, item_id: str, body: ClaimItemRequest, current_user: str = Depends(get_current_user)):
     """Take a line of the receipt as yours, or give it back. Your share is the sum of your lines."""
     expense, shares = _receipt_bill(expense_id)
-    _refuse_fixed_share(expense, shares, current_user, "Je hebt dit bedrag al betaald of het zit in een afrekening. Het staat nu vast.")
+    me = _own_names(current_user) | {current_user}
+    # The name their lines and share are already under: one person, one share.
+    as_name = next((s["participant"] for s in shares if s["participant"] in me), None) or next(
+        (i["claimed_by"] for i in expense["receipt_items"] if i.get("claimed_by") in me), current_user)
+    _refuse_fixed_share(expense, shares, as_name, "Je hebt dit bedrag al betaald of het zit in een afrekening. Het staat nu vast.")
 
     def change(items: list, _row: dict) -> list | None:
         item = _line(items, item_id)
         holder = item.get("claimed_by")
-        if holder and holder != current_user:
+        if holder and holder not in me:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{holder} heeft dit al gekozen.")
-        item["claimed_by"] = current_user if body.claim else None
+        item["claimed_by"] = as_name if body.claim else None
         return items
 
     _, items = update_list(Tables.EXPENSES, expense_id, "receipt_items", change, jsonb=True, not_found="Uitgave niet gevonden.")
-    _sum_share(expense, shares, items, current_user)
+    _sum_share(expense, shares, items, as_name)
 
 
 def assign_receipt_item(expense_id: str, item_id: str, participant: str | None) -> None:
@@ -494,6 +504,9 @@ def update_expense(expense_id: str, body: CreateExpenseRequest, current_user: st
             status_code=status.HTTP_409_CONFLICT,
             detail="Van verdelen naar zelf invullen (of andersom) kan niet. Maak een nieuwe uitgave.",
         )
+    # Names that were on it already may be older ones; a new one has to be somebody.
+    known = {old["paid_by"], *(s["participant"] for s in old_shares)}
+    _check_known_people([n for n in [paid_by, *(s.participant for s in body.shares)] if n not in known])
     payment_url = valid_payment_url(body.payment_url)
     receipt: dict = {}
     if body.receipt_url and body.receipt_url != old.get("receipt_url"):
@@ -521,6 +534,7 @@ def update_expense(expense_id: str, body: CreateExpenseRequest, current_user: st
                    "Pas alleen de omschrijving, datum of het evenement aan.",
         )
 
+    touched: list[dict] = []
     try:
         supabase.table(Tables.EXPENSES).update({
             "paid_by":         paid_by,
@@ -534,31 +548,48 @@ def update_expense(expense_id: str, body: CreateExpenseRequest, current_user: st
         }).eq("id", expense_id).execute()
         if money_changed:
             # Row by row per person, so someone who stays in the split keeps their row.
-            kept = {s["participant"]: s["id"] for s in old_shares}
+            left = {s["participant"]: s for s in old_shares}
             added = []
             for row in _share_rows(expense_id, paid_by, body.shares):
-                share_id = kept.pop(row["participant"], None)
-                if share_id:
-                    supabase.table(Tables.EXPENSE_SHARES).update(row).eq("id", share_id).execute()
+                share = left.pop(row["participant"], None)
+                if share:
+                    _change_share(share, row, touched)
                 else:
                     added.append(row)
+            for share in left.values():
+                _change_share(share, None, touched)
             if added:
                 supabase.table(Tables.EXPENSE_SHARES).insert(added).execute()
-            if kept:
-                supabase.table(Tables.EXPENSE_SHARES).delete().in_("id", list(kept.values())).execute()
+    except HTTPException:
+        _put_back(old, old_shares, touched)
+        raise
     except Exception as e:
         logger.error("Failed to update expense %s: %s", expense_id, e)
-        _put_back(old, old_shares)
+        _put_back(old, old_shares, touched)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
 
-def _put_back(old: dict, old_shares: list[dict]) -> None:
+def _change_share(share: dict, row: dict | None, touched: list[dict]) -> None:
+    """Change (or with None remove) one share of an edited bill, unless its person reported paying it meanwhile."""
+    query = supabase.table(Tables.EXPENSE_SHARES)
+    query = query.delete() if row is None else query.update(row)
+    done = query.eq("id", share["id"]).eq("status", share["status"]).is_("settlement_id", "null").execute().data
+    if not done:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"{share['participant']} heeft net betaald, dus het bedrag en de verdeling staan vast.",
+        )
+    touched.append(share)
+
+
+def _put_back(old: dict, old_shares: list[dict], touched: list[dict]) -> None:
     """An edit is several writes and stopped halfway: put the bill and its shares back as they were, or a new total
     stays with the old split. Best effort: when the database is gone altogether there is nothing to do but log it."""
     try:
         supabase.table(Tables.EXPENSES).update({k: v for k, v in old.items() if k != "id"}).eq("id", old["id"]).execute()
-        if old_shares:
-            supabase.table(Tables.EXPENSE_SHARES).upsert(old_shares, on_conflict="id").execute()
+        # Only what this edit changed: somebody's payment of a moment ago stands.
+        if touched:
+            supabase.table(Tables.EXPENSE_SHARES).upsert(touched, on_conflict="id").execute()
         kept = {s["id"] for s in old_shares}
         now = supabase.table(Tables.EXPENSE_SHARES).select("id").eq("expense_id", old["id"]).execute().data
         added = [s["id"] for s in now if s["id"] not in kept]
@@ -626,13 +657,15 @@ def claim_share(share_id: str, current_user: str = Depends(get_current_user)):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Aandeel is al geclaimd of bevestigd.")
 
     try:
-        supabase.table(Tables.EXPENSE_SHARES).update({
+        done = supabase.table(Tables.EXPENSE_SHARES).update({
             "status": "claimed",
             "claimed_at": _utcnow(),
-        }).eq("id", share_id).execute()
+        }).eq("id", share_id).eq("status", "pending").is_("settlement_id", "null").execute().data
     except Exception as e:
         logger.error("Failed to claim expense share %s: %s", share_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not done:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_JUST_CHANGED)
 
     return {"status": "claimed"}
 
@@ -664,12 +697,63 @@ def confirm_share(share_id: str, current_user: str = Depends(get_current_user)):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Aandeel is al bevestigd.")
 
     try:
-        supabase.table(Tables.EXPENSE_SHARES).update({
+        done = supabase.table(Tables.EXPENSE_SHARES).update({
             "status": "confirmed",
             "confirmed_at": _utcnow(),
-        }).eq("id", share_id).execute()
+        }).eq("id", share_id).neq("status", "confirmed").is_("settlement_id", "null").execute().data
     except Exception as e:
         logger.error("Failed to confirm expense share %s: %s", share_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not done:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_JUST_CHANGED)
 
     return {"status": "confirmed"}
+
+
+@router.post(ExpenseRoutes.SHARE_REOPEN, status_code=status.HTTP_204_NO_CONTENT)
+def reopen_share(
+    share_id: str,
+    body: ReopenShareRequest,
+    background_tasks: BackgroundTasks,
+    current_user: str = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    """One step back by the one who paid the bill: "niet ontvangen" on a payment somebody reported, or "ontvangen" taken
+    back. `body.status` is what the screen showed, so a second tap does not go back two steps."""
+    try:
+        rows = (
+            supabase.table(Tables.EXPENSE_SHARES)
+            .select("status, participant, amount, claimed_at, settlement_id, expenses(paid_by, currency, description)")
+            .eq("id", share_id).execute().data
+        )
+    except Exception as e:
+        logger.error("Failed to fetch expense share %s: %s", share_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not rows:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Aandeel niet gevonden.")
+    share = rows[0]
+    bill = share.get("expenses") or {}
+    require_owner_or_admin(current_user, bill.get("paid_by"), "Alleen de betaler kan dit terugzetten.")
+    if share.get("settlement_id"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Dit aandeel hoort bij een afrekening. Kijk onder Afrekenen.")
+    if share["participant"] == bill.get("paid_by"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Dit is het deel van de betaler zelf.")
+
+    reported = body.status == "confirmed" and share.get("claimed_at")
+    updates = {"status": "claimed", "confirmed_at": None} if reported else {"status": "pending", "claimed_at": None, "confirmed_at": None}
+    try:
+        done = (
+            supabase.table(Tables.EXPENSE_SHARES).update(updates)
+            .eq("id", share_id).eq("status", body.status).is_("settlement_id", "null").execute().data
+        )
+    except Exception as e:
+        logger.error("Failed to reopen expense share %s: %s", share_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not done:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_JUST_CHANGED)
+    if body.status == "claimed":
+        base = (settings.app_url or "").rstrip("/")
+        background_tasks.add_task(change_messages.tell, [share["participant"]], current_user, M.DM_SETTLEMENT_NOT_RECEIVED.format(
+            creditor=escape_markdown(bill.get("paid_by") or "Iemand"), amount=float(share["amount"]),
+            currency=escape_markdown(bill.get("currency") or "EUR"), link_line=f"\n{base}/finance" if base else "",
+        ), "Betaling niet ontvangen")

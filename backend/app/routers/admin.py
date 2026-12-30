@@ -1,4 +1,5 @@
-from datetime import datetime, UTC
+from datetime import date, datetime, UTC
+from zoneinfo import ZoneInfo
 
 
 from fastapi.concurrency import run_in_threadpool
@@ -34,6 +35,7 @@ from app.models.admin import (
     BulkDeleteEventGroupsRequest,
     BulkRsvpRequest,
     MergeUserRequest,
+    MoveEventRequest,
     MergeUserResult,
     PlanPin,
     SetPlanPinRequest,
@@ -54,6 +56,8 @@ from app.routers.expenses import assign_receipt_item, expense_in_open_settlement
 from app.routers.rides import _notify_ride_created
 from app.routers.settlements import confirm_settlement_of_share
 from app.services import change_messages
+from app.services.reminder_scheduler import _parse_date as parse_day, countdown_date
+from app.services.trip_days import move_days, rename_trip
 from app.services.geocoding_service import resolve_location
 from app.models.meal import Meal
 from app.models.rides import CreateRideRequest, Ride
@@ -672,6 +676,11 @@ def admin_delete_plan_pin(ride_id: str, _: str = Depends(get_admin_user)) -> Non
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
 
+def _without(name: str):
+    """For `update_list`: the list as it is at that moment, minus this name."""
+    return lambda names, _row: [n for n in names if n != name] if name in names else None
+
+
 def _row_before(table: str, row_id: str) -> dict:
     """A ride or activity as it is before a change, to tell its people what is different. Not being able to read it is
     no reason to refuse the change; then nobody is told."""
@@ -721,7 +730,7 @@ def admin_update_ride(
     background_tasks: BackgroundTasks,
     admin: str = Depends(get_admin_user),
 ) -> None:
-    updates = build_updates(body, nullable_fields={"linked_event_id"})
+    updates = build_updates(body, nullable_fields={"linked_event_id", "end_location"})
     if not updates:
         return
     before = _row_before(Tables.RIDES, ride_id)
@@ -746,13 +755,13 @@ def admin_update_ride(
 
 @router.delete(AdminRoutes.RIDE_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_delete_ride(ride_id: str, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user)) -> None:
-    before = _row_before(Tables.RIDES, ride_id)
     try:
-        supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute()
+        gone = supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute().data
     except Exception as e:
         logger.error("Failed to delete ride %s: %s", ride_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    background_tasks.add_task(change_messages.ride_deleted, before, admin)
+    if gone:
+        background_tasks.add_task(change_messages.ride_deleted, gone[0], admin)
 
 
 @router.post(AdminRoutes.RIDES_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
@@ -773,21 +782,10 @@ def admin_bulk_delete_rides(body: BulkDeleteRidesRequest, background_tasks: Back
 def admin_remove_passenger(
     ride_id: str, passenger: str, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user),
 ) -> None:
-    try:
-        resp = supabase.table(Tables.RIDES).select("*").eq("id", ride_id).execute()
-    except Exception as e:
-        logger.error("Failed to fetch ride %s for passenger removal: %s", ride_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not resp.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rit niet gevonden.")
-    passengers = [p for p in (resp.data[0].get("passengers") or []) if p != passenger]
-    try:
-        supabase.table(Tables.RIDES).update({"passengers": passengers}).eq("id", ride_id).execute()
-    except Exception as e:
-        logger.error("Failed to update passengers for ride %s: %s", ride_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if passenger in (resp.data[0].get("passengers") or []):
-        background_tasks.add_task(change_messages.ride_seat_lost, resp.data[0], [passenger], admin)
+    ride, _now = update_list(Tables.RIDES, ride_id, "passengers", _without(passenger), select="*", not_found="Rit niet gevonden.")
+    if passenger in (ride.get("passengers") or []):
+        background_tasks.add_task(change_messages.ride_seat_lost, ride, [passenger], admin)
+        background_tasks.add_task(change_messages.ride_left, ride, [passenger], admin)
 
 
 # ── Meals ──────────────────────────────────────────────────────────────────────
@@ -887,19 +885,7 @@ def admin_bulk_delete_meals(body: BulkDeleteMealsRequest, background_tasks: Back
 def admin_remove_meal_participant(
     meal_id: str, participant: str, _: str = Depends(get_admin_user)
 ) -> None:
-    try:
-        resp = supabase.table(Tables.MEALS).select("participants").eq("id", meal_id).execute()
-    except Exception as e:
-        logger.error("Failed to fetch meal %s for participant removal: %s", meal_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not resp.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maaltijd niet gevonden.")
-    participants = [p for p in (resp.data[0].get("participants") or []) if p != participant]
-    try:
-        supabase.table(Tables.MEALS).update({"participants": participants}).eq("id", meal_id).execute()
-    except Exception as e:
-        logger.error("Failed to update participants for meal %s: %s", meal_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    update_list(Tables.MEALS, meal_id, "participants", _without(participant), not_found="Activiteit niet gevonden.")
 
 
 # ── Expenses ───────────────────────────────────────────────────────────────────
@@ -1071,6 +1057,17 @@ async def admin_create_event(body: AdminCreateEventRequest, _: str = Depends(get
     return resp.data[0]
 
 
+def _moment(value: str | None) -> datetime | None:
+    """A sale time to compare: "2027-01-10T10:00" is the same one as with seconds, or with its offset."""
+    if not value:
+        return None
+    try:
+        when = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return when.replace(tzinfo=ZoneInfo("Europe/Amsterdam")) if when.tzinfo is None else when
+
+
 @router.put(AdminRoutes.EVENT_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 async def admin_update_event(event_id: str, body: AdminUpdateEventRequest, _: str = Depends(get_admin_user)) -> None:
     updates = build_updates(body, nullable_fields={
@@ -1081,8 +1078,11 @@ async def admin_update_event(event_id: str, body: AdminUpdateEventRequest, _: st
     if not updates:
         return
     if "ticket_sale_start" in updates:
-        # A corrected sale time must be announced again; the old "already sent" marks no longer apply.
-        updates["ticket_reminders_sent"] = []
+        # A corrected sale time must be announced again; the old "already sent" marks no longer apply. The form always
+        # sends the time along, so only when it really is another one.
+        before = await run_in_threadpool(_row_before, Tables.EVENTS, event_id)
+        if not before or _moment(before.get("ticket_sale_start")) != _moment(updates["ticket_sale_start"]):
+            updates["ticket_reminders_sent"] = []
     await _resolve_update_coords(Tables.EVENTS, event_id, updates, "location", "location_maps_url")
     await _resolve_update_coords(Tables.EVENTS, event_id, updates, "hotel_location", "hotel_location_maps_url")
     try:
@@ -1122,17 +1122,24 @@ def admin_create_event_day(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evenement niet gevonden.")
 
     try:
-        existing_days = supabase.table(Tables.EVENT_DAYS).select("id").eq("event_id", event_id).execute().data
+        existing_days = supabase.table(Tables.EVENT_DAYS).select("id, date, has_con").eq("event_id", event_id).execute().data
+        if any(str(parse_day(d["date"])) == body.date for d in existing_days):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Dit evenement heeft deze dag al.")
         resp = supabase.table(Tables.EVENT_DAYS).insert({
             "event_id": event_id,
             "date": body.date,
             "has_con": body.has_con,
         }).execute()
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error("Failed to create day for event %s: %s", event_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
-    _rearm_event_reminders(event_id)
+    _rearm_if_moved(event_id, existing_days)
+    if len(existing_days) == 1:
+        # From now on the trip goes by the event's id.
+        rename_trip(existing_days[0]["id"], event_id)
     if not existing_days:
         # First day added to a brand-new event — this is the moment there's
         # actually a date to announce, so the "event created" DM fires here
@@ -1162,13 +1169,91 @@ def _rearm_event_reminders(event_id: str | None) -> None:
         logger.warning("Could not re-arm the reminders of event %s: %s", event_id, e)
 
 
+def _rearm_if_moved(event_id: str | None, before: list[dict]) -> None:
+    """Only when the date it counts down to is another one: a day added at the end must not send "nog 7 dagen" again."""
+    if not event_id:
+        return
+    try:
+        now = supabase.table(Tables.EVENT_DAYS).select("id, date, has_con").eq("event_id", event_id).execute().data or []
+    except Exception as e:
+        logger.warning("Could not read the days of event %s for its reminders: %s", event_id, e)
+        return
+    if countdown_date(now) != countdown_date(before):
+        _rearm_event_reminders(event_id)
+
+
+def _event_days(event_id: str) -> list[dict]:
+    return supabase.table(Tables.EVENT_DAYS).select("*").eq("event_id", event_id).execute().data or []
+
+
+def _move(event_id: str, moves: dict[str, date], admin: str, background_tasks: BackgroundTasks) -> None:
+    """Days to another date, with what is on them, and tell who signed up."""
+    try:
+        days = _event_days(event_id)
+        after = [moves.get(d["id"]) or parse_day(d["date"]) for d in days]
+        if len(set(after)) < len(after):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Dit evenement heeft al een dag op die datum.")
+        move_days(days, moves, parse_day)
+        event = supabase.table(Tables.EVENTS).select("event_name").eq("id", event_id).execute().data or [{}]
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Failed to move days of event %s: %s", event_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Verplaatsen is niet gelukt. Er is niets veranderd. Probeer het opnieuw.")
+    _rearm_if_moved(event_id, days)
+    moved = [d for d in days if d["id"] in moves and moves[d["id"]] != parse_day(d["date"])]
+    if moved:
+        names = list(dict.fromkeys(n for d in moved for n in d.get("participants") or []))
+        first = min(moves[d["id"]] for d in moved).isoformat()
+        background_tasks.add_task(
+            change_messages.event_moved, event[0], names, first, event_id if len(days) > 1 else days[0]["id"], admin,
+        )
+
+
+@router.post(AdminRoutes.EVENT_MOVE, status_code=status.HTTP_204_NO_CONTENT)
+def admin_move_event(
+    event_id: str, body: MoveEventRequest, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user),
+) -> None:
+    """The whole event to another first date; the other days keep their distance to it."""
+    try:
+        days = {d["id"]: parse_day(d["date"]) for d in _event_days(event_id)}
+    except Exception as e:
+        logger.error("Failed to read the days of event %s: %s", event_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    known = [d for d in days.values() if d]
+    if not known or len(known) < len(days):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dit evenement heeft geen dagen om te verplaatsen.")
+    by = body.first_date - min(known)
+    if by:
+        _move(event_id, {i: d + by for i, d in days.items() if d}, admin, background_tasks)
+
+
 @router.put(AdminRoutes.EVENT_DAY_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_update_event_day(
     day_id: str,
     body: UpdateEventDayRequest,
-    _: str = Depends(get_admin_user),
+    background_tasks: BackgroundTasks,
+    admin: str = Depends(get_admin_user),
 ) -> None:
     updates = build_updates(body)
+    if not updates:
+        return
+    try:
+        day = supabase.table(Tables.EVENT_DAYS).select("event_id").eq("id", day_id).execute().data
+        before = _event_days(day[0]["event_id"]) if day else []
+    except Exception as e:
+        logger.error("Failed to read day %s: %s", day_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not day:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dag niet gevonden.")
+    # Another date takes along what is on the day.
+    new_date = updates.pop("date", None)
+    if new_date:
+        try:
+            target = date.fromisoformat(new_date)
+        except ValueError:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Deze datum bestaat niet.")
+        _move(day[0]["event_id"], {day_id: target}, admin, background_tasks)
     if not updates:
         return
     try:
@@ -1178,8 +1263,7 @@ def admin_update_event_day(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dag niet gevonden.")
-    if "date" in updates or "has_con" in updates:
-        _rearm_event_reminders(resp.data[0].get("event_id"))
+    _rearm_if_moved(day[0]["event_id"], before)
 
 
 @router.delete(AdminRoutes.EVENT_DAY_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
@@ -1198,9 +1282,14 @@ def admin_delete_event_day(day_id: str, _: str = Depends(get_admin_user)) -> Non
                 detail=f"Deze dag heeft nog {parts}. Verplaats of verwijder die eerst.",
             )
         day = supabase.table(Tables.EVENT_DAYS).select("event_id").eq("id", day_id).execute().data
+        before = _event_days(day[0]["event_id"]) if day else []
         supabase.table(Tables.EVENT_DAYS).delete().eq("id", day_id).execute()
         if day:
-            _rearm_event_reminders(day[0]["event_id"])
+            _rearm_if_moved(day[0]["event_id"], before)
+            left = [d["id"] for d in before if d["id"] != day_id]
+            if len(left) == 1:
+                # One day left: the trip goes by that day's id again.
+                rename_trip(day[0]["event_id"], left[0])
     except HTTPException:
         raise
     except Exception as e:
@@ -1212,40 +1301,15 @@ def admin_delete_event_day(day_id: str, _: str = Depends(get_admin_user)) -> Non
 def admin_remove_event_participant(
     day_id: str, participant: str, _: str = Depends(get_admin_user)
 ) -> None:
-    try:
-        resp = supabase.table(Tables.EVENT_DAYS).select("participants").eq("id", day_id).execute()
-    except Exception as e:
-        logger.error("Failed to fetch day %s for participant removal: %s", day_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not resp.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dag niet gevonden.")
-    participants = [p for p in (resp.data[0].get("participants") or []) if p != participant]
-    try:
-        supabase.table(Tables.EVENT_DAYS).update({"participants": participants}).eq("id", day_id).execute()
-    except Exception as e:
-        logger.error("Failed to update participants for day %s: %s", day_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    update_list(Tables.EVENT_DAYS, day_id, "participants", _without(participant), not_found="Dag niet gevonden.")
 
 
 @router.post(AdminRoutes.EVENT_DAY_BULK_RSVP, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_rsvp_event(day_id: str, body: BulkRsvpRequest, _: str = Depends(get_admin_user)) -> None:
-    try:
-        resp = supabase.table(Tables.EVENT_DAYS).select("participants").eq("id", day_id).execute()
-    except Exception as e:
-        logger.error("Failed to fetch day %s for bulk RSVP: %s", day_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not resp.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dag niet gevonden.")
-
-    participants = list(resp.data[0].get("participants") or [])
-    new_names = [n for n in body.user_names if n not in participants]
-    if new_names:
-        participants.extend(new_names)
-        try:
-            supabase.table(Tables.EVENT_DAYS).update({"participants": participants}).eq("id", day_id).execute()
-        except Exception as e:
-            logger.error("Failed to update participants for day %s during bulk RSVP: %s", day_id, e)
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    update_list(
+        Tables.EVENT_DAYS, day_id, "participants",
+        lambda names, _row: list(dict.fromkeys([*names, *body.user_names])), not_found="Dag niet gevonden.",
+    )
 
 
 # ── Hotel Rooms (admin) ──────────────────────────────────────────────────────────

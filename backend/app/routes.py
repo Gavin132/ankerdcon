@@ -73,12 +73,14 @@ class ExpenseRoutes:
     RECEIPT_SCAN = "/receipt/scan"  # POST, the text on it
     SHARE_CLAIM = "/shares/{share_id}/claim"
     SHARE_CONFIRM = "/shares/{share_id}/confirm"
+    SHARE_REOPEN = "/shares/{share_id}/reopen"  # POST: "niet ontvangen", or taking "ontvangen" back
 
 
 class SettlementRoutes:
     PREFIX = "/settlements"
     LIST = "/"
     DETAIL = "/{settlement_id}"
+    UNDO = "/{settlement_id}/undo"  # POST: the receiver takes "ontvangen" back, just after
     ASK = "/ask"  # POST: ask the one you owe for a payment request
     PAID = "/{settlement_id}/paid"
     CONFIRM = "/{settlement_id}/confirm"
@@ -163,6 +165,7 @@ class RideCostRoutes:
     LIST = ""
     TRIP = "/{trip_id}"
     ASK = "/{trip_id}/ask"
+    PAID = "/{trip_id}/paid"  # PUT, the driver ticks off who has paid
 
 
 class TicketPollRoutes:
@@ -231,6 +234,7 @@ class AdminRoutes:
     EVENTS_BULK_DELETE = "/events/bulk-delete"
     EVENTS_BULK_SET_GROUP = "/events/bulk-set-group"
     EVENT_DETAIL = "/events/{event_id}"
+    EVENT_MOVE = "/events/{event_id}/move"  # POST, all of its days (and what is on them) to another date
     EVENT_DAYS_ALL = "/event-days"
     EVENT_DAYS = "/events/{event_id}/days"  # POST (create) only — needs the parent for context
     EVENT_DAY_DETAIL = "/event-days/{day_id}"

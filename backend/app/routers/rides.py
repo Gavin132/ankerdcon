@@ -1,3 +1,4 @@
+import time
 from datetime import datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -6,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from app.config import Settings, get_settings
 from app.constants import Tables
-from app.core.atomic import update_list
+from app.core.atomic import ATTEMPTS, update_list, write_if_unchanged
 from app.core.logging import get_logger
 from app.core.throttle import spend_message_budget
 from app.dependencies import (
@@ -41,6 +42,8 @@ logger = get_logger(__name__)
 router = APIRouter(prefix=RideRoutes.PREFIX, tags=["rides"])
 
 _DB_ERROR = "Databasefout. Probeer het opnieuw."
+_LATE_AGAIN_SECONDS = 300
+_late: dict[tuple[str, str], tuple[int, float]] = {}  # (ride, who): the minutes, and when they said so
 
 
 def _day_ride_eligible_names(direction: str, linked_event_id: str | None, linked_meal_id: str | None, new_ride_id: str) -> set[str] | None:
@@ -205,6 +208,10 @@ def create_ride(
 ) -> Ride:
     spend_message_budget(current_user)
     driver = act_as(current_user, body.driver)
+    # One car per person each way on a day. A second one would also take them out of their own first car.
+    if any(drives for _name, _ride, _under, drives in _seats_in_other_cars(body.model_dump(), [driver])):
+        who = "Je rijdt" if driver == current_user else f"{driver} rijdt"
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{who} die dag al die kant op. Pas die rit aan, of verwijder hem eerst.")
     new_ride = {**body.model_dump(), "driver": driver}
     # Left to the column's default when known, so ordinary rides do not depend on migration v2.47.
     if body.time_known:
@@ -238,25 +245,40 @@ def update_ride(
     settings: Settings = Depends(get_settings),
 ) -> Ride:
     """Lets a driver fill in or change when and where their car leaves. Admins may change anyone's."""
-    row = _get_ride_or_404(ride_id)
-    require_owner_or_admin(current_user, row.get("driver"), "Je kunt alleen je eigen rit aanpassen.")
-    changes = body.model_dump(exclude_none=True)
-    in_car = len(row.get("passengers") or [])
-    if body.total_seats is not None and body.total_seats < in_car:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Er zitten al {in_car} mensen in deze auto, jij meegeteld. Kies minstens {in_car} plekken.",
-        )
-    if row.get("time_known") is False:
-        changes["time_known"] = True
-    # A new departure time gets its own reminder.
-    if row.get("reminded_at") and str(row.get("departure_time", "")).replace(" ", "T")[:16] != body.departure_time:
-        changes["reminded_at"] = None
-    try:
-        supabase.table(Tables.RIDES).update(changes).eq("id", ride_id).execute()
-    except Exception as e:
-        logger.error("Failed to update ride %s: %s", ride_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    # Somebody may step in while the seats go down: then it is looked at again with them in it.
+    for _ in range(ATTEMPTS):
+        row = _get_ride_or_404(ride_id)
+        require_owner_or_admin(current_user, row.get("driver"), "Je kunt alleen je eigen rit aanpassen.")
+        changes = body.model_dump(exclude_unset=True)
+        if changes.get("total_seats") is None:
+            changes.pop("total_seats", None)
+        in_car = len(row.get("passengers") or [])
+        if body.total_seats is not None and body.total_seats < in_car:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Er zitten al {in_car} mensen in deze auto, jij meegeteld. Kies minstens {in_car} plekken.",
+            )
+        if changes.pop("time_known", None) is False and row.get("time_known") is False:
+            # Still no time: the day it stands for stays too.
+            changes.pop("departure_time", None)
+        elif row.get("time_known") is False:
+            changes["time_known"] = True
+        if "end_location" in changes:
+            changes["end_location"] = (changes["end_location"] or "").strip() or None
+        if "parking_info" in changes:
+            changes["parking_info"] = (changes["parking_info"] or "").strip()
+        # A new departure time gets its own reminder.
+        if row.get("reminded_at") and "departure_time" in changes and str(row.get("departure_time", "")).replace(" ", "T")[:16] != body.departure_time:
+            changes["reminded_at"] = None
+        try:
+            saved = write_if_unchanged(Tables.RIDES, ride_id, "passengers", row.get("passengers"), changes)
+        except Exception as e:
+            logger.error("Failed to update ride %s: %s", ride_id, e)
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+        if saved:
+            break
+    else:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Er wordt net iets anders aangepast. Probeer het opnieuw.")
     background_tasks.add_task(change_messages.ride_changed, row, changes, current_user)
     return _get_ride_or_404(ride_id)
 
@@ -274,30 +296,36 @@ def delete_ride(
     row = _get_ride_or_404(ride_id)
     require_owner_or_admin(current_user, row.get("driver"), "Je kunt alleen je eigen rit verwijderen.")
     try:
-        supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute()
+        gone = supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute().data
     except Exception as e:
         logger.error("Failed to delete ride %s: %s", ride_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    background_tasks.add_task(change_messages.ride_deleted, row, current_user)
+    # Told from the row as it went, with whoever stepped in a moment ago. Already gone: they have been told.
+    if gone:
+        background_tasks.add_task(change_messages.ride_deleted, gone[0], current_user)
 
 
 def _seats_elsewhere(ride_id: str, names: list[str]) -> list[tuple[str, dict, list[str], bool]]:
     """Which of `names` already sit in another car going the same way on the same day: (name, that ride, the names
     they are in it under, whether they drive it). Nobody can be in two cars at once. Restaurant cars and public
     transport are left out."""
-    ride = _get_ride_or_404(ride_id)
+    return _seats_in_other_cars(_get_ride_or_404(ride_id), names)
+
+
+def _seats_in_other_cars(ride: dict, names: list[str]) -> list[tuple[str, dict, list[str], bool]]:
+    """`_seats_elsewhere` for a ride that may not exist yet."""
     if ride.get("vehicle_type") != "Car" or ride.get("direction") == "Restaurant" or not ride.get("linked_event_id"):
         return []
     try:
         rows = (
-            supabase.table(Tables.RIDES).select("id, driver, passengers")
+            supabase.table(Tables.RIDES).select("id, driver, passengers, direction, departure_time")
             .eq("linked_event_id", ride["linked_event_id"]).eq("direction", ride["direction"]).eq("vehicle_type", "Car")
             .execute().data or []
         )
     except Exception as e:
-        logger.error("Failed to read the other cars of ride %s: %s", ride_id, e)
+        logger.error("Failed to read the other cars of ride %s: %s", ride.get("id"), e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    others = [r for r in rows if r["id"] != ride_id]
+    others = [r for r in rows if r["id"] != ride.get("id")]
     if not others:
         return []
     found = []
@@ -321,7 +349,9 @@ def _refuse_second_car(current_user: str, name: str, other: dict, drives: bool) 
 
 
 @router.post(RideRoutes.CLAIM, response_model=Ride)
-def claim_seat(ride_id: str, body: ClaimSeatRequest, current_user: str = Depends(get_current_user)) -> Ride:
+def claim_seat(
+    ride_id: str, body: ClaimSeatRequest, background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user),
+) -> Ride:
     names = act_for_anyone_bulk(current_user, body.names, adding=True)
     elsewhere = _seats_elsewhere(ride_id, names)
     for name, other, _under, drives in elsewhere:
@@ -340,12 +370,13 @@ def claim_seat(ride_id: str, body: ClaimSeatRequest, current_user: str = Depends
 
     update_list(Tables.RIDES, ride_id, "passengers", take, select="passengers, total_seats", not_found="Rit niet gevonden.")
     # Only now, with the new seat certain, so a full car never costs somebody the seat they had.
-    for _name, other, under, _drives in elsewhere:
+    for name, other, under, _drives in elsewhere:
         update_list(
             Tables.RIDES, other["id"], "passengers",
             lambda passengers, _row, gone=set(under): [p for p in passengers if p not in gone],
             not_found="Rit niet gevonden.",
         )
+        background_tasks.add_task(change_messages.ride_left, other, [name], current_user)
     return _get_ride_or_404(ride_id)
 
 
@@ -355,7 +386,7 @@ def leave_seat(
 ) -> Ride:
     names = set(act_for_anyone_bulk(current_user, body.names))
     # Whoever is taken out by somebody else hears it: they would be waiting for a car that is not coming for them.
-    before = _get_ride_or_404(ride_id) if names - {current_user} else {}
+    before = _get_ride_or_404(ride_id)
     update_list(
         Tables.RIDES, ride_id, "passengers",
         lambda passengers, _row: [p for p in passengers if p not in names] if names & set(passengers) else None,
@@ -364,6 +395,8 @@ def leave_seat(
     lost = [p for p in before.get("passengers") or [] if p in names]
     if lost:
         background_tasks.add_task(change_messages.ride_seat_lost, before, lost, current_user)
+        # And the driver, who would wait for somebody or leave a free seat unused.
+        background_tasks.add_task(change_messages.ride_left, before, lost, current_user)
     return _get_ride_or_404(ride_id)
 
 
@@ -384,7 +417,9 @@ def remove_ride(
     wanted = {m.name: m.ride_id for m in body.moves}
     targets = {target_id: _get_ride_or_404(target_id) for target_id in dict.fromkeys(wanted.values())}
     movable = ride.get("vehicle_type") == "Car" and ride.get("direction") != "Restaurant" and ride.get("linked_event_id")
-    riders = [p for p in ride.get("passengers") or [] if p != ride.get("driver")]
+    # The driver sits in their own car, possibly under an older name.
+    themselves = _own_names(ride.get("driver") or "") | {ride.get("driver")}
+    riders = [p for p in ride.get("passengers") or [] if p not in themselves]
     if wanted and (
         not movable or ride_id in targets or set(wanted) - set(riders)
         or not all(_same_way(ride, t) for t in targets.values())
@@ -422,7 +457,12 @@ def remove_ride(
 
             update_list(Tables.RIDES, target_id, "passengers", take, select="passengers, total_seats", not_found="Rit niet gevonden.")
             placed.append((target_id, list(added)))
-        supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute()
+        # Only the car this was decided about: with somebody in or out since, they would be left behind unheard or
+        # put in a car they just chose not to need.
+        if not write_if_unchanged(Tables.RIDES, ride_id, "passengers", ride.get("passengers"), None):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT, detail="De indeling is net veranderd. Open de rit opnieuw en kies nog eens.",
+            )
     except HTTPException:
         put_back()
         raise
@@ -455,8 +495,14 @@ def tell_late(
     others = [n for n in car if n and n not in mine]
     if not others:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Er zit niemand anders in deze auto.")
+    # The same message again within a few minutes is a second tap.
+    now = time.monotonic()
+    said = _late.get((ride_id, current_user))
+    if said and said[0] == body.minutes and now - said[1] < _LATE_AGAIN_SECONDS:
+        return
     spend_message_budget(current_user)
-    background_tasks.add_task(change_messages.ride_late, ride, others, current_user, body.minutes)
+    _late[(ride_id, current_user)] = (body.minutes, now)
+    background_tasks.add_task(change_messages.ride_late, {**ride, "driver": car[0]}, others, current_user, body.minutes)
 
 
 # ── Restaurant driver endpoints ────────────────────────────────────

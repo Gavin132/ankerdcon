@@ -36,6 +36,10 @@ class _Query:
         self.filters.append(lambda r: r.get(col) == val)
         return self
 
+    def in_(self, col, vals):
+        self.filters.append(lambda r: r.get(col) in vals)
+        return self
+
     def limit(self, *_):
         return self
 

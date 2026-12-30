@@ -15,6 +15,10 @@ class RemindRequest(BaseModel):
 
 
 class RemindResult(BaseModel):
-    # How many people get a message, and who cannot be reached on Discord (never logged in, or messages switched off).
+    # How many messages Discord took, and who has none: no Discord known, or messages switched off in the app.
     sent: int
     unreachable: list[str]
+    # Who Discord did not pass it on to: they do not allow messages from the bot, or share no server with it.
+    refused: list[str] = []
+    # Why nobody could get one, in Dutch, when it is the bot and not the people.
+    problem: str | None = None

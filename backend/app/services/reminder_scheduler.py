@@ -81,6 +81,13 @@ def _parse_date(date_str: str) -> date | None:
     return None
 
 
+def countdown_date(days: list[dict]) -> date | None:
+    """What "X days until the event" counts to: the first actual con day, so a hotel-only travel day does not shift it;
+    the earliest day overall when there is no con day at all."""
+    con_days = [d for d in days if d.get("has_con", True)]
+    return min((dt for d in con_days or days if (dt := _parse_date(d["date"]))), default=None)
+
+
 def _location_line(location: str | None) -> str:
     return f"\n📍 {location}" if location else ""
 
@@ -109,16 +116,9 @@ async def check_and_send_reminders() -> None:
 
     for event in events:
         event_days = days_by_event.get(event["id"], [])
-        # Anchor to the first actual con day so a hotel-only travel day
-        # doesn't shift "X days until the event"; fall back to the
-        # earliest day overall for the (currently impossible) case of a
-        # trip with no con days at all.
-        con_days = [d for d in event_days if d.get("has_con", True)]
-        candidates = con_days or event_days
-        parsed = [dt for d in candidates if (dt := _parse_date(d["date"]))]
-        if not parsed:
+        event_date = countdown_date(event_days)
+        if not event_date:
             continue
-        event_date = min(parsed)
 
         already_sent: list[str] = event.get("reminders_sent") or []
 

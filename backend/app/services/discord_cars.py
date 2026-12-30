@@ -20,8 +20,10 @@ from typing import Any
 import requests
 
 from app.constants import Tables
+from app.core.atomic import update_list
 from app.core.database import supabase
 from app.core.logging import get_logger
+from app.services import change_messages
 from app.services.discord_bot import escape_markdown
 from app.services.discord_polls import event_title
 
@@ -136,7 +138,7 @@ def set_answer(member: str, event_id: str, answer: str) -> str:
     """Notes that `member` looks for a lift or arranges it themselves, for the ways they have no seat yet."""
     days = trip_days(event_id)
     rides = _rides([d["id"] for d in days])
-    if any(r["driver"] == member for r in rides):
+    if any(str(r["driver"]).lower() in _names_of(member) for r in rides):
         return "Je hebt al een auto opgegeven. Rijd je toch niet? Druk eerst op ‘Ik neem mijn auto niet mee’."
     profile = (supabase.table(Tables.PROFILES).select("*").eq("name", member).execute().data or [{}])[0]
     is_hotel = _is_hotel(event_id)
@@ -169,7 +171,8 @@ def _clear_unsure(member: str, event_id: str) -> None:
 def set_unsure(member: str, event_id: str) -> str:
     """Notes that `member` does not know yet, so the organisers can see who still has to decide."""
     days = trip_days(event_id)
-    if any(r["driver"] == member for r in _rides([d["id"] for d in days])):
+    identities = _names_of(member)
+    if any(str(r["driver"]).lower() in identities for r in _rides([d["id"] for d in days])):
         return "Je hebt al een auto opgegeven. Kies een ander aantal plekken, of ‘Ik neem mijn auto niet mee’."
     try:
         supabase.table(Tables.CAR_CALL_UNSURE).upsert(
@@ -291,17 +294,22 @@ def refresh_car_call(bot_token: str, event_id: str, channel_id: str | None, mess
         logger.warning("Could not update the Discord message of the car call of %s: %s", event_id, e)
 
 
-def _member_days(member: str, days: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The days `member` is signed up for, under any of their names; the whole trip when on no day."""
+def _names_of(member: str) -> set[str]:
     rows = supabase.table(Tables.PROFILES).select("*").eq("name", member).execute().data or [{}]
-    identities = _identities(rows[0], member)
+    return _identities(rows[0], member)
+
+
+def _member_days(identities: set[str], days: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The days somebody is signed up for, under any of their names; the whole trip when on no day."""
     return [d for d in days if any(p.lower() in identities for p in (d.get("participants") or []))] or days
 
 
 def set_car(member: str, event_id: str, seats: int | None) -> str:
     """Registers, changes or removes `member`'s car on the trip, and says what happened. `seats` None removes it."""
     days = trip_days(event_id)
-    mine = [r for r in _rides([d["id"] for d in days]) if r["driver"] == member]
+    identities = _names_of(member)
+    rides = _rides([d["id"] for d in days])
+    mine = [r for r in rides if str(r["driver"]).lower() in identities]
     # A choice, either way, ends "I do not know yet".
     _clear_unsure(member, event_id)
 
@@ -322,11 +330,17 @@ def set_car(member: str, event_id: str, seats: int | None) -> str:
 
     event = supabase.table(Tables.EVENTS).select("*").eq("id", event_id).execute().data[0]
     venue = event.get("location") or ""
-    going = _member_days(member, days)
+    going = _member_days(identities, days)
     daily, legs = _legs(days, going, bool(event.get("is_hotel")))
     for direction, day in legs:
         if any(r["direction"] == direction and (not daily or r["linked_event_id"] == day["id"]) for r in mine):
             continue
+        # Driving themselves, they no longer sit in somebody else's car that way.
+        for r in rides:
+            under = [p for p in r.get("passengers") or [] if p.lower() in identities]
+            if under and r not in mine and r["direction"] == direction and r["linked_event_id"] == day["id"]:
+                update_list(Tables.RIDES, r["id"], "passengers", lambda now, _row, gone=under: [p for p in now if p not in gone])
+                change_messages.ride_left(r, [member], member)
         # The venue on the event's side; the other end is the driver's home, which only they know.
         start, end = ("", venue) if direction == "Inbound" else (venue, "")
         supabase.table(Tables.RIDES).insert({

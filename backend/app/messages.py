@@ -56,6 +56,7 @@ DM_TICKET_SALE_OPEN = "🎟️ **De kaartverkoop voor {event_name} is nu geopend
 DM_EVENT_REMINDER_7D = "📆 **Over een week is het zover: {event_name}**\n📅 {date}{location_line}"
 DM_EVENT_REMINDER_1D = "⏰ **Morgen is het zover: {event_name}**\n📅 {date}{location_line}"
 DM_EVENT_REMINDER_DAY_OF = "🎉 **Vandaag is het zover: {event_name}!**{location_line}"
+DM_EVENT_MOVED = "📅 **{event_name} is verplaatst naar {date}**\nJe aanmelding, ritten en activiteiten zijn mee verplaatst. Kun je dan niet? Meld je dan af in de app.{link_line}"
 DM_RIDE_CREATED = "🚗 **{driver} heeft een nieuwe rit aangemaakt**\n🕐 Vertrek: {departure_time}\n📍 Vanaf: {start_location}\n\nOpen de app om je aan te melden."
 DM_RIDE_REMINDER_DRIVER = "🚗 **Je vertrekt om {time} vanaf {start_location}**\n{riders_line}"
 DM_RIDE_REMINDER_PASSENGER = "🚗 **{driver} vertrekt om {time} vanaf {start_location}**\nZorg dat je er op tijd bent."
@@ -63,6 +64,7 @@ DM_RIDE_CHANGED = "🚗 **De rit van {driver} is aangepast**\n🕐 Vertrek: {dep
 DM_RIDE_DELETED = "🚗 **De rit van {driver} op {departure_day} gaat niet door**\nJe hebt hiervoor nu geen plek meer. Zoek in de app een andere rit."
 DM_RIDE_SEAT_LOST = "🚗 **Je zit niet meer in de rit van {driver} op {departure_day}**\nHeb je nog vervoer nodig? Zoek in de app een andere rit."
 DM_RIDE_MOVED = "🚗 **Je rijdt nu mee met {driver}**\nDe rit van {old_driver} op {departure_day} gaat niet door.\n🕐 Vertrek: {departure_time}\n📍 Vanaf: {start_location}"
+DM_RIDE_LEFT = "🚗 **{names} {verb} niet meer met je mee op {departure_day}**\nEr is weer plek in je auto."
 DM_RIDE_JOINED = "🚗 **{names} {verb} met je mee op {departure_day}**\nDe rit van {old_driver} gaat niet door."
 DM_RIDE_LATE = "⏰ **{name} is ongeveer {minutes} minuten later**\nHet gaat om de rit van {driver}, vertrek {departure_time}."
 DM_RIDE_COST_ASKED = "💸 **{driver} vraagt € {amount} voor het rijden naar {event}**\n\n{how}"
@@ -94,6 +96,7 @@ DM_SETTLEMENT_ASKED = "🙋 **{debtor} wil je {amount:.2f} {currency} betalen**\
 DM_SETTLEMENT_PAID = "💸 **{debtor} zegt {amount:.2f} {currency} aan je betaald te hebben**\n\nKijk of het binnen is en bevestig het in de app.{link_line}"
 DM_SETTLEMENT_CONFIRMED = "✅ **{creditor} heeft je betaling van {amount:.2f} {currency} ontvangen**\nJullie staan weer quitte."
 DM_SETTLEMENT_CANCELLED = "↩️ **{name} heeft de afrekening van {amount:.2f} {currency} ingetrokken**\nWat openstond, staat weer open in de app.{link_line}"
+DM_SETTLEMENT_UNDONE = "↩️ **{creditor} heeft \"ontvangen\" teruggedraaid voor {amount:.2f} {currency}**\n\nHet staat weer open in de app.{link_line}"
 DM_SETTLEMENT_NOT_RECEIVED = "⚠️ **{creditor} heeft je betaling van {amount:.2f} {currency} nog niet ontvangen**\n\nHet bedrag staat weer open in de app.{link_line}"
 
 # Webhook action link labels

@@ -35,6 +35,7 @@ def app(monkeypatch):
         wanted = [v.strip('"') for v in val.strip("{}").split(",") if v] if val.startswith("{") else json.loads(val)
         return self._add(lambda r: r.get(col) == wanted)
 
+    rides_router._late.clear()
     monkeypatch.setattr(type(fake.table("x")), "filter", filter_array)
     for module in (rides_router, atomic, dependencies, change_messages):
         monkeypatch.setattr(module, "supabase", fake)

@@ -77,7 +77,7 @@ def test_clearing_away_an_old_ride_tells_nobody(env):
 def test_a_passenger_an_admin_takes_out_hears_it(env):
     _, client, told = env
     assert client.delete("/api/admin/rides/r1/passengers/Lou").status_code == 204
-    assert who(told) == [("lou", "Je zit niet meer in de rit")]
+    assert who(told) == [("lou", "Je zit niet meer in de rit"), ("sam", "Er rijdt iemand niet meer mee")]
 
 
 def test_moving_or_cancelling_an_activity_tells_who_signed_up(env):

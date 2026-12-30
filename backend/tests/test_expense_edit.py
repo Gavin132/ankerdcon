@@ -51,6 +51,7 @@ def test_an_edit_that_fails_halfway_leaves_the_bill_as_it_was(env, monkeypatch):
         return real_insert(self, payload)
 
     monkeypatch.setattr(query_cls, "insert", failing)
+    fake.db["profiles"].append({"id": "z", "name": "Zoe", "aliases": []})
     # Zoe is new in the split, and adding her is what fails: the total and Bob's share were already written by then.
     assert client.put(url, json=_body(20, ["Timo", "Zoe"])).status_code == 503
     assert fake.db["expenses"][0]["amount"] == 30

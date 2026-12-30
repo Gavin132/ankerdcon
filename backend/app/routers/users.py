@@ -62,7 +62,7 @@ def _names_claimed_by_others(names: list[str], current_user: str) -> list[str]:
     if not wanted:
         return []
     try:
-        rows = supabase.table(Tables.PROFILES).select("name, aliases").execute().data
+        rows = supabase.table(Tables.PROFILES).select("name, aliases, discord_username").execute().data
     except Exception as e:
         logger.error("Failed to check names against other profiles: %s", e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -70,7 +70,7 @@ def _names_claimed_by_others(names: list[str], current_user: str) -> list[str]:
     for row in rows:
         if row["name"] == current_user:
             continue
-        taken.update(n.casefold() for n in [row["name"], *(row.get("aliases") or [])] if n)
+        taken.update(n.casefold() for n in [row["name"], row.get("discord_username"), *(row.get("aliases") or [])] if n)
     # A deleted member's name stays on their expenses and rides. Handing it to a new member would
     # let them request payment for the debts left under it, so those names are taken too, unless
     # they are one of the caller's own (a former name of theirs is still theirs).
@@ -269,6 +269,11 @@ def update_name(
 
     if not response.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gebruiker niet gevonden.")
+    try:
+        # A phone is looked up by the name of now: left behind, its notifications stop without a word.
+        supabase.table(Tables.PUSH_SUBSCRIPTIONS).update({"user_name": new_name}).eq("user_name", current_user).execute()
+    except Exception as e:
+        logger.error("Could not move the push subscriptions of %s to %s: %s", current_user, new_name, e)
 
 
 @router.put(UserRoutes.LOCATION, status_code=status.HTTP_204_NO_CONTENT)

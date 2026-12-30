@@ -1,5 +1,7 @@
 """An admin reminds people of what they still have to arrange for an event: a personal message with only their points."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from app import messages as M
@@ -11,11 +13,17 @@ from app.core.throttle import spend_message_budget
 from app.dependencies import get_admin_user
 from app.models.reminder import RemindRequest, RemindResult
 from app.routes import AdminRoutes
-from app.services import notification_service
+from app.services import discord_bot, push_service
 from app.services.discord_bot import escape_markdown
 
 logger = get_logger(__name__)
 router = APIRouter(prefix=AdminRoutes.PREFIX, tags=["admin"])
+
+_NO_BOT = "Er is geen Discord-bot ingesteld op deze server (DISCORD_BOT_TOKEN), dus er gaan geen berichten uit."
+_BAD_TOKEN = "Discord kent de bot niet: DISCORD_BOT_TOKEN op de server klopt niet (meer)."
+_DISCORD_DOWN = "Discord nam de berichten niet aan. Probeer het over een paar minuten opnieuw."
+# A few at a time: an admin waits for the answer, and Discord slows down who sends many at once.
+_AT_ONCE = 4
 
 _DB_ERROR = "Databasefout. Probeer het opnieuw."
 
@@ -57,7 +65,7 @@ def remind_people(
     base = (settings.app_url or "").rstrip("/")
     link_line = f"\n{base}/trips/{trip_id}" if base else ""
     by_name = {p["name"]: p for p in profiles}
-    sent = 0
+    messages: list[tuple[str, str, str]] = []  # name, Discord id, text
     unreachable: list[str] = []
     for person in {p.name: p for p in body.people}.values():
         profile = by_name.get(person.name)
@@ -68,15 +76,33 @@ def remind_people(
             continue
         if not (profile.get("is_active", True) and profile.get("discord_id") and profile.get("allow_dm", True)):
             unreachable.append(person.name)
+            on_discord = False
         else:
-            sent += 1
+            on_discord = True
         content = M.DM_OPEN_POINTS.format(
             event_name=escape_markdown(event_name),
             points="\n".join(f"• {M.OPEN_POINTS[i]}" for i in dict.fromkeys(person.items)),
             link_line=link_line,
         )
+        if on_discord:
+            messages.append((person.name, profile["discord_id"], content))
         # Also when Discord cannot reach them: a phone notification may still.
-        background_tasks.add_task(
-            notification_service.send_personal_dm, settings.discord_bot_token, profile["id"], content, f"Nog regelen: {event_name}",
-        )
-    return RemindResult(sent=sent, unreachable=unreachable)
+        if profile.get("is_active", True):
+            title = f"Nog regelen: {event_name}"
+            background_tasks.add_task(push_service.send_push, settings, [profile["name"]], title, push_service.headline(content, title), f"/trips/{trip_id}")
+
+    if not messages:
+        return RemindResult(sent=0, unreachable=unreachable)
+    if not settings.discord_bot_token:
+        return RemindResult(sent=0, unreachable=unreachable, problem=_NO_BOT)
+    # Waited for, not in the background: "sent" has to mean that Discord took it.
+    with ThreadPoolExecutor(max_workers=_AT_ONCE) as pool:
+        outcomes = list(pool.map(lambda m: discord_bot.deliver_dm(settings.discord_bot_token, m[1], m[2]), messages))
+    sent = outcomes.count("sent")
+    problem = None
+    if "token" in outcomes:
+        problem = _BAD_TOKEN
+    elif sent == 0 and "failed" in outcomes:
+        problem = _DISCORD_DOWN
+    refused = [name for (name, _, _), outcome in zip(messages, outcomes, strict=True) if outcome != "sent"]
+    return RemindResult(sent=sent, unreachable=unreachable, refused=refused, problem=problem)

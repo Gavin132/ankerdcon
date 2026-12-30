@@ -19,7 +19,7 @@ from app.config import Settings, get_settings
 from app.constants import Tables
 from app.core.database import supabase
 from app.core.logging import get_logger
-from app.dependencies import _profile_exists, act_for_anyone, get_admin_user, get_current_user
+from app.dependencies import _own_names, _profile_exists, act_for_anyone, get_admin_user, get_current_user
 from app.models.ticket_poll import (
     CastVoteRequest,
     OpenTicketPollRequest,
@@ -268,10 +268,14 @@ def set_ticket_mark(trip_id: str, body: SetTicketMarkRequest, admin: str = Depen
     """Say by hand that somebody has a ticket (true), has none (false), or let the payment requests decide (null)."""
     event_id = _event_id(trip_id)
     name = body.user_name.strip()
+    names = _own_names(name) | {name}
     try:
         if body.has_ticket is None:
-            supabase.table(Tables.TICKET_MARKS).delete().eq("event_id", event_id).eq("user_name", name).execute()
+            supabase.table(Tables.TICKET_MARKS).delete().eq("event_id", event_id).in_("user_name", list(names)).execute()
         else:
+            # Marked before a rename: one mark per person, under the name of now.
+            if names - {name}:
+                supabase.table(Tables.TICKET_MARKS).delete().eq("event_id", event_id).in_("user_name", list(names - {name})).execute()
             supabase.table(Tables.TICKET_MARKS).upsert(
                 {"event_id": event_id, "user_name": name, "has_ticket": body.has_ticket, "updated_at": "now()"},
                 on_conflict="event_id,user_name",

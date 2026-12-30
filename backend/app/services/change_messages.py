@@ -101,6 +101,26 @@ def ride_seat_lost(ride: dict, names: list[str], actor: str) -> None:
     tell(names, actor, content, "Je zit niet meer in de rit")
 
 
+def ride_left(ride: dict, names: list[str], actor: str) -> None:
+    """The driver hears who no longer comes along."""
+    departure = str(ride.get("departure_time") or "")
+    if ride.get("direction") == "Restaurant" or not departure or is_over(departure) or ride.get("driver") in names:
+        return
+    tell([ride.get("driver") or ""], actor, M.DM_RIDE_LEFT.format(
+        names=escape_markdown(", ".join(names)), verb="rijdt" if len(names) == 1 else "rijden", departure_day=_day(departure),
+    ), "Er rijdt iemand niet meer mee")
+
+
+def event_moved(event: dict, names: list[str], first_date: str, trip_id: str, actor: str) -> None:
+    if is_over(first_date):
+        return
+    base = (get_settings().app_url or "").rstrip("/")
+    tell(names, actor, M.DM_EVENT_MOVED.format(
+        event_name=escape_markdown(event.get("event_name") or "Het evenement"), date=_day(first_date),
+        link_line=f"\n{base}/trips/{trip_id}" if base else "",
+    ), "Evenement verplaatst")
+
+
 def _departure(ride: dict) -> str:
     return "tijd volgt" if ride.get("time_known") is False else _when(ride.get("departure_time"))
 
