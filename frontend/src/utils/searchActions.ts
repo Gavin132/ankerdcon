@@ -1,11 +1,12 @@
 import type { RouteAction } from "../hooks/useRouteAction";
+import { matchesText, normalizeText, searchWords } from "./textMatch";
 
 /**
  * The "Acties" cards in the global search: things a member can *do*, found by
  * what they'd call it ("ping", "lift", "diner") rather than by where it lives.
  * The matching is here, plain and testable; GlobalSearch decides where each one goes.
  */
-export type SearchActionId = "ping" | "parking" | "ride" | "meal" | "rooms" | "cosplay" | "photos" | "finance" | "settings" | "notifications";
+export type SearchActionId = "ping" | "parking" | "ride" | "meal" | "cosplay" | "photos" | "finance" | "settings" | "notifications";
 
 export interface SearchActionDef {
   id: SearchActionId;
@@ -57,13 +58,6 @@ export const SEARCH_ACTIONS: readonly SearchActionDef[] = [
     route: "addMeal",
   },
   {
-    id: "rooms",
-    label: "Hotelkamers",
-    hint: "Wie slaapt waar",
-    aliases: ["kamer", "kamers", "hotel", "slapen", "overnachten", "kamerindeling", "room"],
-    needsTrip: true,
-  },
-  {
     id: "cosplay",
     label: "Cosplay toevoegen",
     hint: "Meld wat je draagt",
@@ -104,38 +98,25 @@ export interface ActionContext {
   hasTrip: boolean;
   /** The current trip is over, so adding rides or meals to it makes no sense. */
   tripOver: boolean;
-  hasHotel: boolean;
   hasCon: boolean;
 }
 
-function normalize(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/\p{M}+/gu, "") // accents don't matter
-    .replace(/[^a-z0-9 ]+/g, " ") // "foto's" -> "foto s"
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 /** Every word typed must start a word of the label or an alias, so "loc pi" finds "Locatie delen" by its alias "locatie pingen". */
-function matchesAction(action: SearchActionDef, query: string): boolean {
-  const words = normalize([action.label, ...action.aliases].join(" ")).split(" ");
-  return query.split(" ").every((token) => words.some((w) => w.startsWith(token)));
+function matchesAction(action: SearchActionDef, query: string, loose: boolean): boolean {
+  return matchesText(searchWords(query), [action.label, ...action.aliases], { loose, prefix: true });
 }
 
 /** The actions that fit what was typed and can be done right now, label matches first. */
-export function matchSearchActions(query: string, ctx: ActionContext): SearchActionDef[] {
-  const q = normalize(query);
+export function matchSearchActions(query: string, ctx: ActionContext, loose = false): SearchActionDef[] {
+  const q = normalizeText(query);
   if (!q) return [];
   return SEARCH_ACTIONS.filter((a) => {
     if (a.needsTrip && !ctx.hasTrip) return false;
     if (a.needsOpenTrip && ctx.tripOver) return false;
-    if (a.id === "rooms" && !ctx.hasHotel) return false;
     if (a.id === "cosplay" && !ctx.hasCon) return false;
-    return matchesAction(a, q);
+    return matchesAction(a, q, loose);
   })
-    .map((a) => ({ a, exact: normalize(a.label).startsWith(q) }))
+    .map((a) => ({ a, exact: normalizeText(a.label).startsWith(q) }))
     .sort((x, y) => Number(y.exact) - Number(x.exact))
     .map((x) => x.a);
 }
