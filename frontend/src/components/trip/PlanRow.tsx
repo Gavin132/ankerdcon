@@ -12,7 +12,7 @@ export function PlanRowBody({ lead, title, sub }: { lead: ReactNode; title: stri
     <>
       <span className="flex w-14 shrink-0 justify-center font-display text-[20px] font-extrabold leading-none tabular-nums text-ink">{lead}</span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] font-semibold text-ink">{title}</span>
+        <span className="line-clamp-2 break-words text-[14px] leading-snug font-semibold text-ink">{title}</span>
         {sub && <span className="block truncate text-[12.5px] text-ink-3">{sub}</span>}
       </span>
       <ChevronRight size={16} className="shrink-0 text-ink-3" />

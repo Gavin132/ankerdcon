@@ -8,6 +8,7 @@ import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
 import { TripSheet } from "../../components/trip/TripSheet";
 import { useAdminUsers, useDeletePlanPin, usePlanPins, useSetPlanPin } from "../../hooks/useAdmin";
 import { useClaimSeat, useDeleteRide, useLeaveSeat, useRides, useTransportAnswers } from "../../hooks/useRides";
+import { onOverlayEntry } from "../../utils/backStack";
 import { useIsDesktop } from "../../hooks/useIsWideScreen";
 import { useStoredState } from "../../hooks/useStoredState";
 import { toast, toastUndo } from "../../store/toast.store";
@@ -43,7 +44,7 @@ const isPlanView = (v: unknown): v is PlanView => {
  * Beheer > an event > Vervoer: for one way on one day, who has no seat yet and which cars there are. A tap on a person or a car
  * does the rest. The map, everybody's own days, all rides and the parking spots are one row each, and open instead of this.
  */
-export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Trip; view: "planning" | "map" | "visitors"; onView: (view: TransportView) => void; parkedCars: number }) {
+export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Trip; view: "planning" | "map" | "visitors"; onView: (view: TransportView, replace?: boolean) => void; parkedCars: number }) {
   // The ride list the rest of the app uses, so putting somebody in a car shows at once and stays in step.
   const { data: rides = [] } = useRides();
   const { data: meals = [] } = useMeals();
@@ -148,7 +149,7 @@ export function AdminPlanningPage({ trip, view, onView, parkedCars }: { trip: Tr
     const at = { lat: (venue?.lat ?? 52.1) + beside.lat, lng: (venue?.lng ?? 5.3) + beside.lng };
     setPin.mutate({ rideId: ride.id, ...at }, {
       ...failed("Kon de auto niet op de kaart zetten. Probeer opnieuw."),
-      onSuccess: () => { setCarOpen(false); if (view !== "map" && !desktop) onView("map"); },
+      onSuccess: () => { if (view !== "map" && !desktop) onView("map", onOverlayEntry()); setCarOpen(false); },
     });
   }
 

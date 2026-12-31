@@ -96,7 +96,7 @@ function PeopleTab({ trip, show }: { trip: Trip; show: string | null }) {
 const TRANSPORT_VIEWS: TransportView[] = ["planning", "map", "visitors", "rides", "parking"];
 
 /** The planning, and what opens from it (`view` in the address, so "back" returns). An event that is over has nothing left to plan. */
-function TransportTab({ trip, view, onView }: { trip: Trip; view: string | null; onView: (view: string | null) => void }) {
+function TransportTab({ trip, view, onView }: { trip: Trip; view: string | null; onView: (view: string | null, replace?: boolean) => void }) {
   const over = isTripOver(trip);
   // There the map is on the planning itself.
   const desktop = useIsDesktop();
@@ -104,7 +104,7 @@ function TransportTab({ trip, view, onView }: { trip: Trip; view: string | null;
   const parked = spots.filter((s) => s.trip_id === trip.id).length;
   const home = over ? "rides" : "planning";
   const shown = TRANSPORT_VIEWS.find((v) => v === view && !(desktop && v === "map")) ?? home;
-  const open = (v: TransportView) => onView(v === home ? null : v);
+  const open = (v: TransportView, replace?: boolean) => onView(v === home ? null : v, replace);
   return (
     <div className="space-y-4">
       {shown !== home && <AdminBack label="Vervoer" onClick={() => onView(null)} />}
@@ -200,7 +200,7 @@ export function AdminTripPage() {
   }
 
   // A part of a tab is a step further: "back" returns to the tab.
-  const setView = (view: string | null) => setParams(view ? { tab, view } : { tab }, { replace: !view });
+  const setView = (view: string | null, replace = !view) => setParams(view ? { tab, view } : { tab }, { replace });
   const past = all.filter(isTripOver).reverse();
 
   return (

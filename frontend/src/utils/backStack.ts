@@ -18,6 +18,12 @@ let stepping = false;
 /** What `history.state` carries on an entry pushed here, to tell it apart from the router's own. */
 const MARK = "ankerdSheet";
 
+/**
+ * Whether the page's current history entry is that of an open sheet. A button in a sheet that goes to another view then
+ * replaces the entry; pushed after it, the entry would stay behind and take a back press that does nothing.
+ */
+export const onOverlayEntry = (): boolean => window.history.state?.[MARK] === true;
+
 function onPopState() {
   if (stepping) {
     stepping = false;

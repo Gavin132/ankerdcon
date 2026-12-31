@@ -318,6 +318,7 @@ export function NamePicker(props: NamePickerProps) {
                         <span className="block text-[12px] text-ink-3 truncate">ook bekend als &ldquo;{matchedAlias}&rdquo;</span>
                       ) : null;
                     })()}
+                    {props.note?.(name) && <span className="block truncate text-[12px] text-ink-2">{props.note(name)}</span>}
                   </span>
                   {isSelected && (
                     <Check size={16} className={`shrink-0 ${tk.check}`} />

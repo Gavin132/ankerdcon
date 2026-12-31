@@ -90,6 +90,12 @@ function RoomModal({
   // A person sleeps in one room: whoever is picked and sleeps in another room now is moved here.
   const movingHere = moveHint(peopleInOtherRooms(values.occupants, rooms, users, room?.id ?? null));
 
+  /** In the list of names, so you see who still needs a bed before you pick. */
+  const sleepsIn = (name: string) => {
+    const at = peopleInOtherRooms([name], rooms, users, room?.id ?? null)[0]?.rooms;
+    return at ? `Slaapt in ${joinNames(at.map(roomLabel))}` : undefined;
+  };
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const number = values.room_number.trim();
@@ -143,6 +149,7 @@ function RoomModal({
               multiple
               options={userNames}
               value={values.occupants}
+              note={(name) => sleepsIn(name)}
               onChange={(names) => setValues((v) => ({ ...v, occupants: names }))}
               color="sky"
             />

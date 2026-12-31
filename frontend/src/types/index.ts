@@ -696,6 +696,8 @@ export type BaseProps = {
   autoFocus?: boolean;
   /** The field is required and empty: it is shown red. */
   invalid?: boolean;
+  /** A line under a name in the list ("Slaapt in kamer 12"), for what you want to know before you pick them. */
+  note?: (name: string) => string | undefined;
 };
 
 export type SingleProps = BaseProps & {
