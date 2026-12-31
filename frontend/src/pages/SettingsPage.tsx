@@ -20,6 +20,7 @@ import {
   Sparkles,
   ChevronsDownUp, Gauge,
   Download,
+  Timer,
   UserX,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -29,6 +30,7 @@ import { useCurrentUser, useUpdatePreferences } from "../hooks/useUsers";
 import { ACCENTS, useThemeStore, type ThemeMode } from "../store/theme.store";
 import { Segmented } from "../components/common/Segmented";
 import { useEventCardStore } from "../store/eventCard.store";
+import { useCountdownStore } from "../store/countdown.store";
 import { useDataSaverStore } from "../store/dataSaver.store";
 import { startDiscordLink } from "../services/auth.service";
 import { routes } from "../config/routes";
@@ -77,6 +79,7 @@ export function SettingsPage() {
   const [accentOpen, setAccentOpen] = useState(false);
   const accent = useThemeStore((s) => s.accent);
   const setAccent = useThemeStore((s) => s.setAccent);
+  const { live: liveCountdown, toggle: toggleLiveCountdown } = useCountdownStore();
   const dataSaver = useDataSaverStore((s) => s.on);
   const toggleDataSaver = useDataSaverStore((s) => s.toggle);
   const autoCollapse = useEventCardStore((st) => st.autoCollapse);
@@ -328,6 +331,17 @@ export function SettingsPage() {
                 <p className="text-[13px] leading-snug text-ink-2">Op je telefoon: ben je aangemeld, dan toont Event eerst alleen een smalle kop</p>
               </div>
               <Switch checked={autoCollapse} onChange={toggleAutoCollapse} label="Evenementkaart inklappen" />
+            </div>
+
+            <div className="flex w-full items-center gap-3 px-4 py-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
+                <Timer size={16} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-[14px] font-semibold text-ink">Aftellen tot op de seconde</p>
+                <p className="text-[13px] leading-snug text-ink-2">Op de Hub en bij Event: dagen, uren, minuten en seconden tot het begint</p>
+              </div>
+              <Switch checked={liveCountdown} onChange={toggleLiveCountdown} label="Aftellen tot op de seconde" />
             </div>
           </div>
         </motion.section>

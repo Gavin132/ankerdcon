@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { BedDouble, ChevronUp, Globe, MapPin, Ticket } from "lucide-react";
 import { AvatarStack } from "../common/AvatarStack";
+import { Countdown } from "../common/Countdown";
+import { useCountdownStore } from "../../store/countdown.store";
 import { InfoChip } from "../common/InfoChip";
 import { TripDayPicker } from "./TripDayPicker";
 import { TripParticipants } from "./TripParticipants";
@@ -72,6 +74,7 @@ export function TripTicket({
   trip, phase, users, myNames, description, hotel, website, justJoined,
   onToggleDay, onJoin, onLeave, onManage, onCollapse,
 }: TripTicketProps) {
+  const live = useCountdownStore((st) => st.live);
   const viewer = useIsViewer();
   const { data: me } = useCurrentUser();
   const image = tripImage(trip);
@@ -201,9 +204,13 @@ export function TripTicket({
       {/* ── Stub ── */}
       <div className="relative flex min-h-[118px] flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t-2 border-dashed border-line px-5 py-3 md:h-auto md:flex-col md:flex-nowrap md:items-stretch md:border-l-2 md:border-t-0 md:py-5">
         <div className="flex items-end gap-2.5 md:flex-col md:items-start md:gap-1">
+          {live && phase === "upcoming" ? <Countdown to={trip.days[0].date} besideFrom="md" /> : (
+          <>
           {/* Until you have answered, the question is what matters: the number is smaller then. */}
           <span className={`font-display font-black leading-[0.8] text-ink ${!going && phase === "upcoming" ? "text-[40px] md:text-[64px]" : "text-[60px] md:text-[96px]"}`}>{count.big}</span>
           <span className="pb-0.5 text-[13px] leading-tight text-ink-2">{count.small}</span>
+          </>
+          )}
         </div>
 
         {/* The stamp is for what is over or under way: before the trip the checked day cards and "Jij en 3 anderen" already say it. */}

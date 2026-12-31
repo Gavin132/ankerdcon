@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Carousel } from "../common/Carousel";
 import { UpcomingEventCard, type EventUrgency } from "./UpcomingEventCard";
 import { daysBetween, parseEventDate, todayKey, toDateKey } from "../../utils/date";
@@ -14,6 +15,8 @@ interface UpcomingEventsCarouselProps {
   users: User[];
   onNavigate: (id: string) => void;
   onParticipantClick: (user: User, rect: AnchorRect) => void;
+  /** In the card of the nearest event only: the ride buttons. */
+  firstActions?: ReactNode;
 }
 
 /** Whole calendar days to go. Counted on dates, not in 24-hour blocks: a clock change between now and the event
@@ -77,6 +80,7 @@ export function UpcomingEventsCarousel({
   users,
   onNavigate,
   onParticipantClick,
+  firstActions,
 }: UpcomingEventsCarouselProps) {
   if (items.length === 0) return null;
 
@@ -89,6 +93,7 @@ export function UpcomingEventsCarousel({
         users={users}
         onNavigate={onNavigate}
         onParticipantClick={onParticipantClick}
+        actions={firstActions}
       />
     );
   }
@@ -105,13 +110,14 @@ export function UpcomingEventsCarousel({
         nextLabel: "Volgend evenement",
         arrowsFrom: "md",
       }}
-      renderItem={(item) => (
+      renderItem={(item, i) => (
         <UpcomingEventCard
           {...cardPropsFor(item, allEvents)}
           meals={meals}
           users={users}
           onNavigate={onNavigate}
           onParticipantClick={onParticipantClick}
+          actions={i === 0 ? firstActions : undefined}
         />
       )}
     />

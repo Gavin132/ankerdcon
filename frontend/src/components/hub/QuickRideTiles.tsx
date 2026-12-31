@@ -2,10 +2,12 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Car, Users } from "lucide-react";
 import { routes } from "../../config/routes";
+import { useMeals } from "../../hooks/useMeals";
+import { useMyNames } from "../../hooks/useUsers";
 import { useCalendar } from "../../hooks/useCalendar";
 import { parseEventDate, toDateKey } from "../../utils/date";
-import { planQuickRide } from "../../utils/quickRide";
-import { tripIdOf } from "../../utils/trips";
+import { hasRideToJoin, planQuickRide } from "../../utils/quickRide";
+import { buildTrip, tripIdOf, tripRides } from "../../utils/trips";
 import { RideFormSheet } from "../transport/RideFormSheet";
 import { JoinRideModal } from "../transport/JoinRideModal";
 import { RestaurantQuickDriverModal } from "../transport/RestaurantQuickDriverModal";
@@ -33,7 +35,7 @@ function QuickButton({ icon, title, onClick, soft = false }: { icon: React.React
   );
 }
 
-/** Two hub shortcuts for getting to/from the event. The titles are fixed;
+/** Two hub shortcuts for getting to/from the event, in its card (on an event day under today's plan). The titles are fixed;
  * the one grey line above them says what both sheets will open on — which
  * direction and when (see `planQuickRide`), or "naar restaurant" in the
  * evening when there's a meal still needing a ride. */
@@ -62,6 +64,12 @@ export function QuickRideTiles({ event, restaurantMeal, rides = [] }: QuickRideT
     ? rides.find((r) => r.direction === "Restaurant" && r.linked_meal_id === restaurantMeal!.id)
     : undefined;
 
+  // Without a car of somebody else "Instappen" only led to an empty list. Asking for a lift is in "Voor jou" and Vervoer.
+  const { data: meals = [] } = useMeals();
+  const { isMine } = useMyNames();
+  const trip = buildTrip(allEvents, tripIdOf(event));
+  const canJoin = isRestaurantLeg ? !!existingRestaurantRide : !!trip && hasRideToJoin(tripRides(rides, meals, trip), isMine);
+
   function handleOfferClick() {
     if (isRestaurantLeg) setRestaurantOfferOpen(true);
     else setOfferOpen(true);
@@ -70,16 +78,15 @@ export function QuickRideTiles({ event, restaurantMeal, rides = [] }: QuickRideT
   function handleJoinClick() {
     if (!isRestaurantLeg) { setJoinOpen(true); return; }
     if (existingRestaurantRide) navigate(routes.ride.view(existingRestaurantRide.id));
-    else navigate(routes.trip.view(tripIdOf(event), "transport"), { state: { tab: "Restaurant" } });
   }
 
   return (
     <>
       {/* The heading of the two buttons, so it reads as theirs: "Naar hotel · nu". */}
       <p className="mb-2 text-[13px] font-semibold text-ink-2">{hint}</p>
-      <div className="grid grid-cols-2 gap-3">
+      <div className={`grid gap-3 ${canJoin ? "grid-cols-2" : ""}`}>
         <QuickButton soft icon={<Car size={16} />} title="Rit aanbieden" onClick={handleOfferClick} />
-        <QuickButton icon={<Users size={16} />} title="Instappen" onClick={handleJoinClick} />
+        {canJoin && <QuickButton icon={<Users size={16} />} title="Instappen" onClick={handleJoinClick} />}
       </div>
 
       {isRestaurantLeg ? (

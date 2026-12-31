@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { BedDouble, Globe, MapPin, Music2, PartyPopper, Utensils } from "lucide-react";
 import { UserAvatar } from "../common/UserAvatar";
 import { AvatarStack } from "../common/AvatarStack";
+import { Countdown } from "../common/Countdown";
+import { useCountdownStore } from "../../store/countdown.store";
 import { InfoChip } from "../common/InfoChip";
 import { parseEventDate, todayKey, toDateKey } from "../../utils/date";
 import { formatDate, mapsUrl, siteLabel } from "../../utils/format";
@@ -35,7 +37,8 @@ function Chip({ children, tone = "plain" }: { children: React.ReactNode; tone?: 
  * "Vandaag" (events have a date, not a start time, so it cannot say that it has begun); once a multi-day trip is
  * under way it says "Nu bezig" and which day it is.
  */
-function Stub({ urgency, daysUntil, dayCount, dayNumber }: { urgency: EventUrgency; daysUntil: number; dayCount: number; dayNumber: number | null }) {
+function Stub({ urgency, startsOn, daysUntil, dayCount, dayNumber }: { urgency: EventUrgency; startsOn: Date | null; daysUntil: number; dayCount: number; dayNumber: number | null }) {
+  const live = useCountdownStore((s) => s.live);
   const today = urgency === "today";
   const underway = today && dayNumber !== null && dayNumber > 1;
   const big = underway ? "Nu" : today ? "Vandaag" : String(daysUntil);
@@ -45,6 +48,8 @@ function Stub({ urgency, daysUntil, dayCount, dayNumber }: { urgency: EventUrgen
 
   return (
     <div className="flex items-center justify-center gap-3 border-t-2 border-dashed border-outline bg-brand px-4 py-2 text-brand-on sm:flex-col sm:gap-2 sm:border-l-2 sm:border-t-0 sm:px-4 sm:py-5 sm:text-center">
+      {live && !today && startsOn ? <Countdown to={startsOn} besideFrom="sm" /> : (
+      <>
       {!today && <span className="text-[12px] font-semibold">Nog</span>}
       <span className={`font-display font-black leading-[0.8] ${big.length > 3 ? "text-[28px] sm:text-[38px]" : "text-[36px] sm:text-[88px]"}`}>{big}</span>
       {(unit || sub) && (
@@ -52,6 +57,8 @@ function Stub({ urgency, daysUntil, dayCount, dayNumber }: { urgency: EventUrgen
           {unit && <b className="block text-[13px]">{unit}</b>}
           {sub}
         </span>
+      )}
+      </>
       )}
     </div>
   );
@@ -71,6 +78,8 @@ interface UpcomingEventCardProps {
   users: User[];
   onNavigate: (id: string) => void;
   onParticipantClick: (user: User, rect: AnchorRect) => void;
+  /** Along the bottom of the card, above its tap target: the ride buttons of the nearest event. */
+  actions?: ReactNode;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -92,6 +101,7 @@ export function UpcomingEventCard({
   users,
   onNavigate,
   onParticipantClick,
+  actions,
 }: UpcomingEventCardProps) {
   const [participantsExpanded, setParticipantsExpanded] = useState(false);
 
@@ -274,9 +284,10 @@ export function UpcomingEventCard({
             </div>
           )}
         </div>
+        {actions && <div className="relative z-10 border-t-1.5 border-line bg-surface p-4 sm:px-6">{actions}</div>}
       </div>
 
-      <Stub urgency={urgency} daysUntil={daysUntil} dayCount={days.length} dayNumber={dayNumber} />
+      <Stub urgency={urgency} startsOn={eventDate} daysUntil={daysUntil} dayCount={days.length} dayNumber={dayNumber} />
     </div>
   );
 }

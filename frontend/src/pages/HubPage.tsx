@@ -141,6 +141,12 @@ export function HubPage() {
         .map((x) => x.m)[0]
     : undefined;
 
+  // The two ride shortcuts, in the card of the event they are for. Offering or taking a ride is for who is going; signing up
+  // comes first (the card and "Voor jou").
+  const rideButtons = event && !viewer && goingTo(event)
+    ? <QuickRideTiles event={event} restaurantMeal={restaurantMeal} rides={rides ?? []} />
+    : undefined;
+
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <>
@@ -205,7 +211,7 @@ export function HubPage() {
       )}
 
       {/* Two columns on wide screens: the trip on the left, what needs doing on the right. On a phone the two
-          columns dissolve (max-xl:contents): today's plan, the trip, "Voor jou", the two ride buttons, a meal today, the
+          columns dissolve (max-xl:contents): today's plan, the trip with its ride buttons, "Voor jou", a meal today, the
           shortcuts. */}
       <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] xl:items-start xl:gap-8">
         <div className="min-w-0 space-y-5 max-xl:contents max-xl:space-y-0">
@@ -232,19 +238,13 @@ export function HubPage() {
                   setPopupAnchorRect(rect);
                   setPopupUser(user);
                 }}
+                firstActions={today ? undefined : rideButtons}
               />
             </motion.div>
           )}
 
-          {/* ── Quick ride shortcuts, straight under the trip — switches to the shared restaurant ride
-                itself in the evening when a meal still needs transport. ── */}
-          {/* Offering or taking a ride is for who is going; signing up comes first (the card above and "Voor jou"). */}
-          {event && !viewer && goingTo(event) && (
-            // On an event day the way back is what you need next, so it comes straight under today's plan.
-            <motion.div variants={listItem} className={today ? "max-xl:order-1" : "max-xl:order-3"}>
-              <QuickRideTiles event={event} restaurantMeal={restaurantMeal} rides={rides ?? []} />
-            </motion.div>
-          )}
+          {/* On an event day the way back is what you need next, so the ride buttons come straight under today's plan. */}
+          {today && rideButtons && <motion.div variants={listItem} className="max-xl:order-1">{rideButtons}</motion.div>}
 
           {/* ── A mealplan today: shortcut to it ── */}
           <MealTodayCard

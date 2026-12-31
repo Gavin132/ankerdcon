@@ -25,9 +25,17 @@ const then = (...steps) => async (page) => { for (const step of steps) await ste
 const TRIP = "/trips/trip-hmia";
 const ADMIN_TRIP = "/admin/trip/trip-hmia";
 
+/** With "Aftellen tot op de seconde" on, which is off by default. */
+const liveCountdown = async (page) => {
+  await page.evaluate(() => localStorage.setItem("ankerd-live-countdown", "on"));
+  await page.reload();
+  await page.waitForTimeout(1800);
+};
+
 export const screens = [
   // ── The five tabs ──────────────────────────────────────────────────────────
   { name: "hub", path: "/" },
+  { name: "hub-countdown", path: "/", steps: liveCountdown },
   { name: "agenda", path: "/calendar" },
   { name: "agenda-link", path: "/calendar", steps: click(byText(/In je telefoonagenda/)) },
   { name: "agenda-recap", path: "/calendar", steps: click(byText(/^Kalender$/)) },
@@ -83,6 +91,7 @@ export const screens = [
   { name: "trip-card-open", path: TRIP, steps: click((p) => p.locator("button[aria-expanded=false]").filter({ has: p.locator("h1") })) },
   { name: "trip-participants", path: TRIP, steps: async (page) => { await click((p) => p.locator("button[aria-expanded=false]").filter({ has: p.locator("h1") }))(page); await click((p) => p.locator("article button[aria-haspopup=dialog]"))(page); } },
   { name: "trip-today", path: TRIP, scenario: "live" },
+  { name: "trip-countdown", path: "/trips/trip-dokomi", steps: liveCountdown },
   { name: "trip-single-day", path: "/trips/d-gathering" },
   { name: "trip-past", path: "/trips/trip-hdcc25" },
   { name: "trip-travel-day", path: "/trips/trip-dokomi" },
