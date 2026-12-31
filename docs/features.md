@@ -59,14 +59,14 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - **Story row**: an "add" tile and a ring per day with photos, unseen ones highlighted. It only shows
   once a day has photos or the trip is a day away; weeks before, it would be empty circles.
 - **Upcoming trip ticket** (`components/hub/UpcomingEventCard.tsx`): the nearest
-  trip with a countdown, its days and who is going. More than one upcoming trip becomes a
+  trip with a countdown (days, or to the second with the setting below), its days and who is going. More than one upcoming trip becomes a
   carousel (`UpcomingEventsCarousel.tsx`, the shared `components/common/Carousel.tsx`: the browser's own scroll-snap, so the finger drags the row and a tap on a dot glides; the event page pages the same way): swipe it or use the dots (`Pager`; the arrows show from `md`).
   It never moves by itself. On a phone the row is as tall as the card in view; from `lg` up all cards are as tall as the
   tallest one, so paging does not move the dots or anything below.
-- **Quick ride buttons** (`QuickRideTiles.tsx`, straight under the trip; **today's meals**, `MealTodayCard.tsx`, is the
+- **Quick ride buttons** (`QuickRideTiles.tsx`, along the bottom of the nearest event's card, on an event day straight under today's plan; **today's meals**, `MealTodayCard.tsx`, is the
   shortcut card after it): offer or join a ride to/from the event or hotel. The
   direction and time are guessed from the clock (`utils/quickRide.ts`).
-  One line above the two buttons ("Rit aanbieden", "Instappen") says where to and when ("Naar hotel · nu"). "Instappen" is the same day chips and Heen/Terug rows as the Vervoer sheet (`JoinRideModal.tsx` reuses
+  One line above the two buttons ("Rit aanbieden", "Instappen") says where to and when ("Naar hotel · nu"). "Instappen" is there once somebody else drives and has not left (`hasRideToJoin`); without that it led to an empty list. It is the same day chips and Heen/Terug rows as the Vervoer sheet (`JoinRideModal.tsx` reuses
   `RideRow`). Where a new ride starts and ends is `defaultRideEnds` (`utils/rideLocations.ts`),
   shared with the Vervoer sheet: the venue on the event side and, on a hotel trip, the hotel on
   the other side except for the first Heen and the last Terug (those are from and to home). On a travel day (no con) the
@@ -724,7 +724,8 @@ read-only account) or an admin switches **Alleen kijken** on a member under Lede
   "Zelf kiezen per melding") and an end that sends you to the Agenda to pick your first event. Admins can preview it.
 - **Instellingen** (`pages/SettingsPage.tsx`): notifications, Discord link, theme
   ("Automatisch" follows the phone, or Licht / Donker), accent colour (behind "Wijzigen"),
-  greeting, **Databesparing** (per device: `store/dataSaver.store.ts`; the story viewer loads nothing ahead and a video
+  greeting, **Aftellen tot op de seconde** (per device, off by default: `store/countdown.store.ts`; `Countdown.tsx` in the stub of the Hub
+  card and of the event page counts to midnight of the first day, as events have no start time; the short "over 8 dagen" elsewhere stays), **Databesparing** (per device: `store/dataSaver.store.ts`; the story viewer loads nothing ahead and a video
   only after a tap on "Video afspelen"), a **Discord** row that shows the linked account and, only while the login has another way
   in (`hooks/useLoginProviders.ts`), unlinks it (`unlinkDiscordAccount`: the browser unlinks the identity, which Supabase refuses for the
   last one, then `DELETE /users/me/discord` clears the profile), **Mijn gegevens** (**Mijn gegevens downloaden**: `GET /users/me/export`,
