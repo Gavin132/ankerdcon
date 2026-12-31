@@ -14,6 +14,8 @@ All notable changes to Ankerd Con are documented here.
   shows who has one beside who has not, Geld shows people and expenses together, and every event on the start page has its numbers.
 - **Ticketkeuze is calmer:** your own choice on top, and under it one row each for who has not chosen yet and choosing for somebody else. What
   only admins can do is behind "Poll beheren".
+- **Admins: giving a badge is easy to find.** Badges has a button "Badge geven", an opened badge has "Geef deze badge aan", and a member under
+  Leden has a row with their badges.
 - **A ticket poll can be closed** without saying who bought the tickets. Everybody can still look (the tab has a lock), only an admin can
   change a choice, and the sheet opens on "Mijn ticket". After the tickets are bought the votes can be read too.
 - **Story:** on a phone "Voeg toe" also takes a photo or video with the camera, which goes straight into the story.

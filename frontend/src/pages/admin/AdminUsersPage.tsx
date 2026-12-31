@@ -21,9 +21,11 @@ import type { User } from "../../types";
 import { F, L, SECTION } from "./styles";
 import { AdminFilter, AdminList } from "./components/AdminList";
 import { AdminPage } from "./components/AdminPage";
+import { BadgeToggles } from "./components/BadgeToggles";
 import { DrawerFooter } from "./components/DrawerFooter";
 import { ToggleRow } from "../../components/common/ToggleRow";
 import { OptionalMark } from "../../components/common/OptionalMark";
+import { useAdminBadges } from "../../hooks/useBadges";
 import { useCurrentUser } from "../../hooks/useUsers";
 import { askConfirm } from "../../store/confirm.store";
 import { UserGrowth } from "./components/UserGrowth";
@@ -174,11 +176,14 @@ type EditForm = z.infer<typeof editSchema>;
 
 function UserEditDrawer({
   user,
+  badgeIds,
   onClose,
   onRemove,
   onMerge,
 }: {
   user: User | null;
+  /** The badges this member has now: they are saved at once, so the opened `user` can be behind. */
+  badgeIds: string[];
   onClose: () => void;
   onRemove: (user: User) => void;
   onMerge: (user: User) => void;
@@ -186,6 +191,9 @@ function UserEditDrawer({
   const updateMutation = useAdminUpdateUser();
   const { data: me } = useCurrentUser();
   const { impersonate, pending: impersonating } = useImpersonate();
+  const { data: badges = [] } = useAdminBadges();
+  const [showBadges, setShowBadges] = useState(false);
+  const badgeNames = badges.filter((b) => badgeIds.includes(b.id)).map((b) => b.name).join(", ");
   const initialAliases = useRef<string[]>(user?.aliases ?? []);
   const [aliases, setAliases] = useState<string[]>(initialAliases.current);
   const [aliasInput, setAliasInput] = useState("");
@@ -288,15 +296,16 @@ function UserEditDrawer({
           id="user-edit-form"
           onSubmit={handleSubmit(onSubmit)}
         >
-          {(canSignInAs || user.is_placeholder || user.discord_id) && (
           <SheetRows>
+            <SheetRow title="Badges" sub={badgeNames || "Nog geen, tik om er een te geven"} expanded={showBadges} onClick={() => setShowBadges((v) => !v)}>
+              {showBadges && <div className="px-5 pb-3"><BadgeToggles userId={user.id!} /></div>}
+            </SheetRow>
             {canSignInAs && (
               <SheetRow title={`Inloggen als ${user.name}`} sub="De app gebruiken op hun naam" onClick={() => void impersonate(user)} disabled={impersonating} />
             )}
             {user.is_placeholder && <SheetRow title="Samenvoegen met een lid" sub="Nog niemand logde in met dit tijdelijke profiel" onClick={() => void merge()} />}
             {user.discord_id && <SheetRow title="Discord ID" sub={user.discord_id} onClick={() => void copyId(user.discord_id!)} right="Kopiëren" />}
           </SheetRows>
-          )}
 
           <div className={`${SECTION} space-y-4`}>
           {user.is_placeholder && (
@@ -506,6 +515,7 @@ export function AdminUsersPage() {
       <UserEditDrawer
         key={editing?.id ?? "none"}
         user={editing}
+        badgeIds={users.find((u) => u.id === editing?.id)?.badge_ids ?? []}
         onClose={() => setEditing(null)}
         onRemove={(u) => void remove(u)}
         onMerge={(u) => { setEditing(null); setMerging(u); }}

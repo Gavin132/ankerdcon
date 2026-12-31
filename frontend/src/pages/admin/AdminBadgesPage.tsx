@@ -1,6 +1,7 @@
 import { errorText } from "../../utils/errorText";
 import { useState, useRef } from "react";
-import { ShieldCheck, Upload, Link, Check } from "lucide-react";
+import { ShieldCheck, Upload, Link } from "lucide-react";
+import { NamePicker } from "../../components/common/NamePicker";
 import { UserAvatar } from "../../components/common/UserAvatar";
 import {
   useAdminBadges,
@@ -16,6 +17,7 @@ import { uploadBadgeImage } from "../../services/badges.service";
 import { AdminDrawer } from "./AdminDrawer";
 import { AdminList } from "./components/AdminList";
 import { AdminPage } from "./components/AdminPage";
+import { BadgeToggles } from "./components/BadgeToggles";
 import { DrawerFooter } from "./components/DrawerFooter";
 import { F, L, SECTION } from "./styles";
 import { countOf } from "../../utils/format";
@@ -52,8 +54,18 @@ function BadgeDrawer({
 
   const createBadge = useCreateBadge();
   const updateBadge = useUpdateBadge();
+  const assign = useAssignBadge();
   const unassign = useUnassignBadge();
   const owners = isEdit ? users.filter((u) => (u.badge_ids ?? []).includes(badge.id)) : [];
+
+  function give(name: string) {
+    const to = users.find((u) => u.name === name);
+    if (!isEdit || !to?.id) return;
+    assign.mutate({ userId: to.id, badgeId: badge.id }, {
+      onSuccess: () => toast("success", `${to.name} heeft nu de badge ${badge.name}.`),
+      onError: (e) => toast("error", errorText(e, "Kon de badge niet toekennen. Probeer het opnieuw.")),
+    });
+  }
 
   function takeAway(name: string) {
     const owner = owners.find((u) => u.name === name);
@@ -134,6 +146,12 @@ function BadgeDrawer({
       remove={isEdit ? { label: "Badge verwijderen", title: `${badge.name} verwijderen?`, message: owners.length > 0 ? `${countOf(owners.length, "persoon heeft", "mensen hebben")} deze badge en raakt die kwijt.` : undefined, onConfirm: () => onRemove(badge) } : undefined}
     >
       <form id="badge-form" onSubmit={handleSave}>
+        {isEdit && (
+          <div className={SECTION}>
+            <span className={L}>Geef deze badge aan</span>
+            <NamePicker options={users.filter((u) => !owners.includes(u)).map((u) => u.name)} value="" onChange={give} placeholder="Kies een lid…" />
+          </div>
+        )}
         <div className={`${SECTION} space-y-4`}>
         <div>
           <label className={L}>Naam</label>
@@ -237,40 +255,17 @@ function BadgeDrawer({
 // ── Badges of one member ───────────────────────────────────────────────────────
 
 /** Pick somebody, then tap the badges they have. */
-function AssignDrawer({ open, onClose, users, badges }: { open: boolean; onClose: () => void; users: User[]; badges: Badge[] }) {
+function AssignDrawer({ open, onClose, users }: { open: boolean; onClose: () => void; users: User[] }) {
   const [search, setSearch] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
-  const assign = useAssignBadge();
-  const unassign = useUnassignBadge();
-  // From the live list, so the ticks follow what was just changed.
   const user = users.find((u) => u.id === userId) ?? null;
   const q = search.trim().toLowerCase();
   const found = users.filter((u) => !q || [u.name, ...(u.aliases ?? [])].some((n) => n.toLowerCase().includes(q)));
 
-  function toggle(badge: Badge) {
-    if (!user?.id) return;
-    const ids = { userId: user.id, badgeId: badge.id };
-    if ((user.badge_ids ?? []).includes(badge.id)) unassign.mutate(ids, { onError: (e) => toast("error", errorText(e, "Kon de badge niet weghalen. Probeer het opnieuw.")) });
-    else assign.mutate(ids, { onError: (e) => toast("error", errorText(e, "Kon de badge niet toekennen. Probeer het opnieuw.")) });
-  }
-
   return (
-    <AdminDrawer open={open} onClose={onClose} onBack={user ? () => setUserId(null) : undefined} viewKey={user ? "badges" : "people"} title={user ? user.name : "Badges van een lid"}>
+    <AdminDrawer open={open} onClose={onClose} onBack={user ? () => setUserId(null) : undefined} viewKey={user ? "badges" : "people"} title={user ? user.name : "Badge geven"} subtitle={user ? "Tik aan welke badges dit lid heeft" : "Aan wie?"}>
       {user ? (
-        <SheetRows label={`Badges van ${user.name}`}>
-          {badges.map((b) => {
-            const has = (user.badge_ids ?? []).includes(b.id);
-            return (
-              <li key={b.id}>
-                <button type="button" aria-pressed={has} onClick={() => toggle(b)} className="flex min-h-[52px] w-full items-center gap-3 px-5 py-2.5 text-left transition-colors hover:bg-sunken">
-                  <img loading="lazy" decoding="async" src={b.image_url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
-                  <span className="min-w-0 flex-1 text-[15px] font-semibold text-ink">{b.name}</span>
-                  {has && <Check size={18} className="shrink-0 text-brand-text" aria-hidden />}
-                </button>
-              </li>
-            );
-          })}
-        </SheetRows>
+        <BadgeToggles userId={userId!} />
       ) : (
         <>
           <input className={F} aria-label="Zoek een lid" placeholder="Zoek op naam of alias…" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -325,6 +320,7 @@ export function AdminBadgesPage() {
     <AdminPage>
       <AdminList
         title="Badges"
+        top={badges.length > 0 && <button type="button" className="btn-soft w-full px-4 sm:w-auto" onClick={() => setAssignOpen(true)}>Badge geven</button>}
         items={badges}
         noun={["badge", "badges"]}
         isLoading={isLoading}
@@ -342,7 +338,6 @@ export function AdminBadgesPage() {
         matches={(b, q) => `${b.name} ${b.description}`.toLowerCase().includes(q)}
         onNew={() => setDrawer("new")}
         newLabel="Nieuwe badge"
-        options={[{ label: "Badges van een lid", hint: "Kies iemand en geef er meer tegelijk", onClick: () => setAssignOpen(true) }]}
         onMove={move}
         emptyIcon={<ShieldCheck size={22} />}
       />
@@ -354,7 +349,7 @@ export function AdminBadgesPage() {
         onClose={() => setDrawer(null)}
         onRemove={(b) => void remove(b)}
       />
-      <AssignDrawer open={assignOpen} onClose={() => setAssignOpen(false)} users={users} badges={badges} />
+      <AssignDrawer open={assignOpen} onClose={() => setAssignOpen(false)} users={users} />
     </AdminPage>
   );
 }
