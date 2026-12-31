@@ -5,7 +5,6 @@ import { Check, Plus, Trash2 } from "lucide-react";
 import { AvatarStack } from "../common/AvatarStack";
 import { Button } from "../common/Button";
 import { NamePicker } from "../common/NamePicker";
-import { ClosedRow } from "./ClosedRow";
 import { SheetDanger } from "./SheetDanger";
 import { SheetRow, SheetRows } from "./SheetRow";
 import { useIsViewer } from "../../hooks/useIsViewer";
@@ -83,8 +82,8 @@ function ChoiceButton({
   );
 }
 
-/** Pick your ticket, see who has not voted, and (for admins) close the vote by saying who bought. */
-export function TicketVoteView({ trip, poll }: { trip: Trip; poll: TicketPoll }) {
+/** Pick your ticket. Below it, a row each: who has not chosen, choosing for somebody else and, for admins, "Poll beheren". */
+export function TicketVoteView({ trip, poll, onManage }: { trip: Trip; poll: TicketPoll; /** Opens TicketPollManage; only shown to admins. */ onManage: () => void }) {
   const { me, myNames } = useMyNames();
   const { data: users = [] } = useUsers();
   const viewer = useIsViewer();
@@ -100,6 +99,8 @@ export function TicketVoteView({ trip, poll }: { trip: Trip; poll: TicketPoll })
   // Whose vote the buttons below show and change: yours, or the member you are filling it in for.
   const [forName, setForName] = useState("");
   const [forOther, setForOther] = useState(false);
+  const [showMissing, setShowMissing] = useState(false);
+  const manage = me?.is_admin ? onManage : undefined;
   const other = forName ? groupPeople([forName], users)[0] : null;
   const shownChoice = other ? ticketChoiceOf(tally, other) : myChoice;
   // Under the name that person already voted with, so a changed vote replaces the old one.
@@ -128,18 +129,35 @@ export function TicketVoteView({ trip, poll }: { trip: Trip; poll: TicketPoll })
   const peopleOf = (names: { name: string }[]) => names.map((p) => p.name);
 
   return (
-    <div className="space-y-8">
-      <div>
+    <div className="space-y-6">
       {closed && (
-        <p className="mb-4 rounded-xl bg-sunken px-4 py-3 text-[13px] leading-relaxed text-ink-2">
+        <p className="rounded-xl bg-sunken px-4 py-3 text-[13px] leading-relaxed text-ink-2">
           <b className="block text-ink">De ticket poll is gesloten.</b>
           {canVote ? "Leden kunnen niets meer veranderen, jij als beheerder wel." : "Moet je keuze nog anders? Vraag het een beheerder."}
         </p>
       )}
-      {info.ticket_sale_start && (
-        <p className="text-[13px] text-ink-2 first-letter:uppercase">{ticketSaleLine(info.ticket_sale_start)}.</p>
-      )}
-        <p className={`section-label ${info.ticket_sale_start ? "mt-4" : ""}`}>{other ? `Welk ticket wil ${other.name}?` : canVote ? "Welk ticket wil jij?" : "Wie wil welk ticket?"}</p>
+      <div>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="section-label min-w-0 break-words">{other ? `Welk ticket wil ${other.name}?` : canVote ? "Welk ticket wil jij?" : "Wie wil welk ticket?"}</p>
+          {canVote && shownChoice !== null && (
+            <button
+              type="button"
+              onClick={takeBack}
+              disabled={withdraw.isPending}
+              aria-label={other ? `Stem van ${other.name} intrekken` : "Mijn stem intrekken"}
+              className="hit-area shrink-0 text-[13px] font-semibold text-brand-text hover:underline"
+            >
+              Intrekken
+            </button>
+          )}
+        </div>
+        {other ? (
+          <button type="button" onClick={() => setForName("")} className="hit-area mt-0.5 text-[13px] font-semibold text-brand-text hover:underline">
+            Terug naar mijn keuze
+          </button>
+        ) : info.ticket_sale_start && (
+          <p className="mt-0.5 text-[13px] text-ink-2 first-letter:uppercase">{ticketSaleLine(info.ticket_sale_start)}.</p>
+        )}
         <SheetRows className="mt-1" label="Tickets">
         {tally.options.map(({ option, people }) => (
           <ChoiceButton
@@ -154,49 +172,45 @@ export function TicketVoteView({ trip, poll }: { trip: Trip; poll: TicketPoll })
         ))}
         <ChoiceButton label="Weet ik nog niet" chosen={shownChoice === VOTE_UNSURE} people={peopleOf(tally.unsure)} disabled={!canVote} onClick={() => pick(VOTE_UNSURE)} />
         </SheetRows>
-        {canVote && shownChoice !== null && (
-          <button type="button" onClick={takeBack} disabled={withdraw.isPending} className="hit-area mt-3 text-[13px] font-semibold text-brand-text hover:underline">
-            {other ? `Stem van ${other.name} intrekken` : "Mijn stem intrekken"}
-          </button>
-        )}
       </div>
 
-      {/* Choosing for somebody else is rare: a link until it is needed. */}
-      {canVote && !forOther && !forName && (
-        <button type="button" onClick={() => setForOther(true)} className="hit-area text-[13px] font-semibold text-brand-text hover:underline">
-          Kies voor iemand anders
-        </button>
+      {/* All that is not your own choice: one row each, closed until it is needed. */}
+      {(missing.length > 0 || canVote || manage) && (
+        <SheetRows label="Meer over de poll">
+          {missing.length > 0 && (
+            <SheetRow title="Nog niet gekozen" right={missing.length} expanded={showMissing} onClick={() => setShowMissing((v) => !v)}>
+              {showMissing && (
+                <p className="px-5 pb-4 text-[13px] leading-relaxed text-ink-2">
+                  {/* You first, so you see at once that you are on it. */}
+                  {[...missing.filter((p) => myNames.includes(p.name)).map(() => "jij"), ...missing.filter((p) => !myNames.includes(p.name)).map((p) => p.name)].join(", ")}
+                </p>
+              )}
+            </SheetRow>
+          )}
+          {canVote && (
+            <SheetRow title="Kies voor iemand anders" expanded={forOther} onClick={() => setForOther((v) => !v)}>
+              {forOther && (
+                <div className="px-5 pb-4">
+                  <NamePicker
+                    options={users.map((u) => u.name).filter((n) => !myNames.includes(n))}
+                    value={forName}
+                    // The choices above are theirs from now on, so the row has done its work.
+                    onChange={(name) => { setForName(name); if (name) setForOther(false); }}
+                    placeholder="Kies een lid…"
+                  />
+                </div>
+              )}
+            </SheetRow>
+          )}
+          {manage && <SheetRow title="Poll beheren" onClick={manage} />}
+        </SheetRows>
       )}
-      {canVote && (forOther || !!forName) && (
-        <div>
-          <span className="field-label">Kies voor iemand anders</span>
-          <NamePicker
-            options={users.map((u) => u.name).filter((n) => !myNames.includes(n))}
-            value={forName}
-            onChange={setForName}
-            placeholder="Kies een lid, of laat leeg voor jezelf…"
-          />
-        </div>
-      )}
-
-      {missing.length > 0 && (
-        <div>
-          <p className="section-label mb-1">Nog niet gekozen ({missing.length})</p>
-          <p className="text-[13px] leading-relaxed text-ink-2">
-            {/* You first, so you see at once that you are on it. */}
-            {[...missing.filter((p) => myNames.includes(p.name)).map(() => "jij"), ...missing.filter((p) => !myNames.includes(p.name)).map((p) => p.name)].join(", ")}
-          </p>
-        </div>
-      )}
-
-      <AdminClose trip={trip} poll={poll} />
     </div>
   );
 }
 
-/** Admins only: who bought which ticket, which ends the vote; or throw the vote away. */
-function AdminClose({ trip, poll }: { trip: Trip; poll: TicketPoll }) {
-  const { me } = useMyNames();
+/** Admins only, a view of its own behind "Poll beheren": close the vote, say who bought the tickets, or throw it away. */
+export function TicketPollManage({ trip, poll, onDone }: { trip: Trip; poll: TicketPoll; /** Something was changed: back to the poll. */ onDone: () => void }) {
   const { data: users = [] } = useUsers();
   const bought = useTicketsBought(trip.id);
   const remove = useDeleteTicketPoll(trip.id);
@@ -206,50 +220,67 @@ function AdminClose({ trip, poll }: { trip: Trip; poll: TicketPoll }) {
   const [optionId, setOptionId] = useState<string>(poll.options[0]?.id ?? "");
   const [open, setOpen] = useState(false);
   const [tried, setTried] = useState(false);
-  if (!me?.is_admin) return null;
 
   async function submit() {
     if (!buyer) { setTried(true); return; }
     try {
       await bought.mutateAsync({ buyer, optionId });
       toast("success", "De tickets staan als gekocht.");
+      onDone();
     } catch (e) {
       toast("error", errorText(e, "Kon de tickets niet als gekocht zetten. Probeer opnieuw."));
     }
   }
 
+  // Awaited here: the poll being gone takes this view away, and a callback given to mutate() would go with it.
+  async function throwAway() {
+    try {
+      await remove.mutateAsync();
+      onDone();
+    } catch (e) {
+      toast("error", errorText(e, "De poll is niet verwijderd. Probeer opnieuw."));
+    }
+  }
+
   return (
     <div>
-      <SheetRows label="Voor beheerders">
+      <SheetRows label="Poll beheren">
         <SheetRow
           title={closed ? "Poll weer openen" : "Poll sluiten"}
           sub={closed ? "Dan kan iedereen weer kiezen" : "Iedereen kan nog kijken, niemand meer kiezen"}
           disabled={close.isPending}
           onClick={() => close.mutate(!closed, {
-            onSuccess: () => toast("success", closed ? "De ticket poll is weer open." : "De ticket poll is gesloten."),
+            onSuccess: () => {
+              toast("success", closed ? "De ticket poll is weer open." : "De ticket poll is gesloten.");
+              onDone();
+            },
             onError: (e) => toast("error", errorText(e, "Dat lukte niet. Probeer het opnieuw.")),
           })}
         />
-        <ClosedRow label="Tickets gekocht?" emptyLabel="Invullen" open={open} onToggle={() => setOpen((v) => !v)}>
-          <div>
-            <span className="field-label">Wie heeft ze gekocht?</span>
-            <NamePicker options={users.map((u) => u.name)} value={buyer} onChange={setBuyer} placeholder="Kies de koper…" invalid={tried && !buyer} />
-            {tried && !buyer && <p className="field-error" role="alert">Kies wie de tickets gekocht heeft.</p>}
-          </div>
-          <div>
-            <span className="field-label">Welk ticket is het?</span>
-            <div className="flex flex-wrap gap-2">
-              {poll.options.map((o: TicketPollOption) => (
-                <button key={o.id} type="button" onClick={() => setOptionId(o.id)} aria-pressed={optionId === o.id} className={`chip ${optionId === o.id ? "chip-on" : "chip-off"}`}>
-                  {o.label}
-                </button>
-              ))}
+        <SheetRow title="Tickets zijn gekocht" sub="Zeg wie ze kocht. Daarna kan niemand meer kiezen" expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open && (
+            <div className="space-y-4 px-5 pb-5 pt-1">
+              <div>
+                <span className="field-label">Wie heeft ze gekocht?</span>
+                <NamePicker options={users.map((u) => u.name)} value={buyer} onChange={setBuyer} placeholder="Kies de koper…" invalid={tried && !buyer} />
+                {tried && !buyer && <p className="field-error" role="alert">Kies wie de tickets gekocht heeft.</p>}
+              </div>
+              <div>
+                <span className="field-label">Welk ticket is het?</span>
+                <div className="flex flex-wrap gap-2">
+                  {poll.options.map((o: TicketPollOption) => (
+                    <button key={o.id} type="button" onClick={() => setOptionId(o.id)} aria-pressed={optionId === o.id} className={`chip ${optionId === o.id ? "chip-on" : "chip-off"}`}>
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <Button className="w-full" onClick={submit} loading={bought.isPending}>Opslaan</Button>
             </div>
-          </div>
-          <Button className="w-full" onClick={submit} loading={bought.isPending}>Tickets zijn gekocht</Button>
-        </ClosedRow>
+          )}
+        </SheetRow>
       </SheetRows>
-      <DeleteVote onDelete={() => remove.mutate()} />
+      <DeleteVote onDelete={() => void throwAway()} />
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { useTransportAnswers } from "../../hooks/useRides";
 import { useEffect, useRef, useState } from "react";
 import { BedDouble, Camera, Car, CloudSun, FileText, Image as ImageIcon, Info, Lock, Sparkles, Ticket as TicketIcon, Trash2, Wallet } from "lucide-react";
 import { Segmented } from "../common/Segmented";
-import { StartTicketVote, TicketBars, TicketBoughtView, TicketVoteView, choiceLabel } from "./TicketVote";
+import { StartTicketVote, TicketBars, TicketBoughtView, TicketPollManage, TicketVoteView, choiceLabel } from "./TicketVote";
 import { OutlierList } from "./Outliers";
 import { TicketViewer } from "./TicketViewer";
 import { askConfirm } from "../../store/confirm.store";
@@ -439,6 +439,10 @@ export function TicketSheet({
   // The vote is a view of its own when there is one, or when an admin can start one.
   const hasBuy = !mineOnly && (!!poll || !!me?.is_admin);
   const shown = hasBuy ? view : "mine";
+  // "Poll beheren": a step further in the same sheet. Once the poll is bought or gone there is nothing left to manage.
+  const [managing, setManaging] = useState(false);
+  useEffect(() => { if (!open) setManaging(false); }, [open]);
+  const manage = managing && shown === "buy" && !!me?.is_admin && (poll?.status === "open" || poll?.status === "closed");
   const items = useLocalTicketsStore((s) => s.items);
   const add = useLocalTicketsStore((s) => s.add);
   const remove = useLocalTicketsStore((s) => s.remove);
@@ -490,9 +494,11 @@ export function TicketSheet({
       <TripSheet
         open={open}
         onClose={onClose}
-        title={shown === "buy" ? "Ticketkeuze" : "Mijn ticket"}
+        title={manage ? "Poll beheren" : shown === "buy" ? "Ticketkeuze" : "Mijn ticket"}
         subtitle={trip.title}
-        headerExtra={hasBuy ? (
+        viewKey={manage ? "manage" : "ticket"}
+        onBack={manage ? () => setManaging(false) : undefined}
+        headerExtra={hasBuy && !manage ? (
           <Segmented
             label="Ticket"
             fill
@@ -509,7 +515,9 @@ export function TicketSheet({
       >
         {shown === "buy" && (
           <>
-            {(poll?.status === "open" || poll?.status === "closed") && <TicketVoteView trip={trip} poll={poll} />}
+            {(poll?.status === "open" || poll?.status === "closed") && (manage
+              ? <TicketPollManage trip={trip} poll={poll} onDone={() => setManaging(false)} />
+              : <TicketVoteView trip={trip} poll={poll} onManage={() => setManaging(true)} />)}
             {poll?.status === "bought" && <TicketBoughtView trip={trip} poll={poll} />}
             {!poll && <StartTicketVote trip={trip} />}
           </>

@@ -6,7 +6,7 @@ import { AdminRows } from "./components/AdminRows";
 import { UserAvatar } from "../../components/common/UserAvatar";
 import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
 import { TripSheet } from "../../components/trip/TripSheet";
-import { StartTicketVote, TicketBoughtView, TicketVoteView, choiceLabel } from "../../components/trip/TicketVote";
+import { StartTicketVote, TicketBoughtView, TicketPollManage, TicketVoteView, choiceLabel } from "../../components/trip/TicketVote";
 import { routes } from "../../config/routes";
 import { useIsDesktop } from "../../hooks/useIsWideScreen";
 import { useExpenses } from "../../hooks/useExpenses";
@@ -32,7 +32,7 @@ function daysLine(trip: Trip, row: TicketRow): string | null {
   return n === trip.days.length ? null : `${n} van ${trip.days.length} dagen`;
 }
 
-type View = "has" | "requests" | "poll" | "person";
+type View = "has" | "requests" | "poll" | "manage" | "person";
 
 /**
  * Beheer > an event > Tickets: who is signed up and has no ticket yet (a ticket is a line on a ticket payment request on the
@@ -90,7 +90,7 @@ export function AdminTicketsPage({ trip }: { trip: Trip }) {
     />
   );
 
-  const titles: Record<View, string> = { has: "Heeft een ticket", requests: "Betaalverzoeken", poll: "Ticket poll", person: row?.person.name ?? name };
+  const titles: Record<View, string> = { has: "Heeft een ticket", requests: "Betaalverzoeken", poll: "Ticket poll", manage: "Poll beheren", person: row?.person.name ?? name };
 
   return (
     <AdminPage embedded>
@@ -140,7 +140,7 @@ export function AdminTicketsPage({ trip }: { trip: Trip }) {
       </div>
       </div>
 
-      <TripSheet open={open} onClose={() => setOpen(false)} title={titles[view]} viewKey={view} onBack={view === "person" && fromList ? () => setView("has") : undefined}>
+      <TripSheet open={open} onClose={() => setOpen(false)} title={titles[view]} viewKey={view} onBack={view === "manage" ? () => setView("poll") : view === "person" && fromList ? () => setView("has") : undefined}>
         {view === "has" && (has.length === 0
           ? <p className="text-[15px] text-ink-2">Nog niemand.</p>
           : <SheetRows label="Heeft een ticket">{has.map((r) => personRow(r, true))}</SheetRows>)}
@@ -167,7 +167,9 @@ export function AdminTicketsPage({ trip }: { trip: Trip }) {
           </>
         ))}
 
-        {view === "poll" && (!poll ? <StartTicketVote trip={trip} /> : poll.status === "bought" ? <TicketBoughtView trip={trip} poll={poll} /> : <TicketVoteView trip={trip} poll={poll} />)}
+        {view === "poll" && (!poll ? <StartTicketVote trip={trip} /> : poll.status === "bought" ? <TicketBoughtView trip={trip} poll={poll} /> : <TicketVoteView trip={trip} poll={poll} onManage={() => setView("manage")} />)}
+
+        {view === "manage" && poll && <TicketPollManage trip={trip} poll={poll} onDone={() => setView("poll")} />}
 
         {view === "person" && row && (
           <div className="space-y-8">
