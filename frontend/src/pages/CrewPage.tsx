@@ -9,7 +9,7 @@ import { useRides } from "../hooks/useRides";
 import { useAuthStore } from "../store/auth.store";
 import { useBadges } from "../hooks/useBadges";
 import { useCurrentTripRoomNumbers } from "../hooks/useTripRooms";
-import { buildTrip, currentTripId, tripPhase, tripRides } from "../utils/trips";
+import { buildTrip, currentTripId, tripPhase, tripRides, tripTodayKey } from "../utils/trips";
 import { todayKey, toDateKey } from "../utils/date";
 import { toast } from "../store/toast.store";
 import { useRouteAction } from "../hooks/useRouteAction";
@@ -112,7 +112,7 @@ export function CrewPage() {
     : sorted;
 
   // On an event day the people who are there come first: those are the ones you look for.
-  const todayDay = currentTrip && tripPhase(currentTrip) === "live" ? currentTrip.days.find((d) => toDateKey(d.date) === todayStr) : undefined;
+  const todayDay = currentTrip && tripPhase(currentTrip) === "live" ? currentTrip.days.find((d) => toDateKey(d.date) === tripTodayKey(currentTrip.days)) : undefined;
   const hereNames = new Set(todayDay ? groupPeople(todayDay.ev.participants, users).flatMap((p) => (p.user ? [p.user.name] : [])) : []);
   const here = filtered.filter((u) => hereNames.has(u.name));
   const groups = here.length > 0

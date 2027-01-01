@@ -1,4 +1,5 @@
 import type { CalendarEvent, HotelRoom, Meal, Ride, User, TransportAnswer } from "../types";
+import { getNow } from "../store/time.store";
 import { groupPeople, isIn, type Person } from "./people";
 import { daysBetween, parseEventDate, toDateKey, todayKey, isAfterMidnight } from "./date";
 import { formatDateRange, groupCalendarEntries } from "./multiDay";
@@ -180,7 +181,7 @@ export function currentTripId(events: CalendarEvent[], myNames: string[] = []): 
   const lastDayKey = (item: (typeof items)[number]) =>
     toDateKey(item.type === "single" ? item.date : item.events[item.events.length - 1].date);
 
-  const ahead = items.filter((item) => lastDayKey(item) >= today);
+  const ahead = items.filter((item) => lastDayKey(item) >= tripTodayKey(item.type === "single" ? [item] : item.events));
   const mine = (item: (typeof items)[number]) =>
     (item.type === "single" ? [item] : item.events).some(({ ev }) => (ev.participants ?? []).some((p) => myNames.includes(p)));
   const firstKey = (item: (typeof items)[number]) => toDateKey(item.type === "single" ? item.date : item.events[0].date);
@@ -190,9 +191,21 @@ export function currentTripId(events: CalendarEvent[], myNames: string[] = []): 
   return chosen.type === "single" ? tripIdOf(chosen.ev) : chosen.multiDayId;
 }
 
+/**
+ * Today, as the people on this trip count it: the night after its last day still belongs to that day, until five. At half
+ * past midnight somebody still has to get home.
+ */
+export function tripTodayKey(days: { date: Date }[]): string {
+  const now = getNow();
+  const today = toDateKey(now);
+  if (now.getHours() >= 5 || days.some((d) => toDateKey(d.date) >= today)) return today;
+  const evening = toDateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  return days.some((d) => toDateKey(d.date) === evening) ? evening : today;
+}
+
 /** True once the trip's last day is in the past. */
 export function isTripOver(trip: Trip): boolean {
-  return toDateKey(trip.days[trip.days.length - 1].date) < todayKey();
+  return toDateKey(trip.days[trip.days.length - 1].date) < tripTodayKey(trip.days);
 }
 
 /** How long after its last day a trip still gets its photos and costs on the Hub. */
@@ -210,7 +223,7 @@ export type TripPhase = "upcoming" | "live" | "past";
 
 /** Whether the trip is still ahead, underway today, or over. */
 export function tripPhase(trip: Trip): TripPhase {
-  const today = todayKey();
+  const today = tripTodayKey(trip.days);
   if (toDateKey(trip.days[trip.days.length - 1].date) < today) return "past";
   return toDateKey(trip.days[0].date) <= today ? "live" : "upcoming";
 }
@@ -268,7 +281,7 @@ export function tripInfo(trip: Trip): CalendarEvent {
 
 /** The day to show when none is picked: today if it's part of the trip, else the first day still ahead, else the first day. */
 export function defaultTripDayId(trip: Trip): string {
-  const today = todayKey();
+  const today = tripTodayKey(trip.days);
   const todayDay = trip.days.find((d) => toDateKey(d.date) === today);
   if (todayDay) return todayDay.ev.id;
   const ahead = trip.days.find((d) => toDateKey(d.date) > today);

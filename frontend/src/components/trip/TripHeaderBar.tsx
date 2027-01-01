@@ -1,9 +1,9 @@
 import { ChevronDown, Ticket } from "lucide-react";
-import { daysBetween, toDateKey, todayKey } from "../../utils/date";
+import { daysBetween, toDateKey } from "../../utils/date";
 import { countOf } from "../../utils/format";
 import { dayShort } from "../../utils/multiDay";
 import { useIsViewer } from "../../hooks/useIsViewer";
-import { tripImage, tripPeople, type Trip, type TripPhase } from "../../utils/trips";
+import { tripImage, tripPeople, tripTodayKey, type Trip, type TripPhase } from "../../utils/trips";
 import type { User } from "../../types";
 
 interface Props {
@@ -18,7 +18,7 @@ interface Props {
 export function TripHeaderBar({ trip, phase, users, myNames, onExpand }: Props) {
   const viewer = useIsViewer();
   const image = tripImage(trip);
-  const today = todayKey();
+  const today = tripTodayKey(trip.days);
   const until = daysBetween(today, toDateKey(trip.days[0].date));
   const mine = trip.days.filter((d) => d.ev.participants.some((p) => myNames.includes(p)));
   // Whether you are going, and on which days: the days themselves are chosen in the opened card.

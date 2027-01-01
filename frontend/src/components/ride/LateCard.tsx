@@ -30,8 +30,10 @@ export function LateCard({ ride }: { ride: Ride }) {
   const [minutes, setMinutes] = useState<number | null>(null);
 
   const others = [...new Set(carWith(ride, isMine).filter((n) => !isMine(n)).map((n) => findUser(users, n)?.name ?? n))];
-  const today = ride.departure_time.replace(" ", "T").slice(0, 10) === todayKey();
-  if (viewer || ride.is_public_transport || !today || getRideStatus(ride.departure_time).status === "past" || others.length === 0) return null;
+  const { status, minutesUntil } = getRideStatus(ride.departure_time);
+  // Or shortly before it: a ride at half past midnight is the next day, and you know at ten to twelve that you are late.
+  const soon = ride.departure_time.replace(" ", "T").slice(0, 10) === todayKey() || minutesUntil <= 6 * 60;
+  if (viewer || ride.is_public_transport || !soon || status === "past" || others.length === 0) return null;
 
   async function send() {
     if (!minutes) return;

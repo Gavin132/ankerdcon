@@ -97,7 +97,11 @@ async def check_and_send_reminders() -> None:
     if not settings.discord_bot_token:
         return
 
-    today = _local_now().date()
+    now = _local_now()
+    # Also run when the server starts, so a notice whose 08:00 was missed still goes out that day. Not at night.
+    if not 8 <= now.hour < 22:
+        return
+    today = now.date()
 
     try:
         events = supabase.table(Tables.EVENTS).select(
@@ -129,6 +133,9 @@ async def check_and_send_reminders() -> None:
             # not skip the notice for good. The sent mark stops a second one.
             late = (today - (event_date - timedelta(days=days_before))).days
             if late not in (0, 1) or today > event_date:
+                continue
+            # "Morgen" on the day itself is wrong; that day has its own notice.
+            if late and today == event_date:
                 continue
 
             # Due — send notification and mark as sent

@@ -1,8 +1,8 @@
 import { isOwnName } from "./people";
 import { getRideStatus } from "./rides";
 import { getNow } from "../store/time.store";
-import { daysBetween, toDateKey, todayKey } from "./date";
-import { tripMeals, tripRides, type Trip } from "./trips";
+import { daysBetween, toDateKey } from "./date";
+import { tripMeals, tripRides, tripTodayKey, type Trip } from "./trips";
 import type { HotelRoom, Meal, ParkingSpot, Ride } from "../types";
 
 export interface TodayPlan {
@@ -34,7 +34,8 @@ const longGone = (time: string) => getNow().getTime() - new Date(time.replace(" 
 
 /** What you need today on a trip that is under way. Undefined when today is not a day you signed up for. */
 export function todayPlan(trip: Trip, { rides, meals, rooms, spots, myNames }: Input): TodayPlan | undefined {
-  const today = trip.days.find((d) => toDateKey(d.date) === todayKey());
+  const todaysKey = tripTodayKey(trip.days);
+  const today = trip.days.find((d) => toDateKey(d.date) === todaysKey);
   if (!today || !today.ev.participants.some((p) => isOwnName(myNames, p))) return undefined;
   const aboard = (r: Ride) => [r.driver, ...r.passengers].some((n) => isOwnName(myNames, n));
   const myDrivers = tripRides(rides, meals, trip)
@@ -47,7 +48,7 @@ export function todayPlan(trip: Trip, { rides, meals, rooms, spots, myNames }: I
     .filter((r) => r.direction === "Outbound" && aboard(r) && !todays.some((t) => t.id === r.id) && getRideStatus(r.departure_time).status !== "past")
     .sort((a, b) => a.departure_time.localeCompare(b.departure_time))[0];
   const next = trip.days[trip.days.indexOf(today) + 1];
-  const tomorrow = next && daysBetween(todayKey(), toDateKey(next.date)) === 1 ? next.ev.id : null;
+  const tomorrow = next && daysBetween(todaysKey, toDateKey(next.date)) === 1 ? next.ev.id : null;
   const mine = (m: Meal) => m.participants.some((p) => isOwnName(myNames, p));
   return {
     tomorrow: tomorrow ? tripMeals(meals, trip, tomorrow).filter(mine).sort((a, b) => a.time.localeCompare(b.time)) : [],

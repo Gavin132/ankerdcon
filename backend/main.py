@@ -58,6 +58,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         logger.warning("SUPABASE_JWT_SECRET is empty — admin 'log in as' and the calendar feed link will not work")
 
     _scheduler.add_job(check_and_send_reminders, "cron", hour=8, minute=0)
+    # And once after a start: a server that was down at 08:00 still sends it that day. What was sent is not sent again.
+    _scheduler.add_job(check_and_send_reminders, "date", run_date=datetime.now(UTC) + timedelta(seconds=45))
     # Ticket-sale timing needs finer granularity than a daily check — sale_start
     # carries an exact time, not just a date.
     _scheduler.add_job(check_and_send_ticket_reminders, "interval", minutes=15)
@@ -197,7 +199,8 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
-    """Return a user-friendly Dutch message for Pydantic validation failures."""
+    """A Dutch message: our own validators' when one of those refused it, else a general one."""
+    own = next((e["ctx"]["error"] for e in exc.errors() if e.get("type") == "value_error" and "error" in (e.get("ctx") or {})), None)
     logger.warning(
         "Validation error on %s %s: %s",
         request.method,
@@ -206,7 +209,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     )
     return JSONResponse(
         status_code=422,
-        content={"detail": "Ongeldige invoer. Controleer je gegevens en probeer het opnieuw."},
+        content={"detail": str(own) if own else "Ongeldige invoer. Controleer je gegevens en probeer het opnieuw."},
     )
 
 

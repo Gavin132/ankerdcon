@@ -1,6 +1,6 @@
 import time
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -494,7 +494,8 @@ def remove_ride(
 def tell_late(
     ride_id: str, body: LateRequest, background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user),
 ) -> None:
-    """Tells the others in your car that you are later. Only on the day itself; nothing is stored."""
+    """Tells the others in your car that you are later. Only on the day itself, or within hours of leaving: a ride at
+    00:30 is the next day. Nothing is stored."""
     ride = _get_ride_or_404(ride_id)
     mine = _own_names(current_user) | {current_user}
     # To an activity there are several cars in one ride: only yours waits for you.
@@ -504,8 +505,10 @@ def tell_late(
     car = next((c for c in cars if mine & set(c)), None)
     if car is None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Je zit niet in deze rit.")
-    today = datetime.now(ZoneInfo("Europe/Amsterdam")).date().isoformat()
-    if str(ride.get("departure_time") or "")[:10] != today:
+    local = datetime.now(ZoneInfo("Europe/Amsterdam")).replace(tzinfo=None)
+    leaves = str(ride.get("departure_time") or "").replace(" ", "T")[:16]
+    nearby = ((local - timedelta(hours=2)).isoformat()[:16], (local + timedelta(hours=6)).isoformat()[:16])
+    if leaves[:10] != local.date().isoformat() and not nearby[0] <= leaves <= nearby[1]:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Dit kan alleen op de dag van de rit.")
     others = [n for n in car if n and n not in mine]
     if not others:
