@@ -32,6 +32,13 @@ const liveCountdown = async (page) => {
   await page.waitForTimeout(1800);
 };
 
+/** A photo of a receipt: one grey pixel will do, mock mode makes up what is on it. */
+const receiptPhoto = async (page) => {
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  await page.getByLabel("Foto kiezen").setInputFiles({ name: "bon.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await page.waitForTimeout(1500);
+};
+
 export const screens = [
   // ── The five tabs ──────────────────────────────────────────────────────────
   { name: "hub", path: "/" },
@@ -54,6 +61,8 @@ export const screens = [
   { name: "finance-add-expense-missing", path: "/finance", steps: then(click(byText(/Uitgave toevoegen/)), click(byText(/^Uitgave opslaan$/))) },
   { name: "finance-add-expense", path: "/finance", steps: click(byText(/Uitgave toevoegen/)) },
 
+  { name: "finance-add-expense-receipt", path: "/finance", steps: then(click(byText(/Uitgave toevoegen/)), receiptPhoto) },
+  { name: "finance-add-expense-receipt-lines", path: "/finance", steps: then(click(byText(/Uitgave toevoegen/)), receiptPhoto, click(byText(/^Ieder kiest zelf$/))) },
   { name: "finance-add-expense-row", path: "/finance", steps: then(click(byText(/Uitgave toevoegen/)), click(byText(/^Betaallink/))) },
 
   { name: "finance-add-expense-tickets", path: "/finance", steps: then(click(byText(/Uitgave toevoegen/)), click(byText(/^Verdeling/)), click(byText(/Tickets .* invullen/))) },
@@ -183,6 +192,7 @@ export const screens = [
   { name: "admin-trip-remind", path: ADMIN_TRIP, role: "admin", steps: click(byText(/^Herinneren$/)) },
   { name: "admin-trip-remind-one", path: ADMIN_TRIP, role: "admin", steps: click((p) => p.locator("main .sheet-rows button")) },
   { name: "admin-trip-signup", path: ADMIN_TRIP, role: "admin", steps: click(byText(/^Anderen aanmelden/)) },
+  { name: "admin-trip-going", path: ADMIN_TRIP, role: "admin", steps: click(byText(/^Wie gaat er mee/)) },
   { name: "admin-planning", path: "/admin/planning", role: "admin" },
   { name: "admin-planning-seat", path: `${ADMIN_TRIP}?tab=transport`, role: "admin", steps: click(byText(/Kies auto$/)) },
   { name: "admin-planning-car", path: `${ADMIN_TRIP}?tab=transport`, role: "admin", steps: click((p) => p.locator("section", { hasText: "Auto's heen" }).locator("button")) },

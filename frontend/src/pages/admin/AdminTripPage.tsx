@@ -13,12 +13,14 @@ import { useIsDesktop } from "../../hooks/useIsWideScreen";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useCosplays } from "../../hooks/useCosplays";
 import { useMeals } from "../../hooks/useMeals";
+import { useRides } from "../../hooks/useRides";
 import { useTripOpenPoints } from "../../hooks/useTripOpenPoints";
 import { useUsers } from "../../hooks/useUsers";
 import { toast } from "../../store/toast.store";
 import { errorText } from "../../utils/errorText";
 import { countOf } from "../../utils/format";
 import { OPEN_POINT_FILTERS, openPointsLine, peopleMissing, type OpenPointsFilter } from "../../utils/openPoints";
+import { tripCars } from "../../utils/tripCars";
 import { buildTrip, buildTrips, isTripOver, tripMeals, tripPeople, type Trip } from "../../utils/trips";
 import { AdminBetalingenPage } from "./AdminBetalingenPage";
 import { AdminMealsPage } from "./AdminMealsPage";
@@ -31,6 +33,7 @@ import { AdminPage } from "./components/AdminPage";
 import { AdminBack, AdminPick, AdminRows } from "./components/AdminRows";
 import { OpenPointsTable } from "./components/OpenPointsTable";
 import { BulkSignUp } from "./components/BulkSignUp";
+import { GoingSheet } from "./components/GoingSheet";
 
 const TABS: { value: AdminTripTab; label: string }[] = [
   { value: "people", label: "Mensen" },
@@ -52,6 +55,8 @@ function PeopleTab({ trip, show }: { trip: Trip; show: string | null }) {
   const [who, setWho] = useState<string | null>(null);
   const remind = (name: string | null) => { setWho(name); setReminding(true); };
   const [adding, setAdding] = useState(false);
+  const [going, setGoing] = useState(false);
+  const { data: users = [] } = useUsers();
   // Nobody misses it (any more): show everything instead of an empty list.
   const filter = peopleMissing(rows, chosen).length > 0 ? chosen : "all";
   const shown = peopleMissing(rows, filter);
@@ -85,10 +90,14 @@ function PeopleTab({ trip, show }: { trip: Trip; show: string | null }) {
           </AdminRows>}
         </>
       )}
-      {!isTripOver(trip) && <AdminRows><SheetRow title="Anderen aanmelden" sub="Voor alle dagen, of voor één dag" onClick={() => setAdding(true)} /></AdminRows>}
+      <AdminRows>
+        <SheetRow title="Wie gaat er mee" sub="Bekijken, of iemand afmelden" right={tripPeople(trip, users).length} onClick={() => setGoing(true)} />
+        {!isTripOver(trip) && <SheetRow title="Anderen aanmelden" sub="Voor alle dagen, of voor één dag" onClick={() => setAdding(true)} />}
+      </AdminRows>
 
       <OpenPointsSheet open={reminding} onClose={() => setReminding(false)} trip={trip} rows={rows} title="Wie krijgt een bericht?" only={filter} onlyPerson={who} />
       <BulkSignUp trip={trip} open={adding} onClose={() => setAdding(false)} />
+      <GoingSheet trip={trip} open={going} onClose={() => setGoing(false)} />
     </div>
   );
 }
@@ -184,6 +193,7 @@ export function AdminTripPage() {
   const navigate = useNavigate();
   const { data: events = [], isLoading } = useCalendar();
   const { data: users = [] } = useUsers();
+  const { data: rides = [] } = useRides();
   const [editing, setEditing] = useState(false);
   const trip = useMemo(() => buildTrip(events, tripId), [events, tripId]);
   const all = useMemo(() => buildTrips(events), [events]);
@@ -202,6 +212,7 @@ export function AdminTripPage() {
   // A part of a tab is a step further: "back" returns to the tab.
   const setView = (view: string | null, replace = !view) => setParams(view ? { tab, view } : { tab }, { replace });
   const past = all.filter(isTripOver).reverse();
+  const { cars, seats } = tripCars(trip, rides, users);
 
   return (
     <AdminPage>
@@ -230,7 +241,7 @@ export function AdminTripPage() {
             </select>
           </div>
           <p className="mt-2 text-[13px] text-ink-2">
-            {trip.dateRange} · {countOf(tripPeople(trip, users).length, "persoon", "mensen")}
+            {trip.dateRange} · {countOf(tripPeople(trip, users).length, "persoon", "mensen")} · {cars === 0 ? "nog geen auto's" : `${countOf(seats, "plek", "plekken")} in ${countOf(cars, "auto", "auto's")}`}
           </p>
         </div>
       </div>

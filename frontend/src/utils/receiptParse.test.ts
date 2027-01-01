@@ -22,9 +22,15 @@ describe("parseReceipt", () => {
         { label: "Pasta pesto", amount: 14 },
       ],
       total: 32.5,
+      shop: "Restaurant De Haven",
       date: "2026-12-10",
       time: "19:42",
     });
+  });
+
+  it("takes the shop from the top only, and not a greeting, a street or a dish", () => {
+    expect(parseReceipt("Welkom bij\nAlbert Heijn\nBrood 2,50").shop).toBe("Albert Heijn");
+    expect(parseReceipt("12-10-2026 1234567\nPizza 12,50").shop).toBeUndefined();
   });
 
   it("keeps a counted line whole when the price does not divide", () => {
@@ -32,6 +38,6 @@ describe("parseReceipt", () => {
   });
 
   it("finds nothing in text without prices, and ignores an impossible date", () => {
-    expect(parseReceipt("Bedankt\n31-02-2026")).toEqual({ lines: [], total: undefined, date: undefined, time: undefined });
+    expect(parseReceipt("31-02-2026")).toEqual({ lines: [], total: undefined, shop: undefined, date: undefined, time: undefined });
   });
 });

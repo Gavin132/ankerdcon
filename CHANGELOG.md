@@ -5,6 +5,11 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [Unreleased]
+- **A receipt takes fewer steps.** The photo is now on top of "Uitgave toevoegen": "Foto maken" opens your camera right away. The amount, the
+  shop and the date are filled in from it, and then you only choose "Samen delen" or "Ieder kiest zelf". Any expense can have a photo now.
+- **Admins: who goes, and signing them off.** Mensen in Beheer has "Wie gaat er mee": sign somebody off for the whole event or one day, and give
+  up their seat and bed at the same time. It can be undone.
+- **Admins: seats per event.** Under the name of an event in Beheer is how many seats there are in all the cars together.
 
 ## [2.3.4] - Not announced yet
 - **Hotel** is in order again: first the hotel itself, then one list of rooms with yours on top and the rest by number.
@@ -387,7 +392,7 @@ All notable changes to Ankerd Con are documented here.
   a vote opens and when the tickets are bought.
 
 ### Changed
-- **"Wie gaan er mee" shows everyone's ticket.** When the trip has a ticket vote, each person in the list has their
+- **"Wie gaat er mee" shows everyone's ticket.** When the trip has a ticket vote, each person in the list has their
   ticket next to the days they go: the one they voted for, "Ticket nog onbekend", or "Nog niet gestemd" while the vote is open.
 - **Opening an event is easier to notice.** The top bar of an event page has a back arrow (and the event's name on wider
   screens), and the page slides in from the right when you open an event from the Agenda or the Hub, and back out to the
@@ -705,7 +710,7 @@ All notable changes to Ankerd Con are documented here.
 
 - **Removing a car from a restaurant ride made the other cars jump.** The cars did not pass the browser what it
   needs to keep the rest in place while one leaves (a React warning in the console said so); they do now.
-- **A member who was renamed (or signed up by their Discord username) showed up twice in "Wie gaan er mee".**
+- **A member who was renamed (or signed up by their Discord username) showed up twice in "Wie gaat er mee".**
   Sign-ups store names, so someone on Saturday under their Discord username and on Sunday under their name was two
   names on the list, each with one day, instead of one person with "Alle dagen". They are now one person everywhere
   a trip's people are shown or counted: the list, the avatars and "Jij en 3 anderen" on the tickets, the Hub card,

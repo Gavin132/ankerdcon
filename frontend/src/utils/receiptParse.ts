@@ -2,6 +2,8 @@
 export interface ParsedReceipt {
   lines: { label: string; amount: number }[];
   total?: number;
+  /** Whose receipt it is, off its first line: "Restaurant De Haven". */
+  shop?: string;
   /** yyyy-mm-dd */
   date?: string;
   /** hh:mm */
@@ -25,6 +27,20 @@ function readDate(text: string): string | undefined {
   const date = new Date(Date.UTC(year, month - 1, day));
   if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return undefined;
   return date.toISOString().slice(0, 10);
+}
+
+// What is printed above the name of some shops.
+const NOT_A_SHOP = /\b(welkom|kassabon|klantenbon|bon|factuur|rekening|receipt|datum|tafel|tel|www)\b/i;
+
+/** The name on top of the receipt: the first line that reads as words. Only the top, or it would be a street or a dish. */
+function readShop(rows: string[]): string | undefined {
+  for (const raw of rows.map((r) => r.trim()).filter(Boolean).slice(0, 4)) {
+    const letters = raw.match(/\p{L}/gu)?.length ?? 0;
+    if (letters < 3 || letters < raw.replace(/\s/g, "").length * 0.7 || PRICE_AT_END.test(raw) || NOT_A_SHOP.test(raw)) continue;
+    const name = raw.replace(/\s+/g, " ").slice(0, 60);
+    return name === name.toUpperCase() ? name.toLowerCase().replace(/(^|\s)\p{L}/gu, (c) => c.toUpperCase()) : name;
+  }
+  return undefined;
 }
 
 export function parseReceipt(text: string): ParsedReceipt {
@@ -62,5 +78,5 @@ export function parseReceipt(text: string): ParsedReceipt {
   if (total === undefined && lines.length > 0) total = Math.round(lines.reduce((s, l) => s + Math.round(l.amount * 100), 0)) / 100;
 
   const time = text.match(/\b([01]\d|2[0-3]):([0-5]\d)(?::\d{2})?\b/);
-  return { lines, total, date: readDate(text), time: time ? `${time[1]}:${time[2]}` : undefined };
+  return { lines, total, shop: readShop(text.split("\n")), date: readDate(text), time: time ? `${time[1]}:${time[2]}` : undefined };
 }

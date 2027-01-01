@@ -129,9 +129,20 @@ export function useTripRsvp() {
       : { dayId: undefined, rooms: [] };
     const given = await release.ask(onlyMe ? "me" : shown, { names, dayIds: eventIds, rooms, mayTakeCars: onlyMe || !!me?.is_admin });
     if (given === null) return;
+    // Who was on which day, by the name they have now: an older one cannot be signed up again.
+    const were = trip.days.filter((d) => eventIds.includes(d.ev.id))
+      .map((d) => ({ id: d.ev.id, names: groupPeople(d.ev.participants.filter((p) => names.includes(p)), users).map((p) => p.name) }))
+      .filter((d) => d.names.length > 0);
     for (const id of eventIds) if (!(await leave(id, names))) return;
     if (given !== "nothing") await release.release(given, dayId);
-    toast("success", `${onlyMe ? "Je bent" : `${listNames(shown)} ${shown.length === 1 ? "is" : "zijn"}`} afgemeld${given === "nothing" ? "" : ", en de plekken zijn vrij"}.`);
+    const text = `${onlyMe ? "Je bent" : `${listNames(shown)} ${shown.length === 1 ? "is" : "zijn"}`} afgemeld${given === "nothing" ? "" : ", en de plekken zijn vrij"}.`;
+    if (!release.canRestore(given)) toast("success", text);
+    else toastUndo(text, () => {
+      void (async () => {
+        for (const d of were) if (!(await rsvp(d.id, d.names))) return;
+        if (given !== "nothing") await release.restore(given, dayId);
+      })();
+    });
   }
 
   return { me, myNames, joinTrip, leaveTrip, toggleDay, manageRsvp };

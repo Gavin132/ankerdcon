@@ -227,6 +227,8 @@ export function makeAdapter(fx: Fixtures, delayMs: number): AxiosAdapter {
         fx.ticketPolls = fx.ticketPolls.map((p) => (p.trip_id === decodeURIComponent(poll[1]) ? { ...p, status: sent.closed ? "closed" : "open" } : p));
         data = fx.ticketPolls.find((p) => p.trip_id === decodeURIComponent(poll[1]));
       }
+      if (path === "/api/expenses/receipt") data = { url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='420'%3E%3Crect width='300' height='420' fill='%23ddd'/%3E%3C/svg%3E" };
+      if (path === "/api/expenses/receipt/scan") data = { text: "RESTAURANT DE HAVEN\n2 x Cola 6,00\nPizza Margherita 12,50\nTOTAAL 18,50" };
       if (method === "post" && /^\/api\/ride-costs\/[^/]+\/ask$/.test(path)) data = { asked: sent.names };
       if (method === "put" && /^\/api\/ride-costs\/[^/]+\/paid$/.test(path)) {
         fx.rideCosts = {

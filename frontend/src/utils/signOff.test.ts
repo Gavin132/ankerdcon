@@ -36,4 +36,9 @@ describe("signing off", () => {
     expect(hangsText(h, "me")).toBe("Je staat nog in de auto van Sam.");
     expect(hangsOn({ ...base, names: ["Sam"], dayIds: [], meal: dinner, rides: [toDinner] }).mealCars).toHaveLength(1);
   });
+
+  it("does not say a driver is still in their own car to an activity", () => {
+    const own = ride("eat", { direction: "Restaurant", linked_meal_id: "m1", driver: "", passengers: ["Kim", "Sam"], restaurant_drivers: [{ name: "Sam", seats: 4, passengers: ["Sam", "Kim"] }] } as Partial<Ride>);
+    expect(hangsText(hangsOn({ ...base, names: ["Sam"], dayIds: [], meal: dinner, rides: [own] }), ["Sam"])).toMatch(/^De auto van Sam staat er ook nog, met Kim erin/);
+  });
 });

@@ -62,7 +62,7 @@ export function hangsOn({ names, rides, meals, users, dayIds = [], meal, rooms =
       const car = (r.restaurant_drivers ?? []).find((d) => theirs(d.passengers).length > 0);
       const inCar = car ? theirs(car.passengers) : [];
       const own = [...new Set([...inCar, ...theirs(r.passengers)])];
-      return own.length > 0 ? [{ on: r, names: own, driver: car?.name ?? null }] : [];
+      return own.length > 0 ? [{ on: r, names: own, driver: car && theirs([car.name]).length === 0 ? car.name : null }] : [];
     }),
     mealCars: mealRides.flatMap((r) => (r.restaurant_drivers ?? []).filter((d) => theirs([d.name]).length > 0).map((d) => ({ on: r, driver: d.name }))),
     rooms: rooms.flatMap((r) => place(r, r.occupants)),
@@ -92,7 +92,7 @@ export function hangsText(h: HangsOn, who: "me" | string[]): string {
   const me = who === "me";
   const several = !me && who.length > 1;
   const subject = me ? "Je" : listNames(who);
-  const riders = [...new Set([...h.cars.flatMap((r) => ridersOf(r)), ...h.mealCars.flatMap(({ on, driver }) => on.restaurant_drivers?.find((d) => d.name === driver)?.passengers ?? [])])];
+  const riders = [...new Set([...h.cars.flatMap((r) => ridersOf(r)), ...h.mealCars.flatMap(({ on, driver }) => on.restaurant_drivers?.find((d) => d.name === driver)?.passengers.filter((n) => n !== driver) ?? [])])];
   const ownCar = h.cars.length + h.mealCars.length > 0
     ? `${me ? "Je eigen auto" : several ? "Hun auto" : `De auto van ${who[0]}`} staat er ook nog${riders.length > 0 ? `, met ${few(riders)} erin. ${riders.length === 1 ? "Die krijgt" : "Zij krijgen"} dan een bericht${h.cars.length > 0 ? ", en een andere auto als er plek is" : ""}` : ""}.`
     : "";

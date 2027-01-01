@@ -506,7 +506,9 @@ permission: every member can still see every expense.
 who goes (`tripPeople`), until somebody picks them by hand. The group pays in euros, so the currency is under "Meer"
 (and shows next to the amount once it is not EUR). Filling in the ticket vote is under "Meer" too.
 
-**Receipts.** With verdeling "Zelf" the payer can add a photo of the bill. Its lines, total and date are read from it in
+**Receipts.** The photo of the bill is the first thing in the form, as it fills in the rest: "Foto maken" opens the phone's own
+camera (`capture`, only on a touch device), "Foto kiezen" the gallery. What was typed stays. With a photo there is one choice:
+"Samen delen" (the photo is only kept with the expense) or "Ieder kiest zelf". Its lines, total, shop and date are read from it in
 the server (`services/receipt_scan.py`, RapidOCR: PaddleOCR's models run by onnxruntime, `POST /expenses/receipt/scan`) and
 turned into rows by `utils/receiptParse.ts`; the payer corrects them or types their own. The time is read but not stored, an
 expense only has a date. Everyone ticks their own
@@ -755,11 +757,11 @@ that are over while people still have to pay (`unpaidAfter`), and under
 the sidebar. The sections and their pages are `ADMIN_SECTIONS` in `pages/admin/constants.ts`; in a section with more pages the title
 of the page switches between them (`AdminHead`). How the pages are built: [design-system.md](design-system.md#beheer). A test there fails when an admin page is reachable from nowhere.
 
-**An event** (`/admin/trip/{trip}`, `AdminTripPage`; `?tab=`, `?show=ride`) has five tabs. The name on top switches to another event, also one that is over. The tabs are the pages below, given a `trip`:
+**An event** (`/admin/trip/{trip}`, `AdminTripPage`; `?tab=`, `?show=ride`) has five tabs. The name on top switches to another event, also one that is over. Under it, on every tab: how many people go and how many seats there are in all its cars together (`tripCars`: a car counts once for there and back, with the driver's seat, whoever is in it). The tabs are the pages below, given a `trip`:
 
 | Tab | For |
 | --- | --- |
-| Mensen | "Wie moet nog wat" (the same list as on the event page, `utils/openPoints.ts`), reminding them, and signing others up, for all days or one (`BulkSignUp`) |
+| Mensen | "Wie moet nog wat" (the same list as on the event page, `utils/openPoints.ts`), reminding them, who goes and signing them off (`GoingSheet`: like doing it yourself, it asks whether their seat and bed are given up too), and signing others up, for all days or one (`BulkSignUp`) |
 | Vervoer | Planning per direction and day: who has no seat yet, the cars, and rows to the map, who leaves later or earlier, all rides and the parking spots |
 | Tickets | who has one, see Tickets below |
 | Geld | Betalingen of this event |

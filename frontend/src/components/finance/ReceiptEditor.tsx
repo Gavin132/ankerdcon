@@ -1,11 +1,12 @@
 import { errorText } from "../../utils/errorText";
-import { useRef, useState } from "react";
-import { Camera, Plus, ScanText, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Camera, ImagePlus, Plus, ScanText, X } from "lucide-react";
 import { scanReceipt, uploadReceipt } from "../../services/expenses.service";
 import { preparePhoto } from "../../utils/imageCompression";
 import { parsePrice, priceText } from "../../utils/price";
 import { formatAmount } from "../../utils/format";
 import { toast } from "../../store/toast.store";
+import { hasTouchCamera } from "../story/StorySource";
 import { OptionalMark } from "../common/OptionalMark";
 import { parseReceipt, type ParsedReceipt } from "../../utils/receiptParse";
 
@@ -21,6 +22,8 @@ export const filledRows = (rows: ReceiptRow[]) => rows.filter((r) => r.label.tri
 const newRow = (label = "", amount = ""): ReceiptRow => ({ id: Math.random().toString(36).slice(2, 10), label, amount });
 
 interface Props {
+  /** Everybody takes their own lines, so the lines are shown. Without it the photo only fills in the form. */
+  lines: boolean;
   url: string;
   onUrl: (url: string) => void;
   rows: ReceiptRow[];
@@ -28,34 +31,49 @@ interface Props {
   currency: string;
   total: number;
   onUseSum: (sum: number) => void;
-  /** What was read off a new photo, for the form's own fields (total, date). */
+  /** What was read off a new photo, for the form's own fields (total, shop, date). */
   onRead: (receipt: ParsedReceipt) => void;
+  /** The photo is on its way: saving now would leave it out. */
+  onUploading: (busy: boolean) => void;
+  /** Between the photo and its lines. */
+  children?: ReactNode;
 }
 
 /** The photo of a receipt and its lines, read from the photo and corrected by the payer, for the others to pick from. */
-export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUseSum, onRead }: Props) {
-  const input = useRef<HTMLInputElement>(null);
+export function ReceiptEditor({ lines, url, onUrl, rows, onRows, currency, total, onUseSum, onRead, onUploading, children }: Props) {
+  const camera = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
+  const [touch] = useState(hasTouchCamera);
+  // Uploading and reading go on after the form is closed: then they must not fill in the next one.
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const [uploading, setUploading] = useState(false);
   const [photo, setPhoto] = useState<Blob>();
   const [reading, setReading] = useState(false);
   // Reading takes seconds; whatever was typed in the meantime must not be overwritten.
   const latestRows = useRef(rows);
   latestRows.current = rows;
+  // Lines nobody sees cannot have been corrected: another photo replaces them.
+  const mayReplace = () => !lines || filledRows(latestRows.current).length === 0;
   const sum = filledRows(rows).reduce((s, r) => s + Math.round(rowAmount(r) * 100), 0) / 100;
   const change = (id: string, patch: Partial<ReceiptRow>) => onRows(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
   async function pick(file: File | undefined) {
     if (!file) return;
     setUploading(true);
+    onUploading(true);
     try {
       const prepared = await preparePhoto(file);
-      onUrl(await uploadReceipt(prepared));
+      const stored = await uploadReceipt(prepared);
+      if (!alive.current) return;
+      onUrl(stored);
       setPhoto(prepared);
-      if (filledRows(latestRows.current).length === 0) void read(prepared);
+      if (mayReplace()) void read(prepared);
     } catch (e) {
-      toast("error", errorText(e, "Uploaden mislukt. Probeer het opnieuw."));
+      if (alive.current) toast("error", errorText(e, "Uploaden mislukt. Probeer het opnieuw."));
     } finally {
       setUploading(false);
+      if (alive.current) onUploading(false);
     }
   }
 
@@ -63,41 +81,59 @@ export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUse
     setReading(true);
     try {
       const receipt = parseReceipt(await scanReceipt(blob));
-      if (receipt.lines.length === 0) {
-        toast("info", "Geen regels gevonden op de foto. Typ ze zelf, of probeer een scherpere foto.");
-      } else if (filledRows(latestRows.current).length === 0) {
+      if (!alive.current) return;
+      if (receipt.lines.length === 0 && (lines || !receipt.total)) {
+        toast("info", lines ? "Geen regels gevonden op de foto. Typ ze zelf, of probeer een scherpere foto." : "Het bedrag is niet te lezen op de foto. Vul het zelf in.");
+      } else if (mayReplace()) {
         onRows(receipt.lines.map((l) => newRow(l.label, priceText(l.amount))));
       }
       onRead(receipt);
     } catch (e) {
-      toast("error", errorText(e, "De bon lezen is niet gelukt. Typ de regels zelf."));
+      if (alive.current) toast("error", errorText(e, lines ? "De bon lezen is niet gelukt. Typ de regels zelf." : "De bon lezen is niet gelukt. Vul het bedrag zelf in."));
     } finally {
       setReading(false);
     }
   }
 
   return (
-    <div className="space-y-3 border-t border-line pt-3">
+    <div className="space-y-3">
       <p className="field-label">Bon <OptionalMark /></p>
-      <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
-      {url && <img loading="lazy" decoding="async" src={url} alt="De bon" className="max-h-64 w-full rounded-xl border-1.5 border-line object-contain" />}
-      <button type="button" className="btn-primary w-full" disabled={uploading} onClick={() => input.current?.click()}>
-        <Camera size={16} />
-        {uploading ? "Bezig met uploaden…" : url ? "Andere foto" : "Foto van de bon"}
-      </button>
+      {/* `capture` opens the phone's own camera; without it many phones only offer the gallery. */}
+      <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Foto maken" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+      <input ref={gallery} type="file" accept="image/*" className="hidden" aria-label="Foto kiezen" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+      {url && <img loading="lazy" decoding="async" src={url} alt="De bon" className={`${lines ? "max-h-64" : "max-h-28"} w-full rounded-xl border-1.5 border-line object-contain`} />}
+      {uploading ? (
+        <button type="button" className="btn-primary w-full" disabled>Bezig met uploaden…</button>
+      ) : (
+        <div className={touch ? "grid grid-cols-2 gap-2" : ""}>
+          {touch && (
+            <button type="button" className="btn-primary min-w-0 px-2" onClick={() => camera.current?.click()}>
+              <Camera size={16} />
+              {url ? "Nieuwe foto" : "Foto maken"}
+            </button>
+          )}
+          <button type="button" className="btn-primary w-full min-w-0 px-2" onClick={() => gallery.current?.click()}>
+            <ImagePlus size={16} />
+            {url ? "Andere kiezen" : "Foto kiezen"}
+          </button>
+        </div>
+      )}
+      {!url && !uploading && <p className="field-hint">Het bedrag, de datum en de winkel worden van de bon gelezen.</p>}
+      {children}
       {reading && (
         <p role="status" className="flex items-center gap-2 text-[13px] text-ink-2">
           <ScanText size={16} />
           De bon wordt gelezen. Dat duurt een paar seconden.
         </p>
       )}
-      {!reading && photo && filledRows(rows).length === 0 && (
+      {lines && !reading && photo && filledRows(rows).length === 0 && (
         <button type="button" className="btn-ghost btn-compact px-3" onClick={() => void read(photo)}>
           <ScanText size={14} />
           Nog eens lezen
         </button>
       )}
 
+      {lines && <>
       {rows.map((row, i) => (
         <div key={row.id} className="flex gap-2">
           <input
@@ -137,6 +173,7 @@ export function ReceiptEditor({ url, onUrl, rows, onRows, currency, total, onUse
       {rows.length > 0 && (
         <p className="text-xs text-ink-3">{sum > 0 && Math.round(sum * 100) < Math.round(total * 100) && `De regels zijn samen ${formatAmount(sum, currency)}: ${formatAmount(total - sum, currency)} van het totaal staat nog nergens. `}Controleer de regels met de bon. Elk onderdeel kan door één persoon gekozen worden.</p>
       )}
+      </>}
     </div>
   );
 }

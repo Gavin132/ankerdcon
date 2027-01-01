@@ -14,6 +14,7 @@ import { X, Plus } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { joinNames } from "../../utils/rooms";
 import { ClosedRow } from "../trip/ClosedRow";
+import { Segmented } from "../common/Segmented";
 import { SheetRows } from "../trip/SheetRow";
 import { Button } from "../common/Button";
 import { CurrencySelect } from "../common/CurrencySelect";
@@ -110,6 +111,11 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const [paymentUrl, setPaymentUrl]           = useState("");
   const [receiptUrl, setReceiptUrl]           = useState("");
   const [receiptRows, setReceiptRows]         = useState<ReceiptRow[]>([]);
+  const [uploadingReceipt, setUploadingReceipt] = useState(false);
+  /** What the receipt filled in: another photo may replace that, never what somebody typed. */
+  const fromReceipt = useRef<{ amount?: number; description?: string }>({});
+  /** A closed form's photo may still be on its way: the next form starts with a fresh editor. */
+  const [formNo, setFormNo]                   = useState(0);
   /** The row that is open; the others show their answer. */
   const [row, setRow]                         = useState<string | null>(null);
   const toggleRow = (key: string) => setRow((now) => (now === key ? null : key));
@@ -131,6 +137,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     reset,
     watch,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -357,6 +364,9 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setPaymentUrl("");
     setReceiptUrl("");
     setReceiptRows([]);
+    setUploadingReceipt(false);
+    fromReceipt.current = {};
+    setFormNo((n) => n + 1);
     setRow(null);
     setTried(false);
     setEventChosen(false);
@@ -372,7 +382,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
         shares: buildShares(),
         open_split,
         payment_url: fullLink(paymentUrl) || undefined,
-        receipt_url: (open_split && receiptUrl) || undefined,
+        receipt_url: receiptUrl || undefined,
         // On a change always sent, so that removing every line removes them.
         receipt_items: open_split && (receiptRows.length > 0 || expense?.receipt_items)
           ? filledRows(receiptRows).map((r) => ({ id: r.id, label: r.label.trim(), amount: rowAmount(r) }))
@@ -402,8 +412,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
       {!splitHint && splitMode === "gelijk" && (
         <p className="line-clamp-2 text-center text-[13px] text-ink-2">Verdeeld over {joinNames(splitParticipants.map((n) => (n === me ? "jou" : n)))}</p>
       )}
-      <Button type="submit" form="create-expense-form" loading={isSubmitting} className="w-full">
-        {expense ? "Opslaan" : "Uitgave opslaan"}
+      <Button type="submit" form="create-expense-form" loading={isSubmitting} disabled={uploadingReceipt} className="w-full">
+        {uploadingReceipt ? "Foto wordt geüpload…" : expense ? "Opslaan" : "Uitgave opslaan"}
       </Button>
     </div>
   );
@@ -440,6 +450,47 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
         {/* ── What is needed, in the order you know it: how much, what for, who shares. ── */}
         <div className="space-y-4">
           {moneyFixed && <p className="text-[13px] text-ink-2">Er is al betaald: alleen omschrijving, datum, evenement en betaallink kunnen nog anders.</p>}
+          {/* First, because it fills in the rest. */}
+          <ReceiptEditor
+            key={formNo}
+            lines={splitMode === "zelf"}
+            onUploading={setUploadingReceipt}
+            url={receiptUrl}
+            onUrl={setReceiptUrl}
+            rows={receiptRows}
+            onRows={setReceiptRows}
+            currency={currency}
+            total={totalAmount}
+            onUseSum={(sum) => setValue("amount", asField(sum), { shouldValidate: true })}
+            onRead={({ total, date, shop }) => {
+              // An existing expense keeps what it says.
+              if (expense) return;
+              const typed = getValues("description");
+              if (shop && (!typed || typed === fromReceipt.current.description)) {
+                fromReceipt.current.description = shop;
+                setValue("description", shop, { shouldValidate: true, shouldDirty: true });
+              }
+              if (totalRef.current > 0 && totalRef.current !== fromReceipt.current.amount) return;
+              if (total) {
+                fromReceipt.current.amount = total;
+                setValue("amount", asField(total), { shouldValidate: true, shouldDirty: true });
+                toast("success", `Totaal ${formatAmount(total, currency)} ingevuld van de bon.`);
+              }
+              if (date) setValue("date", date);
+            }}
+          >
+            {/* The one question a receipt leaves, without looking for it under "Verdeling". */}
+            {receiptUrl && !expense && (splitMode === "gelijk" || splitMode === "zelf") && (
+              <Segmented
+                fill
+                label="Hoe verdelen jullie de bon"
+                value={splitMode}
+                onChange={changeSplit}
+                options={[{ value: "gelijk", label: "Samen delen" }, { value: "zelf", label: "Ieder kiest zelf" }]}
+              />
+            )}
+          </ReceiptEditor>
+
           <div>
             <label className={SL} htmlFor="expense-amount">Bedrag</label>
             <div className="flex gap-2">
@@ -475,27 +526,6 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
             />
             {errors.description && <p className={ERR}>Vul dit nog in.</p>}
           </div>
-
-          {splitMode === "zelf" && (
-            <ReceiptEditor
-              url={receiptUrl}
-              onUrl={setReceiptUrl}
-              rows={receiptRows}
-              onRows={setReceiptRows}
-              currency={currency}
-              total={totalAmount}
-              onUseSum={(sum) => setValue("amount", asField(sum), { shouldValidate: true })}
-              onRead={({ total, date }) => {
-                // Only a new expense without an amount yet: an existing one keeps what it says.
-                if (expense || totalRef.current > 0) return;
-                if (total) {
-                  setValue("amount", asField(total), { shouldValidate: true, shouldDirty: true });
-                  toast("success", `Totaal ${formatAmount(total, currency)} ingevuld van de bon.`);
-                }
-                if (date) setValue("date", date);
-              }}
-            />
-          )}
 
           {splitMode === "gelijk" && (
             <div className="space-y-3">
