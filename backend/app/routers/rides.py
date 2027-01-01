@@ -1,4 +1,5 @@
 import time
+from collections.abc import Callable
 from datetime import datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
@@ -35,6 +36,7 @@ from app.models.rides import (
 from app.routes import RideRoutes
 from app.services import change_messages, notification_service
 from app.services.discord_bot import escape_markdown
+from app.services.people import current_name
 from app import messages as M
 from app.core.database import supabase
 
@@ -44,6 +46,15 @@ router = APIRouter(prefix=RideRoutes.PREFIX, tags=["rides"])
 _DB_ERROR = "Databasefout. Probeer het opnieuw."
 _LATE_AGAIN_SECONDS = 300
 _late: dict[tuple[str, str], tuple[int, float]] = {}  # (ride, who): the minutes, and when they said so
+
+
+def _current_names() -> Callable[[str], str]:
+    """Signed up under an old name and in a car under the new one is one person. Without the members, as it is stored."""
+    try:
+        return current_name(supabase.table(Tables.PROFILES).select("name, discord_username, aliases").execute().data or [])
+    except Exception as e:
+        logger.warning("Ride notification: could not read the members: %s", e)
+        return lambda name: name
 
 
 def _day_ride_eligible_names(direction: str, linked_event_id: str | None, linked_meal_id: str | None, new_ride_id: str) -> set[str] | None:
@@ -65,7 +76,8 @@ def _day_ride_eligible_names(direction: str, linked_event_id: str | None, linked
         return None
     if not days:
         return None
-    participants = set(days[0].get("participants") or [])
+    resolve = _current_names()
+    participants = {resolve(n) for n in days[0].get("participants") or []}
     if not participants:
         return set()
 
@@ -87,7 +99,7 @@ def _day_ride_eligible_names(direction: str, linked_event_id: str | None, linked
             covered.add(d.get("name"))
             covered.update(d.get("passengers") or [])
 
-    return participants - covered
+    return participants - {resolve(n) for n in covered if n}
 
 
 def _notify_ride_created(settings: Settings, body: CreateRideRequest, driver: str, ride_id: str) -> None:
@@ -120,7 +132,7 @@ def _get_ride_or_404(ride_id: str, fields: str = "*") -> dict:
     return resp.data[0]
 
 
-def _leave_other_cars(ride_id: str, driver: str) -> None:
+def _leave_other_cars(ride_id: str, driver: str, actor: str, background_tasks: BackgroundTasks) -> None:
     """Somebody who drives themselves gives up the seat they had that way that day. Never fails the new ride."""
     try:
         for _name, other, under, _drives in _seats_elsewhere(ride_id, [driver]):
@@ -130,6 +142,8 @@ def _leave_other_cars(ride_id: str, driver: str) -> None:
                     lambda passengers, _row, gone=set(under): [p for p in passengers if p not in gone],
                     not_found="Rit niet gevonden.",
                 )
+                # Or that driver waits for somebody who has their own car now.
+                background_tasks.add_task(change_messages.ride_left, other, [driver], actor)
     except HTTPException as e:
         logger.warning("Could not take %s out of their other car: %s", driver, e.detail)
 
@@ -228,7 +242,7 @@ def create_ride(
     ride = response.data[0]
 
     if body.vehicle_type == "Car" and body.direction != "Restaurant":
-        _leave_other_cars(ride["id"], driver)
+        _leave_other_cars(ride["id"], driver, current_user, background_tasks)
 
     # A registration without a time is not an offer to react to yet.
     if body.time_known:
@@ -393,7 +407,8 @@ def leave_seat(
         not_found="Rit niet gevonden.",
     )
     lost = [p for p in before.get("passengers") or [] if p in names]
-    if lost:
+    # Off the list of an activity's ride is not out of a car: taking them out of that one has told them.
+    if lost and before.get("direction") != "Restaurant":
         background_tasks.add_task(change_messages.ride_seat_lost, before, lost, current_user)
         # And the driver, who would wait for somebody or leave a free seat unused.
         background_tasks.add_task(change_messages.ride_left, before, lost, current_user)
@@ -507,8 +522,17 @@ def tell_late(
 
 # ── Restaurant driver endpoints ────────────────────────────────────
 
+def _change_cars(ride_id: str, change: Callable[[list, dict], list | None], actor: str, background_tasks: BackgroundTasks) -> None:
+    """Change the cars to an activity, and tell who lost a seat or a passenger by it."""
+    before, after = update_list(
+        Tables.RIDES, ride_id, "restaurant_drivers", change, select="restaurant_drivers, departure_time",
+        jsonb=True, not_found="Rit niet gevonden.",
+    )
+    background_tasks.add_task(change_messages.activity_cars_changed, before, before.get("restaurant_drivers") or [], after, actor)
+
+
 @router.post(RideRoutes.RESTAURANT_DRIVER, status_code=status.HTTP_204_NO_CONTENT)
-def add_restaurant_driver(ride_id: str, body: RestaurantDriverRequest, current_user: str = Depends(get_current_user)) -> None:
+def add_restaurant_driver(ride_id: str, body: RestaurantDriverRequest, background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user)) -> None:
     user_name = act_for_anyone(current_user, body.user_name, adding=True)
 
     def add(drivers: list, _row: dict) -> list | None:
@@ -521,21 +545,17 @@ def add_restaurant_driver(ride_id: str, body: RestaurantDriverRequest, current_u
         # seats starts at 1/5 rather than 0/5.
         return drivers + [{"name": user_name, "seats": body.seats, "passengers": [user_name]}]
 
-    update_list(Tables.RIDES, ride_id, "restaurant_drivers", add, jsonb=True, not_found="Rit niet gevonden.")
+    _change_cars(ride_id, add, current_user, background_tasks)
 
 
 @router.post(RideRoutes.RESTAURANT_DRIVER_LEAVE, status_code=status.HTTP_204_NO_CONTENT)
-def leave_restaurant_driver(ride_id: str, body: LeaveRestaurantDriverRequest, current_user: str = Depends(get_current_user)) -> None:
+def leave_restaurant_driver(ride_id: str, body: LeaveRestaurantDriverRequest, background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user)) -> None:
     user_name = act_for_anyone(current_user, body.user_name)
-    update_list(
-        Tables.RIDES, ride_id, "restaurant_drivers",
-        lambda drivers, _row: [d for d in drivers if d.get("name") != user_name],
-        jsonb=True, not_found="Rit niet gevonden.",
-    )
+    _change_cars(ride_id, lambda drivers, _row: [d for d in drivers if d.get("name") != user_name], current_user, background_tasks)
 
 
 @router.post(RideRoutes.RESTAURANT_DRIVER_ASSIGN, status_code=status.HTTP_204_NO_CONTENT)
-def assign_to_driver(ride_id: str, body: RestaurantAssignRequest, current_user: str = Depends(get_current_user)) -> None:
+def assign_to_driver(ride_id: str, body: RestaurantAssignRequest, background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user)) -> None:
     names = act_for_anyone_bulk(current_user, body.names, adding=True)
 
     def assign(drivers: list, _row: dict) -> list | None:
@@ -558,11 +578,11 @@ def assign_to_driver(ride_id: str, body: RestaurantAssignRequest, current_user: 
         target_driver["passengers"] = target_driver.get("passengers", []) + new
         return drivers
 
-    update_list(Tables.RIDES, ride_id, "restaurant_drivers", assign, jsonb=True, not_found="Rit niet gevonden.")
+    _change_cars(ride_id, assign, current_user, background_tasks)
 
 
 @router.post(RideRoutes.RESTAURANT_DRIVER_UNASSIGN, status_code=status.HTTP_204_NO_CONTENT)
-def unassign_from_driver(ride_id: str, body: RestaurantUnassignRequest, current_user: str = Depends(get_current_user)) -> None:
+def unassign_from_driver(ride_id: str, body: RestaurantUnassignRequest, background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user)) -> None:
     names = set(act_for_anyone_bulk(current_user, body.names))
 
     def unassign(drivers: list, _row: dict) -> list | None:
@@ -570,4 +590,4 @@ def unassign_from_driver(ride_id: str, body: RestaurantUnassignRequest, current_
             d["passengers"] = [p for p in d.get("passengers", []) if p not in names]
         return drivers
 
-    update_list(Tables.RIDES, ride_id, "restaurant_drivers", unassign, jsonb=True, not_found="Rit niet gevonden.")
+    _change_cars(ride_id, unassign, current_user, background_tasks)

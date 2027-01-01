@@ -35,7 +35,7 @@ Adding a new category:
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from app.config import get_settings
@@ -44,6 +44,7 @@ from app.core.database import supabase
 from app.core.logging import get_logger
 from app import messages
 from app.services import discord_bot, push_service
+from app.services.people import current_name
 
 logger = get_logger(__name__)
 
@@ -148,7 +149,7 @@ def _local_hour() -> int:
 def _fetch_profiles(category: str) -> list[dict]:
     """The profiles a broadcast chooses from. Asks for the own-trips and quiet-hours settings too, but a database
     that does not have those columns yet (the migrations have not run) must not silence every notification."""
-    columns = "name, discord_id, notification_categories, is_active, allow_dm, is_admin"
+    columns = "name, discord_username, aliases, discord_id, notification_categories, is_active, allow_dm, is_admin"
     for extra in ("notify_own_trips_only, quiet_hours_start, quiet_hours_end", "notify_own_trips_only"):
         try:
             return supabase.table(Tables.PROFILES).select(f"{columns}, {extra}").execute().data
@@ -158,6 +159,57 @@ def _fetch_profiles(category: str) -> list[dict]:
 
 
 _IGNORES_QUIET_HOURS = frozenset({NotificationCategory.RIDE_REMINDER})
+
+# Sent once, at a moment the member did not choose: kept until their quiet hours are over instead of lost. A countdown
+# ("morgen") is only true that day. In memory: a restart in between loses it, as quiet hours did before.
+_TODAY_ONLY = frozenset({
+    NotificationCategory.EVENT_REMINDER_7D, NotificationCategory.EVENT_REMINDER_1D, NotificationCategory.EVENT_REMINDER_DAY_OF,
+})
+_KEPT_FOR_LATER = _TODAY_ONLY | {NotificationCategory.TICKET_SALE}
+_KEEP_AT_MOST = timedelta(hours=12)
+_waiting: list[tuple[str, str, str, str, datetime]] = []  # name, category, content, url, when it was due
+
+
+def _local_now() -> datetime:
+    return datetime.now(ZoneInfo("Europe/Amsterdam"))
+
+
+def send_waiting() -> None:
+    """What was kept during somebody's quiet hours, once those are over. Run every few minutes; never raises."""
+    if not _waiting:
+        return
+    try:
+        profiles = {p["name"]: p for p in _fetch_profiles("waiting")}
+    except Exception as e:
+        logger.error("Kept notifications: failed to fetch profiles: %s", e)
+        return
+    now = _local_now()
+    for item in list(_waiting):
+        name, category, content, url, due = item
+        profile = profiles.get(name)
+        too_late = now.date() != due.date() if category in _TODAY_ONLY else now - due > _KEEP_AT_MOST
+        if too_late or not profile or not profile.get("is_active", True) or category not in (profile.get("notification_categories") or []):
+            _waiting.remove(item)
+            continue
+        if in_quiet_hours(profile.get("quiet_hours_start"), profile.get("quiet_hours_end"), _local_hour()):
+            continue
+        _waiting.remove(item)
+        try:
+            _deliver(get_settings().discord_bot_token, [profile], category, content, url)
+        except Exception as e:
+            logger.error("Kept notification (%s) failed: %s", category, e)
+
+
+def _deliver(bot_token: str, profiles: list[dict], category: str, content: str, url: str) -> int:
+    """A Discord DM to who takes those, and a push to all of them. How many DMs went out."""
+    dm_sent = 0
+    for profile in profiles:
+        if bot_token and profile.get("allow_dm", True) and profile.get("discord_id"):
+            discord_bot.send_dm(bot_token, profile["discord_id"], content)
+            dm_sent += 1
+    title = _PUSH_TITLES.get(category, _APP_TITLE)
+    push_service.send_push(get_settings(), [p["name"] for p in profiles], title, push_service.headline(content, title), url)
+    return dm_sent
 
 
 def broadcast_category_dm(
@@ -195,16 +247,15 @@ def broadcast_category_dm(
         logger.error("Notification broadcast (%s): failed to fetch profiles: %s", category, e)
         return
 
-    dm_sent = 0
-    push_names: list[str] = []
+    # A list keeps the name somebody had when they signed up: an older name or Discord username is them too.
+    resolve = current_name(profiles)
+    eligible = None if eligible_names is None else {resolve(n) for n in eligible_names if n}
+    on_trip = None if trip_names is None else {resolve(n) for n in trip_names if n}
+
+    reached: list[dict] = []
     hour = _local_hour()
     for profile in profiles:
         if not profile.get("is_active", True):
-            continue
-        # "Your ride leaves in an hour" is sent once and not repeated, so quiet hours would lose it for good.
-        if category not in _IGNORES_QUIET_HOURS and in_quiet_hours(
-            profile.get("quiet_hours_start"), profile.get("quiet_hours_end"), hour
-        ):
             continue
         if admins_always:
             if not profile.get("is_admin"):
@@ -213,19 +264,22 @@ def broadcast_category_dm(
             continue
         if category in ADMIN_ONLY_CATEGORIES and not profile.get("is_admin"):
             continue
-        if eligible_names is not None and profile["name"] not in eligible_names:
+        if eligible is not None and profile["name"] not in eligible:
             continue
-        if trip_names is not None and profile.get("notify_own_trips_only", True) and profile["name"] not in trip_names:
+        if on_trip is not None and profile.get("notify_own_trips_only", True) and profile["name"] not in on_trip:
             continue
-        if bot_token and profile.get("allow_dm", True) and profile.get("discord_id"):
-            discord_bot.send_dm(bot_token, profile["discord_id"], content)
-            dm_sent += 1
-        push_names.append(profile["name"])
+        # "Your ride leaves in an hour" cannot wait, so quiet hours do not hold it.
+        if category not in _IGNORES_QUIET_HOURS and in_quiet_hours(
+            profile.get("quiet_hours_start"), profile.get("quiet_hours_end"), hour
+        ):
+            if category in _KEPT_FOR_LATER:
+                _waiting.append((profile["name"], category, content, url, _local_now()))
+            continue
+        reached.append(profile)
 
+    dm_sent = _deliver(bot_token, reached, category, content, url)
     if dm_sent:
         logger.info("Notification broadcast (%s): DM to %d user(s)", category, dm_sent)
-    title = _PUSH_TITLES.get(category, _APP_TITLE)
-    push_service.send_push(get_settings(), push_names, title, push_service.headline(content, title), url)
 
 
 def notify_new_user(bot_token: str, name: str, app_url: str = "") -> None:

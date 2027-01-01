@@ -317,7 +317,7 @@ and description are left out. Only registered when the built frontend exists.
 | Feedback | `GET /admin/feedback` (newest first), `PUT /admin/feedback/{id}` (status `new`, `seen` or `done`), `DELETE /admin/feedback/{id}` |
 | Meal categories (`/admin/meal-categories`) | list, create, update (name, order, switches), delete (409 while in use) |
 | Rides, meals | list, create, update, delete, bulk delete, remove one passenger or participant |
-| Events | list events and days, create, update, delete, add a day, update or delete a day, `POST /admin/events/{id}/move` (`{first_date}`: every day by as much, with the rides and activities on them), remove one participant, bulk RSVP, bulk delete, bulk set group |
+| Events | list events and days, create, update (only the fields sent), delete (409 while rides, activities or expenses are linked to one of its days; who signed up gets a message), add a day, update or delete a day, `POST /admin/events/{id}/move` (`{first_date}`: every day by as much, with the rides and activities on them), remove one participant, bulk RSVP, bulk delete, bulk set group |
 | Hotel rooms | list, delete (editing is for every member, see Calendar) |
 | Event groups | list, create, update, delete, bulk delete |
 | Badges | list, create, update, delete, reorder |

@@ -13,7 +13,7 @@ from app.constants import Tables
 from app.core import minio_client
 from app.core.logging import get_logger
 from app.core.uploads import clean_image, read_capped
-from app.dependencies import _is_admin, act_as, get_current_user, _strip_discriminator
+from app.dependencies import _is_admin, _names_left_on_records, act_as, get_current_user, _strip_discriminator
 from app.models.user import CompleteOnboardingRequest, LocationPingRequest, UpdateNameRequest, UpdatePreferencesRequest, User
 from app.routes import UserRoutes
 from app.services import avatar_refresh, member_export, notification_service
@@ -80,21 +80,6 @@ def _names_claimed_by_others(names: list[str], current_user: str) -> list[str]:
             mine.update(a.casefold() for a in (row.get("aliases") or []) if a)
     taken.update(_names_left_on_records() - mine)
     return [original for key, original in wanted.items() if key in taken]
-
-
-def _names_left_on_records() -> set[str]:
-    """Casefolded names on expenses (payer, shares) and rides (driver); a failed lookup only skips this extra check."""
-    found: set[str] = set()
-    for table, column in (
-        (Tables.EXPENSES, "paid_by"), (Tables.EXPENSE_SHARES, "participant"), (Tables.RIDES, "driver"),
-    ):
-        try:
-            rows = supabase.table(table).select(column).execute().data or []
-        except Exception as e:
-            logger.warning("Could not read %s.%s to protect names: %s", table, column, e)
-            continue
-        found.update(str(r[column]).casefold() for r in rows if r.get(column))
-    return found
 
 
 def _reject_claimed_aliases(aliases: list[str] | None, current_user: str) -> None:

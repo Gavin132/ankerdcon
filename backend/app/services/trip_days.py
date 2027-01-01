@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any
@@ -34,6 +35,22 @@ def _shifted(when: Any, days: int) -> str | None:
     if not re.match(r"\d{4}-\d{2}-\d{2}", text):
         return None
     return (date.fromisoformat(text[:10]) + timedelta(days=days)).isoformat() + text[10:]
+
+
+def move_activity_cars(meal: dict, new_time: str | None) -> None:
+    """An activity gets another time: the ride to it moves just as far, and gets its reminder again. Never raises."""
+    if not new_time or not meal.get("id"):
+        return
+    try:
+        by = datetime.fromisoformat(str(new_time)[:16]) - datetime.fromisoformat(str(meal.get("time") or "")[:16])
+        if not by:
+            return
+        for ride in supabase.table(Tables.RIDES).select("*").eq("linked_meal_id", meal["id"]).eq("direction", "Restaurant").execute().data or []:
+            leaves = datetime.fromisoformat(str(ride.get("departure_time") or "")[:16]) + by
+            after = {"departure_time": leaves.isoformat(timespec="minutes"), **({"reminded_at": None} if ride.get("reminded_at") else {})}
+            supabase.table(Tables.RIDES).update(after).eq("id", ride["id"]).execute()
+    except Exception as e:
+        logger.error("Could not move the cars to activity %s along: %s", meal["id"], e)
 
 
 def move_days(days: list[dict], moves: dict[str, date], old_date: Callable[[str], date | None]) -> None:

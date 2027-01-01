@@ -226,7 +226,7 @@ function UserEditDrawer({
     if (user?.is_active !== false && values.is_active === false) {
       const ok = await askConfirm({
         title: `${user!.name} deactiveren?`,
-        message: "Deze persoon kan niet meer inloggen, gaat van alle evenementen af en krijgt een bericht op Discord.",
+        message: "Deze persoon kan niet meer inloggen, gaat van alles af wat nog komt en krijgt een bericht op Discord. Auto's die deze persoon zou rijden vervallen, en wie daarin zat krijgt bericht.",
         confirmLabel: "Deactiveren",
         cancelLabel: "Annuleren",
         destructive: true,
@@ -289,7 +289,7 @@ function UserEditDrawer({
           isEdit
         />
       }
-      remove={user ? { label: "Lid verwijderen", title: `${user.name} verwijderen?`, message: "Deze persoon gaat van alle ritten, activiteiten, dagen en kamers af. Dit kan niet ongedaan worden gemaakt. Alleen de toegang blokkeren? Zet dan Account actief uit.", onConfirm: () => onRemove(user) } : undefined}
+      remove={user ? { label: "Lid verwijderen", title: `${user.name} verwijderen?`, message: "Deze persoon gaat van alle ritten, activiteiten, dagen en kamers af, en auto's die deze persoon zou rijden vervallen. Dit kan niet ongedaan worden gemaakt. Alleen de toegang blokkeren? Zet dan Account actief uit.", onConfirm: () => onRemove(user) } : undefined}
     >
       {user && (
         <form
@@ -454,7 +454,7 @@ export function AdminUsersPage() {
   async function deactivateMany(ids: string[], done: () => void) {
     const ok = await askConfirm({
       title: `${countOf(ids.length, "lid", "leden")} deactiveren?`,
-      message: "Zij kunnen niet meer inloggen, gaan van alle evenementen af en krijgen een bericht op Discord.",
+      message: "Zij kunnen niet meer inloggen, gaan van alles af wat nog komt en krijgen een bericht op Discord. Auto's die zij zouden rijden vervallen, en wie daarin zat krijgt bericht.",
       confirmLabel: "Deactiveren",
       cancelLabel: "Annuleren",
       destructive: true,

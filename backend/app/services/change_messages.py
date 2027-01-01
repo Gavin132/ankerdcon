@@ -111,6 +111,36 @@ def ride_left(ride: dict, names: list[str], actor: str) -> None:
     ), "Er rijdt iemand niet meer mee")
 
 
+def activity_cars_changed(ride: dict, before: list[dict], after: list[dict], actor: str) -> None:
+    """The cars to an activity, as they were and as they are: who lost their car hears it, and so does a driver who lost
+    somebody. Somebody who is in another of the cars now has not lost anything."""
+    departure = str(ride.get("departure_time") or "")
+    if not departure or is_over(departure):
+        return
+    now = {c.get("name"): c.get("passengers") or [] for c in after}
+    seated = {n for name, riders in now.items() for n in [name, *riders]}
+    day = _day(departure)
+    for car in before:
+        driver = car.get("name") or ""
+        riders = [p for p in car.get("passengers") or [] if p != driver]
+        gone = [p for p in riders if p not in now.get(driver, [])]
+        if not gone:
+            continue
+        template = M.DM_RIDE_SEAT_LOST if driver in now else M.DM_RIDE_DELETED
+        tell([p for p in gone if p not in seated], actor, template.format(driver=escape_markdown(driver), departure_day=day),
+             "Je zit niet meer in de rit" if driver in now else "Rit gaat niet door")
+        if driver in now:
+            tell([driver], actor, M.DM_RIDE_LEFT.format(
+                names=escape_markdown(", ".join(gone)), verb="rijdt" if len(gone) == 1 else "rijden", departure_day=day,
+            ), "Er rijdt iemand niet meer mee")
+
+
+def event_deleted(event_name: str, names: list[str], last_date: str, actor: str) -> None:
+    if is_over(last_date):
+        return
+    tell(names, actor, M.DM_EVENT_DELETED.format(event_name=escape_markdown(event_name or "Het evenement")), "Evenement gaat niet door")
+
+
 def event_moved(event: dict, names: list[str], first_date: str, trip_id: str, actor: str) -> None:
     if is_over(first_date):
         return

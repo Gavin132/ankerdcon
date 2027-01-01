@@ -98,3 +98,10 @@ def test_nothing_is_sent_when_the_ride_cannot_be_marked(monkeypatch, sent):
     """Before the migration the column is missing; sending anyway would repeat every five minutes."""
     _run(monkeypatch, fail_update=True)
     assert sent == []
+
+
+def test_every_car_to_an_activity_is_told_about_its_own_driver(monkeypatch, sent):
+    _run(monkeypatch, direction="Restaurant", driver="Ada", passengers=["Sam", "Noor", "Bo"], restaurant_drivers=[
+        {"name": "sam_d", "seats": 4, "passengers": ["Sam", "Nora"]}, {"name": "Bo", "seats": 4, "passengers": ["Bo"]},
+    ])
+    assert [names for names, *_ in sent] == [{"Sam"}, {"Noor"}, {"Bo"}]

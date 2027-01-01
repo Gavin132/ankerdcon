@@ -18,6 +18,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
 
 from app.config import Settings, get_settings
+from app.constants import Tables
 from app.core import impersonation
 from app.core.database import supabase
 from app.core.logging import get_logger
@@ -278,14 +279,32 @@ def _verified_identity(user_id: str) -> VerifiedIdentity | None:
     return identity
 
 
-def _unique_profile_name(candidate: str) -> str:
+def _names_left_on_records() -> set[str]:
+    """Casefolded names on expenses (payer, shares) and rides (driver); a failed lookup only skips this extra check."""
+    found: set[str] = set()
+    for table, column in (
+        (Tables.EXPENSES, "paid_by"), (Tables.EXPENSE_SHARES, "participant"), (Tables.RIDES, "driver"),
+    ):
+        try:
+            rows = supabase.table(table).select(column).execute().data or []
+        except Exception as e:
+            logger.warning("Could not read %s.%s to protect names: %s", table, column, e)
+            continue
+        found.update(str(r[column]).casefold() for r in rows if r.get(column))
+    return found
+
+
+def _unique_profile_name(candidate: str, *, by_admin: bool = False) -> str:
     """A name for a new profile that nobody uses yet — not as their current
     name and not as a former one (alias), ignoring case. Rides, meals and
     trips record people by name, so a clash would hand the newcomer someone
     else's sign-ups. Discord usernames are unique on Discord, but not against
-    Google display names or names people picked themselves here."""
+    Google display names or names people picked themselves here. Nor one a deleted member left on expenses or
+    rides: with it would come their debts. An admin may use such a name on purpose, to give it back (`by_admin`)."""
     rows = supabase.table("profiles").select("name, aliases").execute().data or []
     taken = {n.casefold() for r in rows for n in [r.get("name"), *(r.get("aliases") or [])] if n}
+    if not by_admin:
+        taken |= _names_left_on_records()
     if candidate.casefold() not in taken:
         return candidate
     for suffix in range(2, 100):

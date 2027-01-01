@@ -417,7 +417,8 @@ export function useAdminBulkDeleteEvents() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (eventIds: string[]) => bulkDeleteAdminEvents(eventIds),
-    onSuccess: () => invalidateEventQueries(qc),
+    // Also after an error: some of them may be gone.
+    onSettled: () => invalidateEventQueries(qc),
   });
 }
 

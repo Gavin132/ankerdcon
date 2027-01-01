@@ -32,6 +32,7 @@ import { OptionalMark } from "../../components/common/OptionalMark";
 import { ToggleRow } from "../../components/common/ToggleRow";
 import { LocationSearchInput } from "../../components/common/LocationSearchInput";
 import { uploadEventCoverImage } from "../../services/storage.service";
+import { changedFields } from "./eventPayload";
 import { DrawerFooter } from "./components/DrawerFooter";
 import { askConfirm } from "../../store/confirm.store";
 import { countOf, formatAmount, formatDate } from "../../utils/format";
@@ -68,6 +69,33 @@ const eventSchema = z.object({
   what_to_bring: optStr,
 });
 type EventForm = z.infer<typeof eventSchema>;
+
+/** An emptied field is `null`, not `undefined`: JSON drops that, and the server would leave the old value. */
+function eventPayload(values: EventForm, ticketTypes: TicketType[]) {
+  const strip = (v: string | undefined) => v || null;
+  return {
+    event_name: values.event_name,
+    is_hotel: values.is_hotel,
+    event_type: values.event_type || null,
+    hotel_location: strip(values.hotel_location),
+    hotel_location_maps_url: strip(values.hotel_location_maps_url),
+    hotel_info: strip(values.hotel_info),
+    hotel_booking_name: strip(values.hotel_booking_name),
+    event_group_id: strip(values.event_group_id),
+    image_url: strip(values.image_url),
+    description: strip(values.description),
+    location: strip(values.location),
+    location_maps_url: strip(values.location_maps_url),
+    website: strip(values.website),
+    ticket_url: strip(values.ticket_url),
+    ticket_sale_start: strip(values.ticket_sale_start),
+    locker_info: strip(values.locker_info),
+    parking_info: strip(values.parking_info),
+    special_instructions: strip(values.special_instructions),
+    what_to_bring: strip(values.what_to_bring),
+    ticket_types: ticketTypes,
+  };
+}
 
 // ── Days section (inside the drawer, existing events only) ────────────────────
 
@@ -295,7 +323,7 @@ export function EventEditDrawer({
     handleSubmit,
     setValue,
     watch,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, defaultValues: opened },
   } = useForm<EventForm>({
     resolver: zodResolver(eventSchema),
     defaultValues: {
@@ -336,35 +364,12 @@ export function EventEditDrawer({
   }
 
   async function onSubmit(values: EventForm) {
-    // Explicit `null` (not `undefined`) for a cleared field: `undefined` gets
-    // dropped entirely by JSON.stringify, so the backend never even sees the
-    // key and leaves the existing value untouched on update.
-    const strip = (v: string | undefined) => v || null;
-    const cleaned = {
-      event_name: values.event_name,
-      is_hotel: values.is_hotel,
-      event_type: values.event_type || null,
-      hotel_location: strip(values.hotel_location),
-      hotel_location_maps_url: strip(values.hotel_location_maps_url),
-      hotel_info: strip(values.hotel_info),
-      hotel_booking_name: strip(values.hotel_booking_name),
-      event_group_id: strip(values.event_group_id),
-      image_url: strip(values.image_url),
-      description: strip(values.description),
-      location: strip(values.location),
-      location_maps_url: strip(values.location_maps_url),
-      website: strip(values.website),
-      ticket_url: strip(values.ticket_url),
-      ticket_sale_start: strip(values.ticket_sale_start),
-      locker_info: strip(values.locker_info),
-      parking_info: strip(values.parking_info),
-      special_instructions: strip(values.special_instructions),
-      what_to_bring: strip(values.what_to_bring),
-      ticket_types: ticketTypes,
-    };
+    const cleaned = eventPayload(values, ticketTypes);
     try {
       if (isEdit) {
-        await updateMutation.mutateAsync({ id: event.id, ...cleaned });
+        // Only what was changed here: another admin may have saved the rest of it in the meantime.
+        const changed = changedFields(eventPayload(opened as EventForm, initialTicketTypes.current), cleaned);
+        if (Object.keys(changed).length > 0) await updateMutation.mutateAsync({ id: event.id, ...changed });
         toast("success", "Evenement bijgewerkt.");
       } else {
         const created = await createMutation.mutateAsync(cleaned);
@@ -415,7 +420,7 @@ export function EventEditDrawer({
           isEdit={isEdit}
         />
       }
-      remove={isEdit && onRemove ? { label: "Evenement verwijderen", title: `${event.event_name} verwijderen?`, message: "Het evenement en alle dagen verdwijnen voor iedereen. Dit kan niet ongedaan worden gemaakt.", onConfirm: () => onRemove(event) } : undefined}
+      remove={isEdit && onRemove ? { label: "Evenement verwijderen", title: `${event.event_name} verwijderen?`, message: "Het evenement en alle dagen verdwijnen voor iedereen. Wie was aangemeld krijgt een bericht. Staan er nog ritten, activiteiten of uitgaven op, dan kan het niet: haal die eerst weg. Dit kan niet ongedaan worden gemaakt.", onConfirm: () => onRemove(event) } : undefined}
     >
       <form
         id="event-form"

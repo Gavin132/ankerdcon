@@ -647,7 +647,7 @@ appear when the server cannot be reached, the member is not signed in, or the ap
   quick choice on top: Alles, Alleen belangrijk (`IMPORTANT_CATEGORY_IDS`: new events, ticket sales, new expenses, the ticket poll and new
   activities, the departure and meeting point messages, not the reminders a day before or on the day itself),
   Alleen betalingen. **Stille uren** (`profiles.quiet_hours_start/end`, migration v2.44; `in_quiet_hours` in `notification_service.py`): between two hours (Dutch time,
-  may run past midnight) a member gets no category DM or push; it is skipped, not sent later, and a payment request still arrives. **"Alleen mijn evenementen"**
+  may run past midnight) a member gets no category DM or push, and a payment request still arrives. News is skipped (it is in the app); an event reminder or ticket sale is kept and sent when the quiet hours end, if that is the same day (`send_waiting`; kept in memory, so a restart loses it). **"Alleen mijn evenementen"**
   (`profiles.notify_own_trips_only`, on by default) limits new activities and new expenses to people who
   are going on that trip (everyone signed up for any of its days; for an expense also whoever shares in it);
   rides already only went to people on that day. Event and ticket-sale notifications stay for everyone
@@ -655,7 +655,7 @@ appear when the server cannot be reached, the member is not signed in, or the ap
   saved channel(s);
 - **payment requests and confirmations**, the same way;
 - **Vertrek** (`ride_reminder`): within the hour before a ride leaves, its driver and passengers get the time and
-  pickup place, once per ride and again when the time changes. Not for a car without a time;
+  pickup place, once per ride and again when the time changes. For a ride to an activity each car hears its own driver, and the ride moves along when the activity gets another time. Not for a car without a time;
 - **Verzamelpunt** (`meeting_point`), when somebody sets one, to the others on that day;
 - **Ticket poll** (`ticket_vote`), when an admin opens a ticket vote and when the tickets are bought; limited to the
   trip's people by "Alleen mijn evenementen";

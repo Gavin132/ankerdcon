@@ -25,6 +25,7 @@ from app.core.security import add_security_headers, limit_body_size, rate_limit
 from app.routers import admin, admin_content, admin_media, admin_reminders, announcements, badges, calendar, changelog, cosplays, discord_interactions, expenses, feedback, link_preview, meal_categories, meals, meetings, parking, push, ride_costs, rides, settlements, stories, ticket_polls, users, weather
 from app.services.avatar_refresh import refresh_discord_avatars
 from app.services.impersonation_log import record_changes
+from app.services.notification_service import send_waiting
 from app.services.reminder_scheduler import (
     check_and_send_reminders,
     check_and_send_ride_reminders,
@@ -61,6 +62,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # carries an exact time, not just a date.
     _scheduler.add_job(check_and_send_ticket_reminders, "interval", minutes=15)
     _scheduler.add_job(check_and_send_ride_reminders, "interval", minutes=5)
+    _scheduler.add_job(send_waiting, "interval", minutes=5)
     # Not async, so it runs in a thread and a slow Discord holds up nothing. Also once after a start,
     # so a picture that broke does not wait for the night.
     _scheduler.add_job(refresh_discord_avatars, "cron", hour=5, minute=0)

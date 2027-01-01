@@ -1,6 +1,6 @@
 """Seats in a restaurant ride's cars: the backend counts them, not only the button in the app."""
 import pytest
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 
 from app.models.rides import RestaurantAssignRequest, RestaurantDriverRequest
 from app.routers import rides
@@ -15,7 +15,7 @@ def _cars():
 
 
 def _assign(user, driver):
-    rides.assign_to_driver("r1", RestaurantAssignRequest(user_name=user, driver_name=driver), current_user=user)
+    rides.assign_to_driver("r1", RestaurantAssignRequest(user_name=user, driver_name=driver), BackgroundTasks(), current_user=user)
 
 
 def test_a_full_car_cannot_be_joined(monkeypatch):
@@ -54,7 +54,7 @@ def test_choosing_the_car_you_are_already_in_changes_nothing(monkeypatch):
 
 def test_who_starts_driving_leaves_the_car_they_were_in(monkeypatch):
     t = _use(monkeypatch, [{"id": "r1", "restaurant_drivers": _cars()}])
-    rides.add_restaurant_driver("r1", RestaurantDriverRequest(user_name="Alex", seats=4), current_user="Alex")
+    rides.add_restaurant_driver("r1", RestaurantDriverRequest(user_name="Alex", seats=4), BackgroundTasks(), current_user="Alex")
     sam, _bo, alex = t.rows["r1"]["restaurant_drivers"]
     assert sam["passengers"] == ["Sam"] and alex == {"name": "Alex", "seats": 4, "passengers": ["Alex"]}
 

@@ -14,6 +14,7 @@ from app.routes import MealRoutes
 from app.services import change_messages, notification_service
 from app.services.discord_bot import escape_markdown
 from app.services.geocoding_service import resolve_location
+from app.services.trip_days import move_activity_cars
 from app import messages as M
 from app.core.database import supabase
 
@@ -230,6 +231,7 @@ async def update_meal(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maaltijd niet gevonden.")
     if "location" in updates or "maps_url" in updates:
         background_tasks.add_task(_move_pin, meal_id, dict(updates))
+    await run_in_threadpool(move_activity_cars, row.data[0], updates.get("time"))
     background_tasks.add_task(change_messages.activity_changed, row.data[0], dict(updates), current_user)
 
 

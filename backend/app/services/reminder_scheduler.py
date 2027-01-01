@@ -218,19 +218,23 @@ async def check_and_send_ride_reminders() -> None:
         def resolve(stored: str) -> str:
             return names.get(stored.lower(), stored)
 
-        driver = resolve(ride["driver"])
-        passengers = list(dict.fromkeys(n for p in ride.get("passengers") or [] if (n := resolve(p)) != driver))
+        # To an activity there are several cars in one ride, each with its own driver.
+        cars = [(ride["driver"], ride.get("passengers") or [])] if ride.get("direction") != "Restaurant" else [
+            (c["name"], c.get("passengers") or []) for c in ride.get("restaurant_drivers") or [] if c.get("name")
+        ]
         time = leaves.strftime("%H:%M")
         start = discord_bot.escape_markdown(ride.get("start_location") or "de afgesproken plek")
-        riders_line = f"👥 Met: {discord_bot.escape_markdown(', '.join(passengers))}" if passengers else "Er rijdt niemand met je mee."
-        messages_by_group = [
-            ({driver}, M.DM_RIDE_REMINDER_DRIVER.format(time=time, start_location=start, riders_line=riders_line)),
-        ]
-        if passengers:
-            messages_by_group.append((
-                set(passengers),
-                M.DM_RIDE_REMINDER_PASSENGER.format(driver=discord_bot.escape_markdown(driver), time=time, start_location=start),
-            ))
+        messages_by_group: list[tuple[set[str], str]] = []
+        for stored_driver, stored_passengers in cars:
+            driver = resolve(stored_driver)
+            passengers = list(dict.fromkeys(n for p in stored_passengers if (n := resolve(p)) != driver))
+            riders_line = f"👥 Met: {discord_bot.escape_markdown(', '.join(passengers))}" if passengers else "Er rijdt niemand met je mee."
+            messages_by_group.append(({driver}, M.DM_RIDE_REMINDER_DRIVER.format(time=time, start_location=start, riders_line=riders_line)))
+            if passengers:
+                messages_by_group.append((
+                    set(passengers),
+                    M.DM_RIDE_REMINDER_PASSENGER.format(driver=discord_bot.escape_markdown(driver), time=time, start_location=start),
+                ))
         for recipients, content in messages_by_group:
             notification_service.broadcast_category_dm(
                 settings.discord_bot_token,

@@ -71,7 +71,7 @@ export function AdminEventsPage() {
       await deleteMany.mutateAsync(ids);
       toast("success", `${countOf(ids.length, "evenement", "evenementen")} verwijderd.`);
     } catch (e) {
-      toast("error", "Kon de evenementen niet verwijderen. Probeer het opnieuw.");
+      toast("error", errorText(e, "Kon de evenementen niet verwijderen. Probeer het opnieuw."));
       throw e;
     }
   }

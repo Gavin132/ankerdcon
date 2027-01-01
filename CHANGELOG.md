@@ -9,6 +9,12 @@ All notable changes to Ankerd Con are documented here.
   shop and the date are filled in from it, and then you only choose "Samen delen" or "Ieder kiest zelf". Any expense can have a photo now.
 - **Admins: who goes, and signing them off.** Mensen in Beheer has "Wie gaat er mee": sign somebody off for the whole event or one day, and give
   up their seat and bed at the same time. It can be undone.
+- **You hear it when a plan falls through.** When an event is deleted, when the driver to an activity cancels, and when your passenger takes their
+  own car instead. The reminder before leaving for an activity now reaches everybody in every car, at the new time if the activity moved.
+- **Quiet hours** no longer swallow the reminder of an event or a ticket sale: it comes when they are over.
+- **After changing your name** you still hear about new activities, expenses and polls of your own events.
+- **Admins:** an event with rides, activities or expenses on it can no longer be deleted by accident. Two admins can change the same event without
+  undoing each other's work. Switching a member off leaves past events as they were and tells the people who would have ridden along.
 - **Admins: seats per event.** Under the name of an event in Beheer is how many seats there are in all the cars together.
 
 ## [2.3.4] - Not announced yet

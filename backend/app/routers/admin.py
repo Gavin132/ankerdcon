@@ -57,7 +57,7 @@ from app.routers.rides import _notify_ride_created
 from app.routers.settlements import confirm_settlement_of_share
 from app.services import change_messages
 from app.services.reminder_scheduler import _parse_date as parse_day, countdown_date
-from app.services.trip_days import move_days, rename_trip
+from app.services.trip_days import move_activity_cars, move_days, rename_trip
 from app.services.geocoding_service import resolve_location
 from app.models.meal import Meal
 from app.models.rides import CreateRideRequest, Ride
@@ -158,7 +158,7 @@ def _reject_taken_aliases(aliases: list[str]) -> None:
 @router.post(AdminRoutes.USERS, response_model=User, status_code=status.HTTP_201_CREATED)
 def admin_create_user(body: AdminCreateUserRequest, _: str = Depends(get_admin_user)) -> User:
     """Create a stub profile to allowlist a new user before they log in with Discord."""
-    if _unique_profile_name(body.name) != body.name:
+    if _unique_profile_name(body.name, by_admin=True) != body.name:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Deze naam is al in gebruik (of was de naam van iemand anders).",
@@ -310,14 +310,50 @@ def admin_impersonate_user(
     return {"access_token": token, "name": profile["name"]}
 
 
-def _remove_user_from_all_events(name: str, aliases: list[str] | None = None) -> None:
-    """Take a member off everything they were signed up for: ride passengers, activities, trip days, hotel
-    rooms and the cars of restaurant rides (a car they drove goes, with the people in it). Their former
-    names go too, so nobody is left on a list as a ghost. Each list is changed with `update_list`, so a
-    sign-up that happens at the same moment is kept."""
-    names = {n for n in [name, *(aliases or [])] if n}
-    if not names:
+def _is_past(when: object) -> bool:
+    """Of an earlier day. Without a date it is not: then it is cleaned up like everything that is still to come."""
+    return bool(when) and change_messages.is_over(str(when))
+
+
+def _drive_no_more(names: set[str], member: str, background_tasks: BackgroundTasks) -> None:
+    """The cars they were going to drive do not go: those rides are deleted, and who sat in them hears it."""
+    try:
+        rows = supabase.table(Tables.RIDES).select("*").execute().data or []
+    except Exception as e:
+        logger.error("Could not read the rides %r drives: %s", member, e)
         return
+    for ride in rows:
+        if ride.get("driver") not in names or ride.get("vehicle_type") != "Car" or ride.get("direction") == "Restaurant" \
+                or ride.get("is_public_transport") or _is_past(ride.get("departure_time")):
+            continue
+        try:
+            gone = supabase.table(Tables.RIDES).delete().eq("id", ride["id"]).execute().data
+        except Exception as e:
+            logger.error("Could not delete ride %s of %r: %s", ride["id"], member, e)
+            continue
+        if gone:
+            background_tasks.add_task(change_messages.ride_deleted, gone[0], member)
+
+
+def _last_day_of_events() -> dict[str, str]:
+    last: dict[str, str] = {}
+    for day in supabase.table(Tables.EVENT_DAYS).select("event_id, date").execute().data or []:
+        when = parse_day(str(day.get("date") or ""))
+        if when and day.get("event_id"):
+            last[day["event_id"]] = max(last.get(day["event_id"], ""), when.isoformat())
+    return last
+
+
+def _remove_user_from_all_events(row: dict, background_tasks: BackgroundTasks, *, keep_past: bool) -> None:
+    """Take a member off everything they were signed up for: ride passengers, activities, trip days, hotel
+    rooms and the cars of restaurant rides (a car they drove goes, with the people in it). Their former names and
+    Discord username go too, so nobody is left on a list as a ghost. Whoever loses a car or a passenger hears it.
+    Each list is changed with `update_list`, so a sign-up that happens at the same moment is kept.
+
+    `keep_past`: what is over stays as it was. Somebody who is only switched off was there, and may come back."""
+    name = row["name"]
+    names = {n for n in [name, row.get("discord_username"), *(row.get("aliases") or [])] if n}
+    _drive_no_more(names, name, background_tasks)
 
     def drop(current: list, _row: dict) -> list | None:
         kept = [m for m in current if m not in names]
@@ -330,6 +366,22 @@ def _remove_user_from_all_events(name: str, aliases: list[str] | None = None) ->
         ]
         return kept if kept != cars else None
 
+    last_day: dict[str, str] = {}
+    if keep_past:
+        try:
+            last_day = _last_day_of_events()
+        except Exception as e:
+            logger.error("Could not read the event days to keep %r on past rooms: %s", name, e)
+
+    def day_of(table: str, item: dict) -> object:
+        if table == Tables.RIDES:
+            return item.get("departure_time")
+        if table == Tables.MEALS:
+            return item.get("time")
+        if table == Tables.EVENT_DAYS:
+            return parse_day(str(item.get("date") or ""))
+        return last_day.get(item.get("event_id") or "")
+
     for table, field, change, jsonb in [
         (Tables.RIDES, "passengers", drop, False),
         (Tables.RIDES, "restaurant_drivers", drop_from_cars, True),
@@ -338,24 +390,32 @@ def _remove_user_from_all_events(name: str, aliases: list[str] | None = None) ->
         (Tables.HOTEL_ROOMS, "occupants", drop, False),
     ]:
         try:
-            rows = supabase.table(table).select(f"id, {field}").execute().data or []
+            rows = supabase.table(table).select("*").execute().data or []
         except Exception as e:
             logger.error("Cleanup %s.%s failed for %r: %s", table, field, name, e)
             continue
-        for row in rows:
-            if not row.get(field):
+        for item in rows:
+            if not item.get(field) or (keep_past and _is_past(day_of(table, item))):
                 continue
             try:
-                update_list(table, row["id"], field, change, jsonb=jsonb)
+                before, after = update_list(table, item["id"], field, change, jsonb=jsonb)
             except Exception as e:  # one stuck row must not leave the rest of the member's sign-ups behind
-                logger.error("Cleanup %s.%s of %s failed for %r: %s", table, field, row["id"], name, e)
+                logger.error("Cleanup %s.%s of %s failed for %r: %s", table, field, item["id"], name, e)
+                continue
+            was = before.get(field) or []
+            if table != Tables.RIDES or len(was) == len(after) and was == after:
+                continue
+            if field == "passengers":
+                background_tasks.add_task(change_messages.ride_left, item, [name], name)
+            else:
+                background_tasks.add_task(change_messages.activity_cars_changed, item, was, after, name)
 
 
-def _after_deactivation(row: dict, settings: Settings) -> None:
+def _after_deactivation(row: dict, settings: Settings, background_tasks: BackgroundTasks) -> None:
     """What deactivating a member also does, however it was done (one by one or in bulk): they come off every
-    list they were on, and they get a Discord message when they allow one."""
+    list that is still to come, and they get a Discord message when they allow one."""
     if row.get("name"):
-        _remove_user_from_all_events(row["name"], row.get("aliases"))
+        _remove_user_from_all_events(row, background_tasks, keep_past=True)
     if row.get("allow_dm", True) and row.get("discord_id"):
         try:
             discord_bot.send_deactivated_dm(settings.discord_bot_token, row["discord_id"])
@@ -403,6 +463,7 @@ def _check_new_discord_id(row: dict, user_id: str, discord_id: str | None) -> No
 def admin_update_user(
     user_id: str,
     body: AdminUpdateUserRequest,
+    background_tasks: BackgroundTasks,
     _: str = Depends(get_admin_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
@@ -443,12 +504,21 @@ def admin_update_user(
 
     # Deactivation: send DM + remove from all events
     if body.is_active is False and row.get("is_active") is not False:
-        _after_deactivation(row, settings)
+        _after_deactivation(row, settings, background_tasks)
 
 
-def _report_bulk_failures(failed: int, total: int) -> None:
+def _send_now(background_tasks: BackgroundTasks) -> None:
+    """An answer that is an error drops what was still to be sent. These endpoints run in a thread, so it can go first."""
+    for task in background_tasks.tasks:
+        task.func(*task.args, **task.kwargs)
+    background_tasks.tasks.clear()
+
+
+def _report_bulk_failures(failed: int, total: int, background_tasks: BackgroundTasks | None = None) -> None:
     """A bulk action that skips items on errors must not answer "done"; the admin sees how many did not go through."""
     if failed:
+        if background_tasks:
+            _send_now(background_tasks)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=f"{failed} van {total} is niet gelukt. Ververs de pagina en probeer het opnieuw.",
@@ -458,11 +528,12 @@ def _report_bulk_failures(failed: int, total: int) -> None:
 @router.delete(AdminRoutes.USER_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_delete_user(
     user_id: str,
+    background_tasks: BackgroundTasks,
     admin_name: str = Depends(get_admin_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
     try:
-        current = supabase.table(Tables.PROFILES).select("name, discord_id, email, allow_dm, aliases").eq("id", user_id).execute()
+        current = supabase.table(Tables.PROFILES).select("name, discord_id, discord_username, email, allow_dm, aliases").eq("id", user_id).execute()
     except Exception as e:
         logger.error("Failed to fetch user %s for deletion: %s", user_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -477,7 +548,7 @@ def admin_delete_user(
         )
 
     if row.get("name"):
-        _remove_user_from_all_events(row["name"], row.get("aliases"))
+        _remove_user_from_all_events(row, background_tasks, keep_past=False)
 
     try:
         supabase.table(Tables.PROFILES).delete().eq("id", user_id).execute()
@@ -496,13 +567,14 @@ def admin_delete_user(
 @router.post(AdminRoutes.USERS_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_delete_users(
     body: BulkDeleteUsersRequest,
+    background_tasks: BackgroundTasks,
     admin_name: str = Depends(get_admin_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
     failed = 0
     for user_id in body.user_ids:
         try:
-            current = supabase.table(Tables.PROFILES).select("name, discord_id, email, allow_dm, aliases").eq("id", user_id).execute()
+            current = supabase.table(Tables.PROFILES).select("name, discord_id, discord_username, email, allow_dm, aliases").eq("id", user_id).execute()
         except Exception as e:
             logger.error("Failed to fetch user %s during bulk delete: %s", user_id, e)
             failed += 1
@@ -514,7 +586,7 @@ def admin_bulk_delete_users(
             failed += 1  # never your own account
             continue
         if row.get("name"):
-            _remove_user_from_all_events(row["name"], row.get("aliases"))
+            _remove_user_from_all_events(row, background_tasks, keep_past=False)
         try:
             supabase.table(Tables.PROFILES).delete().eq("id", user_id).execute()
         except Exception as e:
@@ -527,12 +599,13 @@ def admin_bulk_delete_users(
                 discord_bot.send_removed_dm(settings.discord_bot_token, row["discord_id"])
             except Exception as e:
                 logger.warning("Failed to send removal DM to %s: %s", row.get("discord_id"), e)
-    _report_bulk_failures(failed, len(body.user_ids))
+    _report_bulk_failures(failed, len(body.user_ids), background_tasks)
 
 
 @router.post(AdminRoutes.USERS_BULK_DEACTIVATE, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_deactivate_users(
     body: BulkDeactivateUsersRequest,
+    background_tasks: BackgroundTasks,
     admin_name: str = Depends(get_admin_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
@@ -540,7 +613,7 @@ def admin_bulk_deactivate_users(
     failed = 0
     for user_id in body.user_ids:
         try:
-            current = supabase.table(Tables.PROFILES).select("name, discord_id, is_active, allow_dm, aliases").eq("id", user_id).execute()
+            current = supabase.table(Tables.PROFILES).select("name, discord_id, discord_username, is_active, allow_dm, aliases").eq("id", user_id).execute()
             if not current.data:
                 continue
             row = current.data[0]
@@ -554,8 +627,8 @@ def admin_bulk_deactivate_users(
             continue
         forget_viewer(row["name"])
         if row.get("is_active") is not False:
-            _after_deactivation(row, settings)
-    _report_bulk_failures(failed, len(body.user_ids))
+            _after_deactivation(row, settings, background_tasks)
+    _report_bulk_failures(failed, len(body.user_ids), background_tasks)
 
 
 # ── Whitelist ──────────────────────────────────────────────────────────────────
@@ -775,7 +848,7 @@ def admin_bulk_delete_rides(body: BulkDeleteRidesRequest, background_tasks: Back
         except Exception as e:
             logger.error("Failed to delete ride %s during bulk delete: %s", ride_id, e)
             failed += 1
-    _report_bulk_failures(failed, len(body.ride_ids))
+    _report_bulk_failures(failed, len(body.ride_ids), background_tasks)
 
 
 @router.delete(AdminRoutes.RIDE_PASSENGER, status_code=status.HTTP_204_NO_CONTENT)
@@ -846,6 +919,7 @@ async def admin_update_meal(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maaltijd niet gevonden.")
+    await run_in_threadpool(move_activity_cars, before, updates.get("time"))
     background_tasks.add_task(change_messages.activity_changed, before, dict(updates), admin)
 
 
@@ -878,7 +952,7 @@ def admin_bulk_delete_meals(body: BulkDeleteMealsRequest, background_tasks: Back
         except Exception as e:
             logger.error("Failed to delete meal %s during bulk delete: %s", meal_id, e)
             failed += 1
-    _report_bulk_failures(failed, len(body.meal_ids))
+    _report_bulk_failures(failed, len(body.meal_ids), background_tasks)
 
 
 @router.delete(AdminRoutes.MEAL_PARTICIPANT, status_code=status.HTTP_204_NO_CONTENT)
@@ -1010,17 +1084,56 @@ def admin_list_event_days(_: str = Depends(get_admin_user)) -> list[EventDay]:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
 
+def _linked_to(day_ids: list[str]) -> str:
+    """What still hangs on these days, as "2 ritten, 1 uitgave"; empty when nothing does."""
+    if not day_ids:
+        return ""
+    found = [
+        (len(supabase.table(table).select("id").in_("linked_event_id", day_ids).execute().data or []), one, many)
+        for table, one, many in (
+            (Tables.RIDES, "rit", "ritten"), (Tables.MEALS, "activiteit", "activiteiten"), (Tables.EXPENSES, "uitgave", "uitgaven"),
+        )
+    ]
+    return ", ".join(f"{n} {one if n == 1 else many}" for n, one, many in found if n)
+
+
+def _delete_event(event_id: str, admin: str, background_tasks: BackgroundTasks) -> None:
+    """The same rule as for one day: not while rides, activities or expenses hang on it, as they would stay behind on no
+    event at all. Who signed up for something still to come hears that it is off."""
+    days = _event_days(event_id)
+    event = (supabase.table(Tables.EVENTS).select("event_name").eq("id", event_id).execute().data or [{}])[0]
+    linked = _linked_to([d["id"] for d in days])
+    if linked:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"{event.get('event_name') or 'Dit evenement'} heeft nog {linked}. Verwijder die eerst.",
+        )
+    supabase.table(Tables.EVENTS).delete().eq("id", event_id).execute()
+    names = list(dict.fromkeys(n for d in days for n in d.get("participants") or []))
+    last = max((when.isoformat() for d in days if (when := parse_day(d["date"]))), default="")
+    if names and last:
+        background_tasks.add_task(change_messages.event_deleted, event.get("event_name") or "", names, last, admin)
+
+
 @router.post(AdminRoutes.EVENTS_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
-def admin_bulk_delete_events(body: BulkDeleteEventsRequest, _: str = Depends(get_admin_user)) -> None:
-    """Deletes each event and, via ON DELETE CASCADE, every one of its days."""
+def admin_bulk_delete_events(
+    body: BulkDeleteEventsRequest, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user),
+) -> None:
+    """Deletes each event and, via ON DELETE CASCADE, every one of its days. What cannot go is named, the rest does go."""
     failed = 0
+    refused: list[str] = []
     for event_id in body.event_ids:
         try:
-            supabase.table(Tables.EVENTS).delete().eq("id", event_id).execute()
+            _delete_event(event_id, admin, background_tasks)
+        except HTTPException as e:
+            refused.append(str(e.detail))
         except Exception as e:
             logger.error("Failed to delete event %s during bulk delete: %s", event_id, e)
             failed += 1
-    _report_bulk_failures(failed, len(body.event_ids))
+    if refused:
+        _send_now(background_tasks)
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=" ".join(refused))
+    _report_bulk_failures(failed, len(body.event_ids), background_tasks)
 
 
 @router.post(AdminRoutes.EVENTS_BULK_SET_GROUP, status_code=status.HTTP_204_NO_CONTENT)
@@ -1095,9 +1208,11 @@ async def admin_update_event(event_id: str, body: AdminUpdateEventRequest, _: st
 
 
 @router.delete(AdminRoutes.EVENT_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def admin_delete_event(event_id: str, _: str = Depends(get_admin_user)) -> None:
+def admin_delete_event(event_id: str, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user)) -> None:
     try:
-        supabase.table(Tables.EVENTS).delete().eq("id", event_id).execute()
+        _delete_event(event_id, admin, background_tasks)
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error("Failed to delete event %s: %s", event_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)

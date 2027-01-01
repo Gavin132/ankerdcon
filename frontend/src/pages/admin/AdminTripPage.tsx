@@ -170,7 +170,7 @@ function MoreTab({ trip, view, onView, onEdit }: { trip: Trip; view: string | nu
         <SheetDanger
           label="Evenement verwijderen"
           title={`${trip.title} verwijderen?`}
-          message="Het evenement en alle dagen verdwijnen voor iedereen. Dit kan niet ongedaan worden gemaakt."
+          message="Het evenement en alle dagen verdwijnen voor iedereen. Wie was aangemeld krijgt een bericht. Staan er nog ritten, activiteiten of uitgaven op, dan kan het niet: haal die eerst weg. Dit kan niet ongedaan worden gemaakt."
           disabled={!eventId || remove.isPending}
           onConfirm={() => void deleteTrip()}
         />
