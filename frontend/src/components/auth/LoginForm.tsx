@@ -54,8 +54,8 @@ export function LoginForm() {
 
       if (error) throw error;
 
-    } catch (err: any) {
-      setError(err.message || "Er is een fout opgetreden bij het inloggen.");
+    } catch (err) {
+      setError((err instanceof Error && err.message) || "Er is een fout opgetreden bij het inloggen.");
       setLoading(null);
     }
   }
@@ -95,7 +95,7 @@ export function LoginForm() {
       </Button>
 
       <p className="px-2 text-center text-xs leading-relaxed text-ink-3">
-        Met Discord ontvang je automatisch herinneringen via DM. Log je liever in met Google? Dat kan, maar koppel dan ook je Discord om berichten te blijven ontvangen.
+        Met Discord kunnen herinneringen als DM binnenkomen; welke je wilt kies je zelf. Log je liever in met Google? Dat kan, maar koppel dan ook je Discord om berichten te blijven ontvangen.
       </p>
 
       {error && (

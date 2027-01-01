@@ -2,7 +2,7 @@
 import pytest
 from fastapi import HTTPException
 
-from app.models.rides import RestaurantAssignRequest
+from app.models.rides import RestaurantAssignRequest, RestaurantDriverRequest
 from app.routers import rides
 from tests.test_atomic import _use
 
@@ -50,3 +50,18 @@ def test_choosing_the_car_you_are_already_in_changes_nothing(monkeypatch):
     _assign("Alex", "Sam")  # Sam's car is full, but Alex is in it
     assert t.rows["r1"]["restaurant_drivers"] == _cars() and t.writes == 0
 
+
+
+def test_who_starts_driving_leaves_the_car_they_were_in(monkeypatch):
+    t = _use(monkeypatch, [{"id": "r1", "restaurant_drivers": _cars()}])
+    rides.add_restaurant_driver("r1", RestaurantDriverRequest(user_name="Alex", seats=4), current_user="Alex")
+    sam, _bo, alex = t.rows["r1"]["restaurant_drivers"]
+    assert sam["passengers"] == ["Sam"] and alex == {"name": "Alex", "seats": 4, "passengers": ["Alex"]}
+
+
+def test_who_drives_cannot_also_ride_along(monkeypatch):
+    t = _use(monkeypatch, [{"id": "r1", "restaurant_drivers": _cars()}])
+    with pytest.raises(HTTPException) as e:
+        _assign("Sam", "Bo")
+    assert e.value.status_code == 400 and "rijdt zelf" in e.value.detail
+    assert t.rows["r1"]["restaurant_drivers"] == _cars()

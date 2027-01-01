@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useCalendar, useHotelRooms } from "./useCalendar";
+import { useMyNames } from "./useUsers";
 import { buildTrip, currentTripId, isTripOver } from "../utils/trips";
 
 /**
@@ -10,7 +11,8 @@ import { buildTrip, currentTripId, isTripOver } from "../utils/trips";
  */
 export function useCurrentTripRoomNumbers(): Map<string, string> {
   const { data: events = [] } = useCalendar();
-  const tripId = currentTripId(events);
+  const { myNames } = useMyNames();
+  const tripId = currentTripId(events, myNames);
   const trip = tripId ? buildTrip(events, tripId) : null;
   const hotelDay = trip && !isTripOver(trip) ? trip.days.find((d) => d.ev.is_hotel)?.ev : undefined;
   const { data: rooms = [] } = useHotelRooms(hotelDay?.id ?? "", { enabled: !!hotelDay });

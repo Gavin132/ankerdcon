@@ -1,7 +1,7 @@
-import { Clock } from "lucide-react";
 import { useTimeStore } from "../../store/time.store";
 import { AdminPage } from "./components/AdminPage";
-import { AdminPageHeader } from "./components/AdminPageHeader";
+import { AdminHead } from "./components/AdminHead";
+import { TimeTravelControl } from "../../components/common/TimeTravelWidget";
 import { ToggleRow } from "../../components/common/ToggleRow";
 
 export function AdminTimeTravelPage() {
@@ -12,16 +12,13 @@ export function AdminTimeTravelPage() {
 
   return (
     <AdminPage width="narrow">
-      <AdminPageHeader
-        eyebrow="Testen"
-        title="Tijdreis"
-        subtitle="Zet de tijd van de app om iets te testen"
-      />
+      <AdminHead title="Tijdreis" />
+      <p className="text-[15px] text-ink-2">Laat de app denken dat het een ander moment is, om iets te testen. Alleen in deze browser.</p>
+      <TimeTravelControl variant="button" />
 
       <ToggleRow
-        icon={<Clock size={16} />}
-        label="Tijdreis-knop tonen"
-        hint="Zet uit om het klokje in de balk te verbergen. Geldt alleen voor deze browser."
+        label="Klokje in de app tonen"
+        hint="Om de tijd ook buiten Beheer te veranderen."
         checked={widgetEnabled}
         onChange={() => setWidgetEnabled(!widgetEnabled)}
       />
@@ -39,11 +36,6 @@ export function AdminTimeTravelPage() {
           </button>
         </div>
       )}
-
-      <p className="text-sm text-ink-3">
-        Deze voorkeur wordt per browser onthouden (niet gedeeld met andere admins). Wat de app als &quot;nu&quot;
-        gebruikt verandert alleen met het klokje zelf.
-      </p>
     </AdminPage>
   );
 }

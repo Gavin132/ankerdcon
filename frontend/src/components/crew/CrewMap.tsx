@@ -1,7 +1,9 @@
+import { isTimeOpen } from "../../utils/rides";
 import { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { KeepMapSized } from "../common/KeepMapSized";
 import { Link } from "react-router-dom";
 import { ExternalLink } from "lucide-react";
 import { useThemeStore } from "../../store/theme.store";
@@ -12,6 +14,8 @@ import { useParkingSpots } from "../../hooks/useParking";
 import { formatTime } from "../../utils/format";
 import { routes } from "../../config/routes";
 import { getNow } from "../../store/time.store";
+import { carHasLeft, latestOutbound } from "../../utils/parkedCar";
+import { parkingPinIcon } from "../../utils/parkingPin";
 import type { AnchorRect } from "../common/UserProfilePopup";
 import type { Meal, Ride, User } from "../../types";
 
@@ -108,19 +112,8 @@ interface ParkingPin {
   outboundRide: Ride | null;
 }
 
-/** One parking pin — no clustering: two different cars genuinely parked
- * right next to each other is a real, if rare, coincidence, not worth a
- * third clustering layer on top of the other two. */
-function parkingPinIcon(): L.DivIcon {
-  const disc = `<div style="width:40px;height:40px;border-radius:9999px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);background:#1b2227;display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1">🚗</div>`;
-  return L.divIcon({
-    className: "crew-pin",
-    html: disc,
-    iconSize: [40, 40],
-    iconAnchor: [20, 20],
-    popupAnchor: [0, -22],
-  });
-}
+// Parking pins are not clustered (utils/parkingPin.ts): two different cars genuinely parked right next to each
+// other is a real, if rare, coincidence, not worth a third clustering layer on top of the other two.
 
 /** Everyone within this many metres of each other becomes one pin. */
 const MERGE_METERS = 20;
@@ -187,17 +180,6 @@ function clusterVenuePins(venues: VenuePin[]): VenueCluster[] {
 }
 
 /** Leaflet measures its container once; this re-measures whenever it changes size (late CSS, rotation, a sheet resizing). */
-function KeepSized() {
-  const map = useMap();
-  useEffect(() => {
-    const el = map.getContainer();
-    const ro = new ResizeObserver(() => map.invalidateSize());
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [map]);
-  return null;
-}
-
 /** Frames every pin: one pin zooms in on it, several fit inside the map. */
 function FitToPins({ pins }: { pins: { user?: User; lat: number; lng: number; key: string }[] }) {
   const map = useMap();
@@ -217,9 +199,6 @@ function FitToPins({ pins }: { pins: { user?: User; lat: number; lng: number; ke
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
-
-/** How long a parking pin lingers after its car's planned departure. */
-const PARKING_LINGER_MS = 2 * 60 * 60 * 1000;
 
 interface CrewMapProps {
   /** Users whose ping is still fresh. Only those that shared a GPS position get a pin. */
@@ -296,15 +275,11 @@ export default function CrewMap({ users, onOpenProfile, trip, meals, rides, allU
     const now = getNow().getTime();
     const out: ParkingPin[] = [];
     for (const spot of parkingSpots) {
-      const outboundRides = rides.filter((r) => r.direction === "Outbound" && r.driver === spot.driver);
       // Several Outbound rides for the same driver shouldn't normally happen
       // (the chauffeur only ever makes their own ride once), but the latest
       // one is the sensible pick if it does.
-      const outboundRide = outboundRides.sort((a, b) => b.departure_time.localeCompare(a.departure_time))[0] ?? null;
-      if (outboundRide) {
-        const departed = new Date(outboundRide.departure_time.replace(" ", "T")).getTime();
-        if (!isNaN(departed) && now - departed > PARKING_LINGER_MS) continue; // the car has already left
-      }
+      const outboundRide = latestOutbound(rides, spot.driver);
+      if (carHasLeft(outboundRide, now)) continue;
       out.push({ driver: spot.driver, lat: spot.lat, lng: spot.lng, outboundRide });
     }
     return out;
@@ -331,7 +306,7 @@ export default function CrewMap({ users, onOpenProfile, trip, meals, rides, allU
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           maxZoom={19}
         />
-        <KeepSized />
+        <KeepMapSized />
         <FitToPins pins={[...clusters, ...venueClusters, ...parkingPins.map((p) => ({ ...p, key: `parking:${p.driver}` }))]} />
         {venueClusters.map((c) => (
           <Marker key={c.key} position={[c.lat, c.lng]} icon={venuePinIcon(c.members)}>
@@ -375,7 +350,7 @@ export default function CrewMap({ users, onOpenProfile, trip, meals, rides, allU
                 </p>
                 {p.outboundRide ? (
                   <>
-                    <p className="text-hero/70">Vertrekt om {formatTime(p.outboundRide.departure_time)}</p>
+                    <p className="text-hero/70">{isTimeOpen(p.outboundRide) ? "Vertrektijd volgt" : `Vertrekt om ${formatTime(p.outboundRide.departure_time)}`}</p>
                     <Link
                       to={routes.ride.view(p.outboundRide.id)}
                       className="mt-1 inline-flex items-center gap-0.5 text-[12px] font-semibold text-brand-text hover:underline"

@@ -1,4 +1,13 @@
 import { ExternalLink, Navigation } from "lucide-react";
+import { CarLabel } from "../common/CarLabel";
+import { ParkedCarLink } from "./ParkedCarLink";
+import { Link } from "react-router-dom";
+import { routes } from "../../config/routes";
+import { todayKey } from "../../utils/date";
+import { useIsViewer } from "../../hooks/useIsViewer";
+import { useMyNames, useUsers } from "../../hooks/useUsers";
+import { useParkedCar } from "../../hooks/useParkedCar";
+import { findUser } from "../../utils/people";
 import { buildEmbedUrl, buildMapsOpenUrl } from "../../utils/maps";
 import type { Ride } from "../../types";
 
@@ -7,6 +16,14 @@ interface RideActionsProps {
 }
 
 export function RideActions({ ride }: RideActionsProps) {
+  const { data: users = [] } = useUsers();
+  const viewer = useIsViewer();
+  const { isMine } = useMyNames();
+  const parkedSpot = useParkedCar(ride);
+  const driver = ride.is_public_transport ? undefined : findUser(users, ride.driver);
+  const hasCar = !!(driver?.car_description || driver?.car_color);
+  // On the day itself whoever is in the car can say where it stands.
+  const canPark = !viewer && !ride.is_public_transport && !parkedSpot && ride.departure_time.slice(0, 10) === todayKey() && [ride.driver, ...ride.passengers].some(isMine);
   const isInbound = ride.direction === "Inbound";
   const fromLabel = ride.start_location;
   const toLabel   = ride.end_location || (isInbound ? "Con locatie" : "Bestemming");
@@ -25,7 +42,7 @@ export function RideActions({ ride }: RideActionsProps) {
             href={openUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-primary btn-compact shrink-0 px-3"
+            className="btn-soft btn-compact shrink-0 px-3"
           >
             <Navigation size={12} />
             Route openen
@@ -43,11 +60,14 @@ export function RideActions({ ride }: RideActionsProps) {
         />
       </div>
 
-      {/* ── Parking info ─────────────────────────────────────────── */}
-      {ride.parking_info && (
-        <div className="card-surface px-4 py-4">
-          <h2 className="section-label mb-0.5">Parkeerinfo</h2>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{ride.parking_info}</p>
+      {/* ── The car: what it is, where it is parked and the driver's parking note, in one card ── */}
+      {(hasCar || parkedSpot || ride.parking_info || canPark) && (
+        <div className="card-surface space-y-2 px-4 py-4">
+          <h2 className="section-label mb-0.5">Auto en parkeren</h2>
+          {hasCar && <CarLabel description={driver?.car_description} color={driver?.car_color} className="text-sm text-ink-2" />}
+          {canPark && <Link to={routes.crew} state={{ action: "parking" }} className="btn-soft w-full px-3">Parkeerplek opslaan</Link>}
+          {parkedSpot && <div><ParkedCarLink spot={parkedSpot} className="text-sm" /></div>}
+          {ride.parking_info && <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{ride.parking_info}</p>}
         </div>
       )}
     </>

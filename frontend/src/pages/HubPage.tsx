@@ -1,5 +1,5 @@
+import { LoadFailed } from "../components/common/LoadFailed";
 import { motion } from "framer-motion";
-import { MapPin, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { routes } from "../config/routes";
@@ -12,7 +12,7 @@ import { useCalendar } from "../hooks/useCalendar";
 import { useRides } from "../hooks/useRides";
 import { useMeals } from "../hooks/useMeals";
 import { useExpenses } from "../hooks/useExpenses";
-import { useCurrentUser, useUsers } from "../hooks/useUsers";
+import { useCurrentUser, useMyNames, useUsers } from "../hooks/useUsers";
 import { groupCalendarEntries, dayShort } from "../utils/multiDay";
 import { UpcomingEventsCarousel } from "../components/hub/UpcomingEventsCarousel";
 import { QuickRideTiles } from "../components/hub/QuickRideTiles";
@@ -20,7 +20,9 @@ import { useIsViewer } from "../hooks/useIsViewer";
 import { InstallHint, useShowInstallHint } from "../components/common/InstallHint";
 import { MealTodayCard } from "../components/hub/MealTodayCard";
 import { TicketShortcutCard } from "../components/hub/TicketShortcutCard";
-import { LocationPingModal } from "../components/hub/LocationPingModal";
+import { HubToday } from "../components/hub/HubToday";
+import { AfterTripCard } from "../components/hub/AfterTripCard";
+import { useTodayPlan } from "../hooks/useTodayPlan";
 import { StoryRing } from "../components/story/StoryRing";
 import { StoryViewer } from "../components/story/StoryViewer";
 import { AddStoryTile } from "../components/story/AddStoryTile";
@@ -32,9 +34,6 @@ import type { CalendarEvent, Meal, User } from "../types";
 
 const MAX_CAROUSEL_ITEMS = 8;
 
-const DAYS_NL = ["Zondag","Maandag","Dinsdag","Woensdag","Donderdag","Vrijdag","Zaterdag"];
-const MONTHS_NL = ["jan","feb","mrt","apr","mei","jun","jul","aug","sep","okt","nov","dec"];
-
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export function HubPage() {
@@ -44,16 +43,17 @@ export function HubPage() {
   const currentUser = useAuthStore((s) => s.currentUser);
   const [popupUser, setPopupUser] = useState<User | null>(null);
   const [popupAnchorRect, setPopupAnchorRect] = useState<AnchorRect>({ top: 0, left: 0, right: 0, height: 0 });
-  const [pingOpen, setPingOpen] = useState(false);
   const [storyViewerDayId, setStoryViewerDayId] = useState<string | null>(null);
 
-  const { data: events, isLoading: evLoading } = useCalendar();
+  const { data: events, isLoading: evLoading, isError: evError, refetch: refetchEvents } = useCalendar();
   const { data: rides } = useRides();
   const { data: meals } = useMeals();
   const { data: expenses = [] } = useExpenses();
   const { data: users } = useUsers();
   const { data: me } = useCurrentUser();
+  const { myNames } = useMyNames();
   useTimeStore((s) => s.override); // re-render when the time-travel override changes
+  const today = useTodayPlan();
 
   // `events` is available from useCalendar() regardless of its loading
   // state, so all of this (including the useStorySummary hook call) is safe
@@ -111,16 +111,23 @@ export function HubPage() {
     null;
 
   if (evLoading) return <HubSkeleton />;
+  if (evError && !events?.length) return <LoadFailed onRetry={() => void refetchEvents()} />;
 
   const now = getNow();
   const hour = now.getHours();
   const greeting = hour < 12 ? "Goedemorgen" : hour < 18 ? "Goedemiddag" : "Goedenavond";
-  const todayFormatted = `${DAYS_NL[now.getDay()]} ${now.getDate()} ${MONTHS_NL[now.getMonth()]}`;
+  // On an event day the first screen is for the day itself: no greeting above it.
+  const showGreeting = me?.show_greeting !== false && !today;
 
   // Nearest upcoming event — drives the quick-ride tiles below.
   const event = upcomingItems[0]
     ? (upcomingItems[0].type === "single" ? upcomingItems[0].ev : upcomingItems[0].events[0].ev)
     : null;
+
+  const goingTo = (ev: CalendarEvent) =>
+    (events ?? [])
+      .filter((e) => (ev.multi_day_id ? e.multi_day_id === ev.multi_day_id : e.id === ev.id))
+      .some((e) => (e.participants ?? []).some((p) => myNames.includes(p)));
 
   // Nearest upcoming meal that needs transport organised, for the event's own
   // restaurant quick-ride tiles — only relevant when the event has no hotel
@@ -134,6 +141,12 @@ export function HubPage() {
         .map((x) => x.m)[0]
     : undefined;
 
+  // The two ride shortcuts, in the card of the event they are for. Offering or taking a ride is for who is going; signing up
+  // comes first (the card and "Voor jou").
+  const rideButtons = event && !viewer && goingTo(event)
+    ? <QuickRideTiles event={event} restaurantMeal={restaurantMeal} rides={rides ?? []} />
+    : undefined;
+
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <>
@@ -145,13 +158,11 @@ export function HubPage() {
     >
 
       {/* ── Greeting ──────────────────────────────────────────────────────── */}
-      {me?.show_greeting !== false ? (
+      {/* One line: the date is on the phone already, and two lines took a tenth of the screen. */}
+      {showGreeting ? (
         <motion.div variants={listItem} className="min-w-0">
-          <p className="label-quiet">
-            {greeting} · {todayFormatted}
-          </p>
-          <h1 className="mt-1 truncate font-display text-[28px] font-extrabold uppercase leading-[0.95] tracking-[0.005em] text-ink md:text-[34px]">
-            {me?.name ?? "…"}
+          <h1 className="truncate font-display text-[24px] font-extrabold uppercase leading-none tracking-[0.005em] text-ink md:text-[30px]">
+            {greeting}, {me?.name ?? "…"}
           </h1>
         </motion.div>
       ) : (
@@ -163,14 +174,10 @@ export function HubPage() {
       {showStories && (
         <motion.div variants={listItem}>
           <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {!viewer && (
-              <>
-                <AddStoryTile eventDayId={uploadTargetDay?.id ?? null} />
-                <div className="w-px h-16 shrink-0 self-start bg-line" />
-              </>
-            )}
+            {/* Rings first, so the first circle shows photos instead of uploading; a day still to come has nothing to show. */}
             {storyDays.map((day) => {
               const summary = storySummary?.[day.id];
+              if (day.dateKey > todayStr && !(summary && summary.photo_count > 0)) return null;
               return (
                 <StoryRing
                   key={day.id}
@@ -186,6 +193,12 @@ export function HubPage() {
                 />
               );
             })}
+            {!viewer && (
+              <>
+                <div className="w-px h-16 shrink-0 self-start bg-line" />
+                <AddStoryTile eventDayId={uploadTargetDay?.id ?? null} />
+              </>
+            )}
           </div>
         </motion.div>
       )}
@@ -198,12 +211,23 @@ export function HubPage() {
       )}
 
       {/* Two columns on wide screens: the trip on the left, what needs doing on the right. On a phone the two
-          columns dissolve (max-xl:contents): the trip, the two ride buttons, "Voor jou", a meal today, the shortcuts. */}
+          columns dissolve (max-xl:contents): today's plan, the trip with its ride buttons, "Voor jou", a meal today, the
+          shortcuts. */}
       <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] xl:items-start xl:gap-8">
         <div className="min-w-0 space-y-5 max-xl:contents max-xl:space-y-0">
+          {/* ── On the day itself: under the stories, as wide as the trip card below ── */}
+          {today && (
+            <motion.div variants={listItem}>
+              <HubToday trip={today.trip} plan={today.plan} />
+            </motion.div>
+          )}
+
+          {/* ── The trip that just ended: its photos and costs ── */}
+          {!today && !viewer && <AfterTripCard events={events ?? []} myNames={myNames} />}
+
           {/* ── Upcoming events carousel ───────────────────────────────── */}
           {upcomingItems.length > 0 && (
-            <motion.div variants={listItem} className="max-xl:order-1">
+            <motion.div variants={listItem} className={today ? "max-xl:order-2" : "max-xl:order-1"}>
               <UpcomingEventsCarousel
                 items={upcomingItems}
                 allEvents={events ?? []}
@@ -214,21 +238,18 @@ export function HubPage() {
                   setPopupAnchorRect(rect);
                   setPopupUser(user);
                 }}
+                firstActions={today ? undefined : rideButtons}
               />
             </motion.div>
           )}
 
-          {/* ── Quick ride shortcuts, straight under the trip — switches to the shared restaurant ride
-                itself in the evening when a meal still needs transport. ── */}
-          {event && !viewer && (
-            <motion.div variants={listItem} className="max-xl:order-2">
-              <QuickRideTiles event={event} restaurantMeal={restaurantMeal} rides={rides ?? []} />
-            </motion.div>
-          )}
+          {/* On an event day the way back is what you need next, so the ride buttons come straight under today's plan. */}
+          {today && rideButtons && <motion.div variants={listItem} className="max-xl:order-1">{rideButtons}</motion.div>}
 
           {/* ── A mealplan today: shortcut to it ── */}
           <MealTodayCard
             className="max-xl:order-4"
+            skipMine={!!today}
             meals={meals ?? []}
             myNames={[me?.name, ...(me?.aliases ?? [])].filter((n): n is string => !!n)}
           />
@@ -237,7 +258,7 @@ export function HubPage() {
         <div className="min-w-0 space-y-5 max-xl:contents max-xl:space-y-0">
           {/* ── Voor jou ─────────────────────────────────────────────────── */}
           <ForYouPanel
-            className="max-xl:order-3"
+            className={today ? "max-xl:order-3" : "max-xl:order-2"}
             events={events ?? []}
             rides={rides ?? []}
             meals={meals ?? []}
@@ -245,24 +266,13 @@ export function HubPage() {
             myName={me?.name}
           />
 
-          {/* ── Shortcuts: one card with a row each, not a card per shortcut ── */}
-          <motion.div variants={listItem} className="card-surface divide-y divide-line overflow-hidden max-xl:order-5">
-            <TicketShortcutCard events={events ?? []} />
-            <button
-              type="button"
-              onClick={() => setPingOpen(true)}
-              className="flex min-h-11 w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-sunken"
-            >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
-                <MapPin size={16} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-ink">Locatie pingen</span>
-                <span className="block text-xs text-ink-3">Laat de groep weten waar je bent</span>
-              </span>
-              <ChevronRight size={16} className="shrink-0 text-ink-3" />
-            </button>
-          </motion.div>
+          {/* ── The ticket shortcut. On the day itself "Vandaag" at the top has it; sharing your location is only
+                offered there too, as weeks before an event there is nobody to find. ── */}
+          {!today && (
+            <motion.div variants={listItem} className="card-surface overflow-hidden empty:hidden max-xl:order-5">
+              <TicketShortcutCard events={events ?? []} />
+            </motion.div>
+          )}
         </div>
       </div>
 
@@ -275,12 +285,6 @@ export function HubPage() {
       anchorRect={popupAnchorRect}
       onClose={() => setPopupUser(null)}
       calendarEvents={events ?? []}
-    />
-
-    <LocationPingModal
-      open={pingOpen}
-      onClose={() => setPingOpen(false)}
-      userNames={(users ?? []).map((u) => u.name)}
     />
 
     <StoryViewer

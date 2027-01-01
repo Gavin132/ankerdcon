@@ -29,6 +29,13 @@ export function contrastRatio(a: Rgb, b: Rgb): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** White or ink, whichever reads better on a colour somebody picked for themselves (white on amber is about 2:1). */
+export function textOn(hex: string): string {
+  const rgb = parseHex(hex);
+  if (!rgb) return "";
+  return contrastRatio([255, 255, 255], rgb) >= contrastRatio([15, 21, 25], rgb) ? "#ffffff" : "#0f1519";
+}
+
 export function rgbToHsl([r, g, b]: Rgb): [number, number, number] {
   const [rn, gn, bn] = [r / 255, g / 255, b / 255];
   const max = Math.max(rn, gn, bn);

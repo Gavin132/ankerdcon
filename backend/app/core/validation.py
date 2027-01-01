@@ -1,7 +1,7 @@
 """Shared validators for request models."""
 from __future__ import annotations
 
-from typing import Annotated, Optional
+from typing import Annotated
 from urllib.parse import urlparse
 
 from pydantic import AfterValidator
@@ -38,6 +38,6 @@ def _image_url(value: str | None) -> str | None:
 
 
 # Field types for request models: a link someone can click, and an image.
-WebUrl = Annotated[Optional[str], AfterValidator(web_url)]
-ImageUrl = Annotated[Optional[str], AfterValidator(_image_url)]
+WebUrl = Annotated[str | None, AfterValidator(web_url)]
+ImageUrl = Annotated[str | None, AfterValidator(_image_url)]
 RequiredImageUrl = Annotated[str, AfterValidator(_image_url)]

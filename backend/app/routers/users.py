@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import json
 import time
 import uuid
@@ -16,7 +16,7 @@ from app.core.uploads import clean_image, read_capped
 from app.dependencies import _is_admin, act_as, get_current_user, _strip_discriminator
 from app.models.user import CompleteOnboardingRequest, LocationPingRequest, UpdateNameRequest, UpdatePreferencesRequest, User
 from app.routes import UserRoutes
-from app.services import member_export, notification_service
+from app.services import avatar_refresh, member_export, notification_service
 from app.services.profile_merge import is_placeholder
 from app.services.notification_service import ADMIN_ONLY_CATEGORIES
 from app.services.discord_bot import escape_markdown
@@ -50,8 +50,8 @@ def _remove_banner_file(url: str | None) -> None:
         elif f"/public/{LEGACY_BANNER_BUCKET}/" in url:
             path = url.split(f"/public/{LEGACY_BANNER_BUCKET}/")[-1].split("?")[0]
             supabase.storage.from_(LEGACY_BANNER_BUCKET).remove([path])
-    except Exception:
-        pass  # non-fatal
+    except Exception as e:
+        logger.warning("Could not remove the old file %s: %s", url, e)
 
 
 def _names_claimed_by_others(names: list[str], current_user: str) -> list[str]:
@@ -62,7 +62,7 @@ def _names_claimed_by_others(names: list[str], current_user: str) -> list[str]:
     if not wanted:
         return []
     try:
-        rows = supabase.table(Tables.PROFILES).select("name, aliases").execute().data
+        rows = supabase.table(Tables.PROFILES).select("name, aliases, discord_username").execute().data
     except Exception as e:
         logger.error("Failed to check names against other profiles: %s", e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -70,8 +70,31 @@ def _names_claimed_by_others(names: list[str], current_user: str) -> list[str]:
     for row in rows:
         if row["name"] == current_user:
             continue
-        taken.update(n.casefold() for n in [row["name"], *(row.get("aliases") or [])] if n)
+        taken.update(n.casefold() for n in [row["name"], row.get("discord_username"), *(row.get("aliases") or [])] if n)
+    # A deleted member's name stays on their expenses and rides. Handing it to a new member would
+    # let them request payment for the debts left under it, so those names are taken too, unless
+    # they are one of the caller's own (a former name of theirs is still theirs).
+    mine = {current_user.casefold()}
+    for row in rows:
+        if row["name"] == current_user:
+            mine.update(a.casefold() for a in (row.get("aliases") or []) if a)
+    taken.update(_names_left_on_records() - mine)
     return [original for key, original in wanted.items() if key in taken]
+
+
+def _names_left_on_records() -> set[str]:
+    """Casefolded names on expenses (payer, shares) and rides (driver); a failed lookup only skips this extra check."""
+    found: set[str] = set()
+    for table, column in (
+        (Tables.EXPENSES, "paid_by"), (Tables.EXPENSE_SHARES, "participant"), (Tables.RIDES, "driver"),
+    ):
+        try:
+            rows = supabase.table(table).select(column).execute().data or []
+        except Exception as e:
+            logger.warning("Could not read %s.%s to protect names: %s", table, column, e)
+            continue
+        found.update(str(r[column]).casefold() for r in rows if r.get(column))
+    return found
 
 
 def _reject_claimed_aliases(aliases: list[str] | None, current_user: str) -> None:
@@ -128,6 +151,8 @@ def update_preferences(
         "color":                   body.color,
         "font":                    body.font,
         "bio":                     body.bio,
+        "car_description":         body.car_description,
+        "car_color":               body.car_color,
         "banner_color":            body.banner_color,
         "banner_position":         body.banner_position,
         "pronouns":                body.pronouns,
@@ -154,6 +179,8 @@ def update_preferences(
     except Exception as e:
         logger.error("Failed to update preferences for %s: %s", current_user, e)
         # The quiet hours need migration v2.44: say so, instead of a database error that tells nothing.
+        if "car_description" in str(e) or "car_color" in str(e):
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Je auto opslaan kan nog niet. Probeer het later opnieuw.")
         if "quiet_hours" in str(e):
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Stille uren zijn nog niet beschikbaar. Probeer het later opnieuw.")
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -242,6 +269,11 @@ def update_name(
 
     if not response.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gebruiker niet gevonden.")
+    try:
+        # A phone is looked up by the name of now: left behind, its notifications stop without a word.
+        supabase.table(Tables.PUSH_SUBSCRIPTIONS).update({"user_name": new_name}).eq("user_name", current_user).execute()
+    except Exception as e:
+        logger.error("Could not move the push subscriptions of %s to %s: %s", current_user, new_name, e)
 
 
 @router.put(UserRoutes.LOCATION, status_code=status.HTTP_204_NO_CONTENT)
@@ -261,7 +293,7 @@ def ping_location(
     ping: dict = {
         "zone": body.zone.strip(),
         "text": body.text.strip(),
-        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     if body.lat is not None and body.lng is not None:
         ping["lat"] = round(body.lat, 5)
@@ -302,6 +334,10 @@ def complete_onboarding(
     if body.notification_categories is not None:
         _require_admin_for_categories(body.notification_categories, current_user)
         updates["notification_categories"] = body.notification_categories
+    # Nicknames are optional (somebody without one typed something just to get past the step). Sending none keeps
+    # what an admin already typed in, rather than wiping it.
+    if not any(a.strip() for a in body.aliases or []):
+        updates.pop("aliases", None)
 
     try:
         supabase.table(Tables.PROFILES).update(updates).eq("name", current_user).execute()
@@ -566,8 +602,8 @@ def _store_banner(current_user: str, position: str | None, content: bytes) -> di
         logger.error("Failed to save banner URL for user %s: %s", current_user, e)
         try:
             minio_client.delete_object(key)
-        except Exception:
-            pass
+        except Exception as cleanup:
+            logger.warning("Could not remove the unsaved upload %s: %s", key, cleanup)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
     # Only now that the new banner is saved: remove the one it replaces.
@@ -620,14 +656,14 @@ def _store_avatar(current_user: str, content: bytes) -> dict:
         supabase.table(Tables.PROFILES).update({
             "avatar_url": url,
             "avatar_custom": True,
-            "avatar_synced_at": datetime.now(timezone.utc).isoformat(),
+            "avatar_synced_at": datetime.now(UTC).isoformat(),
         }).eq("name", current_user).execute()
     except Exception as e:
         logger.error("Failed to save avatar URL for user %s: %s", current_user, e)
         try:
             minio_client.delete_object(key)
-        except Exception:
-            pass
+        except Exception as cleanup:
+            logger.warning("Could not remove the unsaved upload %s: %s", key, cleanup)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
     # Only now that the new avatar is saved: remove the one it replaces, but
@@ -653,10 +689,10 @@ async def upload_avatar(file: UploadFile = File(...), current_user: str = Depend
 
 
 @router.delete(UserRoutes.AVATAR, status_code=status.HTTP_204_NO_CONTENT)
-def delete_avatar(current_user: str = Depends(get_current_user)) -> None:
-    """Remove a custom avatar, reverting to the Discord/Google picture (which
-    the next login's periodic resync fills back in, since avatar_url is now
-    empty)."""
+def delete_avatar(background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user)) -> None:
+    """Remove a custom avatar, reverting to the Discord/Google picture. Google's
+    comes from their login on the next request; Discord's is asked for now,
+    because the one from the login may be gone by then."""
     try:
         user_row = supabase.table(Tables.PROFILES).select("avatar_url, avatar_custom").eq("name", current_user).execute()
     except Exception as e:
@@ -679,6 +715,7 @@ def delete_avatar(current_user: str = Depends(get_current_user)) -> None:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
     _remove_banner_file(row.get("avatar_url"))
+    background_tasks.add_task(avatar_refresh.refresh_discord_avatar_of, current_user)
 
 
 @router.post(UserRoutes.BANNER, response_model=dict)

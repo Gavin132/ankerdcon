@@ -1,9 +1,8 @@
+import { shareWhileInFlight } from "../lib/inFlight";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getCalendar,
   getCalendarFeedPath,
-  rsvpCalendarEvent,
-  leaveCalendarEvent,
   rsvpCalendarEventBulk,
   leaveCalendarEventBulk,
   getHotelRooms,
@@ -27,34 +26,10 @@ export function useCalendar() {
 /** Only fetched once someone opens "Abonneren": the link carries a secret. */
 export function useCalendarFeedPath(enabled: boolean) {
   return useQuery({
-    queryKey: ["calendarFeedPath"],
+    queryKey: QUERY_KEYS.calendarFeedPath,
     queryFn: getCalendarFeedPath,
     staleTime: Infinity,
     enabled,
-  });
-}
-
-export function useRsvpCalendarEvent() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, userName }: { id: string; userName: string }) =>
-      rsvpCalendarEvent(id, userName),
-    onMutate: async ({ id, userName }) => {
-      await qc.cancelQueries({ queryKey: QUERY_KEYS.calendar });
-      const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar);
-      qc.setQueryData<CalendarEvent[]>(QUERY_KEYS.calendar, (old) =>
-        old?.map((ev) =>
-          ev.id === id && !ev.participants.includes(userName)
-            ? { ...ev, participants: [...ev.participants, userName] }
-            : ev,
-        ),
-      );
-      return { previous };
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.previous) qc.setQueryData(QUERY_KEYS.calendar, ctx.previous);
-    },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
   });
 }
 
@@ -65,10 +40,10 @@ export function useRsvpCalendarEventBulk() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, userNames }: { id: string; userNames: string[] }) =>
-      rsvpCalendarEventBulk(id, userNames),
+      shareWhileInFlight("rsvp", { id, userNames }, () => rsvpCalendarEventBulk(id, userNames)),
     onMutate: async ({ id, userNames }) => {
       await qc.cancelQueries({ queryKey: QUERY_KEYS.calendar });
-      const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar);
+      const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar)?.find((ev) => ev.id === id);
       qc.setQueryData<CalendarEvent[]>(QUERY_KEYS.calendar, (old) =>
         old?.map((ev) =>
           ev.id === id
@@ -78,10 +53,13 @@ export function useRsvpCalendarEventBulk() {
       );
       return { previous };
     },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.previous) qc.setQueryData(QUERY_KEYS.calendar, ctx.previous);
+    // Put back this event only: restoring the whole list would also undo a change to another event
+    // that was still in flight.
+    onError: (_err, { id }, ctx) => {
+      const before = ctx?.previous;
+      if (before) qc.setQueryData<CalendarEvent[]>(QUERY_KEYS.calendar, (old) => old?.map((ev) => (ev.id === id ? before : ev)));
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
   });
 }
 
@@ -89,10 +67,10 @@ export function useLeaveCalendarEventBulk() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, userNames }: { id: string; userNames: string[] }) =>
-      leaveCalendarEventBulk(id, userNames),
+      shareWhileInFlight("leave", { id, userNames }, () => leaveCalendarEventBulk(id, userNames)),
     onMutate: async ({ id, userNames }) => {
       await qc.cancelQueries({ queryKey: QUERY_KEYS.calendar });
-      const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar);
+      const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar)?.find((ev) => ev.id === id);
       qc.setQueryData<CalendarEvent[]>(QUERY_KEYS.calendar, (old) =>
         old?.map((ev) =>
           ev.id === id
@@ -102,10 +80,13 @@ export function useLeaveCalendarEventBulk() {
       );
       return { previous };
     },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.previous) qc.setQueryData(QUERY_KEYS.calendar, ctx.previous);
+    // Put back this event only: restoring the whole list would also undo a change to another event
+    // that was still in flight.
+    onError: (_err, { id }, ctx) => {
+      const before = ctx?.previous;
+      if (before) qc.setQueryData<CalendarEvent[]>(QUERY_KEYS.calendar, (old) => old?.map((ev) => (ev.id === id ? before : ev)));
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
   });
 }
 
@@ -201,29 +182,5 @@ export function useLeaveHotelRoom() {
       if (ctx?.previous) qc.setQueryData(QUERY_KEYS.hotelRooms(eventId), ctx.previous);
     },
     onSettled: (_d, _e, { eventId }) => qc.invalidateQueries({ queryKey: QUERY_KEYS.hotelRooms(eventId) }),
-  });
-}
-
-export function useLeaveCalendarEvent() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, userName }: { id: string; userName: string }) =>
-      leaveCalendarEvent(id, userName),
-    onMutate: async ({ id, userName }) => {
-      await qc.cancelQueries({ queryKey: QUERY_KEYS.calendar });
-      const previous = qc.getQueryData<CalendarEvent[]>(QUERY_KEYS.calendar);
-      qc.setQueryData<CalendarEvent[]>(QUERY_KEYS.calendar, (old) =>
-        old?.map((ev) =>
-          ev.id === id
-            ? { ...ev, participants: ev.participants.filter((p) => p !== userName) }
-            : ev,
-        ),
-      );
-      return { previous };
-    },
-    onError: (_err, _vars, ctx) => {
-      if (ctx?.previous) qc.setQueryData(QUERY_KEYS.calendar, ctx.previous);
-    },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
   });
 }

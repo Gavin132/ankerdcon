@@ -205,10 +205,12 @@ For a Docker install, every value and where to get it is in [installation.md](in
 | --- | --- | --- |
 | `SUPABASE_URL` | yes | Same project URL as the frontend |
 | `SUPABASE_SECRET_KEY` | yes | Supabase → Settings → API → secret key. Keep it out of the frontend. |
-| `SUPABASE_JWT_SECRET` | for "log in as" | Signs and checks admin "log in as" tokens and seeds the calendar feed link. Real logins do not need it: they are checked against the project's published ES256 key. |
+| `SUPABASE_JWT_SECRET` | no | Only seeds the calendar feed link. |
+| `IMPERSONATION_SECRET` | no | Signs admin "log in as" tokens. Empty derives the key from `SUPABASE_SECRET_KEY`. |
 | `CORS_ORIGINS` | no | Comma-separated. Defaults to `http://localhost:5173` |
 | `DISCORD_WEBHOOK_URL` | no | The group's Discord channel (shared posts) |
 | `DISCORD_BOT_TOKEN` | no | Personal DMs. Without it no DM is sent. |
+| `DISCORD_PUBLIC_KEY`, `DISCORD_POLL_CHANNEL_ID` | no | Voting and car sign-up from Discord ([installation.md](installation.md#2e-voting-on-ticket-polls-in-discord-optional--discord_public_key-discord_poll_channel_id)) |
 | `APP_URL` | no | The app's public URL, used for links in Discord messages |
 | `CALENDAR_FEED_TOKEN` | no | Secret in the `.ics` subscription link. Empty derives it from `SUPABASE_JWT_SECRET`; set a new value to invalidate every shared link. |
 | `API_DOCS_ENABLED` | no | `true` shows `/api/docs`. Keep `false` anywhere reachable from the internet. |
@@ -297,10 +299,10 @@ What is where:
   does. Dates are counted from today. `fixtures.test.ts` keeps it consistent (everyone named exists, links point at
   something, seat counts add up).
 - `src/dev/mock/adapter.ts`: answers requests (it replaces axios's network adapter). A read with no entry answers
-  `[]` and is listed in `window.__mock.unhandled`; a change is accepted and forgotten, the next read shows the fixtures
+  `[]` and is listed in `window.__mock.unhandled`; a change is accepted and forgotten, the next read shows the fixtures (ride and activity sign-ups are kept until a reload)
   again. Add a line to `GETS` when a new screen needs data. The one change with a made-up answer is the preview and the merge of a
   placeholder (`POST /api/admin/users/{id}/merge`), counted from the fixtures; the fixtures hold two placeholders (Tess and one with
-  a long name), so Admin > Gebruikers can be checked.
+  a long name), so Beheer > Leden can be checked.
 - `src/lib/mockMode.ts`: the one flag the rest of the app knows. It keeps the sign-in listener quiet and keeps made-up
   data out of the saved query cache.
 
@@ -315,6 +317,7 @@ the layout check in `src/dev/audit.ts` (`window.__audit()`, also usable from the
 | `clipped-text` | error | text an `overflow: hidden` parent cuts off, even by a pixel |
 | `clipped-box` | warn | a control, icon or picture an `overflow: hidden` parent shaves a corner, ring or badge off |
 | `offscreen`, `page-scrolls-sideways` | error / warn | text or a box past the screen edge; the page scrolls sideways |
+| `strip-scrolls-sideways` | error | a row of tabs, chips or filters in Beheer that scrolls sideways |
 | `broken-image` | error | a picture that did not load |
 | `small-tap-target` | warn (info from 40 px) | a control under 44×44 px, counting the invisible `hit-area` box |
 | `small-text` | info | text under 12 px |
@@ -333,9 +336,17 @@ npm run mobile-audit -- --buttons             # button heights on every screen a
 ```
 
 It needs the dev server and a Playwright browser (`npx playwright install chromium`); if only an older Chromium is
-installed it uses that. The exit code is 1 when there are errors. **Run it after changing layout, and add a screen to
+installed it uses that. The exit code is 1 when there are errors, and also when a page crashed or a step to open a sheet failed
+("PAGE PROBLEM": the screen was not checked). **Run it after changing layout, and add a screen to
 `audit-screens.mjs` for a new page or sheet.** It finds what can be measured; it cannot tell that something looks
 odd, so also look at the screenshots.
+
+## White page
+
+`npm run white-page` builds the app against a small fake server, then reloads it in Chromium while single requests hang
+or fail (the stylesheet, a script, the login server, the API, the whole server, a held login lock) and prints what is
+on screen after 3, 10 and 45 seconds. `no-paint` or `BLANK` early on is a slow moment; still there at 45 seconds is a
+white page to fix. It takes about ten minutes; `npm run white-page -- css` runs the scenarios with "css" in their name.
 
 ## Testing in WebKit (iPhone)
 

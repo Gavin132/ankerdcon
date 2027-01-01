@@ -1,7 +1,7 @@
+import type { ReactNode } from "react";
 import { Carousel } from "../common/Carousel";
 import { UpcomingEventCard, type EventUrgency } from "./UpcomingEventCard";
-import { parseEventDate } from "../../utils/date";
-import { getNow } from "../../store/time.store";
+import { daysBetween, parseEventDate, todayKey, toDateKey } from "../../utils/date";
 import { formatDateRange, type CalendarItem } from "../../utils/multiDay";
 import type { CalendarEvent, Meal, User } from "../../types";
 import type { AnchorRect } from "../common/UserProfilePopup";
@@ -15,10 +15,14 @@ interface UpcomingEventsCarouselProps {
   users: User[];
   onNavigate: (id: string) => void;
   onParticipantClick: (user: User, rect: AnchorRect) => void;
+  /** In the card of the nearest event only: the ride buttons. */
+  firstActions?: ReactNode;
 }
 
+/** Whole calendar days to go. Counted on dates, not in 24-hour blocks: a clock change between now and the event
+ * would otherwise make the same day read 120 in the morning and 119 at night. */
 function daysUntil(date: Date): number {
-  return Math.max(0, Math.ceil((date.getTime() - getNow().getTime()) / 86_400_000));
+  return Math.max(0, daysBetween(todayKey(), toDateKey(date)));
 }
 
 function urgencyFor(days: number): EventUrgency {
@@ -76,6 +80,7 @@ export function UpcomingEventsCarousel({
   users,
   onNavigate,
   onParticipantClick,
+  firstActions,
 }: UpcomingEventsCarouselProps) {
   if (items.length === 0) return null;
 
@@ -88,6 +93,7 @@ export function UpcomingEventsCarousel({
         users={users}
         onNavigate={onNavigate}
         onParticipantClick={onParticipantClick}
+        actions={firstActions}
       />
     );
   }
@@ -104,13 +110,14 @@ export function UpcomingEventsCarousel({
         nextLabel: "Volgend evenement",
         arrowsFrom: "md",
       }}
-      renderItem={(item) => (
+      renderItem={(item, i) => (
         <UpcomingEventCard
           {...cardPropsFor(item, allEvents)}
           meals={meals}
           users={users}
           onNavigate={onNavigate}
           onParticipantClick={onParticipantClick}
+          actions={i === 0 ? firstActions : undefined}
         />
       )}
     />

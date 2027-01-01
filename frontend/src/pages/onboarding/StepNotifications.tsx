@@ -1,4 +1,5 @@
-import { categoriesFor } from "../../constants/notifications";
+import { useState } from "react";
+import { activePreset, applyPreset, categoriesFor, PRESETS } from "../../constants/notifications";
 import { NotificationChannelPicker } from "../../components/notifications/NotificationChannelPicker";
 import { NoDiscordNotice } from "../../components/notifications/NoDiscordNotice";
 import { NotificationCategoryRow } from "../../components/notifications/NotificationCategoryRow";
@@ -11,6 +12,8 @@ interface StepNotificationsProps {
 }
 
 export function StepNotifications({ state, onChange, hasDiscord }: StepNotificationsProps) {
+  // Three presets cover almost everybody; the ten separate switches are one tap away, not on the first screen.
+  const [custom, setCustom] = useState(false);
   function toggleCategory(id: string) {
     onChange({
       notificationCategories: state.notificationCategories.includes(id)
@@ -24,7 +27,7 @@ export function StepNotifications({ state, onChange, hasDiscord }: StepNotificat
       <div>
         <h2 className="font-display text-[34px] font-extrabold uppercase leading-[0.95] tracking-[0.01em] text-ink">Kies je meldingen</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          Alles staat standaard uit — zet aan waar je bericht over wilt krijgen. Je kunt dit later altijd aanpassen.
+          De belangrijkste staan al aan. Kies hoeveel je wilt horen; je kunt dit later altijd aanpassen.
         </p>
       </div>
 
@@ -36,6 +39,25 @@ export function StepNotifications({ state, onChange, hasDiscord }: StepNotificat
         hasDiscord={hasDiscord}
       />
 
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Snelle keuze">
+        {PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            aria-pressed={activePreset(state.notificationCategories, false) === preset.id}
+            onClick={() => onChange({ notificationCategories: applyPreset(preset.id, state.notificationCategories, false) })}
+            className={`chip ${activePreset(state.notificationCategories, false) === preset.id ? "chip-on" : "chip-off"}`}
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
+
+      {!custom ? (
+        <button type="button" onClick={() => setCustom(true)} className="hit-area self-start text-[13px] font-semibold text-brand-text hover:underline">
+          Zelf kiezen per melding
+        </button>
+      ) : (
       <div className="card-surface divide-y divide-line overflow-hidden">
         {categoriesFor(false).map((cat) => (
           <NotificationCategoryRow
@@ -47,6 +69,7 @@ export function StepNotifications({ state, onChange, hasDiscord }: StepNotificat
           />
         ))}
       </div>
+      )}
     </div>
   );
 }

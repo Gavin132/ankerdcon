@@ -1,8 +1,9 @@
+import { errorText } from "../../utils/errorText";
 import { useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Clock, Bus, MapPin, UtensilsCrossed } from "lucide-react";
+import { UtensilsCrossed } from "lucide-react";
 import { LocationSearchInput } from "../../components/common/LocationSearchInput";
 import { countOf, formatAmount, formatDateTime } from "../../utils/format";
 import {
@@ -15,28 +16,19 @@ import {
 } from "../../hooks/useAdmin";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useMealCategories } from "../../hooks/useMeals";
-import { AvatarStack } from "../../components/common/AvatarStack";
+import { dayOfTime, defaultTripDayId, tripMeals, type Trip } from "../../utils/trips";
+import { ClosedRow } from "../../components/trip/ClosedRow";
+import { SheetRows } from "../../components/trip/SheetRow";
 import { AdminDrawer } from "./AdminDrawer";
 import { toast } from "../../store/toast.store";
 import type { Meal } from "../../types";
-import { F, L, SECTION, SECTION_TITLE, TH, TD, TR, TR_SELECTED } from "./styles";
+import { nextFirst } from "../../utils/date";
+import { F, L, SECTION } from "./styles";
+import { AdminList } from "./components/AdminList";
 import { AdminPage } from "./components/AdminPage";
 import { ToggleRow } from "../../components/common/ToggleRow";
-import { AdminPageHeader } from "./components/AdminPageHeader";
-import { AdminSearch } from "./components/AdminSearch";
-import { AdminTableSkeleton } from "./components/AdminTableSkeleton";
-import { AdminPagination } from "./components/AdminPagination";
-import { DeleteConfirmActions } from "./components/DeleteConfirmActions";
 import { DrawerFooter } from "./components/DrawerFooter";
-import { DiscardChangesConfirm } from "./components/DiscardChangesConfirm";
 import { ParticipantList } from "./components/ParticipantList";
-import { AdminBulkBar } from "./components/AdminBulkBar";
-import { RowCheckbox } from "./components/RowCheckbox";
-import { useTableSelection } from "../../hooks/useTableSelection";
-import { useConfirmDiscard } from "../../hooks/useConfirmDiscard";
-import { EmptyState } from "../../components/common/EmptyState";
-
-const PAGE_SIZE = 15;
 
 const optStr = (v: unknown) => (v == null ? "" : v);
 
@@ -62,10 +54,15 @@ type MealForm = z.infer<typeof mealSchema>;
 
 function MealDrawer({
   meal,
+  defaultEventId = "",
   onClose,
+  onRemove,
 }: {
+  /** The day a new activity starts on, inside an event's page. */
+  defaultEventId?: string;
   meal: Meal | "new" | null;
   onClose: () => void;
+  onRemove: (m: Meal) => void;
 }) {
   const createMutation = useAdminCreateMeal();
   const updateMutation = useAdminUpdateMeal();
@@ -91,7 +88,7 @@ function MealDrawer({
       maps_url: isEdit ? (meal.maps_url ?? "") : "",
       cost: isEdit ? meal.cost : 0,
       transport_needed: isEdit ? meal.transport_needed : false,
-      linked_event_id: isEdit ? (meal.linked_event_id ?? "") : "",
+      linked_event_id: isEdit ? (meal.linked_event_id ?? "") : defaultEventId,
       category_id: isEdit ? (meal.category_id ?? "") : "",
       website: isEdit ? (meal.website ?? "") : "",
       menu_url: isEdit ? (meal.menu_url ?? "") : "",
@@ -102,6 +99,7 @@ function MealDrawer({
     },
   });
 
+  const [row, setRow] = useState<string | null>(null);
   const transportNeeded = watch("transport_needed");
 
   async function onSubmit(values: MealForm) {
@@ -126,8 +124,8 @@ function MealDrawer({
         toast("success", `${values.meal_name} aangemaakt.`);
       }
       onClose();
-    } catch {
-      toast("error", "Kon activiteit niet opslaan.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon activiteit niet opslaan."));
     }
   }
 
@@ -136,58 +134,47 @@ function MealDrawer({
     try {
       await removeParticipant.mutateAsync({ mealId: meal.id, participant: p });
       toast("success", `${p} verwijderd.`);
-    } catch {
-      toast("error", "Kon deelnemer niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon deelnemer niet verwijderen."));
     }
   }
 
   const isPending = createMutation.isPending || updateMutation.isPending;
-  const { requestClose, confirming, confirmDiscard, cancelDiscard } = useConfirmDiscard(isDirty, onClose);
 
   return (
-    <>
     <AdminDrawer
       open={open}
-      onClose={requestClose}
-      title={isEdit ? "Activiteit bewerken" : "Nieuwe activiteit"}
-      subtitle={isEdit ? meal.meal_name : "Voeg een activiteit toe"}
+      onClose={onClose}
+      dirty={isDirty}
+      title={isEdit ? "Activiteit wijzigen" : "Nieuwe activiteit"}
+      subtitle={isEdit ? meal.meal_name : undefined}
       footer={
         <DrawerFooter
-          onCancel={requestClose}
           formId="meal-form"
           isPending={isPending}
           isEdit={isEdit}
         />
       }
+      remove={isEdit ? { label: "Activiteit verwijderen", title: `${meal.meal_name} verwijderen?`, message: "Aanmeldingen en ritten hiernaartoe verdwijnen ook. Wie was aangemeld krijgt een bericht.", onConfirm: () => onRemove(meal) } : undefined}
     >
       <form
         id="meal-form"
         onSubmit={handleSubmit(onSubmit)}
-        className="space-y-4"
       >
+        <div className={`${SECTION} space-y-4`}>
         <div>
-          <label className={L}>Naam *</label>
+          <label className={L}>Naam</label>
           <input
             {...register("meal_name")}
-            className={F}
+            className={`${F} ${errors.meal_name ? "input-invalid" : ""}`}
             placeholder="Pizzeria Roma"
           />
-          {errors.meal_name && (
-            <p className="field-error">
-              {errors.meal_name.message}
-            </p>
-          )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label className={L}>Datum & tijd *</label>
-            <input {...register("time")} type="datetime-local" className={F} />
-            {errors.time && (
-              <p className="field-error">
-                {errors.time.message}
-              </p>
-            )}
+            <label className={L}>Datum & tijd</label>
+            <input {...register("time", { onChange: (e) => { const day = dayOfTime(allEvents, watch("linked_event_id"), e.target.value, true); if (day) setValue("linked_event_id", day, { shouldDirty: true }); } })} type="datetime-local" className={`${F} ${errors.time ? "input-invalid" : ""}`} />
           </div>
           <div>
             <label className={L}>Kosten (€)</label>
@@ -215,39 +202,23 @@ function MealDrawer({
               />
             )}
           />
-          <p className="mt-1.5 text-xs text-ink-3">
-            Zoek een naam of adres en kies een resultaat om de locatie te bevestigen op de kaart.
-          </p>
-        </div>
-
-        <div>
-          <label className={L}>Google Maps-link</label>
-          <input
-            {...register("maps_url")}
-            className={F}
-            placeholder="https://maps.app.goo.gl/…"
-          />
-          <p className="mt-1.5 text-xs text-ink-3">
-            Opent direct de juiste plek vanaf de crewkaart. Zonder locatie hierboven krijgt deze activiteit geen pin.
-          </p>
         </div>
 
         <ToggleRow
-          icon={<Bus size={16} />}
+          plain
           label="Vervoer nodig"
           checked={!!transportNeeded}
           onChange={() => setValue("transport_needed", !transportNeeded, { shouldDirty: true })}
         />
 
-        {/* ── Extended info ─────────────────────────────────────────── */}
-        <div className={SECTION}>
-          <p className={SECTION_TITLE}>Koppeling & details</p>
+        </div>
 
+        <div className={`${SECTION} !mt-4`}>
           {categories.length > 0 && (
             <div>
               <label className={L}>Categorie</label>
               <select {...register("category_id")} className={F}>
-                {!isEdit && <option value="">— Standaard (bovenste) —</option>}
+                {!isEdit && <option value="">Standaard</option>}
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -256,12 +227,12 @@ function MealDrawer({
           )}
 
           <div>
-            <label className={L}>Koppel aan evenement</label>
+            <label className={L}>Evenement</label>
             <select
               {...register("linked_event_id")}
               className={F}
             >
-              <option value="">— Geen evenement —</option>
+              <option value="">Geen evenement</option>
               {allEvents.map((ev) => (
                 <option key={ev.id} value={ev.id}>
                   {ev.event_name} ({ev.date})
@@ -269,6 +240,19 @@ function MealDrawer({
               ))}
             </select>
           </div>
+        </div>
+
+        <SheetRows className="mt-5" label="Meer">
+          <ClosedRow label="Links en beschrijving" answer={[watch("website"), watch("menu_url"), watch("maps_url"), watch("description")].some(Boolean) ? "Ingevuld" : undefined} open={row === "links"} onToggle={() => setRow(row === "links" ? null : "links")}>
+        <div>
+          <label className={L}>Google Maps-link</label>
+          <input
+            {...register("maps_url")}
+            className={F}
+            placeholder="https://maps.app.goo.gl/…"
+          />
+          <p className="field-hint">Alleen nodig als de kaart de verkeerde plek vindt.</p>
+        </div>
 
           <div>
             <label className={L}>Website restaurant</label>
@@ -297,10 +281,8 @@ function MealDrawer({
               placeholder="Extra context over het restaurant, sfeer, dresscode…"
             />
           </div>
-        </div>
-
-        <div className={SECTION}>
-          <p className={SECTION_TITLE}>Praktisch</p>
+          </ClosedRow>
+          <ClosedRow label="Dieet, parkeren, notities" answer={[watch("dietary_options"), watch("parking_info"), watch("extra_notes")].some(Boolean) ? "Ingevuld" : undefined} open={row === "info"} onToggle={() => setRow(row === "info" ? null : "info")}>
 
           <div>
             <label className={L}>Dieetopties</label>
@@ -331,7 +313,8 @@ function MealDrawer({
               placeholder="Reservering vereist, ID meenemen…"
             />
           </div>
-        </div>
+          </ClosedRow>
+        </SheetRows>
 
         {isEdit && (
           <ParticipantList
@@ -342,207 +325,67 @@ function MealDrawer({
         )}
       </form>
     </AdminDrawer>
-    <DiscardChangesConfirm open={confirming} onCancel={cancelDiscard} onConfirm={confirmDiscard} />
-    </>
   );
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
-export function AdminMealsPage() {
-  const { data: meals = [], isLoading } = useAdminMeals();
+/** All activities, or those of one event inside its page (`trip`). */
+export function AdminMealsPage({ trip }: { trip?: Trip }) {
+  const { data: allMeals = [], isLoading } = useAdminMeals();
+  const meals = nextFirst(trip ? tripMeals(allMeals, trip) : allMeals, (m) => m.time);
   const deleteMutation = useAdminDeleteMeal();
   const bulkDeleteMutation = useAdminBulkDeleteMeals();
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
   const [drawer, setDrawer] = useState<Meal | "new" | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const filtered = meals.filter((m) => {
-    if (!search) return true;
-    const q = search.toLowerCase();
-    return (
-      m.meal_name.toLowerCase().includes(q) ||
-      (m.location ?? "").toLowerCase().includes(q)
-    );
-  });
-
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-  const currentPage = Math.min(page, Math.max(0, totalPages - 1));
-  const paginated = filtered.slice(
-    currentPage * PAGE_SIZE,
-    (currentPage + 1) * PAGE_SIZE,
-  );
-
-  const {
-    selectedIds,
-    toggleSelect,
-    selectAll,
-    clearSelection,
-    allSelected,
-    indeterminate,
-  } = useTableSelection(paginated.map((m) => m.id));
-
-  async function handleBulkDelete() {
-    const ids = [...selectedIds];
+  async function deleteMany(ids: string[]) {
     try {
       await bulkDeleteMutation.mutateAsync(ids);
       toast("success", `${countOf(ids.length, "activiteit", "activiteiten")} verwijderd.`);
-      clearSelection();
-    } catch {
+    } catch (e) {
       toast("error", "Kon de activiteiten niet verwijderen. Probeer het opnieuw.");
+      throw e;
     }
   }
 
-  function handleSearch(v: string) {
-    setSearch(v);
-    setPage(0);
-  }
-
-  async function handleDelete(mealId: string, name: string) {
+  async function remove(meal: Meal) {
     try {
-      await deleteMutation.mutateAsync(mealId);
-      toast("success", `${name} verwijderd.`);
-      setConfirmDeleteId(null);
-    } catch {
-      toast("error", "Kon de activiteit niet verwijderen. Probeer het opnieuw.");
+      await deleteMutation.mutateAsync(meal.id);
+      toast("success", `${meal.meal_name} verwijderd.`);
+      setDrawer(null);
+    } catch (e) {
+      toast("error", errorText(e, "Kon de activiteit niet verwijderen. Probeer het opnieuw."));
     }
   }
 
   return (
-    <AdminPage>
-      <AdminPageHeader
-        title="Activiteiten"
-        subtitle={`${meals.length} ${meals.length === 1 ? "activiteit" : "activiteiten"}`}
-        action={
-          <button
-            onClick={() => setDrawer("new")}
-            className="btn-primary gap-2 px-4"
-          >
-            <Plus size={16} />
-            Nieuwe activiteit
-          </button>
-        }
+    <AdminPage embedded={!!trip}>
+      <AdminList
+        title={trip ? undefined : "Activiteiten"}
+        items={meals}
+        noun={["activiteit", "activiteiten"]}
+        isLoading={isLoading}
+        idOf={(m) => m.id}
+        row={(m) => ({
+          title: m.meal_name,
+          sub: [formatDateTime(m.time), m.location].filter(Boolean).join(" · "),
+          // Free is the normal case for everything but dinner.
+          right: m.cost > 0 ? formatAmount(m.cost) : undefined,
+        })}
+        onOpen={setDrawer}
+        matches={(m, q) => `${m.meal_name} ${m.location ?? ""}`.toLowerCase().includes(q)}
+        onNew={() => setDrawer("new")}
+        newLabel="Nieuwe activiteit"
+        onDeleteMany={deleteMany}
+        emptyIcon={<UtensilsCrossed size={22} />}
       />
-
-      <AdminSearch
-        value={search}
-        onChange={handleSearch}
-        placeholder="Zoek op naam of locatie…"
-      />
-
-      <AdminBulkBar
-        itemsLabel="activiteiten"
-        count={selectedIds.size}
-        isPending={bulkDeleteMutation.isPending}
-        onDelete={handleBulkDelete}
-        onClear={clearSelection}
-      />
-
-      <div className="card-surface overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="stack-table w-full">
-            <thead>
-              <tr>
-                <th className={`${TH} w-10 !pr-2`}>
-                  <RowCheckbox checked={allSelected} indeterminate={indeterminate} onChange={selectAll} label="Alles selecteren" />
-                </th>
-                <th className={TH}>Activiteit</th>
-                <th className={`${TH} hidden sm:table-cell`}>Tijd</th>
-                <th className={`${TH} hidden sm:table-cell`}>Kosten</th>
-                <th className={`${TH} hidden sm:table-cell`}>Deelnemers</th>
-                <th className={`${TH} text-right`}>Acties</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {isLoading ? (
-                <AdminTableSkeleton cols={6} rows={3} />
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={6}>
-                    <EmptyState compact icon={<UtensilsCrossed size={22} />} title="Geen activiteiten gevonden" />
-                  </td>
-                </tr>
-              ) : (
-                paginated.map((meal) => {
-                  const isSelected = selectedIds.has(meal.id);
-                  return (
-                    <tr key={meal.id} className={isSelected ? TR_SELECTED : TR}>
-                      <td className={`${TD} w-10 !pr-2`} onClick={(e) => { e.stopPropagation(); toggleSelect(meal.id); }}>
-                        <RowCheckbox checked={isSelected} onChange={() => toggleSelect(meal.id)} label={`Selecteer ${meal.meal_name}`} />
-                      </td>
-                      <td className={`cell-main ${TD}`}>
-                        <p className="truncate text-sm font-semibold text-ink">{meal.meal_name}</p>
-                        {meal.location && (
-                          <div className="mt-0.5 flex items-center gap-1">
-                            <MapPin size={12} className="shrink-0 text-ink-3" />
-                            <span className="truncate text-xs text-ink-3">{meal.location}</span>
-                          </div>
-                        )}
-                        {/* On a phone the other columns are hidden; the row is these lines. */}
-                        <p className="mt-0.5 text-xs text-ink-3 sm:hidden">
-                          {formatDateTime(meal.time)} · {formatAmount(meal.cost)}
-                        </p>
-                      </td>
-                      <td className={`hidden sm:table-cell ${TD}`}>
-                        <div className="flex items-center gap-1.5">
-                          <Clock size={14} className="shrink-0 text-ink-3" />
-                          <span className="whitespace-nowrap font-mono text-sm text-ink-2">{formatDateTime(meal.time)}</span>
-                        </div>
-                      </td>
-                      <td className={`hidden sm:table-cell ${TD}`}>
-                        <span className="font-mono text-sm tabular-nums text-ink-2">{formatAmount(meal.cost)}</span>
-                        {meal.transport_needed && (
-                          <div className="mt-0.5 flex items-center gap-1">
-                            <Bus size={12} className="text-ink-3" />
-                            <span className="text-xs text-ink-3">Vervoer nodig</span>
-                          </div>
-                        )}
-                      </td>
-                      <td className={`hidden sm:table-cell ${TD}`}>
-                        {meal.participants.length === 0 ? (
-                          <span className="text-xs text-ink-3">—</span>
-                        ) : (
-                          <AvatarStack names={meal.participants} size="sm" max={4} />
-                        )}
-                      </td>
-                      <td className={`cell-actions ${TD}`}>
-                        <DeleteConfirmActions
-                          id={meal.id}
-                          confirmId={confirmDeleteId}
-                          isPending={deleteMutation.isPending}
-                          onEdit={() => setDrawer(meal)}
-                          onRequestDelete={() => setConfirmDeleteId(meal.id)}
-                          onConfirmDelete={() => handleDelete(meal.id, meal.meal_name)}
-                          onCancelDelete={() => setConfirmDeleteId(null)}
-                          editLabel={`${meal.meal_name} bewerken`}
-                          deleteLabel={`${meal.meal_name} verwijderen`}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-        <AdminPagination
-          page={currentPage}
-          totalPages={totalPages}
-          total={filtered.length}
-          pageSize={PAGE_SIZE}
-          onPage={setPage}
-        />
-      </div>
 
       <MealDrawer
-        key={
-          typeof drawer === "object" && drawer !== null
-            ? drawer.id
-            : (drawer ?? "none")
-        }
-        meal={drawer}
+        key={typeof drawer === "object" && drawer !== null ? drawer.id : (drawer ?? "none")}
+        meal={drawer && drawer !== "new" ? allMeals.find((m) => m.id === drawer.id) ?? drawer : drawer}
+        defaultEventId={trip && defaultTripDayId(trip)}
         onClose={() => setDrawer(null)}
+        onRemove={(m) => void remove(m)}
       />
     </AdminPage>
   );

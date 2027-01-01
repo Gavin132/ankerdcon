@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X, ChevronLeft } from "lucide-react";
 import { motion, AnimatePresence, useDragControls } from "framer-motion";
 import { AnimatedHeight } from "../common/AnimatedHeight";
 import { peekOffset, PEEK_PX, registerSheet, setSheetHeight, unregisterSheet, useSheetStack } from "./sheetStack";
 import { openBackEntry } from "../../utils/backStack";
+import { trapTab } from "../../utils/focusTrap";
+import { Button } from "../common/Button";
 
 interface TripSheetProps {
   open: boolean;
@@ -14,10 +16,18 @@ interface TripSheetProps {
   /** Shown as a back-chevron in place of the close-adjacent gap; goes to a previous view within the same sheet instead of closing it. */
   onBack?: () => void;
   footer?: React.ReactNode;
+  /** One control under the title that rules the whole sheet (Heen/Terug, the day): stays in view while the rest scrolls. */
+  headerExtra?: React.ReactNode;
   /** For a sheet opened over something that is not itself a TripSheet (an admin drawer): sits above it. A sheet over another TripSheet needs nothing; it is stacked by itself. */
   stacked?: boolean;
   /** Change this when the sheet swaps to another internal view (list ↔ form): the old view fades out, the new one slides in and the sheet eases to its new height. */
   viewKey?: string;
+  /** A form: once something is typed, closing or going back by hand asks first ("Weggooien?") instead of losing it. */
+  guard?: boolean;
+  /** The same question for a form that knows itself that something changed (a switch, a chosen day), typed or not. */
+  dirty?: boolean;
+  /** A list to pick from: on a wide screen it stays a small drawer and scrolls inside. */
+  short?: boolean;
   children: React.ReactNode;
 }
 
@@ -34,7 +44,28 @@ let scrollLocks = 0;
  * than one internal view (e.g. a list and an add-form) without stacking a
  * second overlay on top — only the header's X fully closes it.
  */
-export function TripSheet({ open, onClose, title, subtitle, onBack, footer, viewKey, stacked, children }: TripSheetProps) {
+export function TripSheet({ open, onClose, title, subtitle, onBack, footer, headerExtra, viewKey, stacked, guard = false, dirty = false, short = false, children }: TripSheetProps) {
+  // What was asked for while there was something typed: it waits for a yes in the footer.
+  const [asking, setAsking] = useState<"close" | "back" | null>(null);
+  const typed = useRef(false);
+  const guardRef = useRef(guard);
+  guardRef.current = guard;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  // "Weggooien" was the answer: the form still says it changed, but there is nothing left to ask.
+  const discarded = useRef(false);
+  // Read when a tap arrives: a sheet sliding out keeps its last buttons, and a second tap on "Opslaan" would save twice.
+  const openRef = useRef(open);
+  openRef.current = open;
+  // The back gesture has used up the history entry when the sheet stays open after all: a new one is taken.
+  const [entry, setEntry] = useState(0);
+  const askOnceOwned = useRef<"close" | "back" | null>(null);
+
+  useEffect(() => {
+    typed.current = false;
+    discarded.current = false;
+    setAsking(null);
+  }, [open, viewKey]);
   // True while this sheet owns a history entry of its own (see below).
   const ownsEntry = useRef(false);
   const dragControls = useDragControls();
@@ -44,6 +75,16 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, view
   // "back" goes.
   const sheetId = useId();
   const sheetRef = useRef<HTMLDivElement>(null);
+  // The header and the footer only get a line while something is scrolled away under them.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [hidden, setHidden] = useState({ above: false, below: false });
+  const measure = () => {
+    const el = bodyRef.current;
+    if (!el) return;
+    const above = el.scrollTop > 2;
+    const below = el.scrollHeight - el.clientHeight - el.scrollTop > 2;
+    setHidden((h) => (h.above === above && h.below === below ? h : { above, below }));
+  };
   const stack = useSheetStack();
   const index = stack.findIndex((s) => s.id === sheetId);
   const covered = index !== -1 && index < stack.length - 1;
@@ -59,10 +100,14 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, view
   useEffect(() => {
     const el = sheetRef.current;
     if (!open || !el) return;
-    const report = () => setSheetHeight(sheetId, el.offsetHeight);
+    const report = () => {
+      setSheetHeight(sheetId, el.offsetHeight);
+      measure();
+    };
     report();
     const observer = new ResizeObserver(report);
     observer.observe(el);
+    if (bodyRef.current?.firstElementChild) observer.observe(bodyRef.current.firstElementChild);
     return () => observer.disconnect();
   }, [open, sheetId]);
 
@@ -73,20 +118,55 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, view
   // the URL holds open (Vervoer, Kamers, a payment linked from a DM): onClose
   // rewrote the URL, and stepping back then landed on the older entry that
   // still had the sheet in it.
+  const mustAsk = () => !discarded.current && (dirtyRef.current || (guardRef.current && typed.current));
+  const mustAskRef = useRef(mustAsk);
+  mustAskRef.current = mustAsk;
   const requestClose = () => {
-    if (ownsEntry.current) window.history.back();
-    else onClose();
+    if (mustAsk()) {
+      setAsking("close");
+      return;
+    }
+    if (ownsEntry.current) {
+      closing.current = true;
+      window.history.back();
+    } else onClose();
   };
+  // Closing by the X also goes through the history: that step back must close, where the phone's own goes to the previous view.
+  const closing = useRef(false);
+  const onBackRef = useRef(onBack);
+  onBackRef.current = onBack;
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
+  // The latest onClose, for the history entry taken when the sheet opened (its own copy would be stale).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  // Only the sheet on top answers Escape, so one press never closes the whole stack.
+  const onTopRef = useRef(true);
+  onTopRef.current = !covered;
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
+      if (!onTopRef.current) return;
       if (e.key === "Escape") requestCloseRef.current();
+      if (e.key === "Tab") trapTab(e, sheetRef.current);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  // Focus moves into the sheet when it opens and back to what opened it when it closes.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const frame = requestAnimationFrame(() => {
+      const el = sheetRef.current;
+      if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
+    };
   }, [open]);
 
   useEffect(() => {
@@ -101,18 +181,54 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, view
 
   useEffect(() => {
     if (!open) return;
-    return openBackEntry(onClose, (owns) => {
-      ownsEntry.current = owns;
-    });
-    // Deliberately just `open`: one history entry for the sheet's whole open lifetime, not one per re-render
-    // of its onClose prop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+    return openBackEntry(
+      () => {
+        const back = !closing.current && !!onBackRef.current;
+        closing.current = false;
+        if (mustAskRef.current()) askOnceOwned.current = back ? "back" : "close";
+        else if (back) onBackRef.current!();
+        else {
+          onCloseRef.current();
+          return;
+        }
+        setEntry((n) => n + 1);
+      },
+      (owns) => {
+        ownsEntry.current = owns;
+        if (!owns || !askOnceOwned.current) return;
+        const wanted = askOnceOwned.current;
+        askOnceOwned.current = null;
+        // A second back press while the question is up means "never mind".
+        setAsking((now) => (now ? null : wanted));
+      },
+    );
+    // One history entry for the sheet's whole open lifetime, unless going back was turned into a question.
+  }, [open, entry]);
+
+  function discard() {
+    const wanted = asking;
+    typed.current = false;
+    setAsking(null);
+    if (wanted === "back") {
+      onBack?.();
+      return;
+    }
+    discarded.current = true;
+    requestClose();
+  }
 
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0" style={{ zIndex: index > 0 ? 200 + index * 10 : stacked ? 210 : 150 }}>
+        <div
+          className="fixed inset-0"
+          onClickCapture={(e) => {
+            if (openRef.current) return;
+            e.preventDefault();
+            e.stopPropagation();
+          }}
+          style={{ zIndex: index > 0 ? 200 + index * 10 : stacked ? 210 : 150 }}
+        >
           {/* Backdrop */}
           {/* cursor-pointer: iOS Safari does not deliver a tap to a plain div
               unless it looks clickable. */}
@@ -137,8 +253,12 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, view
               others is shorter by one strip each, so theirs stay in view. */}
           <motion.div
             ref={sheetRef}
-            className="flex w-full flex-col overflow-hidden rounded-t-sheet border-t-1.5 border-x-1.5 border-line bg-surface sm:border-x-1.5"
-            style={{ maxHeight: `calc(85vh - ${Math.max(index, 0) * PEEK_PX}px)` }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            tabIndex={-1}
+            className={`flex w-full flex-col overflow-hidden outline-none rounded-t-sheet border-t-1.5 border-x-1.5 border-line bg-surface sm:border-x-1.5 ${short ? "lg:!max-h-[min(70dvh,560px)]" : ""}`}
+            style={{ maxHeight: `calc(85dvh - ${Math.max(index, 0) * PEEK_PX}px)` }}
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
@@ -158,15 +278,15 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, view
               className="shrink-0 cursor-grab touch-none active:cursor-grabbing"
               onPointerDown={(e) => dragControls.start(e)}
             >
-            <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-line" aria-hidden />
+            <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-line" aria-hidden />
 
             {/* Header */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b-1.5 border-line px-5 py-4">
-              <div className="flex min-w-0 items-center gap-1.5">
+            <div className={`flex shrink-0 items-start justify-between gap-3 border-b px-5 pb-3 pt-2 ${hidden.above && !headerExtra ? "border-line" : "border-transparent"}`}>
+              <div className="flex min-h-11 min-w-0 items-center gap-1.5">
                 {onBack && (
                   <button
                     type="button"
-                    onClick={onBack}
+                    onClick={() => (mustAsk() ? setAsking("back") : onBack())}
                     className="icon-btn -ml-1.5"
                     aria-label="Terug"
                   >
@@ -174,10 +294,10 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, view
                   </button>
                 )}
                 <div className="min-w-0">
-                  <h2 className="line-clamp-2 break-words font-display text-2xl font-extrabold uppercase leading-none tracking-[0.01em] text-ink">
+                  <h2 className="line-clamp-2 break-words font-display text-[28px] font-extrabold uppercase leading-none text-ink">
                     {title}
                   </h2>
-                  {subtitle && <p className="mt-0.5 truncate text-xs text-ink-3">{subtitle}</p>}
+                  {subtitle && <p className="mt-1 truncate text-[13px] text-ink-2">{subtitle}</p>}
                 </div>
               </div>
               <button
@@ -191,13 +311,15 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, view
               </button>
             </div>
             </div>
+            {headerExtra && <div className={`shrink-0 border-b px-5 pb-3 ${hidden.above ? "border-line" : "border-transparent"}`}>{headerExtra}</div>}
 
             {/* Scrollable body */}
-            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+            <div ref={bodyRef} onScroll={measure} className="sheet-body flex-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 pt-2" onInput={() => { typed.current = true; }}>
               <AnimatedHeight>
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
                     key={viewKey ?? "main"}
+                    className="px-5"
                     initial={{ opacity: 0, x: viewKey ? 14 : 0 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: viewKey ? -14 : 0 }}
@@ -216,12 +338,22 @@ export function TripSheet({ open, onClose, title, subtitle, onBack, footer, view
                 silently zeroing it out on any device without a safe-area
                 inset (i.e. most of them). `max()` keeps the base spacing on
                 top of whatever inset there is instead of replacing it. */}
-            {footer && (
+            {(footer || asking) && (
               <div
-                className="shrink-0 border-t-1.5 border-line bg-paper px-5 pt-4"
+                className={`shrink-0 border-t bg-surface px-5 pt-3 ${hidden.below ? "border-line" : "border-transparent"}`}
                 style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom, 0px))" }}
               >
-                {footer}
+                {asking && (
+                  <div role="alertdialog" aria-label="Weggooien wat je hebt ingevuld?">
+                    <p className="mb-3 text-center text-sm font-semibold text-ink">Weggooien wat je hebt ingevuld?</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button variant="danger" onClick={discard}>Weggooien</Button>
+                      <Button autoFocus onClick={() => setAsking(null)}>Verder invullen</Button>
+                    </div>
+                  </div>
+                )}
+                {/* Kept in place while the question is up, so a save that is running keeps its button. */}
+                <div className={asking ? "hidden" : undefined}>{footer}</div>
               </div>
             )}
           </motion.div>

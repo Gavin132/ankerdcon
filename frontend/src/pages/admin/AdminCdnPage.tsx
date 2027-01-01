@@ -1,17 +1,22 @@
+import { errorText } from "../../utils/errorText";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, HardDrive, Loader2, Play, Plus, Trash2, UploadCloud, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, ExternalLink, HardDrive, Loader2, Play, SlidersHorizontal, Trash2, UploadCloud, X } from "lucide-react";
+import { useBackClose } from "../../hooks/useBackClose";
 import { AdminPage } from "./components/AdminPage";
-import { AdminPageHeader } from "./components/AdminPageHeader";
+import { AdminHead } from "./components/AdminHead";
+import { AdminFilter } from "./components/AdminList";
+import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
+import { TripSheet } from "../../components/trip/TripSheet";
 import { L } from "./styles";
-import { Segmented } from "../../components/common/Segmented";
 import { askConfirm } from "../../store/confirm.store";
 import { deleteCdnFile, downloadCdnZip, getAdminCdn, quickUpload, type QuickUploadResult } from "../../services/admin.service";
 import { useAdminEvents } from "../../hooks/useAdmin";
 import { toast } from "../../store/toast.store";
 import { countOf, formatBytes, formatDateTime } from "../../utils/format";
 import type { CdnObject } from "../../types";
+import { QUERY_KEYS } from "../../constants";
 import { EmptyState } from "../../components/common/EmptyState";
 
 // One screenful at a time, in whole rows at 2, 4 and 6 columns. More arrives while scrolling.
@@ -24,6 +29,8 @@ const KIND_LABEL: Record<string, string> = {
   badge: "Badges",
   "event-cover": "Evenementcovers",
   upload: "Uploads",
+  receipt: "Bonnen",
+  avatar: "Profielfoto's",
   other: "Overig",
 };
 
@@ -42,6 +49,7 @@ export function AdminCdnPage() {
   const [downloaded, setDownloaded] = useState<number | null>(null);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [options, setOptions] = useState(false);
   const qc = useQueryClient();
   const { data: events = [] } = useAdminEvents();
 
@@ -104,7 +112,7 @@ export function AdminCdnPage() {
       await downloadCdnZip({ kind: kind ?? undefined, event: eventId ?? undefined }, setDownloaded);
       toast("success", "Zip gedownload.");
     } catch (e) {
-      toast("error", e instanceof Error && e.message ? e.message : "Downloaden mislukt. Probeer het opnieuw.");
+      toast("error", errorText(e, "Downloaden mislukt. Probeer het opnieuw."));
     } finally {
       setDownloaded(null);
     }
@@ -112,98 +120,57 @@ export function AdminCdnPage() {
 
   const kindOptions = [
     { value: "all", label: "Alles" },
-    ...Object.keys(data?.counts ?? {}).map((k) => ({
-      value: k,
-      label: (
-        <>
-          {KIND_LABEL[k] ?? k}
-          <span className="font-mono text-xs opacity-70">{data?.counts[k]}</span>
-        </>
-      ),
-      ariaLabel: `${KIND_LABEL[k] ?? k}, ${countOf(data?.counts[k] ?? 0, "bestand", "bestanden")}`,
-    })),
+    ...Object.entries(data?.counts ?? {}).map(([k, n]) => ({ value: k, label: `${KIND_LABEL[k] ?? k} (${n})` })),
   ];
 
   return (
     <AdminPage>
-      <AdminPageHeader
-        eyebrow="Beheer"
-        title="CDN"
-        subtitle="Elk bestand in de foto-bucket, nieuwste eerst. Kijk of er niets tussen staat dat er niet hoort."
-        action={
-          <>
-            <button
-              type="button"
-              onClick={() => void downloadAll()}
-              disabled={downloading || tooBig || !data || data.total === 0}
-              title={tooBig ? "Te veel voor één zip: kies eerst een onderdeel of evenement." : `Download ${scope} als zip`}
-              className="btn-primary px-4 disabled:opacity-50"
-            >
-              {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-              {downloading ? `Bezig… ${formatBytes(downloaded ?? 0)}` : `Download ${scope} (zip)`}
-            </button>
-            <button
-              type="button"
-              onClick={() => setUploading((v) => !v)}
-              aria-expanded={uploading}
-              className="btn-primary px-4"
-            >
-              {uploading ? <X size={16} /> : <Plus size={16} />}
-              {uploading ? "Sluiten" : "Uploaden"}
-            </button>
-          </>
-        }
-      />
+      <AdminHead title="Opslag">
+        <button type="button" className="icon-btn !h-11 !w-11" aria-label="Opties" title="Opties" onClick={() => setOptions(true)}><SlidersHorizontal size={18} /></button>
+        <button type="button" onClick={() => setUploading(true)} className="btn-primary shrink-0 px-4">Uploaden</button>
+      </AdminHead>
 
-      {uploading && (
-        <QuickUpload
-          onUploaded={() => {
-            qc.invalidateQueries({ queryKey: ["admin", "cdn"] });
-          }}
-        />
-      )}
+      <TripSheet open={uploading} onClose={() => setUploading(false)} title="Uploaden" subtitle="Geeft een link om te delen">
+        <QuickUpload onUploaded={() => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminCdn })} />
+      </TripSheet>
 
-      {isError ? (
-        <div className="card-surface p-5 text-sm text-bad">
-          {error instanceof Error ? error.message : "Kon de bucket niet uitlezen."}
-        </div>
-      ) : (
-        <>
-          <p className="flex items-center gap-1.5 font-mono text-xs tabular-nums text-ink-3">
-            <HardDrive size={14} />
-            {data ? `${countOf(data.total, "bestand", "bestanden")} · ${formatBytes(data.total_size)}` : "…"}
-            {data?.capped && " (afgekapt)"}
-          </p>
-
-          <Segmented
-            label="Soort bestand"
-            scroll
-            options={kindOptions}
-            value={kind ?? "all"}
-            onChange={(v) => pickKind(v === "all" ? null : v)}
-          />
-
+      <TripSheet open={options} onClose={() => setOptions(false)} title="Opties">
+        <div className="space-y-8">
+          <AdminFilter label="Soort bestand" options={kindOptions} value={kind ?? "all"} onChange={(v) => pickKind(v === "all" ? null : v)} />
           {kind === "story" && (
-            <div className="sm:max-w-sm">
-              <label htmlFor="cdn-event" className={L}>Per evenement</label>
-              <select
-                id="cdn-event"
-                value={eventId ?? ""}
-                onChange={(e) => pickEvent(e.target.value || null)}
-                className="input-field"
-              >
+            <div>
+              <label htmlFor="cdn-event" className={L}>Evenement</label>
+              <select id="cdn-event" value={eventId ?? ""} onChange={(e) => pickEvent(e.target.value || null)} className="input-field">
                 <option value="">Alle evenementen</option>
-                {events.map((ev) => (
-                  <option key={ev.id} value={ev.id}>{ev.event_name}</option>
-                ))}
+                {events.map((ev) => <option key={ev.id} value={ev.id}>{ev.event_name}</option>)}
               </select>
             </div>
           )}
-          {tooBig && (
-            <p className="text-xs text-ink-3">
-              Dit is meer dan {formatBytes(data?.download_limit_bytes ?? 0)}, te veel voor één zip. Kies een onderdeel{kind === "story" ? " of een evenement" : ""} en download die apart.
-            </p>
-          )}
+          <SheetRows>
+            <SheetRow
+              title={downloading ? "Bezig met downloaden…" : `${scope.charAt(0).toUpperCase()}${scope.slice(1)} downloaden`}
+              sub={downloading ? formatBytes(downloaded ?? 0) : tooBig ? `Meer dan ${formatBytes(data?.download_limit_bytes ?? 0)}: kies eerst een soort${kind === "story" ? " of een evenement" : ""}` : "Als zip"}
+              onClick={() => void downloadAll()}
+              disabled={downloading || tooBig || !data || data.total === 0}
+            />
+          </SheetRows>
+        </div>
+      </TripSheet>
+
+      {isError ? (
+        <div className="card-surface p-5 text-sm text-bad">
+          {errorText(error, "Kon de opslag niet uitlezen.")}
+        </div>
+      ) : (
+        <>
+          <p className="flex items-center justify-between gap-3 text-[13px] tabular-nums text-ink-2">
+            <span className="min-w-0">
+              {kind && `${KIND_LABEL[kind] ?? kind}${eventId ? `, ${events.find((e) => e.id === eventId)?.event_name ?? "evenement"}` : ""}: `}
+              {data ? `${countOf(data.total, "bestand", "bestanden")}, ${formatBytes(data.total_size)}` : "…"}
+              {data?.capped && " (afgekapt)"}
+            </span>
+            {kind && <button type="button" onClick={() => pickKind(null)} className="hit-area shrink-0 font-semibold text-brand-text hover:underline">Wissen</button>}
+          </p>
 
           {isLoading ? (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
@@ -262,7 +229,7 @@ export function AdminCdnPage() {
               await deleteCdnFile(active.key);
               toast("success", "Bestand verwijderd.");
               setOpenIndex(null);
-              await qc.invalidateQueries({ queryKey: ["admin", "cdn"] });
+              await qc.invalidateQueries({ queryKey: QUERY_KEYS.adminCdn });
             } catch (e) {
               toast("error", e instanceof Error ? e.message : "Kon het bestand niet verwijderen. Probeer het opnieuw.");
             }
@@ -299,6 +266,8 @@ function VideoThumb({ url }: { url: string }) {
 
 function Viewer({ item, position, onClose, onPrev, onNext, onDelete }: { item: CdnObject; position: string; onClose: () => void; onPrev?: () => void; onNext?: () => void; onDelete: () => Promise<void> }) {
   const [deleting, setDeleting] = useState(false);
+  // The back gesture closes the picture, not the page under it.
+  useBackClose(true, onClose);
 
   async function askDelete() {
     const ok = await askConfirm({
@@ -351,7 +320,7 @@ function Viewer({ item, position, onClose, onPrev, onNext, onDelete }: { item: C
         {isVideo(item.key) ? (
           <video key={item.url} src={item.url} controls playsInline className="max-h-full max-w-full" onClick={(e) => e.stopPropagation()} />
         ) : (
-          <img src={item.url} alt="" className="max-h-full max-w-full object-contain" onClick={(e) => e.stopPropagation()} />
+          <img loading="lazy" decoding="async" src={item.url} alt="" className="max-h-full max-w-full object-contain" onClick={(e) => e.stopPropagation()} />
         )}
         {onPrev && <button type="button" aria-label="Vorige" className={`${arrow} left-3`} onClick={(e) => { e.stopPropagation(); onPrev(); }}><ChevronLeft size={22} /></button>}
         {onNext && <button type="button" aria-label="Volgende" className={`${arrow} right-3`} onClick={(e) => { e.stopPropagation(); onNext(); }}><ChevronRight size={22} /></button>}
@@ -407,7 +376,7 @@ function QuickUpload({ onUploaded }: { onUploaded: () => void }) {
   const busy = progress !== null;
   const pct = Math.round((progress ?? 0) * 100);
   return (
-    <div className="card-surface space-y-3 p-4">
+    <div className="space-y-3">
       <input ref={input} id="quick-upload-file" type="file" accept={ACCEPT} className="sr-only" onChange={(e) => void send(e.target.files?.[0])} />
       <label
         htmlFor="quick-upload-file"

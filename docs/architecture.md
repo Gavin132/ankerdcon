@@ -68,7 +68,8 @@ browser talk to Postgres would bypass the whitelist. Instead:
   rule itself (who may see, change or delete what);
 - row-level security is on for every table with no policies, so a leaked
   publishable key reaches nothing;
-- uploads go browser → backend → MinIO. The backend re-encodes each image
+- uploads go browser → backend → MinIO. An HEVC story video is converted to H.264 in the background
+  (`app/core/transcode.py`). The backend re-encodes each image
   (Pillow) so a file is never stored as sent, and holds the storage keys.
 
 The consequence for development: a permission is a line of Python in a router or
@@ -144,7 +145,9 @@ upload can never stall the API. See [minio-setup.md](minio-setup.md).
 | Job | When | Does |
 | --- | --- | --- |
 | `check_and_send_reminders` | daily at 08:00 | event reminders 7 days, 1 day and on the day |
+| `check_and_send_ride_reminders` | every 5 minutes | "your car leaves at 09:00 from …", within the hour before departure |
 | `check_and_send_ticket_reminders` | every 15 minutes | "ticket sale opens in 24 hours" and "is open now" |
+| `refresh_discord_avatars` | daily at 05:00, and 30 seconds after a start | asks Discord for everyone's current picture (`services/avatar_refresh.py`); does nothing without a bot token |
 
 Notifications go three ways: a **shared webhook** post (an embed in the group's
 Discord channel), **personal DMs** through the bot, and **web push**
@@ -170,8 +173,12 @@ normal case, not an error:
   content-hashed asset are cached, so a cold start does not wait for the network.
   `index.html` is always fetched fresh (it names the current bundle), and `/api`
   is never cached by the worker. A new build installs in the background and the
-  page offers "Nieuwe versie".
-- **Persisted query cache**: server data is kept in `localStorage` for 24 hours
+  page offers "Nieuwe versie". `boot-guard.js` is cached with the shell: `index.html` waits for it, so fetched from
+  the network it left a phone with a dead connection on a white page. While the app starts, `index.html` shows the logo on the page
+  colour (`data-boot`), which React replaces.
+  A stylesheet that is still on its way blocks all painting, so `boot-guard.js` asks for a missing one again after
+  6 seconds, and takes it out of the page before showing its "kan niet starten" message.
+- **Persisted query cache**: server data is kept in `localStorage` for a week
   (dropped when the app version changes, on logout and on impersonation), so the
   app opens on the last known data and refreshes behind it.
 - **Cache headers** (`main.py`): hashed build files are `immutable` for a year;

@@ -1,26 +1,34 @@
+import { errorText } from "../../utils/errorText";
 import { useEffect, useState } from "react";
+import { useClockTick } from "../../hooks/useClockTick";
 import { Link } from "react-router-dom";
-import { AlertCircle, ChevronDown, ChevronRight, ParkingCircle, Plus, Timer, Trash2, UserMinus, Users } from "lucide-react";
+import { ParkedCarLink } from "../ride/ParkedCarLink";
+import { useParkedCar } from "../../hooks/useParkedCar";
+import { Clock } from "lucide-react";
 import { Button } from "../common/Button";
 import { Collapse } from "../common/Collapse";
-import { NamePicker } from "../common/NamePicker";
-import { useClaimSeat, useDeleteRide, useLeaveSeat } from "../../hooks/useRides";
+import { SomeoneElseSheet } from "../common/SomeoneElseSheet";
+import { RemoveCarSheet } from "../ride/RemoveCarSheet";
+import { needsRehoming } from "../../utils/rehome";
+import { useDeleteRide } from "../../hooks/useRides";
+import { useRideSignup } from "../../hooks/useRideSignup";
+import { whoText } from "../../utils/signup";
 import { useCalendar } from "../../hooks/useCalendar";
-import { useCurrentUser, useMyNames, useUsers } from "../../hooks/useUsers";
+import { useMyNames, useUsers } from "../../hooks/useUsers";
 import { formatTime } from "../../utils/format";
-import { formatCountdown, getRideStatus, rideLocationLabel } from "../../utils/rides";
+import { formatCountdown, getRideStatus, isTimeOpen, rideLocationLabel } from "../../utils/rides";
 import { toast } from "../../store/toast.store";
 import { routes } from "../../config/routes";
 import { useIsViewer } from "../../hooks/useIsViewer";
-import type { CarGuidance } from "../../utils/carBalance";
+import { carGoal, type CarPlan } from "../../utils/carBalance";
 import type { Ride } from "../../types";
-import { MINE_CLASS } from "./mine";
+import { UserAvatar } from "../common/UserAvatar";
+import { SheetDanger } from "../trip/SheetDanger";
+import { SheetRow, SheetRows } from "../trip/SheetRow";
+import { FillInRide } from "./FillInRide";
 
-/** The member's own ride. A deeper blue than the brand fill, so white text stays readable on it. */
-
-const PILL = "pill";
-
-const rangeText = (g: CarGuidance) => (g.low === g.high ? `${g.low}` : `${g.low}–${g.high}`);
+/** "Brussels Expo, Place de Belgique, 1020" becomes "Brussels Expo": the full address is on the ride's page. */
+const shortPlace = (place: string) => place.split(",")[0].trim() || place;
 
 /** "Timo, Els en Noor" */
 function joinNames(names: string[]): string {
@@ -28,72 +36,40 @@ function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`;
 }
 
-/** Says how many this car should leave with, and whether it is on course. Advice only. */
-function LoadPill({ guidance: g }: { guidance: CarGuidance }) {
-  const tone =
-    g.status === "short"
-      ? "pill-warn"
-      : g.status === "ok"
-        ? "pill-ok"
-        : "bg-sunken text-ink-2";
-  const text =
-    g.status === "short"
-      ? `Nog ${g.low - g.load} nodig · doel ${rangeText(g)}`
-      : g.status === "ok"
-        ? `Op schema · doel ${rangeText(g)}`
-        : `Boven doel · ${rangeText(g)}`;
-  return (
-    <span title="Zo vol moet deze auto vertrekken, zodat niemand achterblijft" className={`${PILL} ${tone}`}>
-      <Users size={12} className="shrink-0" />
-      {text}
-    </span>
-  );
-}
-
 interface RideRowProps {
   ride: Ride;
   userNames: string[];
-  /** How full this car should leave (see utils/carBalance.ts). */
-  guidance?: CarGuidance;
+  /** How full each car that way should leave, so its driver sees the goal (see utils/carBalance.ts). */
+  plan?: CarPlan | null;
   /** The signed-in member is in this ride, as driver or passenger. */
   mine: boolean;
   expanded: boolean;
   onToggle: () => void;
   /** A driver may still take their ride back (the trip isn't over). */
   canDelete?: boolean;
+  /** Its time, place or seats are being changed and not saved yet. */
+  onDirty?: (dirty: boolean) => void;
 }
 
 /**
  * One ride in the Vervoer sheet: time, driver and where from on a single line,
  * with the rest (who rides along, parking, getting in or out) one tap away.
  */
-export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, canDelete = false }: RideRowProps) {
+export function RideRow({ ride, userNames, plan, mine, expanded, onToggle, canDelete = false, onDirty }: RideRowProps) {
   const viewer = useIsViewer();
-  const [action, setAction] = useState<"claim" | "leave" | null>(null);
-  const [claimNames, setClaimNames] = useState<string[]>([]);
-  const [leaveNames, setLeaveNames] = useState<string[]>([]);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [, tick] = useState(0);
+  const [othersOpen, setOthersOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  useClockTick(); // the status (about to leave, gone) moves with the clock
 
-  const claimMutation = useClaimSeat();
-  const leaveMutation = useLeaveSeat();
+  const signup = useRideSignup(ride);
   const deleteMutation = useDeleteRide();
   const { data: users = [] } = useUsers();
-  const { data: me } = useCurrentUser();
   const { isMine } = useMyNames();
   const { data: events = [] } = useCalendar();
+  const parkedSpot = useParkedCar(ride);
 
-  useEffect(() => {
-    const id = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    if (!expanded) {
-      setAction(null);
-      setConfirmDelete(false);
-    }
-  }, [expanded]);
+  useEffect(() => { if (!expanded) setEditing(false); }, [expanded]);
 
   const linkedEvent = ride.linked_event_id ? events.find((e) => e.id === ride.linked_event_id) : undefined;
 
@@ -101,241 +77,173 @@ export function RideRow({ ride, userNames, guidance, mine, expanded, onToggle, c
     return users.find((u) => u.name === stored || u.discord_username === stored || u.aliases?.includes(stored))?.name ?? stored;
   }
 
-  const { status, minutesUntil } = getRideStatus(ride.departure_time);
+  const timeOpen = isTimeOpen(ride);
+  const timed = getRideStatus(ride.departure_time);
+  const { minutesUntil } = timed;
+  // Without a time there is nothing to count down to; the car only goes to history after its day.
+  const status = timeOpen && timed.status !== "past" ? "upcoming" : timed.status;
   const isPT = ride.is_public_transport;
-  const isInbound = ride.direction === "Inbound";
   const isRecent = status === "recent";
   const isPast = status === "past";
   const canAct = !isRecent && !isPast;
-  const dim = ride.is_full || isRecent || isPast;
+  // Grey only once it has left: a full car that has not left yet is still a car people are in.
+  const dim = isRecent || isPast;
   const isMyRide = isMine(ride.driver);
+  const isInbound = ride.direction === "Inbound";
 
   const fromLabel = rideLocationLabel(ride.start_location, linkedEvent, "Onbekende locatie");
   const toLabel = rideLocationLabel(ride.end_location, linkedEvent, "Bestemming");
-  const sub = isInbound ? fromLabel : ride.end_location ? `Naar ${toLabel}` : `Vanaf ${fromLabel}`;
-
+  const route = isInbound ? fromLabel : ride.end_location ? `Naar ${toLabel}` : `Vanaf ${fromLabel}`;
+  // A car registered without a time is known by whose it is; "Onbekende locatie" says nothing.
+  const routeText = timeOpen && !isPT
+    ? `Auto van ${resolveName(ride.driver)}`
+    : ride.start_location && ride.end_location ? `${shortPlace(fromLabel)} → ${shortPlace(toLabel)}` : route;
+  // A train has no driver: whoever added it is the one who goes with it.
+  const toFillIn = timeOpen && isMyRide && !viewer && !isPast;
   const resolvedPassengers = new Set(ride.passengers.map(resolveName));
   const availableToJoin = userNames.filter((n) => !resolvedPassengers.has(n));
   const otherPassengers = ride.passengers.filter((p) => p !== ride.driver).map(resolveName);
+  // The driver of a car does not get out of it; they delete the ride.
+  const canLeave = isPT ? ride.passengers : ride.passengers.filter((p) => p !== ride.driver);
 
-  const seatsText = isPT ? `${ride.passengers.length} mee` : ride.is_full ? "Vol" : `${ride.seats_left} vrij`;
-  // Collapsed, a row only says "2 vrij" / "Vol"; the goal shows when the car is short of it. "On course" is in the
-  // expanded part (LoadPill).
-  const goalText = guidance && canAct && !isPT && guidance.status === "short" ? `doel ${rangeText(guidance)}` : null;
-  const goalTone = "text-warn";
+  const passengersToRemove = canLeave.filter((p) => !isMine(p));
 
-  const statusPill = status === "urgent" || status === "soon" || status === "recent";
-  const statusPillClass =
-    status === "urgent"
-      ? "pill-bad"
-      : status === "soon"
-        ? "pill-warn"
-        : "bg-sunken text-ink-2";
+  const seatsText = isRecent || isPast
+    ? "vertrokken"
+    : isPT
+      ? (ride.passengers.length === 0 ? "nog niemand mee" : `${ride.passengers.length} mee`)
+      : ride.is_full ? "vol" : `${ride.seats_left} vrij`;
+  // How full the car should leave is advice for its driver; a passenger only needs to know whether there is a seat.
+  const goal = plan && canAct && !isPT && isMyRide ? carGoal(plan, ride.id) : null;
+  // Getting in is one tap on the row itself, so a newcomer does not have to know that a row opens.
+  const quickJoin = canAct && !viewer && !mine && signup.canJoinSelf && !ride.is_full;
 
-  function openAction(next: "claim" | "leave") {
-    const myName = me?.name;
-    setAction(next);
-    setClaimNames(next === "claim" && myName && availableToJoin.includes(myName) ? [myName] : []);
-    const mineStored = myName ? ride.passengers.find((p) => resolveName(p) === myName) : undefined;
-    setLeaveNames(next === "leave" && mineStored ? [mineStored] : []);
-  }
-
-  async function handleClaim() {
-    if (claimNames.length === 0) return;
-    try {
-      for (const name of claimNames) {
-        await claimMutation.mutateAsync({ id: ride.id, payload: { user_name: name } });
-      }
-      setClaimNames([]);
-      setAction(null);
-      toast("success", claimNames.length === 1 ? `${claimNames[0]} staat in de rit!` : `${claimNames.length} personen staan in de rit!`);
-    } catch {
-      toast("error", "Kon plek niet claimen. Probeer opnieuw.");
-    }
-  }
-
-  async function handleLeave() {
-    if (leaveNames.length === 0) return;
-    try {
-      for (const name of leaveNames) {
-        await leaveMutation.mutateAsync({ id: ride.id, payload: { user_name: name } });
-      }
-      setLeaveNames([]);
-      setAction(null);
-      toast("success", leaveNames.length === 1 ? `${leaveNames[0]} is uitgestapt.` : `${leaveNames.length} personen uitgestapt.`);
-    } catch {
-      toast("error", "Kon je niet uitschrijven.");
-    }
-  }
+  const who = isPT ? `Ov met ${resolveName(ride.driver)}` : timeOpen ? "Tijd volgt" : `${isMyRide ? "Jij" : resolveName(ride.driver)} rijdt`;
+  const sub = toFillIn ? <span className="font-semibold text-brand-text">Vul tijd en plek in</span> : who;
 
   async function handleDelete() {
     try {
       await deleteMutation.mutateAsync(ride.id);
       toast("success", "Rit verwijderd.");
-    } catch {
-      toast("error", "Kon de rit niet verwijderen. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de rit niet verwijderen. Probeer opnieuw."));
     }
   }
 
-  const names = action === "claim" ? claimNames : leaveNames;
+  const soon = status === "urgent" || status === "soon";
+  // The driver has the names as a list, which also lets somebody in: no button for it as well.
+  const listed = isMyRide && !viewer && !isPT && passengersToRemove.length > 0;
+  const others = (!ride.is_full && canAct) || canLeave.length > 0;
 
   return (
-    <div className={isRecent || isPast ? "opacity-70" : ""}>
-      <button
-        type="button"
+    <>
+      <SheetRow
+        mine={mine}
+        expanded={expanded}
         onClick={onToggle}
-        aria-expanded={expanded}
-        className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors ${mine ? MINE_CLASS : "hover:bg-sunken"}`}
+        lead={
+          <span className={`w-[50px] shrink-0 font-display text-[23px] font-extrabold leading-none tabular-nums ${dim ? "text-ink-3" : "text-ink"}`}>
+            {timeOpen ? <Clock size={20} aria-label="Tijd volgt" className="text-ink-3" /> : formatTime(ride.departure_time)}
+          </span>
+        }
+        title={routeText}
+        sub={
+          <>
+            {sub} · {seatsText}
+            {goal && <span className={`block ${goal.met ? "" : "font-semibold text-ink"}`}>{goal.text}</span>}
+          </>
+        }
+        // Getting in is one tap on the row itself, so a newcomer does not have to know that a row opens.
+        action={quickJoin && !expanded ? <Button size="sm" loading={signup.joining} onClick={signup.joinSelf}>{signup.joinLabel}</Button> : undefined}
       >
-        <span
-          className={`w-[62px] shrink-0 font-display text-[28px] font-extrabold leading-[0.95] tabular-nums ${
-            mine ? "" : dim ? "text-ink-3" : "text-ink-2"
-          }`}
-        >
-          {formatTime(ride.departure_time)}
-        </span>
-        <span className="min-w-0 flex-1 leading-[1.3]">
-          <span className={`block truncate text-[14px] font-semibold ${mine ? "" : "text-ink-2"}`}>{resolveName(ride.driver)}</span>
-          <span className={`block truncate text-[12px] ${mine ? "text-ink-2" : "text-ink-3"}`}>{sub}</span>
-        </span>
-        <span className="shrink-0 text-right leading-[1.3]">
-          <span className={`block text-[12px] ${ride.is_full ? "font-semibold" : ""} ${mine ? "text-ink-2" : "text-ink-2"}`}>{seatsText}</span>
-          {goalText && <span className={`block text-[12px] font-semibold ${mine ? "text-ink" : goalTone}`}>{goalText}</span>}
-        </span>
-        <ChevronDown
-          size={14}
-          className={`shrink-0 transition-transform duration-200 ${expanded ? "rotate-180" : ""} ${mine ? "text-ink-2" : "text-ink-3"}`}
-        />
-      </button>
+        <Collapse open={expanded}>
+          <div className="space-y-4 bg-surface px-5 pb-5 pt-3 text-[15px] text-ink">
+            {(soon || (ride.action_required && !isPast)) && (
+              <p className={`font-semibold ${status === "urgent" ? "text-bad" : "text-warn"}`}>
+                {[soon && `Vertrekt over ${formatCountdown(minutesUntil)}`, ride.action_required && !isPast && "Actie vereist"].filter(Boolean).join(" · ")}
+              </p>
+            )}
 
-      <Collapse open={expanded}>
-        <div className="space-y-2.5 pb-4 pl-[92px] pr-4 pt-3 text-[12.5px] text-ink-2">
-          {((guidance && canAct && !isPT) || statusPill || (ride.action_required && !isPast)) && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {guidance && canAct && !isPT && <LoadPill guidance={guidance} />}
-              {statusPill && (
-                <span className={`${PILL} ${statusPillClass}`}>
-                  <Timer size={12} />
-                  {status === "recent" ? "Vertrokken" : `Over ${formatCountdown(minutesUntil)}`}
-                </span>
-              )}
-              {ride.action_required && !isPast && (
-                <span className={`${PILL} pill-warn`}>
-                  <AlertCircle size={12} className="shrink-0" />
-                  Actie vereist
-                </span>
-              )}
+            {/* The driver gets the names as a list, to free a seat when somebody cancels. */}
+            {listed ? (
+              <SheetRows label="Rijden mee">
+                {passengersToRemove.map((name) => (
+                  <SheetRow
+                    key={name}
+                    lead={<UserAvatar name={resolveName(name)} className="h-8 w-8 text-[10px]" />}
+                    title={resolveName(name)}
+                    action={
+                      <button type="button" disabled={signup.pending} onClick={() => void signup.takeOut(name)} aria-label={`${resolveName(name)} uit de auto halen`} className="hit-area text-[13px] font-semibold text-brand-text hover:underline">
+                        Eruit halen
+                      </button>
+                    }
+                  />
+                ))}
+                {!ride.is_full && canAct && <SheetRow title="Iemand laten instappen" onClick={() => setOthersOpen(true)} />}
+              </SheetRows>
+            ) : (
+              <p>
+                {otherPassengers.length > 0
+                  ? `${joinNames(otherPassengers)} ${otherPassengers.length === 1 ? "rijdt" : "rijden"} mee.`
+                  : "Nog niemand rijdt mee."}
+              </p>
+            )}
+
+            {/* The driver reads their own note; everybody else sees where the car was saved, and the note only until then. */}
+            {!isMyRide && parkedSpot ? <ParkedCarLink spot={parkedSpot} /> : ride.parking_info ? <p>Parkeren: {ride.parking_info}</p> : null}
+
+            {(toFillIn || editing) && <FillInRide ride={ride} onDirty={onDirty} onDone={() => setEditing(false)} />}
+
+            <div className="space-y-2">
+              {!viewer && canAct && signup.canJoinSelf && <Button className="w-full" loading={signup.joining} onClick={signup.joinSelf}>{signup.joinLabel}</Button>}
+              {!viewer && canAct && signup.drivesElsewhere && <p className="text-[13px] text-ink-2">Je rijdt zelf al die kant op.</p>}
+              {/* Also once the car has left: somebody who stayed behind can still be taken off it. */}
+              {!viewer && signup.onRide && <Button variant="soft" className="w-full" loading={signup.leaving} onClick={signup.leaveSelf}>Uitstappen</Button>}
+              <div className="flex gap-2">
+                {!timeOpen && isMyRide && !viewer && canAct && !isPT && !editing && (
+                  <button type="button" className="btn-soft grow whitespace-nowrap !px-3" onClick={() => setEditing(true)}>Wijzigen</button>
+                )}
+                {!viewer && others && !listed && <button type="button" className="btn-soft grow whitespace-nowrap !px-3" onClick={() => setOthersOpen(true)}>Voor iemand anders</button>}
+                <Link to={routes.ride.view(ride.id)} className="btn-soft grow !px-3">Details</Link>
+              </div>
             </div>
-          )}
 
-          <div className="flex items-start gap-2">
-            <Users size={14} className="mt-0.5 shrink-0 text-ink-3" />
-            <span>
-              {otherPassengers.length > 0
-                ? `${joinNames(otherPassengers)} ${otherPassengers.length === 1 ? "rijdt" : "rijden"} mee`
-                : "Nog geen meerijders"}
-            </span>
+            {isMyRide && canDelete && canAct && !viewer && (
+              <SheetDanger
+                label="Rit verwijderen"
+                title="Rit verwijderen?"
+                message={otherPassengers.length > 0 ? `${joinNames(otherPassengers)} ${otherPassengers.length === 1 ? "verliest dan een plek" : "verliezen dan hun plek"}.` : "De rit verdwijnt voor iedereen."}
+                // The passengers of a car are given another one first; that sheet asks by itself.
+                direct={needsRehoming(ride, users)}
+                disabled={deleteMutation.isPending}
+                onConfirm={() => (needsRehoming(ride, users) ? setRemoveOpen(true) : void handleDelete())}
+              />
+            )}
           </div>
+        </Collapse>
+      </SheetRow>
 
-          {ride.parking_info && (
-            <div className="flex items-start gap-2">
-              <ParkingCircle size={14} className="mt-0.5 shrink-0 text-ink-3" />
-              <span>{ride.parking_info}</span>
-            </div>
-          )}
-
-          {canAct && !viewer && (
-            <div className="space-y-2.5 pt-1">
-              {action ? (
-                <>
-                  {action === "claim" ? (
-                    <NamePicker
-                      multiple
-                      options={availableToJoin}
-                      value={claimNames}
-                      onChange={setClaimNames}
-                      maxSelect={isPT ? undefined : ride.seats_left}
-                      color="sky"
-                    />
-                  ) : (
-                    <NamePicker multiple options={ride.passengers} value={leaveNames} onChange={setLeaveNames} color="rose" />
-                  )}
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => setAction(null)}>
-                      Annuleren
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={action === "leave" ? "danger" : "primary"}
-                      className="min-w-0 flex-1"
-                      loading={action === "claim" ? claimMutation.isPending : leaveMutation.isPending}
-                      disabled={names.length === 0}
-                      onClick={action === "claim" ? handleClaim : handleLeave}
-                    >
-                      {action === "claim" ? <Plus size={16} /> : <UserMinus size={16} />}
-                      {names.length === 0
-                        ? "Selecteer een naam"
-                        : action === "claim"
-                          ? names.length === 1 ? `${names[0]} stapt in` : `${names.length} personen stappen in`
-                          : names.length === 1 ? `${names[0]} uitstappen` : `${names.length} personen uitstappen`}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {!ride.is_full && (
-                    <Button size="sm" className="flex-1" onClick={() => openAction("claim")}>
-                      <Plus size={14} />
-                      Stap in
-                    </Button>
-                  )}
-                  {ride.passengers.length > 0 && (
-                    <Button size="sm" onClick={() => openAction("leave")}>
-                      <UserMinus size={14} />
-                      Uitstappen
-                    </Button>
-                  )}
-                </div>
-              )}
-
-              {isMyRide && canDelete && !action && (
-                <div>
-                  {confirmDelete ? (
-                    <div className="space-y-1.5">
-                      {otherPassengers.length > 0 && (
-                        <p className="text-[12px] text-bad">
-                          {otherPassengers.length === 1
-                            ? "Er is al iemand bij deze rit ingedeeld — die persoon verliest zijn plek."
-                            : `Er zijn al ${otherPassengers.length} mensen bij deze rit ingedeeld — zij verliezen hun plek.`}
-                        </p>
-                      )}
-                      <div className="flex items-center gap-1.5">
-                        <Button size="sm" variant="secondary" onClick={() => setConfirmDelete(false)}>
-                          Annuleren
-                        </Button>
-                        <Button size="sm" variant="danger" loading={deleteMutation.isPending} onClick={handleDelete}>
-                          <Trash2 size={14} /> Zeker weten?
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <Button size="sm" variant="secondary" onClick={() => setConfirmDelete(true)}>
-                      <Trash2 size={14} /> Rit verwijderen
-                    </Button>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          <Link
-            to={routes.ride.view(ride.id)}
-            className="inline-flex items-center gap-0.5 text-[12.5px] font-semibold text-brand-text hover:underline"
-          >
-            Bekijk rit <ChevronRight size={14} />
-          </Link>
-        </div>
-      </Collapse>
-    </div>
+      <SomeoneElseSheet
+        open={othersOpen}
+        onClose={() => setOthersOpen(false)}
+        title="Voor iemand anders"
+        subtitle={routeText}
+        pending={signup.pending}
+        add={ride.is_full || !canAct ? undefined : {
+          title: "Instappen",
+          options: availableToJoin,
+          max: isPT ? undefined : ride.seats_left,
+          run: signup.addOthers,
+          label: (n) => (n.length === 1 ? `${n[0]} stapt in` : `${n.length} personen stappen in`),
+        }}
+        remove={{
+          title: "Uitstappen",
+          options: canLeave,
+          run: signup.removeOthers,
+          label: (n) => `${whoText(n)} uitstappen`,
+        }}
+      />
+      <RemoveCarSheet rides={[ride]} open={removeOpen} onClose={() => setRemoveOpen(false)} />
+    </>
   );
 }

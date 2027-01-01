@@ -6,9 +6,12 @@ export const apiRoutes = {
   // ── Rides ───────────────────────────────────────────────────────
   rides: {
     base:                     "/api/rides/",
+    answers:                  (tripId: string) => `/api/rides/answers/${encodeURIComponent(tripId)}`,
     byId:                     (id: string | number) => `/api/rides/${id}`,
     claim:                    (id: string | number) => `/api/rides/${id}/claim`,
     leave:                    (id: string | number) => `/api/rides/${id}/leave`,
+    late:                     (id: string | number) => `/api/rides/${id}/late`,
+    remove:                   (id: string | number) => `/api/rides/${id}/remove`,
     restaurantDriver:         (id: string | number) => `/api/rides/${id}/restaurant-driver`,
     restaurantDriverLeave:    (id: string | number) => `/api/rides/${id}/restaurant-driver/leave`,
     restaurantDriverAssign:   (id: string | number) => `/api/rides/${id}/restaurant-driver/assign`,
@@ -44,15 +47,23 @@ export const apiRoutes = {
 
   mealCategories: "/api/meal-categories",
 
+  discord: {
+    carCall: (tripId: string) => `/api/discord/car-call/${encodeURIComponent(tripId)}`,
+    carCallUnsure: (tripId: string) => `/api/discord/car-call/${encodeURIComponent(tripId)}/unsure`,
+  },
   ticketPolls: {
     trip:   (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}`,
     vote:   (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/vote`,
     bought: (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/bought`,
+    closed: (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/closed`,
+    marks:  (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/marks`,
   },
 
   rideCosts: {
     base:     "/api/ride-costs",
     trip:     (tripId: string) => `/api/ride-costs/${encodeURIComponent(tripId)}`,
+    ask:      (tripId: string) => `/api/ride-costs/${encodeURIComponent(tripId)}/ask`,
+    paid:     (tripId: string) => `/api/ride-costs/${encodeURIComponent(tripId)}/paid`,
   },
 
   // ── Payments ─────────────────────────────────────────────────────
@@ -61,22 +72,27 @@ export const apiRoutes = {
   expenses: {
     base:         "/api/expenses/",
     byId:         (id: string) => `/api/expenses/${id}`,
+    myShare:      (id: string) => `/api/expenses/${id}/my-share`,
+    item:         (id: string, itemId: string) => `/api/expenses/${id}/items/${itemId}`,
+    receipt:      "/api/expenses/receipt",
+    receiptScan:  "/api/expenses/receipt/scan",
     claimShare:   (shareId: string) => `/api/expenses/shares/${shareId}/claim`,
     confirmShare: (shareId: string) => `/api/expenses/shares/${shareId}/confirm`,
+    reopenShare:  (shareId: string) => `/api/expenses/shares/${shareId}/reopen`,
   },
   settlements: {
     base:    "/api/settlements/",
+    ask:     "/api/settlements/ask",
     byId:    (id: string) => `/api/settlements/${id}`,
     paid:    (id: string) => `/api/settlements/${id}/paid`,
     confirm: (id: string) => `/api/settlements/${id}/confirm`,
+    undo:    (id: string) => `/api/settlements/${id}/undo`,
   },
 
   // ── Calendar ─────────────────────────────────────────────────────
   calendar: {
     base:         "/api/calendar/",
     feedUrl:      "/api/calendar/feed-url",
-    rsvp:         (id: string) => `/api/calendar/${id}/rsvp`,
-    leave:        (id: string) => `/api/calendar/${id}/leave`,
     rsvpBulk:     (id: string) => `/api/calendar/${id}/rsvp/bulk`,
     leaveBulk:    (id: string) => `/api/calendar/${id}/leave/bulk`,
     hotelRooms:   (eventId: string) => `/api/calendar/${eventId}/hotel-rooms`,
@@ -118,6 +134,7 @@ export const apiRoutes = {
 
   push: {
     subscribe: "/api/push/subscribe",
+    all: "/api/push/subscriptions",
   },
 
   // ── Weather — a caching proxy in front of Open-Meteo, see WeatherRoutes ──
@@ -130,7 +147,13 @@ export const apiRoutes = {
   // ── Parking spots (crew map) ─────────────────────────────────────
   parking: {
     byTrip: (tripId: string) => `/api/parking/${encodeURIComponent(tripId)}`,
-    detail: (tripId: string, driver: string) => `/api/parking/${encodeURIComponent(tripId)}/${encodeURIComponent(driver)}`,
+  },
+
+  // ── Meeting points (today block) ─────────────────────────────────
+  meetings: {
+    byTrip: (tripId: string) => `/api/meetings/${encodeURIComponent(tripId)}`,
+    byId: (tripId: string, id: string) => `/api/meetings/${encodeURIComponent(tripId)}/${encodeURIComponent(id)}`,
+    answer: (tripId: string, id: string) => `/api/meetings/${encodeURIComponent(tripId)}/${encodeURIComponent(id)}/answer`,
   },
 
   changelog: {
@@ -140,6 +163,7 @@ export const apiRoutes = {
   // ── Admin ─────────────────────────────────────────────────────────
   admin: {
     stats: "/api/admin/stats",
+    remind: (tripId: string) => `/api/admin/trips/${encodeURIComponent(tripId)}/remind`,
     cdn:   "/api/admin/cdn",
     cdnDownload: "/api/admin/cdn/download",
     quickUpload: "/api/admin/quick-upload",
@@ -151,6 +175,7 @@ export const apiRoutes = {
       bulkDelete:       "/api/admin/users/bulk-delete",
       bulkDeactivate:   "/api/admin/users/bulk-deactivate",
       impersonate:      (id: string) => `/api/admin/impersonate/${id}`,
+      impersonateLog:   "/api/admin/impersonate-log",
       merge:            (id: string) => `/api/admin/users/${id}/merge`,
     },
 
@@ -159,6 +184,16 @@ export const apiRoutes = {
       byId:        (id: string) => `/api/admin/rides/${id}`,
       passenger:   (id: string, p: string) => `/api/admin/rides/${id}/passengers/${encodeURIComponent(p)}`,
       bulkDelete:  "/api/admin/rides/bulk-delete",
+    },
+
+    parking: {
+      base: "/api/admin/parking",
+      byId: (id: string) => `/api/admin/parking/${id}`,
+    },
+
+    planningPins: {
+      base: "/api/admin/planning/pins",
+      byRide: (rideId: string) => `/api/admin/planning/pins/${rideId}`,
     },
 
     meals: {
@@ -179,6 +214,7 @@ export const apiRoutes = {
       bulkDelete:   "/api/admin/events/bulk-delete",
       bulkSetGroup: "/api/admin/events/bulk-set-group",
       allDays:      "/api/admin/event-days",
+      move:         (eventId: string) => `/api/admin/events/${eventId}/move`,
       days:         (eventId: string) => `/api/admin/events/${eventId}/days`,
       dayById:      (dayId: string) => `/api/admin/event-days/${dayId}`,
       dayParticipant: (dayId: string, p: string) => `/api/admin/event-days/${dayId}/participants/${encodeURIComponent(p)}`,
@@ -223,6 +259,7 @@ export const apiRoutes = {
 
     expenses: {
       byId: (id: string) => `/api/admin/expenses/${id}`,
+      item: (id: string, itemId: string) => `/api/admin/expenses/${id}/items/${itemId}`,
     },
 
     expenseShares: {

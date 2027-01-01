@@ -9,7 +9,7 @@ from app.config import Settings, get_settings
 from app.constants import API_PREFIX, Tables
 from app.core.atomic import update_list
 from app.core.logging import get_logger
-from app.dependencies import act_for_anyone, act_for_anyone_bulk, get_current_user
+from app.dependencies import act_for_anyone, act_for_anyone_bulk, get_admin_user, get_current_user, require_admin_for_finished_trip
 from app.models.calendar import (
     BulkCreateHotelRoomsRequest,
     CalendarBulkRsvpRequest,
@@ -96,6 +96,7 @@ def _load_calendar_rows() -> list[dict]:
             "hotel_location_lng": event.get("hotel_location_lng"),
             "hotel_location_maps_url": event.get("hotel_location_maps_url"),
             "hotel_info": event.get("hotel_info"),
+            "hotel_booking_name": event.get("hotel_booking_name"),
             "participants": day.get("participants") or [],
             "image_url": event.get("image_url"),
             "description": event.get("description"),
@@ -119,13 +120,14 @@ def _load_calendar_rows() -> list[dict]:
 def calendar_feed(token: str = "", settings: Settings = Depends(get_settings)) -> PlainTextResponse:
     """ICS subscription feed for Google Calendar and the like. Calendar apps
     can't log in, so access is by the secret token in the link (see FEED_URL)."""
-    if not hmac.compare_digest(token, _feed_token(settings)):
+    if not hmac.compare_digest(token.encode(), _feed_token(settings).encode()):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Niet gevonden.")
     try:
         events = _load_calendar_rows()
     except Exception as e:
         logger.error("Failed to fetch calendar for ICS feed: %s", e)
-        return PlainTextResponse("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR", media_type="text/calendar; charset=utf-8")
+        # An empty calendar would make a subscribed phone delete every event on its next sync; an error keeps them.
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Agenda tijdelijk niet beschikbaar.")
 
     dtstamp = datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
 
@@ -194,6 +196,7 @@ def rsvp_event(event_id: str, body: CalendarRsvpRequest, current_user: str = Dep
     """Add a user to the participants array for this specific day only.
     `event_id` is an event_days id (see _load_calendar_rows)."""
     user_name = act_for_anyone(current_user, body.user_name, adding=True)
+    require_admin_for_finished_trip(current_user, event_id, [user_name])
     update_list(
         Tables.EVENT_DAYS, event_id, "participants",
         lambda names, _row: None if user_name in names else names + [user_name],
@@ -205,6 +208,7 @@ def rsvp_event(event_id: str, body: CalendarRsvpRequest, current_user: str = Dep
 def leave_event(event_id: str, body: CalendarRsvpRequest, current_user: str = Depends(get_current_user)) -> None:
     """Remove a user from the participants array for this specific day only."""
     user_name = act_for_anyone(current_user, body.user_name)
+    require_admin_for_finished_trip(current_user, event_id, [user_name])
     update_list(
         Tables.EVENT_DAYS, event_id, "participants",
         lambda names, _row: [n for n in names if n != user_name] if user_name in names else None,
@@ -217,6 +221,7 @@ def rsvp_event_bulk(event_id: str, body: CalendarBulkRsvpRequest, current_user: 
     """Add several people to this day at once — one profile lookup and one
     write, instead of the per-name request signing a group up used to need."""
     names = act_for_anyone_bulk(current_user, body.user_names, adding=True)
+    require_admin_for_finished_trip(current_user, event_id, names)
 
     def add(existing: list, _row: dict) -> list | None:
         new = [n for n in names if n not in existing]
@@ -229,6 +234,7 @@ def rsvp_event_bulk(event_id: str, body: CalendarBulkRsvpRequest, current_user: 
 def leave_event_bulk(event_id: str, body: CalendarBulkRsvpRequest, current_user: str = Depends(get_current_user)) -> None:
     """Remove several people from this day at once."""
     names = act_for_anyone_bulk(current_user, body.user_names)
+    require_admin_for_finished_trip(current_user, event_id, names)
 
     def remove(existing: list, _row: dict) -> list | None:
         remaining = [n for n in existing if n not in names]
@@ -318,7 +324,7 @@ def create_hotel_room(
 def bulk_create_hotel_rooms(
     event_id: str,
     body: BulkCreateHotelRoomsRequest,
-    _: str = Depends(get_current_user),
+    _: str = Depends(get_admin_user),
 ) -> list[HotelRoom]:
     """Generate a batch of blank rooms at once (e.g. "10 rooms of 2, 2 rooms of
     3") instead of adding each one by hand — room numbers are left empty since

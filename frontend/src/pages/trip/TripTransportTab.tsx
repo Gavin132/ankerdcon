@@ -1,78 +1,32 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Car, ChevronDown, History, X as XIcon } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useLocation } from "react-router-dom";
-import { useForm, Controller } from "react-hook-form";
-import { LocationSearchInput } from "../../components/common/LocationSearchInput";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { Button } from "../../components/common/Button";
+import { Collapse } from "../../components/common/Collapse";
+import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
 import { TripSheet } from "../../components/trip/TripSheet";
 import { DayChips } from "../../components/trip/DayChips";
-import { NamePicker } from "../../components/common/NamePicker";
-import { SeatPicker } from "../../components/common/SeatPicker";
+import { BringCarFields, useBringCar } from "../../components/transport/BringCar";
+import { Segmented } from "../../components/common/Segmented";
 import { RideRow } from "../../components/transport/RideRow";
 import { RestaurantMealPrompt, RestaurantRideGroup } from "../../components/transport/RestaurantRideGroup";
-import { useRides, useCreateRide } from "../../hooks/useRides";
+import { useRides, useSetTransportAnswer, useTransportAnswers } from "../../hooks/useRides";
+import { MyWay } from "../../components/transport/MyWay";
+import { useRideForm } from "../../components/transport/useRideForm";
 import { useUsers, useCurrentUser, useMyNames } from "../../hooks/useUsers";
-import { useCalendar } from "../../hooks/useCalendar";
 import { useMeals } from "../../hooks/useMeals";
-import { toast } from "../../store/toast.store";
-import { getRideStatus } from "../../utils/rides";
+import { dayShort } from "../../utils/multiDay";
+import { getRideStatus, isTimeOpen } from "../../utils/rides";
 import { planDirection } from "../../utils/carBalance";
-import { toDateKey, todayKey, parseEventDate, splitDateTime } from "../../utils/date";
-import { getNow, useTimeStore } from "../../store/time.store";
-import { isTripOver, tripGaps, tripRides } from "../../utils/trips";
-import { defaultTransportView, driversMissing } from "../../utils/transportView";
-import { defaultRideEnds } from "../../utils/rideLocations";
+import { useTimeStore } from "../../store/time.store";
+import { goesHomeDaily, isTripOver, tripRides } from "../../utils/trips";
+import { defaultTransportView, dayOfDirection, directionOfDay, isTravelDay, needsAWay, rideHow } from "../../utils/transportView";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import { useTrip } from "./tripContext";
 import type { Direction, Ride } from "../../types";
-
-const createSchema = z
-  .object({
-    direction: z.enum(["Inbound", "Outbound", "Restaurant"]),
-    driver: z.string().optional(),
-    linked_event_id: z.string().optional(),
-    linked_meal_id: z.string().optional(),
-    ride_time: z.string().optional(),
-    departure_time: z.string().optional(),
-    start_location: z.string().min(1, "Verplicht"),
-    end_location: z.string().optional(),
-    total_seats: z.coerce.number().min(1).max(99),
-    parking_info: z.string().optional(),
-    car_available: z.boolean().optional(),
-    action_required: z.boolean().optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (!data.driver?.trim()) {
-      ctx.addIssue({ path: ["driver"], code: z.ZodIssueCode.custom, message: "Verplicht" });
-    }
-    if (data.direction === "Restaurant") {
-      if (!data.departure_time) {
-        ctx.addIssue({ path: ["departure_time"], code: z.ZodIssueCode.custom, message: "Verplicht" });
-      }
-    } else {
-      if (!data.linked_event_id) {
-        ctx.addIssue({ path: ["linked_event_id"], code: z.ZodIssueCode.custom, message: "Verplicht" });
-      }
-      if (!data.ride_time) {
-        ctx.addIssue({ path: ["ride_time"], code: z.ZodIssueCode.custom, message: "Verplicht" });
-      }
-    }
-  });
-
-type CreateForm = z.infer<typeof createSchema>;
-
-// Field labels are `field-label`; a group of fields is a heading with a line above it, not a grey panel.
-const SL = "field-label";
-const SF = "space-y-4 border-t border-line pt-5 first:border-0 first:pt-0";
-const ST = "section-label";
-
-const container = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.05 } },
-};
+import { toast } from "../../store/toast.store";
+import { errorText } from "../../utils/errorText";
 
 const SECTION_LABEL: Record<Direction, string> = {
   Inbound: "Heen",
@@ -96,6 +50,8 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   const location = useLocation();
   useTimeStore((s) => s.override); // re-render when the time-travel override changes
   const [view, setView] = useState<"list" | "form">("list");
+  // The way the "Rit aanbieden" button goes: Heen or Terug by the time of day, like the tiles on the Hub (see `defaultTransportView`).
+  const [startDirection, setStartDirection] = useState<Direction>("Inbound");
   // The sheet stays mounted when closed, so without this it reopened on the
   // create form. Waits for the slide-out to finish so the content does not
   // swap while it is still on screen.
@@ -113,24 +69,25 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   }
   const [activeDayId, setActiveDayId] = useState(() => trip.days[0].ev.id);
   const [expandedRideId, setExpandedRideId] = useState<string | null>(null);
+  const [editDirty, setEditDirty] = useState(false);
   const [historyOpen, setHistoryOpen] = useState<Direction[]>([]);
   const { data: allRides, isLoading } = useRides();
   const { data: users } = useUsers();
   const { data: currentUser } = useCurrentUser();
   const { isMine: isMyName } = useMyNames();
-  const { data: events = [] } = useCalendar();
   const { data: meals = [] } = useMeals();
   const userNames = (users ?? []).map((u) => u.name);
   /** One form of a name, so someone on a ride under a former name isn't counted twice. */
   const canonicalName = (name: string) =>
     ((users ?? []).find((u) => u.name === name || u.discord_username === name || u.aliases?.includes(name))?.name ?? name).toLowerCase();
-  const createMutation = useCreateRide();
 
   // Each time the sheet opens, it picks the direction and day that are next up.
   useEffect(() => {
     if (!open) return;
-    const start = defaultTransportView(trip, meals);
+    const myDayIds = trip.days.filter((d) => (d.ev.participants ?? []).some(isMyName)).map((d) => d.ev.id);
+    const start = defaultTransportView(trip, meals, undefined, myDayIds);
     setActiveDayId(start.dayId);
+    setStartDirection(start.direction);
     setExpandedRideId(null);
     setHistoryOpen([]);
     // Waits out the sheet's slide-in, so the scroll isn't swallowed by it.
@@ -139,31 +96,18 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const dayRides = tripRides(allRides ?? [], meals, trip, activeDayId);
   const tripAllRides = tripRides(allRides ?? [], meals, trip);
-  const gaps = tripGaps(trip, allRides ?? [], meals, users ?? []);
+  const { data: answers = [] } = useTransportAnswers(trip.id);
+  const setAnswer = useSetTransportAnswer(trip.id, currentUser?.name ?? "");
   const tripMealIds = new Set(meals.filter((m) => m.linked_event_id && trip.eventIds.includes(m.linked_event_id)).map((m) => m.id));
   const tripMealOptions = meals.filter((m) => tripMealIds.has(m.id));
 
-  // A day the trip's gap list attributes a missing Heen applies to the
-  // trip's first day, missing Terug to its last — that's the only day each
-  // one is ever actually resolved on.
-  const firstDayId = trip.days[0]?.ev.id;
-  const lastDayId = trip.days[trip.days.length - 1]?.ev.id;
+  // The dot on a day: you have not said how you get there, or somebody asks for a lift.
   const dayNeedsAttention = (id: string) =>
-    (id === firstDayId && gaps.transport.some((g) => g.items.includes("Heen"))) ||
-    (id === lastDayId && gaps.transport.some((g) => g.items.includes("Terug")));
-
-  // Linking a ride to an event only makes sense for something still coming
-  // up — a past event's date isn't a useful default for a new ride. New rides
-  // go to a day of this trip; only a trip that's already over falls back to
-  // every upcoming event.
-  const todayStr = todayKey();
-  const isUpcoming = (date: string) => {
-    const d = parseEventDate(date);
-    return !!d && toDateKey(d) >= todayStr;
-  };
-  const upcomingTripDays = trip.days.filter((d) => isUpcoming(d.ev.date)).map((d) => d.ev);
+    (["Inbound", "Outbound"] as const).some((direction) => {
+      const s = sectionOf(direction, id);
+      return s.looking.length > 0 || (s.askMe && s.myAnswer !== "self");
+    });
 
   // ── What the list shows: the three sections of one day ───────────────────
   const myCanon = currentUser ? canonicalName(currentUser.name) : null;
@@ -174,16 +118,17 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
   // Restaurant rides are created from the meal ("Ik rijd" on a meal that has no ride yet).
   const mealsWithoutRide = tripMealOptions.filter(
     (m) =>
+      !isTripOver(trip) &&
       m.transport_needed &&
       m.linked_event_id === activeDayId &&
       !(allRides ?? []).some((r) => r.direction === "Restaurant" && r.linked_meal_id === m.id),
   );
   // No Eten without a meal on the trip (unless something already points there).
-  const showEten = tripMealOptions.length > 0 || dayRides.some((r) => r.direction === "Restaurant");
+  const showEten = tripMealOptions.length > 0 || tripRides(allRides ?? [], meals, trip, activeDayId).some((r) => r.direction === "Restaurant");
 
-  /** Everything one section (Heen, Terug or Eten) of the active day shows. */
-  function sectionOf(direction: Direction) {
-    const all = dayRides.filter((r) => r.direction === direction);
+  /** Everything one section (Heen, Terug or Eten) of a day shows. */
+  function sectionOf(direction: Direction, dayId: string = activeDayId) {
+    const all = tripRides(allRides ?? [], meals, trip, dayId).filter((r) => r.direction === direction);
     const active = all.filter(isActive).sort((a, b) => departureTime(a) - departureTime(b));
     const past = all.filter((r) => !isActive(r)).sort((a, b) => departureTime(a) - departureTime(b));
     // Someone can only be the driver of one ride per direction per day, so once
@@ -191,18 +136,31 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     // goes, and the ride itself offers to be taken back.
     const myDriverRide = direction !== "Restaurant" ? active.find((r) => isMyName(r.driver)) : undefined;
     const canOffer = direction !== "Restaurant" && !isTripOver(trip) && !myDriverRide && !viewer;
-    // How full each car should leave so nobody is left behind (Heen and Terug, per day).
-    const plan =
-      direction !== "Restaurant" && !isTripOver(trip)
-        ? planDirection(all, trip.days.find((d) => d.ev.id === activeDayId)?.ev.participants ?? [], canonicalName)
-        : null;
-    // Drivers who planned the other way for this trip but not this one: on the way back,
-    // that is the list of who still has to make a Terug ride, without going through everyone.
-    const missingDrivers =
-      direction === "Restaurant" || isTripOver(trip)
-        ? []
-        : driversMissing(tripAllRides, direction === "Inbound" ? "Outbound" : "Inbound", direction, canonicalName);
-    return { all, active, past, canOffer, plan, missingDrivers };
+    const seated = new Set(all.flatMap((r) => [r.driver, ...r.passengers]).filter(Boolean).map(canonicalName));
+    // With a hotel you travel there on the first day and back on the last; without one, both ways every day you are in.
+    const daily = goesHomeDaily(trip);
+    const dayIndex = trip.days.findIndex((d) => d.ev.id === dayId);
+    const travelDay = direction !== "Restaurant" && !isTripOver(trip) && isTravelDay(trip, dayIndex, direction);
+    const going = new Set((daily ? trip.days[dayIndex]?.ev.participants ?? [] : trip.participants).map(canonicalName));
+    // In a car that way: that day, or with a hotel on any day (somebody who goes home early is not looking on the last).
+    const covered = daily
+      ? seated
+      : new Set(tripAllRides.filter((r) => r.direction === direction).flatMap((r) => [r.driver, ...r.passengers]).filter(Boolean).map(canonicalName));
+    const askMe = !viewer && direction !== "Restaurant" && needsAWay(trip, dayId, direction, tripAllRides, isMyName);
+    const myAnswer = answers.find((a) => a.direction === direction && canonicalName(a.user_name) === myCanon)?.answer ?? null;
+    // Who asked for a lift and has no seat yet: the ones to name. Who said nothing still counts for the goal of each car (below).
+    const looking = !travelDay
+      ? []
+      : answers
+          .filter((x) => x.direction === direction && x.answer === "lift")
+          .map((x) => x.user_name)
+          .filter((n) => going.has(canonicalName(n)) && !covered.has(canonicalName(n)));
+    // How full each car should leave so nobody is left behind: everyone there that day, less who arranges it themselves.
+    const arranged = new Set(answers.filter((x) => x.direction === direction && x.answer === "self").map((x) => canonicalName(x.user_name)));
+    const there = (trip.days[dayIndex]?.ev.participants ?? [])
+      .filter((n) => !arranged.has(canonicalName(n)) || seated.has(canonicalName(n)));
+    const plan = direction !== "Restaurant" && !isTripOver(trip) ? planDirection(all, there, canonicalName) : null;
+    return { all, active, past, canOffer, plan, looking, askMe, myAnswer, daily };
   }
 
   function pickDay(id: string) {
@@ -211,30 +169,27 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     setHistoryOpen([]);
   }
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    watch,
-    setValue,
-    control,
-    formState: { errors, isSubmitting },
-  } = useForm<CreateForm>({
-    resolver: zodResolver(createSchema),
-    defaultValues: {
-      direction: "Inbound",
-      total_seats: 5,
-    },
+  const [way, setWay] = useState<"quick" | "single">("quick");
+  const bringCar = useBringCar(trip, currentUser?.name ?? "", () => {
+    setView("list");
+    scrollToSection(bringCar.leg ?? "Inbound", 250);
+  });
+  const form = useRideForm(trip, (direction, dayId) => {
+    // Back on the list, looking at the ride that was just added.
+    if (dayId) setActiveDayId(dayId);
+    setExpandedRideId(null);
+    setView("list");
+    scrollToSection(direction, 250);
   });
 
-  const formDirection = watch("direction");
-
-  useEffect(() => {
-    if (formDirection === "Restaurant") {
-      setValue("total_seats", 99);
-      setValue("action_required", true);
-    }
-  }, [formDirection, setValue]);
+  /** `leg`: asked for that way only ("Ik rijd" under Heen or Terug), so the other way is not offered along with it. */
+  function openCreate(direction: Direction = "Inbound", dayId: string = activeDayId, leg: "Inbound" | "Outbound" | null = null) {
+    form.open(direction, dayId);
+    // Somebody who drives nothing (that way) on this trip yet starts on the quick way: just the seats.
+    setWay("quick");
+    bringCar.start(leg);
+    setView("form");
+  }
 
   useEffect(() => {
     // Opening the sheet straight from elsewhere (e.g. the Hub's restaurant
@@ -247,383 +202,187 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  function openCreate(direction: Direction = "Inbound", explicitDayId?: string) {
-    const defaultDay = upcomingTripDays.find((d) => d.id === (explicitDayId ?? activeDayId)) ?? upcomingTripDays[0];
-    // The meal a new restaurant ride links to by default — whichever of this
-    // day's etentjes comes first; falls back to the trip's next one if this
-    // day doesn't have one of its own yet.
-    const dayMeals = tripMealOptions
-      .filter((m) => m.linked_event_id === defaultDay?.id)
-      .sort((a, b) => a.time.localeCompare(b.time));
-    const defaultMeal = dayMeals[0] ?? tripMealOptions[0];
-    // The hotel is the other end of a ride on the days the member sleeps there.
-    const ends = defaultRideEnds({
-      direction,
-      dayIndex: trip.days.findIndex((d) => d.ev.id === defaultDay?.id),
-      dayCount: trip.days.length,
-      venue: defaultDay?.location ?? "",
-      hotel: trip.days.find((d) => d.ev.hotel_location)?.ev.hotel_location ?? "",
-      isHotel: trip.isHotel,
-    });
-    reset({
-      direction,
-      total_seats: 5,
-      driver: currentUser?.name ?? "",
-      linked_event_id: direction === "Restaurant" ? undefined : defaultDay?.id,
-      linked_meal_id: direction === "Restaurant" ? defaultMeal?.id : undefined,
-      start_location: ends.start,
-      end_location: direction === "Restaurant" ? defaultMeal?.location ?? "" : ends.end,
-      parking_info: defaultDay?.parking_info ?? "",
-      departure_time: direction === "Restaurant"
-        ? `${toDateKey(parseEventDate(defaultDay?.date ?? "") ?? getNow())}T${defaultMeal ? splitDateTime(defaultMeal.time)[1] : "18:00"}`
-        : undefined,
-    });
-    setView("form");
-  }
-
-  async function onCreate(values: CreateForm) {
-    const departureTime = (() => {
-      if (values.direction === "Restaurant") return values.departure_time!;
-      const linkedEvent = events.find((e) => e.id === values.linked_event_id);
-      const eventDate = linkedEvent ? parseEventDate(linkedEvent.date) : null;
-      const dateKey = eventDate ? toDateKey(eventDate) : "";
-      return `${dateKey}T${values.ride_time}`;
-    })();
-    try {
-      await createMutation.mutateAsync({
-        direction: values.direction as Direction,
-        vehicle_type: "Car",
-        driver: values.driver ?? "",
-        departure_time: departureTime,
-        start_location: values.start_location,
-        end_location: values.end_location || undefined,
-        total_seats: values.total_seats,
-        parking_info: values.parking_info ?? "",
-        car_available: values.car_available ?? false,
-        action_required: values.action_required ?? false,
-        linked_event_id: values.linked_event_id || undefined,
-        linked_meal_id: values.linked_meal_id || undefined,
-      });
-      // Back on the list, looking at the ride that was just added.
-      if (values.linked_event_id) setActiveDayId(values.linked_event_id);
-      setExpandedRideId(null);
-      reset();
-      setView("list");
-      scrollToSection(values.direction as Direction, 250);
-      toast("success", "Rit toegevoegd aan het schema!");
-    } catch {
-      toast("error", "Kon de rit niet toevoegen. Probeer opnieuw.");
-    }
-  }
-
   function renderRow(ride: Ride, plan: ReturnType<typeof sectionOf>["plan"], readOnly = false) {
     return (
       <RideRow
         key={ride.id}
         ride={ride}
         userNames={userNames}
-        guidance={readOnly ? undefined : plan?.cars.find((c) => c.rideId === ride.id)}
+        plan={readOnly ? null : plan}
         mine={isMine(ride)}
         expanded={expandedRideId === ride.id}
         onToggle={() => setExpandedRideId((prev) => (prev === ride.id ? null : ride.id))}
         canDelete={!readOnly && !isTripOver(trip)}
+        onDirty={expandedRideId === ride.id ? setEditDirty : undefined}
       />
     );
   }
 
-  function renderSection(direction: Direction) {
-    const { active, past, canOffer, plan, missingDrivers } = sectionOf(direction);
-    const isEten = direction === "Restaurant";
-    const count = active.length + (isEten ? mealsWithoutRide.length : 0);
-    const historyShown = historyOpen.includes(direction);
-    return (
-      <section key={direction} ref={(el) => { sectionRefs.current[direction] = el; }} className="scroll-mt-2 space-y-2.5">
-        <div className="flex items-center justify-between gap-2.5">
-          <h3 className="flex items-baseline gap-2">
-            <span className="section-label text-ink-2">{SECTION_LABEL[direction]}</span>
-            {count > 0 && (
-              <span className="text-xs text-ink-3">
-                {count} {isEten ? (count === 1 ? "activiteit" : "activiteiten") : count === 1 ? "rit" : "ritten"}
-              </span>
-            )}
-          </h3>
-          {canOffer && (
-            <button
-              type="button"
-              onClick={() => openCreate(direction, activeDayId)}
-              className="btn-primary shrink-0 px-3"
-            >
-              <Car size={14} /> Rit aanbieden
-            </button>
-          )}
-        </div>
+  const activeIndex = trip.days.findIndex((d) => d.ev.id === activeDayId);
 
-        {missingDrivers.length > 0 && (
-          <p className="text-[12.5px] leading-snug text-ink-2">
-            {/* With no ride at all the line below says "Nog geen rit"; say it once, here. */}
-            <span className="font-semibold text-ink">
-              {!isEten && active.length === 0 ? "Nog geen rit, zonder vervoer" : direction === "Outbound" ? "Nog geen terugrit" : "Nog geen heenrit"}:
-            </span>{" "}
-            {missingDrivers.join(", ")}
+  function renderSection(direction: Direction) {
+    const { active, past, plan, looking, askMe, myAnswer, daily, canOffer } = sectionOf(direction);
+    const isEten = direction === "Restaurant";
+    const others = looking.filter((n) => !isMyName(n));
+    // Once the trip is over everything has left: the rides are the list then, not something folded away under it.
+    const over = isTripOver(trip);
+    const historyShown = over || historyOpen.includes(direction);
+    const rows = isEten ? active.length + mealsWithoutRide.length : active.length;
+    const travel = !isEten && !over && isTravelDay(trip, activeIndex, direction as "Inbound" | "Outbound");
+    // Nobody goes that way on this day: no heading over nothing.
+    if (rows === 0 && past.length === 0 && others.length === 0 && !askMe && !travel) return null;
+    const list = (of: Ride[], readOnly: boolean) =>
+      isEten ? of.map((ride) => <RestaurantRideGroup key={ride.id} ride={ride} userNames={userNames} />) : of.map((ride) => renderRow(ride, plan, readOnly));
+    return (
+      <section key={direction} ref={(el) => { sectionRefs.current[direction] = el; }} className="scroll-mt-2">
+        <h3 className="section-label mb-2">{SECTION_LABEL[direction]}</h3>
+
+        {askMe && (
+          <div className="mb-3">
+            <MyWay
+              direction={direction as "Inbound" | "Outbound"}
+              answer={myAnswer}
+              everyDay={daily && trip.days.length > 1}
+              onDrive={canOffer ? () => openCreate(direction, activeDayId, direction as "Inbound" | "Outbound") : undefined}
+              onAnswer={(answer) => setAnswer.mutate(
+                { direction: direction as "Inbound" | "Outbound", answer },
+                { onError: (e) => toast("error", errorText(e, "Kon je antwoord niet opslaan. Probeer opnieuw.")) },
+              )}
+            />
+          </div>
+        )}
+
+        {/* Not yourself: the button you chose already says so. */}
+        {others.length > 0 && (
+          <p className="mb-2 text-[13px] leading-snug text-ink-2">
+            <span className="font-semibold text-ink">{others.length === 1 ? "Zoekt een lift:" : "Zoeken een lift:"}</span> {others.join(", ")}
           </p>
         )}
 
-        {isEten ? (
-          active.length === 0 && mealsWithoutRide.length === 0 ? (
-            <p className="py-1 text-xs text-ink-3">Nog geen activiteit met vervoer op deze dag.</p>
-          ) : (
-            <motion.div className="space-y-2.5" variants={container} initial="hidden" animate="show">
-              {mealsWithoutRide.map((m) => <RestaurantMealPrompt key={m.id} meal={m} />)}
-              {active.map((ride) => <RestaurantRideGroup key={ride.id} ride={ride} userNames={userNames} />)}
-            </motion.div>
-          )
-        ) : active.length === 0 ? (
-          missingDrivers.length > 0 ? null : <p className="py-1 text-xs text-ink-3">Nog geen rit.</p>
-        ) : (
-          <div className="card-surface divide-y divide-line overflow-hidden">{active.map((ride) => renderRow(ride, plan))}</div>
+        {rows > 0 ? (
+          <SheetRows label={SECTION_LABEL[direction]}>
+            {isEten && mealsWithoutRide.map((m) => <RestaurantMealPrompt key={m.id} meal={m} />)}
+            {list(active, false)}
+          </SheetRows>
+        ) : !over && !askMe && others.length === 0 && (
+          <p className="text-[15px] text-ink-2">
+            {past.length > 0 ? "Alle ritten zijn al vertrokken." : "Nog geen rit."}
+          </p>
         )}
 
         {past.length > 0 && (
-          <div>
-            <button
-              type="button"
-              onClick={() => setHistoryOpen((v) => (v.includes(direction) ? v.filter((d) => d !== direction) : [...v, direction]))}
-              aria-expanded={historyShown}
-              className="flex min-h-[40px] items-center gap-2 text-[13px] font-semibold text-ink-2 hover:text-ink"
-            >
-              <History size={14} />
-              Geschiedenis <span className="font-mono tabular-nums">({past.length})</span>
-              <ChevronDown size={14} className={`transition-transform duration-200 ${historyShown ? "rotate-180" : ""}`} />
-            </button>
-            <AnimatePresence>
-              {historyShown && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="overflow-hidden"
-                >
-                  {isEten ? (
-                    <div className="mt-2 space-y-2.5 opacity-60">
-                      {past.map((ride) => <RestaurantRideGroup key={ride.id} ride={ride} userNames={userNames} />)}
-                    </div>
-                  ) : (
-                    <div className="card-surface mt-2 divide-y divide-line overflow-hidden">{past.map((ride) => renderRow(ride, plan, true))}</div>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <>
+            {!over && (
+              <button
+                type="button"
+                onClick={() => setHistoryOpen((v) => (v.includes(direction) ? v.filter((d) => d !== direction) : [...v, direction]))}
+                aria-expanded={historyShown}
+                className="flex min-h-11 items-center gap-1.5 text-[13px] text-ink-2 hover:text-ink"
+              >
+                {past.length} al vertrokken
+                <ChevronDown size={14} className={`transition-transform duration-200 ${historyShown ? "rotate-180" : ""}`} />
+              </button>
+            )}
+            <Collapse open={historyShown}><SheetRows label="Al vertrokken">{list(past, true)}</SheetRows></Collapse>
+          </>
         )}
       </section>
     );
   }
 
-  const formFooter = (
-    <Button type="submit" form="create-ride-form" loading={isSubmitting} className="w-full">
-      {formDirection === "Restaurant" ? "Route opslaan" : "Rit opslaan"}
-    </Button>
-  );
+  const iDrive = (d: Direction) => tripAllRides.some((r) => r.direction === d && isMyName(r.driver));
+  const bringCarShown =
+    !viewer && !isLoading && !isTripOver(trip) && !!currentUser &&
+    !(bringCar.leg ? iDrive(bringCar.leg) : iDrive("Inbound") || iDrive("Outbound"));
+  const quick = view === "form" && bringCarShown && !form.restaurant && way === "quick";
+
+  // One button for both ways; the form asks which one (Heen or Terug). Not while a section above asks "Hoe kom je er?":
+  // "Ik rijd" there is the same thing.
+  const sections = (["Inbound", "Outbound"] as const).map((direction) => ({ direction, ...sectionOf(direction) }));
+  const offerDirections: Direction[] = sections.filter((s) => s.canOffer).map((s) => s.direction);
+  // On the first day of a hotel trip people go there, on the last they go back; else what the time of day says.
+  const meant = directionOfDay(trip, activeDayId, startDirection);
+  const offered = offerDirections.includes(meant) ? meant : offerDirections[0];
+  const listFooter =
+    offerDirections.length > 0 && !sections.some((s) => s.askMe) ? (
+      <Button variant="soft" className="w-full" onClick={() => openCreate(offered, dayOfDirection(trip, activeDayId, offered))}>
+        Rit aanbieden
+      </Button>
+    ) : undefined;
+
+  // On a trip of several days your way home is under another chip: both of your rides on top, whatever day is open.
+  const myLegs = trip.days.length > 1 && !isTripOver(trip)
+    ? (["Inbound", "Outbound"] as const).flatMap((direction) => {
+        const mine = tripAllRides.filter((r) => r.direction === direction && isMine(r) && isActive(r)).sort((a, b) => departureTime(a) - departureTime(b))[0];
+        return mine ? [mine] : [];
+      })
+    : [];
+  const showMyLegs = myLegs.some((r) => r.linked_event_id !== activeDayId);
+  function openMyLeg(ride: Ride) {
+    if (ride.linked_event_id) pickDay(ride.linked_event_id);
+    setExpandedRideId(ride.id);
+    scrollToSection(ride.direction, 250);
+  }
+
+  const shownSections = [renderSection("Inbound"), renderSection("Outbound"), showEten && renderSection("Restaurant")].filter(Boolean);
 
   return (
     <TripSheet
       open={open}
       onClose={onClose}
       viewKey={view}
+      guard={view === "form"}
+      dirty={editDirty}
       onBack={view === "form" ? () => setView("list") : undefined}
-      title={view === "form" ? (formDirection === "Restaurant" ? "Route toevoegen" : "Rit toevoegen") : "Vervoer"}
-      subtitle={
-        view === "form"
-          ? formDirection === "Restaurant"
-            ? "Voor deze activiteit"
-            : "Vul de details van de rit in"
-          : `${trip.title} · ${trip.dateRange}`
-      }
-      footer={view === "form" ? formFooter : undefined}
+      title={view === "form" ? form.title : "Vervoer"}
+      headerExtra={view === "list" && trip.days.length > 1 ? (
+        <div>
+          <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
+          {trip.days.some((d) => dayNeedsAttention(d.ev.id)) && (
+            <p aria-hidden className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-2"><span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn-fill" /> Op die dag moet nog iemand een rit regelen.</p>
+          )}
+        </div>
+      ) : view === "form" && bringCarShown && !form.restaurant ? (
+        // Only while you drive nothing on this trip yet: two ways into the same "Rit aanbieden".
+        <Segmented
+          fill
+          label="Hoe wil je je rit aanbieden?"
+          value={way}
+          onChange={(next) => {
+            // The seats you just picked count in the other form too.
+            if (next === "single") form.setSeats(bringCar.seats);
+            else bringCar.setSeats(form.seats);
+            setWay(next);
+          }}
+          options={[{ value: "quick", label: "Snel" }, { value: "single", label: "Met tijd en plek" }]}
+        />
+      ) : undefined}
+      footer={view === "form" ? (quick ? (
+        <Button className="w-full" loading={bringCar.pending} onClick={bringCar.register}>Auto aanbieden</Button>
+      ) : form.footer) : listFooter}
     >
       {view === "form" ? (
-        <form id="create-ride-form" onSubmit={handleSubmit(onCreate)} className="space-y-5">
-          {/* Richting en event/etentje komen uit welke "+" is aangeklikt — dat is al
-              duidelijk uit de sectie en dag waar de rit vandaan komt, dus geen keuze
-              meer hier. */}
-
-          {formDirection === "Restaurant" && (
-            <p className="text-xs text-ink-3">Zet tijd en locatie neer. Pas als iemand “Ik rijd” aangeeft, is er echt een rit.</p>
-          )}
-
-          {/* Chauffeur — defaults to jezelf, maar kan verwijderd worden als je de rit voor iemand anders aanmaakt */}
-          <div className={SF}>
-            <p className={ST}>{formDirection === "Restaurant" ? "Organisator" : "Chauffeur"}</p>
-            <div className="relative">
-              <NamePicker
-                options={userNames}
-                value={watch("driver") ?? ""}
-                onChange={(v) => setValue("driver", v, { shouldValidate: true })}
-                placeholder="Zoek naam…"
-              />
-              {watch("driver") && (
-                <button
-                  type="button"
-                  onClick={() => setValue("driver", "", { shouldValidate: true })}
-                  className="hit-area absolute right-2.5 top-2.5 flex h-6 w-6 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-sunken hover:text-ink"
-                  title="Chauffeur verwijderen"
-                >
-                  <XIcon size={14} />
-                </button>
-              )}
-            </div>
-            {errors.driver && (
-              <p className="field-error">{errors.driver.message}</p>
-            )}
-          </div>
-
-          {/* Vertrektijd & zitplaatsen */}
-          <div className={SF}>
-            <p className={ST}>Timing</p>
-            <div className="space-y-4">
-              <div>
-                <label className={SL}>{formDirection === "Restaurant" ? "Vertrektijd" : "Tijd"}</label>
-                {formDirection === "Restaurant" ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="date"
-                      className="input-field"
-                      value={splitDateTime(watch("departure_time") ?? "")[0]}
-                      onChange={(e) => {
-                        const time = splitDateTime(watch("departure_time") ?? "")[1] || "09:00";
-                        setValue("departure_time", `${e.target.value}T${time}`, { shouldValidate: true });
-                      }}
-                    />
-                    <input
-                      type="time"
-                      className="input-field"
-                      value={splitDateTime(watch("departure_time") ?? "")[1]}
-                      onChange={(e) => {
-                        const date = splitDateTime(watch("departure_time") ?? "")[0];
-                        setValue("departure_time", `${date}T${e.target.value}`, { shouldValidate: true });
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <input type="time" className="input-field" {...register("ride_time")} />
-                )}
-                {(errors.departure_time || errors.ride_time) && (
-                  <p className="field-error">
-                    {(errors.departure_time ?? errors.ride_time)?.message}
-                  </p>
-                )}
-              </div>
-              {formDirection !== "Restaurant" && (
-                <SeatPicker value={Number(watch("total_seats")) || 5} onChange={(n) => setValue("total_seats", n)} />
-              )}
-            </div>
-          </div>
-
-          {/* Route */}
-          <div className={SF}>
-            <p className={ST}>{formDirection === "Restaurant" ? "Vertrek" : "Route"}</p>
-            <div>
-              <label className={SL}>Vertrekpunt</label>
-              <Controller
-                name="start_location"
-                control={control}
-                render={({ field }) => (
-                  <LocationSearchInput
-                    value={field.value ?? ""}
-                    onChange={field.onChange}
-                    inputClassName="input-field"
-                    placeholder="Zoek vertrekpunt…"
-                  />
-                )}
-              />
-              {errors.start_location && (
-                <p className="field-error">{errors.start_location.message}</p>
-              )}
-              {formDirection === "Restaurant" && (
-                <p className="mt-1.5 text-xs text-ink-3">
-                  Waar vertrekt deze rit vandaan? De bestemming (het restaurant) is al ingevuld vanuit het etentje.
-                </p>
-              )}
-              {formDirection === "Outbound" && (
-                <p className="mt-1.5 text-xs text-ink-3">Alvast ingevuld met de locatie van dit evenement.</p>
-              )}
-            </div>
-            {formDirection === "Restaurant" ? (
-              <div>
-                <label className={SL}>Bestemming</label>
-                <Controller
-                  name="end_location"
-                  control={control}
-                  render={({ field }) => (
-                    <LocationSearchInput
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                      inputClassName="input-field"
-                      placeholder="Zoek bestemming…"
-                    />
-                  )}
-                />
-              </div>
-            ) : (
-              <div>
-                <label className={SL}>Bestemming (optioneel)</label>
-                <Controller
-                  name="end_location"
-                  control={control}
-                  render={({ field }) => (
-                    <LocationSearchInput
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                      inputClassName="input-field"
-                      placeholder="Zoek bestemming…"
-                    />
-                  )}
-                />
-                {formDirection === "Inbound" && (
-                  <p className="mt-1.5 text-xs text-ink-3">Alvast ingevuld met de locatie van dit evenement.</p>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Restaurant opties */}
-          {formDirection === "Restaurant" && (
-            <div className="space-y-3 notice-warn p-4">
-              <p className="section-label mb-3 text-warn">Restaurant opties</p>
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" className="cb" {...register("action_required")} />
-                <div>
-                  <span className="text-sm font-semibold text-ink">Actie vereist</span>
-                  <p className="mt-0.5 text-xs text-ink-3">Reageer verplicht voor deelname</p>
-                </div>
-              </label>
-            </div>
-          )}
-
-          {/* Parkeerinfo */}
-          {formDirection !== "Restaurant" && (
-            <div className={SF}>
-              <p className={ST}>Parkeren (optioneel)</p>
-              <textarea
-                rows={3}
-                className="input-field resize-none"
-                placeholder="Bijv. P2 niveau 1, vak A4. Druk op de groene knop bij de slagboom."
-                {...register("parking_info")}
-              />
-            </div>
-          )}
-        </form>
+        quick ? <BringCarFields car={bringCar} canBoth={!iDrive(bringCar.leg === "Inbound" ? "Outbound" : "Inbound")} /> : form.body
       ) : (
-        <div className="space-y-5">
-          {trip.days.length > 1 && (
-            <DayChips days={trip.days} value={activeDayId} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
+        <div className="space-y-8">
+          {showMyLegs && (
+            <SheetRows label="Jouw ritten">
+              {myLegs.map((ride) => (
+                <SheetRow
+                  key={ride.id}
+                  mine
+                  lead={<span className="w-[50px] shrink-0 text-[13px] text-ink-2">{SECTION_LABEL[ride.direction]}</span>}
+                  title={rideHow(ride, isMyName)}
+                  right={`${dayShort(new Date(departureTime(ride)))} ${isTimeOpen(ride) ? "tijd volgt" : ride.departure_time.replace("T", " ").slice(11, 16)}`}
+                  onClick={() => openMyLeg(ride)}
+                />
+              ))}
+            </SheetRows>
           )}
-
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeDayId}
-              className="space-y-6"
+              className="space-y-8"
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
@@ -635,9 +394,9 @@ export function TripTransportSheet({ open, onClose }: { open: boolean; onClose: 
                 </div>
               ) : (
                 <>
-                  {renderSection("Inbound")}
-                  {renderSection("Outbound")}
-                  {showEten && renderSection("Restaurant")}
+                  {shownSections.length > 0 ? shownSections : (
+                    <p className="text-[15px] text-ink-2">{isTripOver(trip) ? "Geen ritten op deze dag." : "Op deze dag reist nog niemand heen of terug."}</p>
+                  )}
                 </>
               )}
             </motion.div>

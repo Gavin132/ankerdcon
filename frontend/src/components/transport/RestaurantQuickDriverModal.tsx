@@ -1,11 +1,14 @@
+import { errorText } from "../../utils/errorText";
 import { useEffect, useState } from "react";
-import { Car } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { SheetSection } from "../trip/SheetSection";
 import { Button } from "../common/Button";
 import { SeatPicker } from "../common/SeatPicker";
 import { useCurrentUser } from "../../hooks/useUsers";
 import { useRsvpMeal } from "../../hooks/useMeals";
 import { useCreateRide, useAddRestaurantDriver, useClaimSeat } from "../../hooks/useRides";
+import { useUsualSeats } from "../../hooks/useUsualSeats";
+import { rememberSeats } from "../../utils/carSeats";
 import { toast } from "../../store/toast.store";
 import { splitDateTime, toDateTimeLocal } from "../../utils/date";
 import { getNow } from "../../store/time.store";
@@ -36,14 +39,17 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
   const claimMutation = useClaimSeat();
   const rsvpMealMutation = useRsvpMeal();
 
-  const [seats, setSeats] = useState(5);
+  const usualSeats = useUsualSeats();
+  const [seats, setSeats] = useState(usualSeats);
   const [departureTime, setDepartureTime] = useState("");
 
   useEffect(() => {
     if (!open) return;
-    setSeats(5);
+    setSeats(usualSeats());
     const fallback = new Date(meal.time.replace(" ", "T"));
     setDepartureTime(toDateTimeLocal(isNaN(fallback.getTime()) ? getNow() : fallback));
+  // usualSeats is only the starting value.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, meal.time]);
 
   const alreadyDriving = !!existingRide?.restaurant_drivers?.some((d) => d.name === driver);
@@ -72,13 +78,14 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
         rideId = created.id;
       }
       await addDriverMutation.mutateAsync({ id: rideId, payload: { user_name: driver, seats } });
+      rememberSeats(seats);
       if (!attendees.includes(driver)) {
         await claimMutation.mutateAsync({ id: rideId, payload: { user_name: driver } });
       }
-      toast("success", "Je rijdt mee!");
+      toast("success", "Je auto staat erbij.");
       onClose();
-    } catch {
-      toast("error", "Kon de rit niet aanmaken. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de rit niet aanmaken. Probeer opnieuw."));
     }
   }
 
@@ -86,8 +93,7 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
 
   const footer = !alreadyDriving && (
     <Button onClick={onSubmit} loading={isPending} className="w-full">
-      <Car size={16} />
-      {existingRide ? `Rijd mee met ${seats} plaatsen` : `Rit aanmaken met ${seats} plaatsen`}
+      {existingRide ? `Ik rijd, met ${seats} plaatsen` : `Rit aanmaken met ${seats} plaatsen`}
     </Button>
   );
 
@@ -95,11 +101,11 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
     <TripSheet
       open={open}
       onClose={onClose}
-      title="Ik rijd naar het restaurant"
-      subtitle={`Hoeveel mensen kun je meenemen naar ${meal.location || meal.meal_name}?`}
+      title="Ik kan rijden"
+      subtitle={meal.meal_name}
       footer={footer}
     >
-      <div className="space-y-5">
+      <SheetSection className="space-y-4">
         {alreadyDriving ? (
           <p className="notice-warn px-4 py-3 text-sm font-semibold text-warn">
             Je staat al als chauffeur geregistreerd voor deze rit. Pas je aantal plaatsen aan via de ritdetails.
@@ -108,7 +114,7 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
           <>
             {!existingRide && (
               <div>
-                <label className="section-label mb-1.5 block">
+                <label className="field-label">
                   Vertrektijd
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -131,7 +137,7 @@ export function RestaurantQuickDriverModal({ open, onClose, event, meal, existin
             <SeatPicker value={seats} onChange={setSeats} />
           </>
         )}
-      </div>
+      </SheetSection>
     </TripSheet>
   );
 }

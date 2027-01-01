@@ -1,6 +1,8 @@
+import { errorText } from "../../utils/errorText";
 import { useRef, useState } from "react";
-import { AlertTriangle, Loader2, Pencil, Smartphone, Trash2 } from "lucide-react";
-import { validatePhoneNumber } from "../../utils/validation";
+import { Loader2, Pencil, Trash2 } from "lucide-react";
+import { AliasInput } from "../../components/common/AliasInput";
+import { OptionalMark } from "../../components/common/OptionalMark";
 import { ColorSwatch } from "../../components/profile/ColorSwatch";
 import { NAME_COLORS, getBannerStyle } from "../../utils/profile";
 import type { ProfileState } from "./types";
@@ -41,7 +43,7 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
       setAvatarImgErr(false);
       toast("success", "Profielfoto bijgewerkt!");
     } catch (err) {
-      toast("error", err instanceof Error && err.message ? err.message : "Kon profielfoto niet uploaden.");
+      toast("error", errorText(err, "Kon profielfoto niet uploaden."));
     }
   }
 
@@ -49,8 +51,8 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
     try {
       await deleteAvatarMutation.mutateAsync();
       toast("success", "Profielfoto verwijderd, terug naar Discord/Google.");
-    } catch {
-      toast("error", "Kon profielfoto niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon profielfoto niet verwijderen."));
     }
   }
 
@@ -67,8 +69,8 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
     try {
       await uploadBannerMutation.mutateAsync({ blob, mimeType: isGif ? "image/gif" : "image/jpeg", position: isGif ? position : undefined });
       toast("success", "Banner bijgewerkt!");
-    } catch {
-      toast("error", "Kon banner niet uploaden.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon banner niet uploaden."));
     }
   }
 
@@ -76,8 +78,8 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
     try {
       await deleteBannerMutation.mutateAsync();
       toast("success", "Banner verwijderd.");
-    } catch {
-      toast("error", "Kon banner niet verwijderen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon banner niet verwijderen."));
     }
   }
 
@@ -111,7 +113,8 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
         </div>
       </div>
 
-      <div className="flex items-end gap-3 px-4 pb-3.5">
+      {/* Top-aligned: the avatar reaches up into the banner, the text keeps its distance from it. */}
+      <div className="flex items-start gap-3 px-4 pb-3.5">
         <div className="relative -mt-9 shrink-0">
           <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={onAvatarFileChange} />
           <div
@@ -137,9 +140,9 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
           </button>
         </div>
 
-        <div className="min-w-0 flex-1 pb-0.5">
+        <div className="min-w-0 flex-1 pt-3">
           <p className="text-[13px] font-semibold text-ink">Profielfoto &amp; banner</p>
-          <p className="mt-0.5 text-xs text-ink-3">Optioneel — later aan te passen via je profiel.</p>
+          <p className="mt-0.5 text-xs text-ink-3">Optioneel, later aan te passen via je profiel.</p>
         </div>
 
         {me?.avatar_custom && (
@@ -149,7 +152,7 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
             disabled={deleteAvatarMutation.isPending}
             aria-label="Profielfoto verwijderen"
             title="Profielfoto verwijderen"
-            className="hit-area mb-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-sunken hover:text-ink disabled:opacity-60"
+            className="hit-area mt-3 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-sunken hover:text-ink disabled:opacity-60"
           >
             {deleteAvatarMutation.isPending ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
           </button>
@@ -162,15 +165,28 @@ function ProfilePhotos({ bannerColor }: { bannerColor: string }) {
 }
 
 export function StepProfile({ state, onChange }: StepProfileProps) {
-  const phoneError = state.phone ? validatePhoneNumber(state.phone) : null;
-
   return (
     <div className="flex flex-col gap-5">
       <div>
         <h2 className="font-display text-[34px] font-extrabold uppercase leading-[0.95] tracking-[0.01em] text-ink">Stel je profiel in</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          Alle velden zijn optioneel. Aliassen en bannerkleur stel je later in op je profiel.
+          Alles hier is optioneel en kun je later aanpassen op je profiel.
         </p>
+      </div>
+
+      <div className="space-y-5">
+        {/* Nicknames: optional, as somebody without one got stuck here or typed something to get past it. */}
+        <div>
+          <label className="field-label" htmlFor="onboarding-alias">Bijnamen <OptionalMark /></label>
+          <p className="mb-2 text-[13px] leading-relaxed text-ink-2">Heb je een bijnaam of een andere naam op Discord? Dan vinden anderen je ook zo.</p>
+          <AliasInput
+            id="onboarding-alias"
+            aliases={state.aliases}
+            onChange={(aliases) => onChange({ aliases })}
+            typed={state.aliasTyped}
+            onTyped={(aliasTyped) => onChange({ aliasTyped })}
+          />
+        </div>
       </div>
 
       <ProfilePhotos bannerColor={state.bannerColor} />
@@ -191,33 +207,6 @@ export function StepProfile({ state, onChange }: StepProfileProps) {
           />
         </div>
 
-        {/* Phone */}
-        <div>
-          <label className="field-label">
-            Telefoonnummer
-          </label>
-          <div className="relative">
-            <Smartphone size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-            <input
-              type="tel"
-              autoComplete="tel"
-              maxLength={20}
-              placeholder="+31 6 12345678"
-              className={`input-field pl-9 ${phoneError && state.phone ? "!border-bad-fill" : ""}`}
-              value={state.phone}
-              onChange={(e) => onChange({ phone: e.target.value })}
-            />
-          </div>
-          {phoneError && state.phone && (
-            <p className="field-error flex items-center gap-1">
-              <AlertTriangle size={12} /> {phoneError}
-            </p>
-          )}
-          <p className="mt-1.5 text-xs text-ink-3">
-            Zichtbaar voor andere deelnemers.
-          </p>
-        </div>
-
         {/* Bio */}
         <div>
           <label className="field-label">
@@ -227,7 +216,7 @@ export function StepProfile({ state, onChange }: StepProfileProps) {
             <textarea
               rows={3}
               maxLength={200}
-              placeholder="Vertel iets over jezelf..."
+              placeholder="Vertel iets over jezelf…"
               className="input-field resize-none"
               value={state.bio}
               onChange={(e) => onChange({ bio: e.target.value })}

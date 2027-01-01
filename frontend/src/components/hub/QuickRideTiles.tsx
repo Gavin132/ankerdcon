@@ -6,7 +6,7 @@ import { useCalendar } from "../../hooks/useCalendar";
 import { parseEventDate, toDateKey } from "../../utils/date";
 import { planQuickRide } from "../../utils/quickRide";
 import { tripIdOf } from "../../utils/trips";
-import { QuickRideModal } from "../transport/QuickRideModal";
+import { RideFormSheet } from "../transport/RideFormSheet";
 import { JoinRideModal } from "../transport/JoinRideModal";
 import { RestaurantQuickDriverModal } from "../transport/RestaurantQuickDriverModal";
 import type { CalendarEvent, Meal, Ride } from "../../types";
@@ -22,18 +22,18 @@ interface QuickRideTilesProps {
   rides?: Ride[];
 }
 
-/** One of the two shortcuts: a standard blue button, the icon beside a one-line label, so both are the same width and
- * height whatever the label says. */
-function QuickButton({ icon, title, onClick }: { icon: React.ReactNode; title: string; onClick: () => void }) {
+/** One of the two shortcuts: the icon beside a one-line label, so both are the same width and height whatever the
+ * label says. Getting a lift is what most people want, so that one is the solid one. */
+function QuickButton({ icon, title, onClick, soft = false }: { icon: React.ReactNode; title: string; onClick: () => void; soft?: boolean }) {
   return (
-    <button type="button" onClick={onClick} className="btn-primary gap-2 px-2">
+    <button type="button" onClick={onClick} className={`${soft ? "btn-soft" : "btn-primary"} gap-2 px-2`}>
       {icon}
       {title}
     </button>
   );
 }
 
-/** Two hub shortcuts for getting to/from the event. The titles are fixed;
+/** Two hub shortcuts for getting to/from the event, in its card (on an event day under today's plan). The titles are fixed;
  * the one grey line above them says what both sheets will open on — which
  * direction and when (see `planQuickRide`), or "naar restaurant" in the
  * evening when there's a meal still needing a ride. */
@@ -47,7 +47,7 @@ export function QuickRideTiles({ event, restaurantMeal, rides = [] }: QuickRideT
   const groupDays = (event.multi_day_id ? allEvents.filter((e) => e.multi_day_id === event.multi_day_id) : [event])
     .map((e) => parseEventDate(e.date))
     .filter((d): d is Date => d !== null);
-  const plan = planQuickRide(groupDays);
+  const plan = planQuickRide(groupDays, undefined, event.event_type === "concert");
   const direction = plan.direction;
   const toHotel = direction === "Outbound";
   const isRestaurantLeg = toHotel && !!restaurantMeal;
@@ -75,10 +75,12 @@ export function QuickRideTiles({ event, restaurantMeal, rides = [] }: QuickRideT
 
   return (
     <>
-      <p className="mb-2 text-xs text-ink-3">{hint}</p>
+      {/* The heading of the two buttons, so it reads as theirs: "Naar hotel · nu". */}
+      <p className="mb-2 text-[13px] font-semibold text-ink-2">{hint}</p>
+      {/* Always both: with nobody driving yet, "Instappen" is where you say you are looking for a lift. */}
       <div className="grid grid-cols-2 gap-3">
-        <QuickButton icon={<Car size={16} />} title="Rit aanbieden" onClick={handleOfferClick} />
-        <QuickButton icon={<Users size={16} />} title="Meerijden" onClick={handleJoinClick} />
+        <QuickButton soft icon={<Car size={16} />} title="Rit aanbieden" onClick={handleOfferClick} />
+        <QuickButton icon={<Users size={16} />} title="Instappen" onClick={handleJoinClick} />
       </div>
 
       {isRestaurantLeg ? (
@@ -91,7 +93,7 @@ export function QuickRideTiles({ event, restaurantMeal, rides = [] }: QuickRideT
         />
       ) : (
         <>
-          <QuickRideModal
+          <RideFormSheet
             open={offerOpen}
             onClose={() => setOfferOpen(false)}
             event={event}

@@ -1,7 +1,7 @@
 """A returning member's avatar_url is not just filled once and frozen forever — it is
 re-checked periodically, so a changed or since-broken Discord/Google picture heals
 itself on a later login instead of staying wrong (or a broken image) indefinitely."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 import pytest
 
@@ -70,7 +70,7 @@ def test_the_new_avatar_and_a_fresh_timestamp_are_written(fake, monkeypatch):
 def test_a_recently_synced_avatar_is_left_alone(fake, monkeypatch):
     called = []
     monkeypatch.setattr(deps, "_verified_identity", lambda uid: (called.append(uid), _identity())[1])
-    recent = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    recent = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
     deps._finalize_returning_user(_profile(avatar_synced_at=recent), USER_ID, get_settings())
     assert called == []  # never even asked Supabase for the identity
     assert fake.updates == []
@@ -78,7 +78,7 @@ def test_a_recently_synced_avatar_is_left_alone(fake, monkeypatch):
 
 def test_a_day_old_sync_is_refreshed_again(fake, monkeypatch):
     monkeypatch.setattr(deps, "_verified_identity", lambda _uid: _identity())
-    old = (datetime.now(timezone.utc) - timedelta(hours=25)).isoformat()
+    old = (datetime.now(UTC) - timedelta(hours=25)).isoformat()
     deps._finalize_returning_user(_profile(avatar_synced_at=old), USER_ID, get_settings())
     assert len(fake.updates) == 1
 

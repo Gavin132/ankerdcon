@@ -6,7 +6,287 @@ All notable changes to Ankerd Con are documented here.
 
 ## [Unreleased]
 
+## [2.3.4] - Not announced yet
+- **Hotel** is in order again: first the hotel itself, then one list of rooms with yours on top and the rest by number.
+- **Admins: a reminder also counts for who uses push.** "Herinneren" said they could not be reached, although their phone got the message.
+- **Counting down to the second:** Instellingen has "Aftellen tot op de seconde". With it on, the Hub and the event page show days, hours,
+  minutes and seconds until an event begins. Off to start with.
+- **The ride buttons on the Hub are in the card of the event** they are for. On an event day
+  they stay straight under today's plan.
+- **Rooms:** the list of names says who already sleeps where. **Programma** shows long activity names on two lines.
+- **Admins: Beheer uses the whole screen on a computer.** Mensen is a table of who misses what, Vervoer has the map beside the cars, Tickets
+  shows who has one beside who has not, Geld shows people and expenses together, and every event on the start page has its numbers.
+- **Ticketkeuze is calmer:** your own choice on top, and under it one row each for who has not chosen yet and choosing for somebody else. What
+  only admins can do is behind "Poll beheren".
+- **Admins: Beheer slides on a phone.** A page comes in from the right over the menu, and a swipe to the right brings the menu back, where you
+  left it.
+- **Admins: giving a badge is easy to find.** Badges has a button "Badge geven", an opened badge has "Geef deze badge aan", and a member under
+  Leden has a row with their badges.
+- **A ticket poll can be closed** without saying who bought the tickets. Everybody can still look (the tab has a lock), only an admin can
+  change a choice, and the sheet opens on "Mijn ticket". After the tickets are bought the votes can be read too.
+- **Story:** on a phone "Voeg toe" also takes a photo or video with the camera, which goes straight into the story.
+- **The event page on a computer** no longer has a half-empty column when nothing is planned yet.
+- **Signing off** for an event, a day or an activity asks whether to also give up what is still yours there: your seat, your own car, your
+  activities and your bed. *Alles vrijgeven* does it in one tap, and drivers hear about it. "Afmelden" is now also there for events of several days.
+- **Betaald is easier to put right:** "Al ontvangen" can be undone, and when somebody says they paid there is "Niet ontvangen" next to
+  "Ontvangen". Amounts can be typed as "1.250,00", and a payment link no longer needs https.
+- **Ritkosten:** a driver ticks off who has paid. They get no more messages, and see that it is done.
+- **Your own ride can be changed** on its page: time, place, seats, destination and parking. The place can be saved before the time is known.
+- **Vandaag** also shows tomorrow's activities you take part in, and a meeting point can be set for after midnight.
+- **Weer** is always on the event page, also before there is a forecast. **Andere evenementen** shows the last five that are over, with
+  the rest behind "Toon nog 5", in a smaller sheet on a computer.
+- **The back gesture on Android** goes one step back inside a sheet, and no longer closes the app when two sheets close right after each other.
+- **Admins:** an event or one of its days can be moved to another date, with everybody's sign-ups, rides and activities. The map under
+  Vervoer has the list of cars next to it. A reminder says who did not get it and why. A car can be added for one way only.
+- **Two people changing the same thing at once** no longer undo each other's sign-up, seat or payment.
+- **Smaller:** a name typed but not picked is no longer dropped, a second tap of a double tap does not take your answer back, a new room or a
+  passenger taken out can be undone, and "escaperoom" finds "Escape room".
+- **Everything that opens over a page looks and works the same now:** more space, fewer lines, boxes and buttons. A list is plain
+  rows and tapping one opens it in place. A form asks what is needed first; the rest is a row with its answer. "Opslaan" is never
+  grey: it shows what is still missing. Deleting is always the last red row.
+- **Admins: Beheer is much calmer.** Every page is a title with one button and a list; tapping a row opens it. Filters, selecting and rare
+  actions are behind "Opties", and nothing scrolls sideways any more. **Opslag** and **Wat is nieuw** are pages of their own.
+- **An expense somebody already paid for** only lets you change what still can: description, date, event and payment link. Deleting it is at
+  the bottom of "Wijzigen". A half-filled expense that came back after a reload asks before it is thrown away.
+- **Admins:** tap a person in Mensen to remind only them, or a parking spot to clear it. Activities are in date order.
+- **An empty new expense** no longer comes back after a reload, and "Rit aanbieden" picks the way that fits the day.
+- **Event page:** calmer. What you still have to arrange is on top ("Nog doen"), then the programme by the clock with your
+  rides and all activities, then a plain list: Vervoer, Hotel, Info and the rest. The Event tab goes back to the event you
+  were just looking at.
+- **Search** also finds parts of the event ("hotel", "kamer 214", "parkeren", "ticket") and expenses, understands several
+  words at once and forgives a typo.
+- **Financiën** starts with one sentence: how much you still pay, and to whom. A new expense shows its event straight away,
+  and Alleen ik, Mijn auto, Mijn kamer and Iedereen pick who shares it in one tap.
+- **You hear it** when somebody else changes or deletes your ride or activity or takes you out of a car, also when an admin
+  does it.
+- **Vervoer:** your own rides are on top on every day of the trip, "Instappen" on the Hub lets you ask for a lift too, and a
+  driver can take a passenger out. A parking spot can be saved on every day of the event.
+- **Admins: Beheer is rebuilt around the event.** It opens on your events with what is still open for each. An event has
+  everything together: Mensen, Vervoer, Tickets, Geld and Meer. What is not about one event is a short list below, so the
+  long menu is gone; every page is still there. The clipboard on the event page (it was a pencil) opens that event in Beheer.
+- **Admins: Wie moet nog wat** on the event page lists who still misses a ticket, ride, room or payment, and reminds them on
+  Discord or copies their names.
+- **A driver drops out:** removing a car with people in it shows who could go in which other car, already filled in. Everyone
+  gets a message with their new car, or that the ride is off. Works for the driver and in Beheer.
+- **Ben je later?** On the day of a ride its page has buttons for 5, 10, 15 or 30 minutes; the others in your car get a message.
+- **Ritkosten:** a driver can ask for the money in one tap, with one payment link for everybody. Passengers pay from their own
+  line in Financiën.
+- **Hotel:** the name (and number) the booking is under is shown under the address; an admin fills it in with the event.
+- **Admins:** Beheer also lists events that are over while people still have to pay, and Betalingen says which amount is open,
+  claimed or confirmed.
+- **Smaller:** a closed announcement can be brought back with "Ongedaan maken", "Voor jou" only lists what is yours to do, the
+  year overview leaves out zeros, and small labels are no longer in capitals.
+- **Hoe kom je er?** Under Vervoer you say *Ik rijd*, *Ik zoek een lift* or *Ik regel het zelf*. Others see who needs a
+  lift, and you are not chased for a ride you arrange yourself. Offering your own car gives up the seat you had.
+  "Ik rijd" under Heen or Terug offers that way only, with a switch for the other.
+- **Vervoer:** only who asked for a lift is listed ("Zoekt een lift"), on the day people travel. A driver sees the goal
+  for their car ("doel: minstens 4 in de auto") and where it comes from. A car without a time tells its driver to fill in time and place. A trip that is over
+  lists its rides at once.
+- **Activity page:** the button that takes somebody out of a car says "Uit de auto"; "Afmelden" is only for the activity.
+- **Event tab:** always opens the page, not the sheet you had open last. "Parkeerplek opslaan" only shows on the day of
+  your ride, and links to an event's photos go to its photos.
+- **Event day on the Hub:** your rides, meeting points and activities are one list by time, with your room and the parked
+  car under it. After an event a card leads to its photos and costs.
+- **Activity page:** your own place in a car comes first, with one button; "Iemand indelen" puts somebody in a car in one
+  place. Whoever starts driving no longer keeps a seat in another car.
+- **Photos:** the Foto's tile opens all photos of the event per day.
+- **Financiën:** the amount at the top is the same as under Afrekenen, and paying somebody lists the expenses behind it.
+- **Signing up:** the event page always says which days you go. From the Agenda you are signed up for every day at once and
+  take off the ones you skip. Signing off while others ride with you is asked first.
+- **Smaller:** search finds Instellingen and Meldingen, a price that is no amount is refused for activities too, and
+  "Voor jou" says which event it is about. A change to an expense that fails halfway no longer leaves it half saved.
+- **Cosplay:** you can change a cosplay you added, not only delete it.
+- **Afrekenen:** "Vraag om een betaalverzoek" sends the one you owe a message, at most once a day.
+- **Discord:** the car message also has "Ik zoek een lift" and "Ik regel het zelf", the same answers as under Vervoer.
+- **Crew:** on an event day the people who are there today come first.
+- **Admin > Inloggen als gebruiker** lasts 30 minutes, and payments, the member's name, their Discord link and the admin
+  panel are off while you are somebody else, and so are push notifications. The new **Logboek** there says which admin did
+  what as whom.
+- **Hotel:** "Verhuis mij hierheen" when you already have a room, and "Haal mij uit deze kamer" to leave it. The warning
+  that somebody is in two rooms is only for admins and that person.
+- **Concerts:** the Hub offers a ride in the afternoon instead of the morning, and the way home only from 21:00.
+- **Search** says on which day and for which event a ride is. **Crew:** a profile card has a close button and says when
+  somebody filled in no phone number. Adding a cosplay starts with a photo from your phone instead of a link.
+- **Admin:** "Te doen" opens Autoplanning and Tickets on the right event, marking a ticket by hand says so and can be
+  undone, and "ticket poll" is the word everywhere again.
+- **Switches** react to a tap anywhere on their row, not only on the switch itself.
+- **Profile pictures** no longer disappear when somebody changes their picture on Discord: the new one shows up by itself
+  within a day. Removing your own upload brings back the picture you have on Discord now.
+- **Admin:** Autoplanning starts with who has no seat yet; the map is at the bottom. Tickets warns when tickets were bought that are on no payment request yet, and a price that is no amount is
+  refused instead of saved as free. In Autoplanning taking somebody out of a car can be undone, and one finger scrolls
+  past the map.
+
+## [2.3.3] - Not announced yet
+- **Typing is not lost any more:** tapping next to a form or going back asks before throwing away what you filled in.
+- **Expenses:** Enter picks the name you were looking for instead of saving. Only for an event you chose is everyone who
+  goes filled in; else you pick who shares, and the names are next to the save button.
+- **One car at a time:** getting into another car going the same way switches you over ("Overstappen"), and somebody who
+  drives cannot also ride along. A driver can change the number of seats without deleting the ride.
+- **Paying:** the payment link is the main button again, "Ik heb betaald" the quiet one. **Locatie delen** needs no more
+  than tapping "Hotel". Vervoer no longer says a driver is still looking when they ride home with somebody else.
+- **Admin > Tickets:** per event, who is signed up, who has a ticket (a line on a ticket payment request in Financiën),
+  who still has none (latest sign-up first), and what everybody chose in the ticket vote. The vote can be opened and
+  closed from the same page. An admin can say by hand that somebody has a ticket (bought it themselves) or has none.
+- **"Ik weet het nog niet" on the Discord car message:** a button next to the seats, so an early message shows who still has to
+  decide. The message counts them; admins see who in "Auto's vragen" until they pick seats or "niet".
+- **On a phone** a ride's place names keep the full width (the Instappen button sits under the ride), a form that is
+  missing something says what, and a toast over a sheet appears at the top instead of on its Save button.
+  Admins' expense total is per currency, and a bill can only name people that exist.
+- **Safer and steadier:** payment links and map links are checked more strictly, a member's names stay theirs after a
+  deleted account, settling up can no longer confirm and withdraw at once, and a flood of messages from one member is
+  stopped. Admins: changing a day re-arms its reminders, a day with rides, meals or bills cannot be deleted, and a bulk
+  action that fails says so.
+- **A page that does not load says so** and has a "Opnieuw proberen", a sign-up that failed no longer says "Aangemeld",
+  and the app moves on at midnight without a reload. Queued story photos are kept when you are signed out.
+- **Easier with a screen reader or the keyboard:** fields are named, sheets and confirms keep focus inside, there is a
+  "Naar de inhoud" link, pages have a title, and toasts wait while you point at them.
+- **Finance reads clearer:** "Betaal Sam", "Wegstrepen", a "Van mij / Van iedereen" switch instead of a chip, and the
+  delete warning says how many people already paid.
+- **On the con floor:** the ride home shows on the Hub, "Mijn ticket" comes first at the gate, and a finished vote
+  no longer shows.
+- **Long names wrap**, less motion when your phone asks for it, and pinch zoom works in the installed app.
+- **The tab bar stays** on a ride, an activity, a profile and in Instellingen, with one back arrow in the same top bar
+  and no house button. The tab the page belongs to lights up.
+- **Your profile saves itself:** a field when you leave it, a colour or nickname when you tap it. Name colour, font and
+  banner are under "Profiel aankleden". Another member's profile shows their car and Discord name too.
+- **Event page before you sign up:** an "Ik ga mee" button under the days, a smaller countdown, and a "reisdag" tag
+  instead of stripes. "Toch niet? Afmelden" sits next to who is going.
+- **Financiën:** one filter row ("Alleen van mij" and the events). Adding an expense explains the four ways to split,
+  starts with everyone who goes to the event, and keeps the currency under "Meer".
+- **An activity has one "Details" card** for the route, map, parking, notes and links.
+- **Easier to read:** the line under a setting or field is darker and bigger, and long titles are no longer in capitals.
+- **Read-only members** see "Alleen kijken" in the top bar instead of a bar above the app.
+- **Admins** open the dashboard on "Te doen": new feedback, and per event who has no ride or room and who has not
+  picked a ticket.
+- **Words that say what to do:** "Instappen" / "Uitstappen", "Locatie delen", "Bestuurder", "Ik kan rijden", and in
+  Financiën "Betaald", "Nog betalen", "Ontvangen" and "staan gelijk" instead of bookkeeping terms. Dates read "di 15 dec",
+  and a ticket sale that has begun says "verkoop is gestart".
+- **Undo when you join or leave** an event or a day, not only a confirmation.
+- **Tiles lead with you:** your ride there and back, what you still pay (the group total small), your room; Info lists
+  what is in it. The weather tile shows from ten days before, the ticket tile only when there is something to choose or keep.
+- **Instappen straight from the list** of rides, and a short line for drivers on how many they can still take along.
+- **Meldingen save as you switch them**; there is no Opslaan button any more.
+- **Finance:** "Uitgave toevoegen" sits under your balance; the "Betaald per persoon" ranking is gone. Money you still owe
+  after a payment shows on that payment's row ("daarna nog €5").
+- **Location sharing** starts with "Bij het evenement" and shows for two hours on Crew; Crew only shows the map when
+  someone shared a location or a trip is on.
+- **Onboarding is shorter:** no questions about age or years in the group, nicknames are optional, notifications are
+  three choices with the details one tap away, and it ends with "Kies je eerste evenement".
+- **Instellingen:** the theme can follow your phone ("Automatisch"), the accent colours are behind "Wijzigen", and
+  "Dichtheid" and the source code link are gone.
+- **Announcements** say when they were posted and by whom, and can be hidden from the list too.
+- **Without a connection** the "server unreachable" screen still opens your saved ticket.
+- **Smaller fixes:** the map on an activity only shows for a real address, a ride page has one card for the car and
+  parking, colour dots have Dutch names for screen readers, "Wat is nieuw" headlines the date, and the countdown on the
+  Hub card is half as tall on a phone.
+- **Your car on your profile:** a description ("Zwarte Opel Corsa") and a colour, under "Auto" on your profile. It
+  shows on your profile card and on the page of a ride you drive, where the saved parking spot now shows too. In the
+  Vervoer sheet everybody but the driver sees that parking spot instead of the driver's parking note.
+- **Parking:** the pin on the Crew map is a blue **P**, and you only see the spots of the cars you drive or ride in. Admins have a "Parkeerplekken" page with all of them on one map, to move or clear.
+- **Your day on the Hub** drops a ride two hours after it left. **Uitstappen** still works on a car that has already left.
+- **One button, "Rit aanbieden":** the separate "Ik neem mijn auto mee" is gone. While you drive nothing on the trip, the form opens on "Snel aanmelden" (only the seats, there and back, time later) with "Eén rit plannen" next to it.
+- **Joining is one tap.** "Aanmelden" and "Instappen" sign you up straight away, with "Ongedaan maken". Signing up
+  somebody else is behind "Voor iemand anders".
+- **On the day itself the Hub shows your day**: under the stories "Ticket tonen" and "Locatie delen", then your ride,
+  the meeting points, and one card with your room, what is planned and where the car is parked. The greeting steps aside
+  that day.
+- **Meeting point:** agree on a place and time, and what it is for; the others get a message and answer "Ik kom" or
+  "Ik ben later".
+- **Cars on a trip without a hotel** are there and back on every day you go, both from the app and from Discord. Pressing
+  your number of seats in Discord again adds the days that were missing. "Who has no ride" counts per day too.
+- **Ticket costs:** after filling in an expense from the ticket vote you can add the order costs; everyone pays the same
+  share of them.
+- **Admins can remove any ride** with the bin at the top of the ride's page.
+- **Receipts have their own tab** ("Bonnen") in the CDN page.
+- **Tidier:** parking sits above the buttons on a ride, and "Alle dagen" is next to its question on a computer.
+- **A message an hour before your car leaves**, with the time and the pickup place (Meldingen → Vertrek).
+- **Your ticket fills the whole screen** when you press "Ticket tonen", and the screen stays on.
+- **What you owe is shown once**, and "Afrekenen" is right under your balance.
+- **One form for offering a ride**, the same from the Hub and from Vervoer.
+- **Adding an expense** starts with the amount; date, payment link and event are under "Meer opties".
+- **Calmer screens:** one solid blue button per block, one announcement bar, smaller empty tiles, your own hotel room
+  and your own ticket vote first, weekdays next to times, and Dutch words where English ones were left.
+
+## [2.3.2] - Not announced yet
+- **Change your departure:** a driver can change the time and place of a ride, and passengers get a message when it
+  changes or the ride is removed.
+- **Saving in a window** no longer also closes the window under it.
+- **Signing up:** an "Alle dagen" button, and the Agenda says so when you have not picked a day yet.
+- **Rides read easier:** a car without a time is "Auto van …", travel days start or end at the hotel, and the tile counts
+  cars.
+- **Hotel rooms can have a name** next to their number. Leaving a room asks first, and people who come for one day no
+  longer count as without a room.
+- **The Hub shows your own things**: nothing about events you are not going to, apart from the question to sign up, and a
+  reminder to fill in the driving costs.
+- **Easier first start:** the important notifications are chosen already, the nickname is asked first and the last step
+  takes you to the Agenda. The buttons stay in view on a long step.
+- **Merging a member keeps their Discord:** a Discord ID you added before they logged in moves along, so the buttons in Discord keep working.
+- **Tickets in one go:** adding an expense can fill in everyone's ticket from the ticket vote, each at their own price.
+- **Payment history:** "Recent verrekend" under Betalingen can now show your older payments too.
+- **Coming one day with your car?** "Ik neem mijn auto mee" now puts your ride there and back on the days you are signed up for.
+- **Not going?** The event page no longer says you have no ride or room.
+- **Past events**: only admins can still sign others up or off.
+- **Swiping twice quickly** between events no longer makes the page jump.
+- **Asking for money** starts with the payment link you already put on the bill; you can still replace it.
+- **Uitgaven shows yours first**: "Van mij" lists what you paid or take part in; "Iedereen" shows everything.
+- **New members are asked for their nicknames** (at least one), so search finds everybody. The phone number is no
+  longer asked, and notifications have quick choices. Admins can type nicknames while adding someone.
+- **Admins can add a Discord ID to a member who has not logged in yet**, also after making them, so nothing has to be
+  merged afterwards.
+- **The description of an event is shown in full** on a tablet or computer.
+- **The event page is shorter on your phone once you are signed up:** the big card folds to one line, and the arrow opens it. You can
+  turn that off under Instellingen.
+- **On the day itself** the event page starts with "Vandaag": your ride, the parked car, your room and what is planned.
+- **Agenda shows what is coming as a list by month**, several events on one screen, with "Ik ga mee" on the row.
+- **Saving your profile** is a button at the bottom that appears once you change something.
+- **The currency** of an expense shows as its symbol; the codes are in the list.
+- Expense rows show a shorter date, and the swipe hint on the event page no longer covers the day buttons.
+- **Tapping what was yours on a receipt shows at once**, and you can tap the next line without waiting.
+- **Admins can say who had what** on a scanned receipt, under Admin > Betalingen.
+- **Money nobody has chosen yet counts as open**, in Admin > Betalingen and on the expense in Financiën, instead of
+  "Alles is verrekend".
+- **Adding an expense** asks what it was for, then how it is split, then the amount, who paid and the date; the event
+  comes last.
+- **Autoplanning only lists events that are not over yet.**
+- **A white page that only a refresh fixed** should be gone: a part of the app that does not arrive is asked for again
+  after a few seconds. While the app starts, the logo is shown.
+
 ### Added
+- **Vote on tickets from Discord** with buttons under the poll (when set up). The message shows how many picked each ticket and follows votes cast in the app.
+- **Much more works without internet**: rides, activities, rooms, expenses and the crew are fetched ahead, also pages you have not opened. Changing something needs a connection, and the app says so.
+- **Share a Tikkie straight to Ankerd Con** (Android, installed app): the app asks what the link belongs to. The amount and reason in the shared message are filled in.
+- **Expenses where everyone fills in their own amount** (verdeling "Zelf"): the payer enters the total.
+- **A payment link on an expense**, always shown with it.
+- **Motion photos**: an Android motion photo gets a play button in the story. Photos added before this, and iPhone Live Photos, stay still pictures.
+- **Saving is quicker**: a new activity, ride or expense no longer waits for the map, the notifications or a second round of loading. Pressing save again does not add it twice.
+- **Notifications about a new activity** start with an emoji that fits it.
+- **On a phone, Afrekenen is at the bottom of Financiën**, under your expenses.
+- **Ik neem mijn auto mee**: register your car for an event with only the number of seats, under Vervoer. Fill in the time and starting point later.
+- **Receipts**: with verdeling "Zelf" you can add a photo of the bill and its lines; the lines, total and date are read from the photo for you to check (on our own server, the photo goes nowhere else). Everyone taps what was theirs, and what nobody took is shown.
+- **Autoplanning for admins** (Admin > Planning): per day and direction who has to travel, how many cars and seats there are, who has no seat yet, and who comes late or leaves early. Cars can be put on a map and dragged, only visible to admins. Admins can put people in a car, take them out, and register a car for somebody else (a placeholder profile, or a member who is not on the app yet). The Discord car message can be posted from there too.
+- **Ask in Discord who brings a car** (admins, under Vervoer): a message with a button for 2 to 7 seats. Pressing one registers your car there and back, without a time; the message counts the cars and seats.
+- **A new expense you were filling in comes back** when the app has to reload while you take a photo of the receipt.
+- **Autoplanning keeps your trip, direction and day** when the page reloads.
+- **Vervoer fits a phone better**: the seats sit under the route so place names have room, *Stap in* has its own line, and the driver of a car no longer gets an *Uitstappen* button (delete the ride instead). The day buttons of Vervoer, Meerijden and Weer, and Kopen/Mijn ticket, stay put under the title.
+- **Remove a car in Autoplanning** (admins): when someone does not drive after all, their car goes, there and back, after a question that says who loses a seat.
+- **A parking spot starts on your own car** instead of the first driver in the alphabet, which could save it under somebody else. With several other cars you pick one first, and the message says whose spot was saved. The weather forecast no longer sits in a box.
+- **The same look everywhere**: every action is a blue button (also *Uitstappen*, *Details*, *Zet op kaart*, *Ik neem mijn auto mee* and the receipt buttons), button labels read the same way (*Link kopiëren*, *Inloggen als*, *Toewijzen*), and the admin lists match each other.
+- **Autoplanning follows who is still there**: the first day shows who arrives, later days who leaves that day, and a car no longer counts after its driver has gone home with it.
+- **A new ride only lists events that have not happened yet** under *Koppel aan evenement*.
+- **Rit aanbieden picks Heen or Terug again** by the time of day, and a Terug ride starts with the destination you came from on your Heen ride. Press it to change it.
+- **A required field you left empty turns red** instead of getting a "Verplicht" line under it.
+- **Vervoer looks different**: each ride is a card with the time, the route (from → to), who drives and a dot per seat; one tap opens who rides along, parking info, Stap in and Details. One *Rit aanbieden* button at the bottom for Heen and Terug, with the choice in the form. The place names on the cards are short ("Brussels Expo"; the whole address is under Details). In the form, Wijzig lets you type a name straight away and parking info is a link until you need it.
+- **One layout for every form sheet**: what is needed comes first and what may stay empty says *optioneel*, blocks are told apart by a line instead of boxes, and the title is plain text. The activity sheets also put the kind of activity under the title and take one field for a place or a Maps link.
+- **No more loading screen** when you come back to the app after a while.
+- **Pulling to refresh without internet** keeps showing the saved app.
+- Messages appear on top of the story photos, deleting a story photo is quicker, filter rows no longer scroll up and down, the activity icon on the Hub is yellow, and your profile no longer jumps when you switch to Admin.
+- **The old sky blue** is back as an accent colour under Instellingen.
+- **Confirm a payment from the expense itself**, also when it is part of a settle-up payment.
+- **Text fields have a maximum length** (names, descriptions, notes).
+- **You can seek in a story video** with the bar under it.
+- **A new ride starts with your car's number of seats**, the one you chose last.
+- **"Geen meldingen"** under Instellingen > Meldingen switches everything off, on all your devices.
+- **You can change an expense** (Uitgave aanpassen), as the payer or an admin. Once someone has paid, only the description, date and event can still change.
 - **You can take your vote back in the ticket poll** ("Mijn stem intrekken"), until the tickets are bought.
 - **You can fill in the ticket poll for someone else.** Ask around, then choose the member under "Stem voor iemand anders" and pick their ticket (or take their vote back).
 
@@ -14,6 +294,29 @@ All notable changes to Ankerd Con are documented here.
 - **The splash screen of the installed app is now the dark page colour** (`#0D1216`) instead of white. The status bar keeps the header's colour.
 
 ### Fixed
+- Ticket poll messages name the event again instead of "het evenement".
+- **An admin can confirm a payment that is part of a settle-up payment**; that confirms the whole settlement.
+- **Logging out asks first, and only logs out the device you are on** (it used to log you out everywhere).
+- **Vervoer opens on a day you are going**, not on a day of the trip you skip.
+- **The "Type vervoer" choice is gone from "Rit aanbieden"**: a ride is a car.
+- **Admin → CDN: the back gesture closes the open file** instead of leaving the page.
+- **Notifications no longer say the same thing twice** (feedback, test message).
+- **The food icon on the Hub's day boxes sits by the date**, not by the number of people going.
+- **The swipe hint only shows on touch screens**, and a bit longer.
+- **The introduction's text can't be selected**, the page no longer shifts sideways between the app and the admin panel,
+  and the installed app no longer pinch-zooms.
+- **Pages open on what you saw last time** more often (up to a week back, and no longer cleared by a server restart), instead of loading from nothing.
+- **The installed app could stay white after being in the background** when the connection had gone dead. It now opens
+  from its saved copy, and no longer throws that copy away while the server can't be reached.
+- **HEIC photos can be added to a story** from any phone or computer; they are stored as JPG.
+- **Story videos in HEVC now play on computers too**: a new upload is converted shortly after you add it.
+- **A story video your browser can't show says so**, instead of a black screen with sound. This happens with HEVC
+  videos from some phones; download the video, or watch it on a phone.
+- **A deleted story photo disappears at once**, and comes back with a message if deleting failed.
+- **Adding or removing several people at once** (rides, restaurant cars, activities) goes in one go instead of a second or two per person.
+- **Your balance in Financiën starts with + or −** instead of a line saying whether you pay or receive.
+- **"Nieuwe versie beschikbaar" only shows when there is one**, no longer after a server restart or on your first visit.
+- **Videos over 20 MB can be added to a story again** (the maximum is 80 MB), and when a file is refused the message says why.
 - **In Settings, "Ankerd" in the "Powered by" line no longer drops to a new line on narrow phones.**
 
 ---

@@ -1,3 +1,5 @@
+import { getNow } from "../store/time.store";
+
 /** A shared location is hidden this long after it was sent. */
 export const PING_TTL_MS = 2 * 60 * 60 * 1000;
 
@@ -38,13 +40,13 @@ export function parsePing(raw: string | null | undefined): LocationPing | null {
 }
 
 /** Only a dated ping younger than the TTL counts; old-format pings have no date and are treated as expired. */
-export function isPingFresh(raw: string | null | undefined, now: number = Date.now()): boolean {
+export function isPingFresh(raw: string | null | undefined, now: number = getNow().getTime()): boolean {
   const ping = parsePing(raw);
   return !!ping?.at && now - ping.at.getTime() < PING_TTL_MS;
 }
 
 /** "zojuist", "12 min geleden", "1 uur geleden". */
-export function pingAgo(at: Date, now: number = Date.now()): string {
+export function pingAgo(at: Date, now: number = getNow().getTime()): string {
   const minutes = Math.max(0, Math.round((now - at.getTime()) / 60000));
   if (minutes < 1) return "zojuist";
   if (minutes < 60) return `${minutes} min geleden`;

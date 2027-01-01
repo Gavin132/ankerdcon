@@ -19,7 +19,8 @@ arithmetic can be tested without a database; the router does the reading and wri
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 PUBLIC_TRANSPORT = "Public Transport"
 

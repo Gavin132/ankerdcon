@@ -28,7 +28,16 @@ THUMB_SUFFIX = ".thumb.webp"
 PREVIEW_SUFFIX = ".preview.webp"
 POSTER_SUFFIX = ".poster.jpg"
 # Every file made from a story photo, for telling them apart from the photos themselves.
-DERIVATIVE_SUFFIXES = (THUMB_SUFFIX, PREVIEW_SUFFIX, POSTER_SUFFIX)
+# The clip of a motion photo. Its still ends in LIVE_STILL_SUFFIX, which is how the app knows there is one: the two
+# share a name, so no column is needed.
+MOTION_SUFFIX = ".motion.mp4"
+LIVE_STILL_SUFFIX = "-live.jpg"
+DERIVATIVE_SUFFIXES = (THUMB_SUFFIX, PREVIEW_SUFFIX, POSTER_SUFFIX, MOTION_SUFFIX)
+
+
+# The name of an H.264 copy that replaced an HEVC story video (app/core/transcode.py): the same base as the
+# original, so the lighter copies still belong to it.
+CONVERTED_SUFFIX = ".h264.mp4"
 
 
 def is_derivative(key: str) -> bool:
@@ -41,7 +50,7 @@ def derivative_keys_by_name(key: str) -> list[str]:
     exist is harmless."""
     if is_derivative(key) or "." not in key.rsplit("/", 1)[-1]:
         return []
-    base = key.rsplit(".", 1)[0]
+    base = key[: -len(CONVERTED_SUFFIX)] if key.endswith(CONVERTED_SUFFIX) else key.rsplit(".", 1)[0]
     return [f"{base}{suffix}" for suffix in DERIVATIVE_SUFFIXES]
 
 
@@ -50,7 +59,15 @@ _DERIVATIVE_COLUMNS = ("poster_url", "thumb_url", "preview_url")
 
 def derivative_urls(row: dict) -> list[str]:
     """The files made from a story photo (its video poster, thumbnail and preview), for cleaning up with it."""
-    return [row[c] for c in _DERIVATIVE_COLUMNS if row.get(c)]
+    motion = motion_url_of(row.get("image_url") or "")
+    return [row[c] for c in _DERIVATIVE_COLUMNS if row.get(c)] + ([motion] if motion else [])
+
+
+def motion_url_of(image_url: str) -> str | None:
+    """Where the clip of a motion photo is; None for an ordinary photo."""
+    if not image_url.endswith(LIVE_STILL_SUFFIX):
+        return None
+    return image_url[: -len(".jpg")] + MOTION_SUFFIX
 
 
 def _encode(img: Image.Image, longest: int, quality: int) -> bytes:

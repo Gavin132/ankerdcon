@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.constants import Tables
 from app.core.database import supabase
 from app.core.logging import get_logger
-from app.dependencies import _is_admin, get_current_user
+from app.dependencies import _is_admin, _own_names, get_current_user
 from app.models.parking import ParkingSpot, SetParkingSpotRequest
 from app.routes import ParkingRoutes
 
@@ -61,13 +61,41 @@ def _can_manage(user_name: str, trip_id: str, driver: str) -> bool:
     return any(user_name in (r.get("passengers") or []) for r in rides)
 
 
-@router.get(ParkingRoutes.BY_TRIP, response_model=list[ParkingSpot])
-def list_parking_spots(trip_id: str, _: str = Depends(get_current_user)) -> list[ParkingSpot]:
+def _visible_drivers(user_name: str, trip_id: str) -> set[str]:
+    """The drivers whose parked car `user_name` may see on this trip: their own, and those of every car they
+    drive or sit in (either direction), under any name they are stored under."""
+    names = {user_name} | _own_names(user_name)
     try:
-        return supabase.table(Tables.PARKING_SPOTS).select("*").eq("trip_id", trip_id).execute().data
+        day_ids = _day_ids_for_trip(trip_id)
+        rides = (
+            supabase.table(Tables.RIDES)
+            .select("driver, passengers")
+            .in_("linked_event_id", day_ids)
+            .execute()
+            .data
+        ) or []
+    except Exception as e:
+        logger.error("Failed to look up the rides of %s for trip %s: %s", user_name, trip_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    drivers = set(names)
+    for r in rides:
+        if r.get("driver") in names or any(p in names for p in (r.get("passengers") or [])):
+            drivers.add(r["driver"])
+    return drivers
+
+
+@router.get(ParkingRoutes.BY_TRIP, response_model=list[ParkingSpot])
+def list_parking_spots(trip_id: str, current_user: str = Depends(get_current_user)) -> list[ParkingSpot]:
+    """The spots on a trip that this member may see: the cars they drive or ride in. An admin sees them all."""
+    try:
+        spots = supabase.table(Tables.PARKING_SPOTS).select("*").eq("trip_id", trip_id).execute().data or []
     except Exception as e:
         logger.error("Failed to list parking spots for trip %s: %s", trip_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not spots or _is_admin(current_user):
+        return spots
+    visible = _visible_drivers(current_user, trip_id)
+    return [s for s in spots if s["driver"] in visible]
 
 
 @router.post(ParkingRoutes.BY_TRIP, response_model=ParkingSpot, status_code=status.HTTP_201_CREATED)

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import io
 import zipfile
-from typing import Iterable, Iterator
+from collections.abc import Iterable, Iterator
 
 
 class _ZipSink(io.RawIOBase):

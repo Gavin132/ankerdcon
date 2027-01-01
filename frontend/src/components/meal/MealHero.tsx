@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
-import { Clock, MapPin, Banknote, UserCheck, UserMinus, UserPlus } from "lucide-react";
+import { Banknote, CheckCircle2, Clock, MapPin, UserCheck, Users } from "lucide-react";
 import { HeroActions, HeroButton } from "../common/HeroActions";
 import { HeroPeople } from "../common/HeroPeople";
-import { formatAmount, formatDateTime } from "../../utils/format";
+import { formatAmount, formatDateTime, titleCaseClass } from "../../utils/format";
 import { routes } from "../../config/routes";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import { useIsOnList } from "../../hooks/useIsOnList";
+import { getRideStatus } from "../../utils/rides";
 import { mealCategory } from "../../utils/mealCategory";
 import type { CalendarEvent, Meal } from "../../types";
 
@@ -14,14 +15,17 @@ interface MealHeroProps {
   linkedEvent?: CalendarEvent;
   onRsvpClick: () => void;
   onCancelClick: () => void;
+  onOthersClick: () => void;
 }
 
 /** Flat ink hero for an activity: kicker, name in the display face, the facts, and the sign-up row. */
-export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick }: MealHeroProps) {
+export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick, onOthersClick }: MealHeroProps) {
   const viewer = useIsViewer();
   const participants = meal.participants ?? [];
   const onList = useIsOnList(participants);
   const category = mealCategory(meal);
+  // Long over: who was there can still be put right with "Voor iemand anders".
+  const over = getRideStatus(meal.time).minutesUntil < -12 * 60;
 
   return (
     <section className="overflow-hidden rounded-hero border-2 border-outline bg-hero text-hero-ink">
@@ -32,14 +36,14 @@ export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick }: Meal
           {linkedEvent && (
             <>
               {" · "}
-              <Link to={routes.event.view(linkedEvent.id)} className="hit-area underline-offset-2 hover:underline">
+              <Link to={routes.event.view(linkedEvent.id)} className="hit-area underline decoration-hero-ink/40 underline-offset-2 hover:decoration-hero-ink">
                 {linkedEvent.event_name}
               </Link>
             </>
           )}
         </p>
 
-        <h1 className="line-clamp-3 break-words font-display text-[30px] font-extrabold uppercase leading-[0.95] tracking-[0.005em] text-hero-ink sm:line-clamp-none sm:text-[42px]">
+        <h1 className={`line-clamp-3 break-words font-display text-[30px] font-extrabold ${titleCaseClass(meal.meal_name)} leading-[0.95] tracking-[0.005em] text-hero-ink sm:line-clamp-none sm:text-[42px]`}>
           {meal.meal_name}
         </h1>
 
@@ -68,26 +72,29 @@ export function MealHero({ meal, linkedEvent, onRsvpClick, onCancelClick }: Meal
         </ul>
 
         {/* Who is coming and the sign-up: only for kinds of activity people sign up for (not the group photo).
-            "Aanmelden" until you are on the list, then "Afmelden" and the way to sign up someone else
-            (members may act for anyone). All standard blue buttons. */}
+            First whether you are going, in words: "Aanmelden" (one tap, yourself) until you are on the list, then "Je gaat
+            mee" with "Afmelden" beside it. "Voor iemand anders" opens the name picker (members may act for anyone). */}
+        {category.has_signup && !viewer && onList !== null && (onList || !over) && (
+          <div className="mt-5">
+            {onList ? (
+              <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-hero-ink/10 py-1.5 pl-3.5 pr-1.5">
+                <span className="flex min-w-0 items-center gap-2 text-sm font-semibold text-hero-ink"><CheckCircle2 size={18} className="shrink-0" /> Je gaat mee</span>
+                <HeroButton quiet onClick={onCancelClick}>Afmelden</HeroButton>
+              </div>
+            ) : (
+              <button type="button" onClick={onRsvpClick} className="btn-primary w-full px-4 focus-visible:ring-hero-ink focus-visible:ring-offset-hero sm:w-auto">
+                <UserCheck size={16} /> Aanmelden
+              </button>
+            )}
+          </div>
+        )}
         {category.has_signup && (participants.length > 0 || !viewer) && (
-          <HeroPeople names={participants} singular="aanmelding" plural="aanmeldingen">
+          <HeroPeople names={participants} singular="mee" plural="mee">
             {!viewer && (
               <HeroActions>
-                {onList ? (
-                  <>
-                    <HeroButton onClick={onCancelClick}>
-                      <UserMinus size={14} /> Afmelden
-                    </HeroButton>
-                    <HeroButton onClick={onRsvpClick}>
-                      <UserPlus size={14} /> Iemand aanmelden
-                    </HeroButton>
-                  </>
-                ) : (
-                  <HeroButton onClick={onRsvpClick}>
-                    <UserCheck size={14} /> Aanmelden
-                  </HeroButton>
-                )}
+                <HeroButton quiet onClick={onOthersClick}>
+                  <Users size={14} /> Voor iemand anders
+                </HeroButton>
               </HeroActions>
             )}
           </HeroPeople>

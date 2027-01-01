@@ -3,8 +3,9 @@ from __future__ import annotations
 import re
 import time
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI, Request
@@ -16,11 +17,19 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import get_settings
 from app.constants import API_PREFIX, Tables
+from app.core.db_timing import start_request
+from app.core.dedupe import prevent_double_saves
 from app.core.database import supabase
 from app.core.logging import configure_logging, get_logger
 from app.core.security import add_security_headers, limit_body_size, rate_limit
-from app.routers import admin, announcements, badges, calendar, changelog, cosplays, expenses, feedback, link_preview, meal_categories, meals, parking, push, ride_costs, rides, settlements, stories, ticket_polls, users, weather
-from app.services.reminder_scheduler import check_and_send_reminders, check_and_send_ticket_reminders
+from app.routers import admin, admin_content, admin_media, admin_reminders, announcements, badges, calendar, changelog, cosplays, discord_interactions, expenses, feedback, link_preview, meal_categories, meals, meetings, parking, push, ride_costs, rides, settlements, stories, ticket_polls, users, weather
+from app.services.avatar_refresh import refresh_discord_avatars
+from app.services.impersonation_log import record_changes
+from app.services.reminder_scheduler import (
+    check_and_send_reminders,
+    check_and_send_ride_reminders,
+    check_and_send_ticket_reminders,
+)
 
 configure_logging()
 logger = get_logger(__name__)
@@ -51,8 +60,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Ticket-sale timing needs finer granularity than a daily check — sale_start
     # carries an exact time, not just a date.
     _scheduler.add_job(check_and_send_ticket_reminders, "interval", minutes=15)
+    _scheduler.add_job(check_and_send_ride_reminders, "interval", minutes=5)
+    # Not async, so it runs in a thread and a slow Discord holds up nothing. Also once after a start,
+    # so a picture that broke does not wait for the night.
+    _scheduler.add_job(refresh_discord_avatars, "cron", hour=5, minute=0)
+    _scheduler.add_job(refresh_discord_avatars, "date", run_date=datetime.now(UTC) + timedelta(seconds=30))
     _scheduler.start()
-    logger.info("Reminder scheduler started (daily 08:00 + ticket checks every 15 min, Europe/Amsterdam)")
+    logger.info("Reminder scheduler started (daily 08:00, rides every 5 min, ticket sales every 15 min, Europe/Amsterdam)")
 
     yield
 
@@ -73,6 +87,8 @@ app = FastAPI(
 
 # Order matters: the last one added runs first. The headers middleware wraps
 # the others, so even a 413 or 429 gets the security headers.
+app.middleware("http")(record_changes())
+app.middleware("http")(prevent_double_saves())
 app.middleware("http")(rate_limit(settings))
 app.middleware("http")(limit_body_size())
 app.middleware("http")(add_security_headers(settings))
@@ -93,6 +109,7 @@ async def time_requests(request: Request, call_next):
     everything else, middleware included."""
     global _in_flight
     started = time.perf_counter()
+    db = start_request()
     _in_flight += 1
     try:
         response = await call_next(request)
@@ -103,8 +120,8 @@ async def time_requests(request: Request, call_next):
         response.headers["Server-Timing"] = f"app;dur={elapsed * 1000:.0f}"
     if elapsed >= _SLOW_REQUEST_SECONDS:
         logger.warning(
-            "Slow request: %s %s took %.1fs (status %s, %d other requests in progress)",
-            request.method, request.url.path, elapsed, response.status_code, _in_flight,
+            "Slow request: %s %s took %.1fs (status %s, %d database calls in %.1fs, %d other requests in progress)",
+            request.method, request.url.path, elapsed, response.status_code, db.calls, db.seconds, _in_flight,
         )
     return response
 
@@ -213,11 +230,7 @@ app.include_router(meals.router,    prefix=API_PREFIX)
 app.include_router(meal_categories.router, prefix=API_PREFIX)
 app.include_router(ride_costs.router, prefix=API_PREFIX)
 app.include_router(ticket_polls.router, prefix=API_PREFIX)
-# payments.router is deliberately NOT mounted — superseded by the expenses
-# router (Financiën / "Betalingen" in admin) before any client ever called
-# it. The code stays in app/routers/payments.py and app/models/payment.py in
-# case it's ever worth reusing, but it shouldn't be a live, reachable API
-# with nothing on the other end of it.
+app.include_router(discord_interactions.router, prefix=API_PREFIX)
 app.include_router(calendar.router, prefix=API_PREFIX)
 app.include_router(badges.router,    prefix=API_PREFIX)
 app.include_router(announcements.router, prefix=API_PREFIX)
@@ -229,8 +242,12 @@ app.include_router(expenses.router,  prefix=API_PREFIX)
 app.include_router(settlements.router, prefix=API_PREFIX)
 app.include_router(stories.router,   prefix=API_PREFIX)
 app.include_router(admin.router,     prefix=API_PREFIX)
+app.include_router(admin_content.router, prefix=API_PREFIX)
+app.include_router(admin_media.router, prefix=API_PREFIX)
+app.include_router(admin_reminders.router, prefix=API_PREFIX)
 app.include_router(weather.router,   prefix=API_PREFIX)
 app.include_router(parking.router,   prefix=API_PREFIX)
+app.include_router(meetings.router,  prefix=API_PREFIX)
 
 
 @app.get(f"{API_PREFIX}/health", tags=["meta"])

@@ -8,10 +8,13 @@ Import the relevant class instead of writing magic strings in route decorators.
 
 class RideRoutes:
     PREFIX = "/rides"
+    ANSWERS = "/answers/{trip_id}"  # GET / PUT, "I am looking for a lift" or "I arrange it myself"
     LIST = "/"
     DETAIL = "/{ride_id}"
     CLAIM = "/{ride_id}/claim"
     LEAVE = "/{ride_id}/leave"
+    LATE = "/{ride_id}/late"  # POST, tell the others in the car
+    REMOVE = "/{ride_id}/remove"  # POST, take the car away and put its passengers in other cars
     RESTAURANT_DRIVER = "/{ride_id}/restaurant-driver"
     RESTAURANT_DRIVER_LEAVE = "/{ride_id}/restaurant-driver/leave"
     RESTAURANT_DRIVER_ASSIGN = "/{ride_id}/restaurant-driver/assign"
@@ -60,24 +63,25 @@ class MealRoutes:
     DETAIL = "/{meal_id}"
 
 
-class PaymentRoutes:
-    PREFIX = "/payments"
-    LIST = "/"
-    DETAIL = "/{payment_id}"
-
-
 class ExpenseRoutes:
     PREFIX = "/expenses"
     LIST = "/"
     DETAIL = "/{expense_id}"
+    MY_SHARE = "/{expense_id}/my-share"  # PUT, open bills only
+    ITEM = "/{expense_id}/items/{item_id}"  # PUT, claim a line of the receipt
+    RECEIPT = "/receipt"  # POST, the photo
+    RECEIPT_SCAN = "/receipt/scan"  # POST, the text on it
     SHARE_CLAIM = "/shares/{share_id}/claim"
     SHARE_CONFIRM = "/shares/{share_id}/confirm"
+    SHARE_REOPEN = "/shares/{share_id}/reopen"  # POST: "niet ontvangen", or taking "ontvangen" back
 
 
 class SettlementRoutes:
     PREFIX = "/settlements"
     LIST = "/"
     DETAIL = "/{settlement_id}"
+    UNDO = "/{settlement_id}/undo"  # POST: the receiver takes "ontvangen" back, just after
+    ASK = "/ask"  # POST: ask the one you owe for a payment request
     PAID = "/{settlement_id}/paid"
     CONFIRM = "/{settlement_id}/confirm"
 
@@ -90,12 +94,20 @@ class FeedbackRoutes:
 class PushRoutes:
     PREFIX = "/push"
     SUBSCRIBE = "/subscribe"  # POST, DELETE
+    ALL = "/subscriptions"    # DELETE (every device of the member)
 
 
 class ParkingRoutes:
     PREFIX = "/parking"
     BY_TRIP = "/{trip_id}"                # GET (list), POST (set/upsert one)
     DETAIL = "/{trip_id}/{driver}"        # DELETE
+
+
+class MeetingRoutes:
+    PREFIX = "/meetings"
+    BY_TRIP = "/{trip_id}"                              # GET (today and later), POST
+    DETAIL = "/{trip_id}/{meeting_id}"                  # DELETE
+    ANSWER = "/{trip_id}/{meeting_id}/answer"           # PUT (coming, late or null)
 
 
 class WeatherRoutes:
@@ -152,6 +164,8 @@ class RideCostRoutes:
     PREFIX = "/ride-costs"
     LIST = ""
     TRIP = "/{trip_id}"
+    ASK = "/{trip_id}/ask"
+    PAID = "/{trip_id}/paid"  # PUT, the driver ticks off who has paid
 
 
 class TicketPollRoutes:
@@ -159,11 +173,21 @@ class TicketPollRoutes:
     TRIP = "/{trip_id}"
     VOTE = "/{trip_id}/vote"
     BOUGHT = "/{trip_id}/bought"
+    CLOSED = "/{trip_id}/closed"  # PUT, an admin closes the vote or opens it again
+    MARKS = "/{trip_id}/marks"  # GET / PUT, an admin says by hand who has a ticket and who has not
+
+
+class DiscordRoutes:
+    PREFIX = "/discord"
+    INTERACTIONS = "/interactions"  # POST, called by Discord (signed)
+    CAR_CALL = "/car-call/{trip_id}"  # POST, an admin posts "who brings a car?" in the channel
+    CAR_CALL_UNSURE = "/car-call/{trip_id}/unsure"  # GET, an admin sees who answered "Ik weet het nog niet"
 
 
 class AdminRoutes:
     PREFIX = "/admin"
     STATS = "/stats"
+    TRIP_REMIND = "/trips/{trip_id}/remind"  # POST, a personal message about what somebody still has to arrange
 
     # CDN — everything in the photo bucket
     CDN = "/cdn"
@@ -177,6 +201,7 @@ class AdminRoutes:
     USER_BADGE = "/users/{user_id}/badges/{badge_id}"
     USER_MERGE = "/users/{source_id}/merge"
     IMPERSONATE = "/impersonate/{user_id}"
+    IMPERSONATE_LOG = "/impersonate-log"
 
     # Images (event covers, badges) — uploaded through the backend, never
     # straight from the browser to storage.
@@ -191,6 +216,14 @@ class AdminRoutes:
     RIDES_BULK_DELETE = "/rides/bulk-delete"
     RIDE_PASSENGER = "/rides/{ride_id}/passengers/{passenger}"
 
+    # Every saved parking spot, to move or clear
+    PARKING = "/parking"
+    PARKING_SPOT = "/parking/{spot_id}"
+
+    # Where the admins put each car on the planning map
+    PLAN_PINS = "/planning/pins"
+    PLAN_PIN = "/planning/pins/{ride_id}"
+
     # Meals
     MEALS = "/meals"
     MEAL_DETAIL = "/meals/{meal_id}"
@@ -202,6 +235,7 @@ class AdminRoutes:
     EVENTS_BULK_DELETE = "/events/bulk-delete"
     EVENTS_BULK_SET_GROUP = "/events/bulk-set-group"
     EVENT_DETAIL = "/events/{event_id}"
+    EVENT_MOVE = "/events/{event_id}/move"  # POST, all of its days (and what is on them) to another date
     EVENT_DAYS_ALL = "/event-days"
     EVENT_DAYS = "/events/{event_id}/days"  # POST (create) only — needs the parent for context
     EVENT_DAY_DETAIL = "/event-days/{day_id}"
@@ -238,6 +272,7 @@ class AdminRoutes:
 
     # Expenses
     EXPENSE_DETAIL = "/expenses/{expense_id}"
+    EXPENSE_ITEM = "/expenses/{expense_id}/items/{item_id}"
     EXPENSE_SHARE_DETAIL = "/expense-shares/{share_id}"
 
     # Whitelist

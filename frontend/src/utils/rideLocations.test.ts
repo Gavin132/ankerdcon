@@ -22,6 +22,11 @@ describe("defaultRideEnds", () => {
     expect(defaultRideEnds({ ...base, direction: "Outbound", dayIndex: 2 })).toEqual({ start: "Brussel Expo", end: "" });
   });
 
+  it("on a travel day the hotel is the other end, not the venue", () => {
+    expect(defaultRideEnds({ ...base, direction: "Inbound", dayIndex: 0, hasCon: false })).toEqual({ start: "", end: "Hotel Ibis" });
+    expect(defaultRideEnds({ ...base, direction: "Outbound", dayIndex: 2, hasCon: false })).toEqual({ start: "Hotel Ibis", end: "" });
+  });
+
   it("never fills in a hotel for a trip without one", () => {
     const noHotel = { ...base, isHotel: false };
     expect(defaultRideEnds({ ...noHotel, direction: "Inbound", dayIndex: 1 }).start).toBe("");

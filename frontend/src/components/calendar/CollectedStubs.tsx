@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
@@ -30,6 +30,7 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
   const [pickedYear, setYear] = useState<number | null>(null);
   const year = pickedYear !== null && years.includes(pickedYear) ? pickedYear : years[0];
   const [openId, setOpenId] = useState<string | null>(null);
+  const openRef = useRef<HTMLDivElement>(null);
   const [viewDayId, setViewDayId] = useState<string | null>(null);
 
   const yearTrips = trips.filter((t) => t.days[0].date.getFullYear() === year);
@@ -49,11 +50,12 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
   const open = yearTrips.find((t) => t.id === openId) ?? null;
 
   const stats = [
-    { value: `${mine.length}/${yearTrips.length}`, label: "evenementen mee" },
+    { value: mine.length, label: `van ${yearTrips.length} ${yearTrips.length === 1 ? "evenement" : "evenementen"} mee` },
     { value: conDays, label: conDays === 1 ? "con-dag" : "con-dagen" },
     { value: hotelTrips, label: hotelTrips === 1 ? "hotelverblijf" : "hotelverblijven" },
     { value: photos, label: "foto's gedeeld" },
-  ];
+    // A zero says nothing; only how many events you went to is always there.
+  ].filter((s, i) => i === 0 || s.value > 0);
 
   return (
     <section className="space-y-3 pt-2">
@@ -70,12 +72,9 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
         )}
       </div>
 
-      <dl className="grid grid-cols-2 overflow-hidden card-surface sm:grid-cols-4">
-        {stats.map((s, i) => (
-          <div
-            key={s.label}
-            className={`flex flex-col-reverse px-4 py-2.5 ${i % 2 === 1 ? "border-l-1.5 border-line" : ""} ${i >= 2 ? "border-t-1.5 border-line sm:border-t-0" : ""} ${i === 2 ? "sm:border-l-1.5" : ""}`}
-          >
+      <dl className="card-surface grid grid-cols-2 gap-px overflow-hidden !bg-line sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none">
+        {stats.map((s) => (
+          <div key={s.label} className="flex flex-col-reverse justify-end bg-surface px-4 py-2.5 last:odd:col-span-2 sm:last:odd:col-span-1">
             <dt className="text-[12px] text-ink-2">{s.label}</dt>
             <dd className="font-display text-[30px] font-extrabold leading-none tabular-nums text-ink">{s.value}</dd>
           </div>
@@ -114,7 +113,7 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
                 {t.title}
               </span>
               <span className="mt-auto pt-2 text-[12px] text-ink-2">
-                {went ? "" : "Gemist · "}{countOf(tripPeople(t, users).length, "ging", "gingen")}{tripPhotos > 0 ? ` · ${countOf(tripPhotos, "foto", "foto's")}` : ""}
+                {went ? "" : "Gemist · "}{countOf(tripPeople(t, users).length, "ging", "gingen")} mee{tripPhotos > 0 ? ` · ${countOf(tripPhotos, "foto", "foto's")}` : ""}
               </span>
             </button>
           );
@@ -125,11 +124,14 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
         {open && (
           <motion.div
             key={open.id}
+            ref={openRef}
+            // It opens under the row of stubs, which can be at the bottom of the screen.
+            onAnimationComplete={(to) => (to as { opacity?: number }).opacity === 1 && openRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })}
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="overflow-hidden"
+            className="scroll-mb-28 overflow-hidden"
           >
             <div className="space-y-3 rounded-xl bg-sunken p-4">
               <Link
@@ -159,7 +161,7 @@ export function CollectedStubs({ trips, myNames }: CollectedStubsProps) {
                 </div>
               ) : (
                 <p className="text-[13px] text-ink-3">
-                  Nog geen foto's van deze trip. Je kunt ze toevoegen op het tabblad Foto's.
+                  Nog geen foto's van dit evenement. Voeg ze toe bij Foto's op de pagina van het evenement.
                 </p>
               )}
             </div>

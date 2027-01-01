@@ -51,7 +51,7 @@ export const CosplayCard = forwardRef<HTMLDivElement, CosplayCardProps>(function
         {/* Image or empty well */}
         <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden border-b-1.5 border-line bg-sunken">
           {thumbnail ? (
-            <img
+            <img loading="lazy" decoding="async"
               src={thumbnail}
               alt={cosplay.character_name}
               className="h-full w-full object-cover"

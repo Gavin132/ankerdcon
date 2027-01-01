@@ -1,6 +1,6 @@
-import type { CalendarEvent, HotelRoom, Meal, Ride, User } from "../types";
+import type { CalendarEvent, HotelRoom, Meal, Ride, User, TransportAnswer } from "../types";
 import { groupPeople, isIn, type Person } from "./people";
-import { parseEventDate, toDateKey, todayKey } from "./date";
+import { daysBetween, parseEventDate, toDateKey, todayKey, isAfterMidnight } from "./date";
 import { formatDateRange, groupCalendarEntries } from "./multiDay";
 import { isMealItem } from "./mealCategory";
 
@@ -169,7 +169,7 @@ export function tripIdForEvent(events: CalendarEvent[], eventId: string): string
  * yet (so a trip already underway stays the current one), or else the most
  * recent past trip. Null when there are no events at all.
  */
-export function currentTripId(events: CalendarEvent[]): string | null {
+export function currentTripId(events: CalendarEvent[], myNames: string[] = []): string | null {
   const today = todayKey();
   const entries = events
     .map((ev) => ({ ev, date: parseEventDate(ev.date) }))
@@ -180,7 +180,12 @@ export function currentTripId(events: CalendarEvent[]): string | null {
   const lastDayKey = (item: (typeof items)[number]) =>
     toDateKey(item.type === "single" ? item.date : item.events[item.events.length - 1].date);
 
-  const upcoming = items.find((item) => lastDayKey(item) >= today);
+  const ahead = items.filter((item) => lastDayKey(item) >= today);
+  const mine = (item: (typeof items)[number]) =>
+    (item.type === "single" ? [item] : item.events).some(({ ev }) => (ev.participants ?? []).some((p) => myNames.includes(p)));
+  const firstKey = (item: (typeof items)[number]) => toDateKey(item.type === "single" ? item.date : item.events[0].date);
+  // Under way comes first; else the next one you are signed up for, so a borrel you skip does not hide your con.
+  const upcoming = ahead.find((item) => firstKey(item) <= today) ?? ahead.find(mine) ?? ahead[0];
   const chosen = upcoming ?? items[items.length - 1];
   return chosen.type === "single" ? tripIdOf(chosen.ev) : chosen.multiDayId;
 }
@@ -190,6 +195,17 @@ export function isTripOver(trip: Trip): boolean {
   return toDateKey(trip.days[trip.days.length - 1].date) < todayKey();
 }
 
+/** How long after its last day a trip still gets its photos and costs on the Hub. */
+const JUST_OVER_DAYS = 14;
+
+/** The last trip you were on, for the two weeks after it. */
+export function justOver(events: CalendarEvent[], myNames: string[]): Trip | undefined {
+  const lastDay = (t: Trip) => toDateKey(t.days[t.days.length - 1].date);
+  return buildTrips(events)
+    .filter((t) => isTripOver(t) && daysBetween(lastDay(t), todayKey()) <= JUST_OVER_DAYS && t.participants.some((p) => myNames.includes(p)))
+    .sort((a, b) => lastDay(b).localeCompare(lastDay(a)))[0];
+}
+
 export type TripPhase = "upcoming" | "live" | "past";
 
 /** Whether the trip is still ahead, underway today, or over. */
@@ -197,6 +213,20 @@ export function tripPhase(trip: Trip): TripPhase {
   const today = todayKey();
   if (toDateKey(trip.days[trip.days.length - 1].date) < today) return "past";
   return toDateKey(trip.days[0].date) <= today ? "live" : "upcoming";
+}
+
+/** Whole days from today until the trip's first day: 0 once it has started. */
+export function daysUntil(trip: Trip): number {
+  const first = new Date(`${toDateKey(trip.days[0].date)}T00:00:00`).getTime();
+  const today = new Date(`${todayKey()}T00:00:00`).getTime();
+  return Math.max(0, Math.round((first - today) / 86_400_000));
+}
+
+/** "nu bezig", "morgen", "over 20 dagen" or "geweest". */
+export function tripWhen(trip: Trip): string {
+  if (isTripOver(trip)) return "geweest";
+  const days = daysUntil(trip);
+  return days === 0 ? "nu bezig" : days === 1 ? "morgen" : `over ${days} dagen`;
 }
 
 /**
@@ -215,11 +245,11 @@ export function tripUploadDay(trip: Trip): TripDay {
 
 type SharedInfoKey =
   | "description" | "location" | "website" | "ticket_url" | "ticket_sale_start" | "ticket_types"
-  | "locker_info" | "parking_info" | "special_instructions" | "what_to_bring" | "hotel_location" | "hotel_info";
+  | "locker_info" | "parking_info" | "special_instructions" | "what_to_bring" | "hotel_location" | "hotel_info" | "hotel_booking_name";
 
 const SHARED_INFO_KEYS: SharedInfoKey[] = [
   "description", "location", "website", "ticket_url", "ticket_sale_start", "ticket_types",
-  "locker_info", "parking_info", "special_instructions", "what_to_bring", "hotel_location", "hotel_info",
+  "locker_info", "parking_info", "special_instructions", "what_to_bring", "hotel_location", "hotel_info", "hotel_booking_name",
 ];
 
 /**
@@ -245,6 +275,24 @@ export function defaultTripDayId(trip: Trip): string {
   return (ahead ?? trip.days[0]).ev.id;
 }
 
+/**
+ * The day of the same trip a time falls on, so an activity on Saturday is not kept under Friday. What is after midnight
+ * belongs to the evening before when `night` is set (a way home, a party). Undefined when the trip has no such day.
+ */
+export function dayOfTime(events: CalendarEvent[], linkedId: string | undefined, dateTime: string, night = false): string | undefined {
+  const linked = events.find((e) => e.id === linkedId);
+  const trip = linked && buildTrip(events, tripIdOf(linked));
+  if (!trip) return undefined;
+  const on = (key: string) => trip.days.find((d) => toDateKey(d.date) === key)?.ev.id;
+  if (night && isAfterMidnight(dateTime.slice(11))) {
+    const before = new Date(`${dateTime.slice(0, 10)}T12:00:00`);
+    before.setDate(before.getDate() - 1);
+    const evening = Number.isNaN(before.getTime()) ? undefined : on(toDateKey(before));
+    if (evening) return evening;
+  }
+  return on(dateTime.slice(0, 10));
+}
+
 /** Meals linked to any day of the trip (or only `dayId`, when given). */
 export function tripMeals(meals: Meal[], trip: Trip, dayId?: string | null): Meal[] {
   const ids = new Set(dayId ? [dayId] : trip.eventIds);
@@ -265,9 +313,14 @@ export function tripRides(rides: Ride[], meals: Meal[], trip: Trip, dayId?: stri
   });
 }
 
+/** No hotel on a trip of several days: everybody drives home every night, so each day needs its own ride there and back. */
+export function goesHomeDaily(trip: Trip): boolean {
+  return !trip.isHotel && trip.days.length > 1;
+}
+
 export interface TripGaps {
-  /** People signed up for the trip without an inbound and/or outbound ride. */
-  transport: { name: string; items: ("Heen" | "Terug")[] }[];
+  /** People signed up for the trip without an inbound and/or outbound ride, and the days that is about. */
+  transport: { name: string; items: ("Heen" | "Terug")[]; dayIds: string[] }[];
   /** People signed up for the trip who aren't on any of its meals (only when it has meals). */
   food: string[];
 }
@@ -276,18 +329,34 @@ export interface TripGaps {
  * Who is still missing transport or food for this trip. Names compare case-insensitively, and a member counts
  * under every name they go by: signed up as "Sam" but on the ride as their old name is on the ride.
  */
-export function tripGaps(trip: Trip, rides: Ride[], meals: Meal[], users: User[] = []): TripGaps {
+export function tripGaps(
+  trip: Trip, rides: Ride[], meals: Meal[], users: User[] = [], answers: TransportAnswer[] = [],
+): TripGaps {
+  // "Ik regel het zelf" is a way there too: nobody has to find that person a ride.
+  const ownWay = (person: Person, direction: Ride["direction"]) =>
+    answers.some((a) => a.direction === direction && a.answer === "self" && person.identities.has(a.user_name.toLowerCase()));
   const thisTripRides = tripRides(rides, meals, trip);
-  const onRide = (direction: Ride["direction"]) =>
+  const onRide = (direction: Ride["direction"], dayId?: string) =>
     new Set(
       thisTripRides
-        .filter((r) => r.direction === direction)
+        .filter((r) => r.direction === direction && (!dayId || r.linked_event_id === dayId))
         .flatMap((r) => [r.driver, ...(r.passengers ?? [])])
         .filter(Boolean)
         .map((n) => n.toLowerCase()),
     );
-  const inbound = onRide("Inbound");
-  const outbound = onRide("Outbound");
+  const daily = goesHomeDaily(trip);
+  /** The days somebody has no ride that way: with a hotel only the first (Heen) or last (Terug) day of the trip counts. */
+  const missingDays = (person: Person, direction: "Inbound" | "Outbound"): string[] => {
+    if (ownWay(person, direction)) return [];
+    if (!daily) {
+      const edge = trip.days[direction === "Inbound" ? 0 : trip.days.length - 1];
+      return isIn(person, onRide(direction)) ? [] : [edge.ev.id];
+    }
+    return trip.days
+      .filter((d) => isIn(person, new Set((d.ev.participants ?? []).map((n) => n.toLowerCase()))))
+      .filter((d) => !isIn(person, onRide(direction, d.ev.id)))
+      .map((d) => d.ev.id);
+  };
 
   // Only meals count here: being at the bowling alley or in the group photo is not having dinner.
   const thisTripMeals = tripMeals(meals, trip).filter(isMealItem);
@@ -296,10 +365,12 @@ export function tripGaps(trip: Trip, rides: Ride[], meals: Meal[], users: User[]
   const people = tripPeople(trip, users);
   const transport = people
     .map((person) => {
+      const heen = missingDays(person, "Inbound");
+      const terug = missingDays(person, "Outbound");
       const items: ("Heen" | "Terug")[] = [];
-      if (!isIn(person, inbound)) items.push("Heen");
-      if (!isIn(person, outbound)) items.push("Terug");
-      return { name: person.name, items };
+      if (heen.length > 0) items.push("Heen");
+      if (terug.length > 0) items.push("Terug");
+      return { name: person.name, items, dayIds: [...new Set([...heen, ...terug])] };
     })
     .filter((g) => g.items.length > 0);
 
@@ -308,11 +379,20 @@ export function tripGaps(trip: Trip, rides: Ride[], meals: Meal[], users: User[]
   return { transport, food };
 }
 
-/** People signed up for a hotel trip who aren't in any of its rooms yet. Names compare case-insensitively. */
+/** Who needs a bed: there two days in a row. Somebody who only comes over for a day sleeps at home. */
+function staysOver(trip: Trip, person: Person): boolean {
+  if (trip.days.length < 2) return true;
+  const there = trip.days.map((d) => isIn(person, new Set((d.ev.participants ?? []).map((n) => n.toLowerCase()))));
+  return there.some((on, i) => on && there[i + 1]);
+}
+
+/** People who sleep over on a hotel trip and aren't in any of its rooms yet. Names compare case-insensitively. */
 export function tripRoomGaps(trip: Trip, rooms: HotelRoom[], users: User[] = []): string[] {
   if (!trip.isHotel) return [];
   const assigned = new Set(rooms.flatMap((r) => r.occupants).map((n) => n.toLowerCase()));
-  return tripPeople(trip, users).filter((person) => !isIn(person, assigned)).map((person) => person.name);
+  return tripPeople(trip, users)
+    .filter((person) => !isIn(person, assigned) && staysOver(trip, person))
+    .map((person) => person.name);
 }
 
 /**
@@ -320,8 +400,15 @@ export function tripRoomGaps(trip: Trip, rooms: HotelRoom[], users: User[] = [])
  * people on the trip are in a room. People, not stored names: someone signed up under two names counts once.
  */
 export function tripRoomSummary(trip: Trip, rooms: HotelRoom[], users: User[] = []) {
-  const people = tripPeople(trip, users).length;
-  const withoutRoom = tripRoomGaps(trip, rooms, users).length;
+  const inARoom = new Set(rooms.flatMap((r) => r.occupants).map((n) => n.toLowerCase()));
+  const assigned = tripPeople(trip, users).filter((person) => isIn(person, inARoom)).length;
+  const people = assigned + tripRoomGaps(trip, rooms, users).length;
   const seats = rooms.length > 0 && rooms.every((r) => r.capacity != null) ? rooms.reduce((sum, r) => sum + (r.capacity ?? 0), 0) : null;
-  return { rooms: rooms.length, seats, people, assigned: people - withoutRoom };
+  return { rooms: rooms.length, seats, people, assigned };
+}
+
+/** The nights of the stay as a range, "di 17 – do 19 nov": the hotel days, or the whole trip when none is marked. */
+export function stayRange(trip: Trip): string {
+  const stay = trip.days.filter((d) => d.ev.is_hotel);
+  return formatDateRange((stay.length > 0 ? stay : trip.days).map((d) => d.date));
 }

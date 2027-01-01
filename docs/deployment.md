@@ -55,9 +55,10 @@ Required in production:
 | Variable | Notes |
 | --- | --- |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | the project's URL and **secret** key |
-| `SUPABASE_JWT_SECRET` | needed for "log in as"; see [security.md](security.md#secrets) |
+| `SUPABASE_JWT_SECRET` | only seeds the calendar link; see [security.md](security.md#secrets) |
 | `CORS_ORIGINS` | the site's own origin(s), comma-separated |
 | `APP_URL` | public URL, used in Discord messages |
+| `DISCORD_PUBLIC_KEY`, `DISCORD_POLL_CHANNEL_ID` | voting on ticket polls from Discord ([installation.md](installation.md)); optional |
 | `DISCORD_BOT_TOKEN`, `DISCORD_WEBHOOK_URL` | notifications; without the token no DM is sent (easy to forget in Portainer) |
 | `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `MINIO_SECURE` | photo storage and the admin CDN page |
 | `CALENDAR_FEED_TOKEN` | optional; set it so the calendar links do not depend on the JWT secret |
@@ -178,7 +179,7 @@ or not-null error in the backend log; that is the signature of "a migration has 
    same number for tooling). A new version also invalidates every member's cached data and
    offers them the update banner.
 2. Move `[Unreleased]` in `CHANGELOG.md` under the new version and date.
-3. Write the **release notes members see** in Admin → Wijzigingslog. They are stored in the database
+3. Write the **release notes members see** in Beheer → Wat is nieuw. They are stored in the database
    and are separate from `CHANGELOG.md`, which is for developers.
 4. Merge `development` into `main` (a pull request), deploy live as above, and tag the release.
 5. Mention anything members must do, in an announcement if it matters.

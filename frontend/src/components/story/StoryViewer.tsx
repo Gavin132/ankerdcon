@@ -1,4 +1,6 @@
+import { errorText } from "../../utils/errorText";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { triggerBlobDownload } from "../../utils/downloadFile";
 import { createPortal } from "react-dom";
 import { animate, motion, AnimatePresence, useDragControls, useMotionValue, useTransform } from "framer-motion";
 import { X, Trash2, Share2, Download, FolderDown, Loader2, Play, Volume2, VolumeX } from "lucide-react";
@@ -8,6 +10,7 @@ import { useBackClose } from "../../hooks/useBackClose";
 import { useDataSaverStore } from "../../store/dataSaver.store";
 import { downloadAllStoryPhotos, downloadStoryPhoto } from "../../services/stories.service";
 import { toast } from "../../store/toast.store";
+import { ApiError } from "../../lib/api/client";
 import { UserAvatar } from "../common/UserAvatar";
 import { fullImage } from "../../utils/storyMedia";
 import type { StoryPhoto } from "../../types";
@@ -70,12 +73,16 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
   const dataSaver = useDataSaverStore((s) => s.on);
   const [tappedVideos, setTappedVideos] = useState<Set<string>>(() => new Set());
   const videoProgress = useMotionValue(0);
+  /** The motion photo whose clip is playing. */
+  const [playingId, setPlayingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setIndex(initialIndex);
       highestSeqRef.current = 0;
     }
+  // initialIndex only says where to start; a new one must not move an open viewer.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, eventDayId, takenOn]);
 
   // dragY lives on this component, not the sheet it drags — the sheet unmounts
@@ -113,10 +120,14 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
   // Driven by hand rather than by an animation: it is a timer the story depends on, which must not be
   // skipped when the person asked their device for reduced motion (see MotionConfig in App.tsx).
   const timed = !!currentId && (!currentIsVideo || failedVideoId === currentId);
+  const playingMotion = !!currentId && playingId === currentId;
+  // Going to another photo, or closing, stops it: it plays when asked for, once.
+  useEffect(() => setPlayingId(null), [currentId, open]);
   useEffect(() => {
     videoProgress.set(0);
     setBuffering(false);
-    if (!open || !currentId) return;
+    // The photo's own time starts over after its clip.
+    if (!open || !currentId || playingMotion) return;
     let frame = 0;
     if (timed) {
       let elapsed = 0;
@@ -139,9 +150,31 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
       frame = requestAnimationFrame(tick);
     }
     return () => cancelAnimationFrame(frame);
-  }, [open, currentId, timed, videoProgress]);
+  }, [open, currentId, timed, playingMotion, videoProgress]);
+
+  /** The seek bar under a video. Its position follows the video without re-rendering, like the bar on top. */
+  const seekRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => videoProgress.on("change", (p) => {
+    if (seekRef.current) seekRef.current.value = String(p);
+  }), [videoProgress]);
+  const attachSeek = useCallback((el: HTMLInputElement | null) => {
+    seekRef.current = el;
+    // A native listener: the swipe-to-close listens on the dialog itself, and would otherwise take the drag.
+    el?.addEventListener("pointerdown", (e) => e.stopPropagation());
+  }, []);
+
+  function seek(fraction: number) {
+    const v = videoRef.current;
+    if (v && v.duration) v.currentTime = fraction * v.duration;
+  }
 
   function startVideo(v: HTMLVideoElement) {
+    // A browser that cannot decode the picture (HEVC, from many phones, without hardware for it) still plays the
+    // sound over a black screen and reports no error: no width is the only sign.
+    if (!v.videoWidth) {
+      if (currentId) setFailedVideoId(currentId);
+      return;
+    }
     v.muted = muted;
     v.play().catch(() => {
       // Sound is not allowed without a tap on this page: play on mute, the speaker button undoes it.
@@ -211,8 +244,8 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
     try {
       await navigator.clipboard.writeText(imageUrl);
       toast("success", "Link gekopieerd!");
-    } catch {
-      toast("error", "Kon niet delen.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon niet delen."));
     }
   }
 
@@ -220,17 +253,10 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
     setDownloadingId(photo.id);
     try {
       const blob = await downloadStoryPhoto(photo.id);
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = blobUrl;
       const ext = photo.image_url.split("?")[0].split(".").pop() || "jpg";
-      a.download = `ankerd-story-${photo.created_at.slice(0, 10)}.${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(blobUrl);
-    } catch {
-      toast("error", "Kon het bestand niet downloaden.");
+      triggerBlobDownload(blob, `ankerd-story-${photo.created_at.slice(0, 10)}.${ext}`);
+    } catch (e) {
+      toast("error", errorText(e, "Kon het bestand niet downloaden."));
     } finally {
       setDownloadingId(null);
     }
@@ -240,21 +266,25 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
     setDownloadingAll(true);
     try {
       await downloadAllStoryPhotos(activeEventDayId, activeTakenOn);
-    } catch {
-      toast("error", "Kon de foto's niet downloaden.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de foto's niet downloaden."));
     } finally {
       setDownloadingAll(false);
     }
   }
 
   async function handleDelete(photoId: string) {
+    // The photo leaves the list straight away (see useDeleteStoryPhoto), so move on now too.
+    const deleting = deletePhoto.mutateAsync(photoId);
+    if (photos.length <= 1) handleClose();
+    else if (index >= photos.length - 1) setIndex(Math.max(0, index - 1));
     try {
-      await deletePhoto.mutateAsync(photoId);
+      await deleting;
       toast("success", "Foto verwijderd.");
-      if (photos.length <= 1) handleClose();
-      else if (index >= photos.length - 1) setIndex(Math.max(0, index - 1));
-    } catch {
-      toast("error", "Kon foto niet verwijderen.");
+    } catch (err) {
+      // With the reason: "try again" alone left nobody able to say why it keeps failing.
+      const reason = err instanceof ApiError ? ` (${err.status || "geen antwoord"}: ${err.message})` : "";
+      toast("error", `Kon de foto niet verwijderen. Hij staat er weer; probeer het opnieuw.${reason}`);
     }
   }
 
@@ -316,7 +346,7 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
               <p className="truncate text-xs font-semibold text-hero-ink">{current.uploaded_by}</p>
             </div>
             <div className="flex items-center gap-2">
-              {current.media_type === "video" && (
+              {current.media_type === "video" && failedVideoId !== current.id && (
                 <button
                   type="button"
                   onClick={() => {
@@ -343,8 +373,8 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
                 type="button"
                 disabled={downloadingAll}
                 onClick={handleDownloadAll}
-                title="Download alle foto's van deze dag als zip"
-                aria-label="Download alle foto's van deze dag"
+                title="Alle foto's van deze dag downloaden als zip"
+                aria-label="Alle foto's van deze dag downloaden"
                 className="hit-area flex h-9 w-9 items-center justify-center rounded-full text-hero-ink/75 transition-colors hover:bg-hero-ink/10 hover:text-hero-ink disabled:opacity-50"
               >
                 {downloadingAll ? <Loader2 size={16} className="animate-spin" /> : <FolderDown size={16} />}
@@ -402,6 +432,15 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
                   Video afspelen
                 </button>
               </>
+            ) : current.media_type === "video" && failedVideoId === current.id ? (
+              <>
+                {current.poster_url && (
+                  <img src={current.poster_url} alt="" draggable={false} className="absolute inset-0 h-full w-full select-none object-contain" />
+                )}
+                <p className="pointer-events-none absolute inset-x-6 top-1/2 -translate-y-1/2 rounded-lg bg-scrim/70 p-3 text-center text-sm text-hero-ink">
+                  Deze video kan op dit apparaat niet worden afgespeeld. Download hem, of bekijk hem op je telefoon.
+                </p>
+              </>
             ) : current.media_type === "video" ? (
               <>
                 <video
@@ -420,13 +459,8 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
                   onEnded={next}
                   onError={() => setFailedVideoId(current.id)}
                 />
-                {buffering && failedVideoId !== current.id && (
+                {buffering && (
                   <Loader2 size={28} className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 animate-spin text-hero-ink/80" />
-                )}
-                {failedVideoId === current.id && (
-                  <p className="pointer-events-none absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-sm text-hero-ink/80">
-                    Deze video kan op dit apparaat niet worden afgespeeld. Je kunt hem wel downloaden.
-                  </p>
                 )}
               </>
             ) : (
@@ -440,6 +474,46 @@ export function StoryViewer({ eventDayId, open, onClose, initialIndex = 0, taken
             )}
             <button type="button" aria-label="Vorige" onClick={prev} className="absolute inset-y-0 left-0 w-1/3" />
             <button type="button" aria-label="Volgende" onClick={next} className="absolute inset-y-0 right-0 w-2/3" />
+            {current.motion_url &&
+              (playingMotion ? (
+                <video
+                  key={current.id}
+                  src={current.motion_url}
+                  autoPlay
+                  playsInline
+                  disablePictureInPicture
+                  className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain"
+                  onEnded={() => setPlayingId(null)}
+                  onError={() => {
+                    setPlayingId(null);
+                    toast("error", "Kon de beweging niet afspelen.");
+                  }}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPlayingId(current.id)}
+                  className="btn-secondary absolute bottom-3 left-1/2 -translate-x-1/2 gap-2 px-4"
+                >
+                  <Play size={16} />
+                  Afspelen
+                </button>
+              ))}
+            {/* After the tap zones, so it lies on top of them. */}
+            {current.media_type === "video" && !heldVideo && failedVideoId !== current.id && (
+              <input
+                key={current.id}
+                ref={attachSeek}
+                type="range"
+                min={0}
+                max={1}
+                step={0.001}
+                defaultValue={0}
+                aria-label="Zoeken in de video"
+                onChange={(e) => seek(Number(e.target.value))}
+                className="absolute inset-x-4 bottom-[env(safe-area-inset-bottom,0px)] z-10 h-11 accent-hero-ink"
+              />
+            )}
           </div>
         </motion.div>
       )}

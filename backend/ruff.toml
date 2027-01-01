@@ -1,0 +1,16 @@
+target-version = "py312"
+line-length = 160
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B", "UP"]
+ignore = [
+    # FastAPI's Depends()/Query()/File() are meant to be called in argument defaults.
+    "B008",
+    # `raise HTTPException(...)` inside `except` keeps the original as __context__ anyway, the error is logged just
+    # before, and FastAPI prints no traceback for an HTTPException, so `from e` would change nothing.
+    "B904",
+]
+
+[lint.per-file-ignores]
+# Imported pytest fixtures look redefined, and tests may be terse.
+"tests/**" = ["F811", "E741", "E402", "B011", "B017"]

@@ -32,7 +32,7 @@ export function StoryRing({ label, hasPhotos, hasUnseen, previewUrl, onClick }: 
       >
         <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-surface">
           {previewUrl ? (
-            <img src={previewUrl} alt="" className="h-full w-full object-cover" />
+            <img loading="lazy" decoding="async" src={previewUrl} alt="" className="h-full w-full object-cover" />
           ) : hasPhotos ? (
             <Camera size={16} className="text-ink-2" />
           ) : null}

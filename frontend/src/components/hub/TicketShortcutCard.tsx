@@ -3,11 +3,13 @@ import { ChevronRight, Ticket as TicketIcon } from "lucide-react";
 import { TicketSheet } from "../trip/TripTiles";
 import { buildTrip, currentTripId, isTripOver } from "../../utils/trips";
 import { useLocalTicketsStore } from "../../store/localTickets.store";
+import { useMyNames } from "../../hooks/useUsers";
+import { useIsViewer } from "../../hooks/useIsViewer";
 import type { CalendarEvent } from "../../types";
 
 /**
  * A shortcut to "Mijn ticket" for whichever trip is current — a row in the
- * Hub's "shortcuts" card, next to "Locatie pingen". It opens the ticket in a sheet over the Hub (just the member's own
+ * Hub's "shortcuts" card, on the Hub. It opens the ticket in a sheet over the Hub (just the member's own
  * ticket, not the ticket vote). Dynamic in the sense that its text
  * (and whether it shows at all) follows what's actually saved on this
  * device, not a fixed label: nothing to save yet nudges you to add one,
@@ -21,12 +23,18 @@ export function TicketShortcutCard({ events }: { events: CalendarEvent[] }) {
     hydrate();
   }, [hydrate]);
 
-  const tripId = currentTripId(events);
+  const { myNames } = useMyNames();
+  const viewer = useIsViewer();
+  const tripId = currentTripId(events, myNames);
   const trip = tripId ? buildTrip(events, tripId) : null;
   if (!trip || isTripOver(trip)) return null;
 
   const count = items.filter((t) => t.eventId === trip.id).length;
   const hasTicket = count > 0;
+  // Someone who can only look has nothing to save here.
+  if (viewer && !hasTicket) return null;
+  // No nagging about a ticket for something you are not going to.
+  if (!hasTicket && !trip.participants.some((p) => myNames.includes(p))) return null;
 
   return (
     <>

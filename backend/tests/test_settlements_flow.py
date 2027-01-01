@@ -1,6 +1,7 @@
 """The settle-up endpoints end to end, against a small in-memory stand-in for
 the Supabase client (only the query methods these routers use)."""
 import itertools
+import json
 import re
 
 import pytest
@@ -37,6 +38,10 @@ class _Query:
         self.op, self.payload = "update", payload
         return self
 
+    def upsert(self, payload, on_conflict=None):
+        self.op, self.payload, self.conflict = "upsert", payload, on_conflict
+        return self
+
     def delete(self):
         self.op = "delete"
         return self
@@ -61,6 +66,12 @@ class _Query:
         vals = list(vals)
         return self._add(lambda r: r.get(col) in vals)
 
+    def filter(self, col, op, val):
+        assert op == "eq"
+        # A text[] column is compared as "{...}", a jsonb one as JSON (app/core/atomic.py).
+        want = json.loads(f"[{val[1:-1]}]") if re.fullmatch(r'\{("([^"\\]|\\.)*"(,"([^"\\]|\\.)*")*)?\}', val) else json.loads(val)
+        return self._add(lambda r: r.get(col) == want)
+
     def is_(self, col, val):
         assert val == "null"
         return self._add(lambda r: r.get(col) is None)
@@ -70,6 +81,13 @@ class _Query:
         return self._add(lambda r: any(r.get(c) == v for c, v in conds))
 
     def order(self, *_, **__):
+        return self
+
+    def limit(self, _n):
+        return self
+
+    def range(self, start, end):
+        self.window = (start, end)
         return self
 
     def single(self):
@@ -94,6 +112,15 @@ class _Query:
                 rows.append(row)
                 new.append(row)
             return _Result(new)
+        if self.op == "upsert":
+            keys = [k.strip() for k in (self.conflict or "id").split(",")]
+            for item in self.payload if isinstance(self.payload, list) else [self.payload]:
+                same = next((r for r in rows if all(r.get(k) == item.get(k) for k in keys)), None)
+                if same:
+                    same.update(item)
+                else:
+                    rows.append(dict(item))
+            return _Result(self.payload)
         if self.op == "update":
             for r in match:
                 r.update(self.payload)
@@ -103,6 +130,9 @@ class _Query:
             return _Result(match)
         if getattr(self, "one", False):
             return _Result(dict(match[0]) if match else None)
+        window = getattr(self, "window", None)
+        if window:
+            match = match[window[0]:window[1] + 1]
         return _Result([dict(r) for r in match])
 
 
@@ -381,3 +411,91 @@ def test_request_link_must_be_a_known_payment_provider(env, url, ok):
     user["name"] = "Timo"
     r = client.post("/api/settlements/", json={"counterparty_id": "b", "action": "request", "request_url": url})
     assert (r.status_code == 201) == ok, r.text
+
+
+def test_admin_confirming_one_share_confirms_the_settlement(env):
+    """Issue 96: an admin may confirm a payment that is part of an open settlement."""
+    from main import app
+    from app.dependencies import get_admin_user
+    from app.routers import admin, expenses
+
+    fake, client, user, _ = env
+    add_expense(client, user, "Timo", 20, ["Timo", "Bob"])
+    add_expense(client, user, "Timo", 10, ["Timo", "Bob"])
+    user["name"] = "Bob"
+    other = next(i for i in client.get("/api/settlements/").json()["items"])
+    assert client.post("/api/settlements/", json={"counterparty_id": other["counterparty_id"], "action": "paid"}).status_code == 201
+    share_id = next(s["id"] for s in fake.db["expense_shares"] if s["participant"] == "Bob")
+
+    app.dependency_overrides[get_admin_user] = lambda: "Admin"
+    originals = admin.supabase, expenses.supabase
+    admin.supabase = expenses.supabase = fake
+    try:
+        url = f"/api/admin/expense-shares/{share_id}"
+        assert client.put(url, json={"status": "pending"}).status_code == 409
+        assert client.put(url, json={"status": "confirmed"}).status_code == 204
+    finally:
+        admin.supabase, expenses.supabase = originals
+        app.dependency_overrides.pop(get_admin_user, None)
+    assert all(s["status"] == "confirmed" for s in fake.db["expense_shares"])
+    assert fake.db["settlements"][0]["status"] == "confirmed"
+
+
+def test_withdraw_that_loses_the_race_to_a_confirmation_changes_nothing(env, monkeypatch):
+    """The payer withdraws on a stale 'claimed' copy while the receiver has just confirmed:
+    the settlement stays confirmed and its share stays paid."""
+    fake, client, user, _ = env
+    add_expense(client, user, "Timo", 20, ["Timo", "Frekkel"])
+    user["name"] = "Frekkel"
+    s = client.post("/api/settlements/", json={"counterparty_id": "t", "action": "paid"}).json()
+    user["name"] = "Timo"
+    stale = dict(fake.db["settlements"][0])
+    assert client.post(f"/api/settlements/{s['id']}/confirm").status_code == 200
+    monkeypatch.setattr(settlements_router, "_settlement", lambda _id: stale)
+    user["name"] = "Frekkel"
+    assert client.delete(f"/api/settlements/{s['id']}").status_code == 409
+    assert fake.db["settlements"][0]["status"] == "confirmed"
+    assert shares(fake)[("Frekkel", 10.0)]["status"] == "confirmed"
+
+
+def test_confirm_that_loses_the_race_to_a_withdrawal_is_refused(env, monkeypatch):
+    fake, client, user, _ = env
+    add_expense(client, user, "Timo", 20, ["Timo", "Frekkel"])
+    user["name"] = "Frekkel"
+    s = client.post("/api/settlements/", json={"counterparty_id": "t", "action": "paid"}).json()
+    stale = dict(fake.db["settlements"][0])
+    assert client.delete(f"/api/settlements/{s['id']}").status_code == 204
+    monkeypatch.setattr(settlements_router, "_settlement", lambda _id: stale)
+    user["name"] = "Timo"
+    assert client.post(f"/api/settlements/{s['id']}/confirm").status_code == 409
+    assert shares(fake)[("Frekkel", 10.0)]["status"] == "pending"
+
+
+def test_asking_for_a_payment_request_sends_one_message_a_day(env, monkeypatch):
+    fake, client, user, dms = env
+    monkeypatch.setattr(settlements_router, "_asked", {})
+    add_expense(client, user, "Timo", 30, ["Timo", "Bob", "Frekkel"])  # Bob owes Timo 10
+    fake.db["profiles"][0]["email"] = "timo@example.com"
+    dms.clear()
+
+    # The one who is owed has nothing to ask, and nobody asks somebody they owe nothing.
+    assert client.post("/api/settlements/ask", json={"counterparty_id": "b"}).status_code == 400
+    user["name"] = "Bob"
+    assert client.post("/api/settlements/ask", json={"counterparty_id": "f"}).status_code == 400
+    assert dms == []
+
+    assert client.post("/api/settlements/ask", json={"counterparty_id": "t"}).status_code == 204
+    assert [d[0] for d in dms] == ["t"] and "Bob" in dms[0][1] and "10.00 EUR" in dms[0][1]
+    assert not fake.db.get("settlements")
+    r = client.post("/api/settlements/ask", json={"counterparty_id": "t"})
+    assert r.status_code == 429 and "Morgen" in r.json()["detail"] and len(dms) == 1
+
+
+def test_somebody_who_never_logged_in_cannot_be_asked(env, monkeypatch):
+    fake, client, user, dms = env
+    monkeypatch.setattr(settlements_router, "_asked", {})
+    add_expense(client, user, "Timo", 20, ["Timo", "Bob"])
+    dms.clear()
+    user["name"] = "Bob"
+    r = client.post("/api/settlements/ask", json={"counterparty_id": "t"})
+    assert r.status_code == 400 and "nog nooit ingelogd" in r.json()["detail"] and dms == []

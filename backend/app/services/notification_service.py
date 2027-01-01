@@ -60,6 +60,8 @@ class NotificationCategory:
     EVENT_REMINDER_1D = "event_reminder_1d"
     EVENT_REMINDER_DAY_OF = "event_reminder_day_of"
     RIDE_CREATED = "ride_created"
+    RIDE_REMINDER = "ride_reminder"
+    MEETING_POINT = "meeting_point"
     EXPENSE_CREATED = "expense_created"
     MEAL_CREATED = "meal_created"
     FEEDBACK_SUBMITTED = "feedback_submitted"
@@ -76,6 +78,8 @@ ALL_CATEGORIES: list[str] = [
     NotificationCategory.EVENT_REMINDER_1D,
     NotificationCategory.EVENT_REMINDER_DAY_OF,
     NotificationCategory.RIDE_CREATED,
+    NotificationCategory.RIDE_REMINDER,
+    NotificationCategory.MEETING_POINT,
     NotificationCategory.EXPENSE_CREATED,
     NotificationCategory.MEAL_CREATED,
     NotificationCategory.FEEDBACK_SUBMITTED,
@@ -100,6 +104,8 @@ _PUSH_TITLES: dict[str, str] = {
     NotificationCategory.EVENT_REMINDER_1D: "Morgen",
     NotificationCategory.EVENT_REMINDER_DAY_OF: "Vandaag",
     NotificationCategory.RIDE_CREATED: "Nieuwe rit",
+    NotificationCategory.RIDE_REMINDER: "Bijna vertrek",
+    NotificationCategory.MEETING_POINT: "Verzamelpunt",
     NotificationCategory.EXPENSE_CREATED: "Nieuwe uitgave",
     NotificationCategory.MEAL_CREATED: "Nieuwe activiteit",
     NotificationCategory.FEEDBACK_SUBMITTED: "Nieuwe feedback",
@@ -151,6 +157,9 @@ def _fetch_profiles(category: str) -> list[dict]:
     return supabase.table(Tables.PROFILES).select(columns).execute().data
 
 
+_IGNORES_QUIET_HOURS = frozenset({NotificationCategory.RIDE_REMINDER})
+
+
 def broadcast_category_dm(
     bot_token: str,
     category: str,
@@ -192,7 +201,10 @@ def broadcast_category_dm(
     for profile in profiles:
         if not profile.get("is_active", True):
             continue
-        if in_quiet_hours(profile.get("quiet_hours_start"), profile.get("quiet_hours_end"), hour):
+        # "Your ride leaves in an hour" is sent once and not repeated, so quiet hours would lose it for good.
+        if category not in _IGNORES_QUIET_HOURS and in_quiet_hours(
+            profile.get("quiet_hours_start"), profile.get("quiet_hours_end"), hour
+        ):
             continue
         if admins_always:
             if not profile.get("is_admin"):
@@ -218,7 +230,7 @@ def broadcast_category_dm(
 
 def notify_new_user(bot_token: str, name: str, app_url: str = "") -> None:
     """Tell the admins who asked to hear about it that somebody logged in for the first time, so
-    they know there may be a placeholder profile to merge (Admin → Gebruikers). Category
+    they know there may be a placeholder profile to merge (Beheer → Leden). Category
     `new_user`: admins only, off by default; `broadcast_category_dm` skips anyone who is no
     longer an admin or active. Fire-and-forget, never raises.
     """

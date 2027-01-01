@@ -8,7 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useCosplays, useCreateCosplay, useDeleteCosplay } from "../../hooks/useCosplays";
+import { useCosplays, useCreateCosplay, useDeleteCosplay, useUpdateCosplay } from "../../hooks/useCosplays";
 import { uploadCosplayImage } from "../../services/cosplays.service";
 import { compressImage } from "../../utils/imageCompression";
 import { useUsers, useCurrentUser, useActingPermissions } from "../../hooks/useUsers";
@@ -23,11 +23,18 @@ import {
   type CosplayFilterState,
 } from "../../components/cosplay/CosplayFilterPanel";
 import { TripSheet } from "../../components/trip/TripSheet";
+import { SheetSection } from "../../components/trip/SheetSection";
+import { SheetDanger } from "../../components/trip/SheetDanger";
+import { SheetRows } from "../../components/trip/SheetRow";
+import { ClosedRow } from "../../components/trip/ClosedRow";
+import { countOf } from "../../utils/format";
+import { OptionalMark } from "../../components/common/OptionalMark";
 import { SelectableDayCards } from "../../components/trip/SelectableDayCards";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { Segmented } from "../../components/common/Segmented";
 import { NamePicker } from "../../components/common/NamePicker";
+import { errorText } from "../../utils/errorText";
 import { toast } from "../../store/toast.store";
 import { ApiError } from "../../lib/api/client";
 import { listContainer } from "../../utils/motion";
@@ -45,7 +52,7 @@ const MAX_IMAGES = 3;
 // ── Form ──────────────────────────────────────────────────────────────────────
 
 const schema = z.object({
-  character_name: z.string().min(1, "Karakter naam is verplicht"),
+  character_name: z.string().min(1, "Vul het personage in"),
   series: z.string().optional(),
   notes: z.string().optional(),
 });
@@ -64,9 +71,6 @@ interface ImageEntry {
   blob?: Blob;
 }
 
-// Flat form sections separated by a divider; labels follow the design system.
-const SF = "space-y-3 border-t-1.5 border-line pt-5 first:border-t-0 first:pt-0";
-const ST = "section-label";
 const SL = "field-label";
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -89,6 +93,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
   const { data: currentUser }             = useCurrentUser();
 
   const createMutation = useCreateCosplay();
+  const updateMutation = useUpdateCosplay();
   const deleteMutation = useDeleteCosplay();
 
   const event = trip.days.find((d) => d.ev.id === id)?.ev;
@@ -166,19 +171,40 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     if (!open) setView("list");
   }, [open]);
   const [selectedUser, setSelectedUser] = useState("");
+  // The closed row that is open; one at a time.
+  const [row, setRow] = useState<"images" | "notes" | "wearer" | null>(null);
+  const toggleRow = (r: NonNullable<typeof row>) => setRow((v) => (v === r ? null : r));
   const [selectedDays, setSelectedDays] = useState<string[]>(id ? [id] : []);
-  const [images, setImages]           = useState<ImageEntry[]>([{ mode: "url", url: "", uploading: false }]);
+  const [images, setImages]           = useState<ImageEntry[]>([{ mode: "file", url: "", uploading: false }]);
 
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } =
+  const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } =
     useForm<CosplayForm>({ resolver: zodResolver(schema) });
 
+  // The cosplay the form changes; null while adding one.
+  const [editing, setEditing] = useState<Cosplay | null>(null);
+
   function openCreate() {
-    reset();
+    setEditing(null);
+    reset({ character_name: "", series: "", notes: "" });
     setSelectedUser(currentUser?.name ?? "");
+    setRow(null);
     setSelectedDays(id ? [id] : []);
-    setImages([{ mode: "url", url: "", uploading: false }]);
+    setImages([{ mode: "file", url: "", uploading: false }]);
     setView("form");
   }
+
+  function openEdit(cosplay: Cosplay) {
+    setEditing(cosplay);
+    reset({ character_name: cosplay.character_name, series: cosplay.series ?? "", notes: cosplay.notes ?? "" });
+    setSelectedUser(cosplay.user_name);
+    setRow(null);
+    setSelectedDays(cosplay.linked_event_ids);
+    const urls = cosplay.inspo_images.length > 0 ? cosplay.inspo_images : [""];
+    setImages(urls.map((url) => ({ mode: "url", url, uploading: false })));
+    setView("form");
+  }
+
+  const filledImages = images.filter((i) => i.url.trim() || i.queued).length;
 
   function toggleDay(eid: string) {
     setSelectedDays((prev) =>
@@ -190,7 +216,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     setImages((prev) => prev.map((img, i) => (i === index ? { ...img, ...patch } : img)));
   }
   function addImage() {
-    setImages((prev) => (prev.length >= MAX_IMAGES ? prev : [...prev, { mode: "url", url: "", uploading: false }]));
+    setImages((prev) => (prev.length >= MAX_IMAGES ? prev : [...prev, { mode: "file", url: "", uploading: false }]));
   }
   function removeImage(index: number) {
     setImages((prev) => prev.filter((_, i) => i !== index));
@@ -201,8 +227,8 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     let blob: Blob;
     try {
       blob = await compressImage(file);
-    } catch {
-      toast("error", "Kon afbeelding niet verwerken. Probeer een andere afbeelding.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon afbeelding niet verwerken. Probeer een andere afbeelding."));
       setImageField(index, { uploading: false });
       return;
     }
@@ -230,7 +256,7 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
    * looks like it's back. */
   function queueImage(index: number, blob: Blob) {
     setImageField(index, { uploading: false, queued: true, blob });
-    toast("info", "Geen verbinding — deze afbeelding wordt automatisch opnieuw geprobeerd.");
+    toast("info", "Geen verbinding: deze afbeelding wordt automatisch opnieuw geprobeerd.");
   }
 
   // Read inside the retry loop instead of closing over `images` directly —
@@ -245,8 +271,18 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
   // just scoped to this still-open form instead of IndexedDB, since a draft
   // cosplay that's never been saved has nowhere durable to resume from.
   useEffect(() => {
+    let running = false;
     async function retryQueuedImages() {
-      if (!navigator.onLine) return;
+      // "online" and "visible again" often arrive together: one pass at a time, or one picture is sent twice.
+      if (!navigator.onLine || running) return;
+      running = true;
+      try {
+        await retryAll();
+      } finally {
+        running = false;
+      }
+    }
+    async function retryAll() {
       for (const [index, entry] of imagesRef.current.entries()) {
         if (!entry.queued || !entry.blob) continue;
         setImageField(index, { uploading: true, queued: false });
@@ -276,26 +312,37 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
   }, []);
 
   async function onSubmit(values: CosplayForm) {
-    if (!selectedUser) { toast("error", "Selecteer wie dit cosplay draagt."); return; }
+    if (!selectedUser) { setRow("wearer"); toast("error", "Kies wie dit cosplay draagt."); return; }
     if (selectedDays.length === 0) { toast("error", "Selecteer minimaal één dag."); return; }
     if (images.some((img) => img.queued)) {
-      toast("error", "Nog een afbeelding aan het verzenden — wacht heel even, of verwijder hem.");
+      toast("error", "Nog een afbeelding aan het verzenden. Wacht heel even, of verwijder hem.");
       return;
     }
     const cleanImages = images.map((img) => img.url.trim()).filter(Boolean);
+    const payload = {
+      character_name: values.character_name,
+      series: values.series || undefined,
+      notes: values.notes || undefined,
+      inspo_images: cleanImages,
+      linked_event_ids: selectedDays,
+    };
+    if (editing) {
+      try {
+        await updateMutation.mutateAsync({ id: editing.id, payload });
+        setDetailCosplay({ ...editing, ...payload });
+        setView("detail");
+        toast("success", "Cosplay bijgewerkt!");
+      } catch (err) {
+        toast("error", errorText(err, "Kon de cosplay niet opslaan. Probeer opnieuw."));
+      }
+      return;
+    }
     try {
-      await createMutation.mutateAsync({
-        user_name: selectedUser,
-        character_name: values.character_name,
-        series: values.series || undefined,
-        notes: values.notes || undefined,
-        inspo_images: cleanImages,
-        linked_event_ids: selectedDays,
-      });
+      await createMutation.mutateAsync({ user_name: selectedUser, ...payload });
       setView("list");
       toast("success", `${values.character_name} toegevoegd!`);
-    } catch {
-      toast("error", "Kon cosplay niet opslaan. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon cosplay niet opslaan. Probeer opnieuw."));
     }
   }
 
@@ -314,8 +361,8 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
       setDetailCosplay(null);
       setView("list");
       toast("success", "Cosplay verwijderd.");
-    } catch {
-      toast("error", "Verwijderen mislukt.");
+    } catch (e) {
+      toast("error", errorText(e, "Verwijderen mislukt."));
     }
   }
 
@@ -325,11 +372,10 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
     <Button
       type="submit"
       form="cosplay-create-form"
-      loading={isSubmitting || createMutation.isPending}
+      loading={isSubmitting || createMutation.isPending || updateMutation.isPending}
       className="w-full"
     >
-      <Sparkles size={16} />
-      Cosplay opslaan
+      Opslaan
     </Button>
   );
 
@@ -347,16 +393,17 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
       open={open}
       onClose={onClose}
       viewKey={view}
-      onBack={view !== "list" ? () => setView("list") : undefined}
+      guard={view === "form"}
+      onBack={view !== "list" ? () => setView(view === "form" && editing ? "detail" : "list") : undefined}
       title={
-        view === "form" ? "Cosplay toevoegen"
-        : view === "filter" ? "Filter & sorteren"
+        view === "form" ? (editing ? "Cosplay wijzigen" : "Cosplay toevoegen")
+        : view === "filter" ? "Filter"
         : view === "detail" && detailCosplay ? detailCosplay.character_name
         : "Cosplay"
       }
       subtitle={
-        view === "form" ? "Laat zien wat je draagt!"
-        : view === "filter" ? "Vind het cosplay dat je zoekt"
+        view === "form" ? (editing ? editing.character_name : trip.title)
+        : view === "filter" ? undefined
         : view === "detail" ? detailCosplay?.series ?? undefined
         : trip.title
       }
@@ -370,8 +417,10 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
           />
         )
         : view === "detail" && detailCosplay ? (
-          <CosplayDetailFooter cosplay={detailCosplay} onDelete={handleDelete} deleteLoading={deleteMutation.isPending} />
+          <CosplayDetailFooter cosplay={detailCosplay} onEdit={() => openEdit(detailCosplay)} />
         )
+        // Adding to a list: the soft button. With no cosplays yet the empty state has its own.
+        : view === "list" && !viewer && eventCosplays.length > 0 ? <Button variant="soft" className="w-full" onClick={openCreate}>Cosplay toevoegen</Button>
         : undefined
       }
     >
@@ -393,59 +442,51 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
           onLeave={onClose}
         />
       ) : view === "form" ? (
-        <form id="cosplay-create-form" onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+        <form id="cosplay-create-form" onSubmit={handleSubmit(onSubmit)}>
 
-          <div className={SF}>
-            <p className={ST}>Wie draagt dit?</p>
-            <NamePicker options={actable(userNames)} value={selectedUser} onChange={setSelectedUser} placeholder="Zoek naam…" color="sky" />
-            {!selectedUser && <p className="mt-1 text-xs text-ink-3">Selecteer de persoon die dit cosplay draagt.</p>}
-          </div>
-
-          <div className={SF}>
-            <p className={ST}>Karakter</p>
+          <SheetSection className="space-y-4">
             <div>
-              <label className={SL}>Karakter naam *</label>
-              <input className="input-field" placeholder="Bijv. Luffy, Batman, Pikachu…" autoComplete="off" {...register("character_name")} />
+              <label className={SL}>Personage</label>
+              <input className={`input-field ${errors.character_name ? "input-invalid" : ""}`} placeholder="Bijv. Luffy, Batman, Pikachu…" autoComplete="off" maxLength={100} {...register("character_name")} />
               {errors.character_name && <p className="field-error">{errors.character_name.message}</p>}
             </div>
             <div>
-              <label className={SL}>Serie / film / game (optioneel)</label>
-              <input className="input-field" placeholder="Bijv. One Piece, DC Comics…" autoComplete="off" {...register("series")} />
+              <label className={SL}>Serie / film / game <OptionalMark /></label>
+              <input className="input-field" placeholder="Bijv. One Piece, DC Comics…" autoComplete="off" maxLength={100} {...register("series")} />
             </div>
-          </div>
+          </SheetSection>
 
           {isMultiDay && (
-            <div className={SF}>
-              <p className={ST}>Welke dag(en)?</p>
+            <SheetSection className="!mt-5">
+              <p className={SL}>Welke dagen</p>
               <SelectableDayCards
                 days={trip.days}
                 selected={selectedDays}
                 onToggle={toggleDay}
-                caption={(d) => {
-                  const n = countByDay[d.ev.id] ?? 0;
-                  return `${n} ${n === 1 ? "cosplay" : "cosplays"}`;
-                }}
+                caption={(d) => (d.ev.has_con === false ? "Reisdag" : "")}
                 label="Welke dagen draag je dit?"
               />
               {selectedDays.length === 0 && <p className="field-error">Selecteer minimaal één dag.</p>}
-            </div>
+            </SheetSection>
           )}
 
-          <div className={SF}>
-            <p className={ST}>Inspiratie afbeeldingen (optioneel)</p>
+          <SheetRows className="mt-6" label="Meer over dit cosplay">
+          <ClosedRow label="Voorbeeldfoto's" answer={filledImages > 0 ? countOf(filledImages, "foto", "foto's") : ""} open={row === "images"} onToggle={() => toggleRow("images")}>
             <div className="space-y-3">
               {images.map((entry, index) => (
                 <div key={index} className="space-y-1.5">
                   <Segmented
                     label="Soort afbeelding"
-                    options={[{ value: "url", label: "Link" }, { value: "file", label: "Bestand" }]}
+                    options={[{ value: "file", label: "Bestand" }, { value: "url", label: "Link" }]}
                     value={entry.mode}
                     onChange={(m) => setImageField(index, { mode: m })}
                   />
                   <div className="flex items-center gap-2">
                     {entry.mode === "url" ? (
                       <>
-                        <Image size={14} className="shrink-0 text-ink-3" />
+                        {/^https?:\/\//.test(entry.url)
+                          ? <img key={entry.url} src={entry.url} alt="" className="h-11 w-11 shrink-0 rounded-lg border border-line object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                          : <Image size={14} className="shrink-0 text-ink-3" />}
                         <input
                           className="input-field flex-1"
                           placeholder="https://i.imgur.com/… of Pinterest URL"
@@ -510,51 +551,36 @@ export function TripCosplaySheet({ open, onClose }: { open: boolean; onClose: ()
             ) : (
               <p className="text-[12.5px] text-ink-3">Maximaal {MAX_IMAGES} afbeeldingen.</p>
             )}
-          </div>
-
-          <div className={SF}>
-            <p className={ST}>Notities (optioneel)</p>
-            <textarea className="input-field resize-none" rows={3} placeholder="Extra info over je cosplay, progress updates…" {...register("notes")} />
-          </div>
+          </ClosedRow>
+          <ClosedRow label="Notities" answer={watch("notes")} open={row === "notes"} onToggle={() => toggleRow("notes")}>
+            <textarea className="input-field resize-none" rows={3} aria-label="Notities" placeholder="Extra info over je cosplay, progress updates…" maxLength={1000} {...register("notes")} />
+          </ClosedRow>
+          {!editing && (
+            <ClosedRow label="Wie draagt dit" answer={selectedUser === currentUser?.name ? "Jij" : selectedUser} emptyLabel="Kiezen" open={row === "wearer"} onToggle={() => toggleRow("wearer")}>
+              <NamePicker options={actable(userNames)} value={selectedUser} onChange={(v) => { setSelectedUser(v); if (v) setRow(null); }} placeholder="Zoek naam…" color="sky" />
+            </ClosedRow>
+          )}
+          </SheetRows>
+          {editing && (
+            <SheetSection>
+              <SheetDanger label="Cosplay verwijderen" title={`${editing.character_name} verwijderen?`} message="Dit kan niet ongedaan worden gemaakt." onConfirm={() => void handleDelete(editing.id)} disabled={deleteMutation.isPending} />
+            </SheetSection>
+          )}
         </form>
       ) : (
         <div>
           {/* Filter toolbar */}
-          {!isLoading && eventCosplays.length > 0 && (
+          {/* Filtering is only worth it once there is a list to search through. */}
+          {!isLoading && (eventCosplays.length >= 10 || isFiltered) && (
             <div className="mb-5 space-y-3">
-              <div className="flex items-center gap-2">
-                {/* Filter trigger */}
-                <button
-                  onClick={() => setView("filter")}
-                  className={`relative flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
-                    activeFilterCount > 0
-                      ? "border-1.5 border-transparent bg-selected text-selected-on"
-                      : "border-1.5 border-line bg-surface text-ink-2 hover:border-ink-3"
-                  }`}
-                >
-                  <SlidersHorizontal size={14} />
-                  Filter & sorteren
-                  {activeFilterCount > 0 && (
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-paper text-[12px] font-semibold leading-none text-ink">
-                      {activeFilterCount}
-                    </span>
-                  )}
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[13px] tabular-nums text-ink-2">
+                  {isFiltered ? `${filtered.length} van ${eventCosplays.length} cosplays` : `${eventCosplays.length} cosplays`}
+                </p>
+                <button type="button" onClick={() => setView("filter")} className="btn-soft btn-compact shrink-0 px-3">
+                  Filter{activeFilterCount > 0 && ` (${activeFilterCount})`}
                 </button>
-
-                {!viewer && (
-                  <button onClick={openCreate} className="btn-primary ml-auto shrink-0 px-3">
-                    <Plus size={14} />
-                    Toevoegen
-                  </button>
-                )}
               </div>
-
-              {/* Result count */}
-              <p className="text-xs tabular-nums text-ink-3">
-                {isFiltered
-                  ? `${filtered.length} van ${eventCosplays.length} cosplays`
-                  : `${eventCosplays.length} ${eventCosplays.length === 1 ? "cosplay" : "cosplays"}`}
-              </p>
 
               {/* Active filter chips */}
               <AnimatePresence>

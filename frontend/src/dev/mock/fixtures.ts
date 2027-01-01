@@ -4,7 +4,7 @@
 // short tidy data never shows have something to show up on.
 import type {
   Announcement, Badge, CalendarEvent, ChangelogEntry, Cosplay, Event, EventDay, Expense, Feedback, HotelRoom, Meal, MealCategory,
-  ParkingSpot, Ride, RideCostOverview, SettleUpOverview, StoryDaySummary, StoryPhoto, TicketPoll, User, UserStoryPhoto, WhitelistEntry,
+  TransportAnswer, Meeting, ParkingSpot, Ride, RideCostOverview, SettleUpOverview, StoryDaySummary, StoryPhoto, TicketPoll, User, UserStoryPhoto, WhitelistEntry,
 } from "../../types";
 import { avatarImage, badgeImage, coverImage, photoImage, thumbImage, wideImage } from "./images";
 import { ago, dateKey, mealTime, rideTime } from "./time";
@@ -33,7 +33,7 @@ export function buildUsers(role: Role): User[] {
       bio: "Maakt de app. Rijdt graag, kookt liever niet.", pronouns: "hij/hem", aliases: ["Gav"], badge_ids: ["b1", "b2"],
       banner_color: "#0D75D1", discord_username: "gavin132",
     }),
-    user("u-sam", "Sam", { color: "#0D75D1", aliases: ["samdraws"], badge_ids: ["b1"], bio: "Tekent, rijdt, vergeet sleutels." }),
+    user("u-sam", "Sam", { color: "#0D75D1", aliases: ["samdraws"], badge_ids: ["b1"], bio: "Tekent, rijdt, vergeet sleutels.", car_description: "Rode Opel Corsa", car_color: "#dc2626" }),
     user("u-alex", "Alex", { color: "#1FA971", avatar_url: avatarImage(150, "A") }),
     user("u-noor", "Noor", { color: "#E89B0C" }),
     user("u-jelle", "Jelle", { avatar_url: avatarImage(20, "J"), badge_ids: ["b3"] }),
@@ -45,7 +45,7 @@ export function buildUsers(role: Role): User[] {
     user("u-long", "Isabella-Maria van der Berg-Oosterhuis", { color: "#4338CA", bio: "Een bio die lang genoeg is om op een smal scherm over meerdere regels te lopen en te laten zien wat er dan gebeurt met de rest van de pagina." }),
     user("u-dark", "Xx_DarkLord_xX", { color: "#0F1519" }),
     user("u-emma", "Emma", { avatar_url: avatarImage(280, "E") }),
-    // Made by an admin ahead of time, never logged in: what "Voeg samen met…" is for. One is on a trip day, one has a long name.
+    // Made by an admin ahead of time, never logged in: what "Samenvoegen met…" is for. One is on a trip day, one has a long name.
     user("u-tess", "Tess", { is_active: true, discord_username: undefined, is_placeholder: true, is_first_login: true }),
     user("u-placeholder-long", "Mevrouw Jansen-van-der-Heijden (gast van Sam)", {
       discord_username: undefined, is_placeholder: true, is_first_login: true,
@@ -77,6 +77,8 @@ export interface Fixtures {
   announcements: Announcement[];
   changelog: ChangelogEntry[];
   parking: ParkingSpot[];
+  meetings: Meeting[];
+  answers: (TransportAnswer & { trip_id: string })[];
   /** One open ticket vote (the main trip) and one closed (Dokomi), to see both states. */
   ticketPolls: (TicketPoll & { trip_id: string })[];
   storyDays: Record<string, StoryPhoto[]>;
@@ -104,6 +106,7 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
     multi_day_id: A, event_name: "HMIA 2026 Brussel", is_hotel: true, event_group_id: "HMIA", event_type: "con" as const,
     location: "Brussels Expo, Place de Belgique, 1020 Brussel", location_lat: EXPO.lat, location_lng: EXPO.lng,
     hotel_location: "Hotel Ibis Brussels Expo Atomium", hotel_location_lat: HOTEL.lat, hotel_location_lng: HOTEL.lng,
+    hotel_booking_name: "S. de Vries, nummer 48213",
     hotel_info: "Inchecken vanaf 15:00. Ontbijt is niet inbegrepen: bij de bakker om de hoek.",
     image_url: coverImage(205, "HMIA 2026"),
     description: "Het grootste anime-evenement van de Benelux. We gaan met de hele groep, slapen samen in het hotel en doen op zaterdagavond iets leuks buiten de hal. Meld je aan per dag, dan weten we wie wanneer komt.",
@@ -154,18 +157,24 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
     vehicle_type: "Car", total_seats: 4, passengers: [], parking_info: "", end_location: null, seats_left: 0, is_full: false,
     is_public_transport: false, car_available: true, action_required: false, linked_event_id: "d-hmia-1", ...o,
   });
-  const withSeats = (r: Ride): Ride => ({ ...r, seats_left: Math.max(0, r.total_seats - r.passengers.length), is_full: r.passengers.length >= r.total_seats && r.total_seats > 0 });
+  /** The driver is the first passenger of their own car and takes one of its seats, as the backend stores it. */
+  const withSeats = (ride: Ride): Ride => {
+    const r = ride.vehicle_type === "Car" && ride.driver ? { ...ride, passengers: [ride.driver, ...ride.passengers] } : ride;
+    return { ...r, seats_left: Math.max(0, r.total_seats - r.passengers.length), is_full: r.passengers.length >= r.total_seats && r.total_seats > 0 };
+  };
   const rides: Ride[] = [
     withSeats(ride({ id: "r-1", driver: "Sam", direction: "Inbound", departure_time: rideTime(start, 7, 30), start_location: "Lelystad Centrum", end_location: "Brussels Expo", passengers: ["Alex", "Noor"], total_seats: 4, parking_info: "Staat bij de Albert Heijn" })),
-    withSeats(ride({ id: "r-2", driver: "Jelle", direction: "Inbound", departure_time: rideTime(start, 8, 15), start_location: "Utrecht Centraal", end_location: "Brussels Expo", passengers: ["Fenna", "Daan", "Lotte"], total_seats: 3 })),
+    withSeats(ride({ id: "r-2", driver: "Jelle", direction: "Inbound", departure_time: rideTime(start, 8, 15), start_location: "Utrecht Centraal", end_location: "Brussels Expo", passengers: ["Fenna", "Daan", "Lotte"], total_seats: 4 })),
     withSeats(ride({ id: "r-3", driver: "Fenna", direction: "Inbound", vehicle_type: "Public Transport", is_public_transport: true, departure_time: rideTime(start, 9, 2), start_location: "Amsterdam Zuid", end_location: "Brussel-Zuid", passengers: [], total_seats: 0, car_available: false })),
     withSeats(ride({ id: "r-4", driver: ME, direction: "Inbound", departure_time: rideTime(start, 9, 0), start_location: "Almere Buiten, Het Oor 12", end_location: "Hotel Ibis Brussels Expo Atomium", passengers: ["Bram"], total_seats: 4 })),
     withSeats(ride({ id: "r-5", driver: "Sam", direction: "Outbound", departure_time: rideTime(start + 2, 17, 0), start_location: "Brussels Expo", end_location: "Lelystad Centrum", passengers: ["Alex", ME], total_seats: 4, linked_event_id: "d-hmia-3" })),
     withSeats(ride({ id: "r-6", driver: "Daan", direction: "Outbound", departure_time: rideTime(start + 2, 18, 30), start_location: "Brussels Expo", end_location: "Utrecht", passengers: [], total_seats: 3, linked_event_id: "d-hmia-3" })),
+    // Your own car, offered without a time; Noor asks for a lift on that trip.
+    withSeats(ride({ id: "r-8", driver: ME, direction: "Inbound", departure_time: rideTime(45, 23, 59), time_known: false, start_location: "", total_seats: 7, linked_event_id: B })),
     withSeats(ride({
       id: "r-7", driver: "", direction: "Restaurant", departure_time: rideTime(start, 18, 30), start_location: "Ristorante Da Marco, Rue Haute 40, Brussel", end_location: null,
       total_seats: 0, linked_meal_id: "m-dinner", linked_event_id: undefined,
-      restaurant_drivers: [{ name: "Sam", seats: 4, passengers: ["Alex", "Noor", "Jelle"] }, { name: "Bram", seats: 3, passengers: [ME] }],
+      restaurant_drivers: [{ name: "Sam", seats: 5, passengers: ["Sam", "Alex", "Noor", "Jelle"] }, { name: "Bram", seats: 3, passengers: ["Bram", ME] }],
     })),
   ];
 
@@ -181,13 +190,16 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
   const expenses: Expense[] = [
     { id: "e-1", paid_by: ME, amount: 132, currency: "EUR", description: "Hotel, 2 nachten (3 kamers) met een beschrijving die best lang mag zijn", date: dateKey(start - 3), created_at: ago(5), linked_event_id: "d-hmia-1", shares: [share("s-1", "e-1", "Sam", 33), share("s-2", "e-1", "Alex", 33, "claimed"), share("s-3", "e-1", "Noor", 33, "confirmed"), share("s-4", "e-1", ME, 33, "confirmed")] },
     { id: "e-2", paid_by: "Sam", amount: 54.8, currency: "EUR", description: "Tickets HMIA", date: dateKey(start - 30), created_at: ago(30), linked_event_id: "d-hmia-1", shares: [share("s-5", "e-2", ME, 27.4), share("s-6", "e-2", "Sam", 27.4, "confirmed")] },
-    { id: "e-3", paid_by: "Alex", amount: 18, currency: "EUR", description: "Pizza", date: dateKey(-3), created_at: ago(3), shares: [share("s-7", "e-3", ME, 6), share("s-8", "e-3", "Sam", 6), share("s-9", "e-3", "Alex", 6, "confirmed")] },
-    { id: "e-4", paid_by: ME, amount: 9.5, currency: "EUR", description: "Parkeren", date: dateKey(-1), created_at: ago(1), shares: [share("s-10", "e-4", "Bram", 4.75), share("s-11", "e-4", ME, 4.75, "confirmed")] },
+    { id: "e-3", paid_by: "Alex", amount: 18, currency: "EUR", description: "Pizza", date: dateKey(-3), created_at: ago(3), shares: [{ ...share("s-7", "e-3", ME, 6), settlement_id: "st-1" }, share("s-8", "e-3", "Sam", 6), share("s-9", "e-3", "Alex", 6, "confirmed")] },
+    { id: "e-4", paid_by: ME, amount: 9.5, currency: "EUR", description: "Parkeren", payment_url: "https://tikkie.me/pay/voorbeeld", date: dateKey(-1), created_at: ago(1), shares: [share("s-10", "e-4", "Bram", 4.75), share("s-11", "e-4", ME, 4.75, "confirmed")] },
+    { id: "e-5", paid_by: "Sam", amount: 42, currency: "EUR", description: "Eten op de bon", date: dateKey(-2), created_at: ago(2), open_split: true, shares: [share("s-12", "e-5", ME, 12.5)], receipt_items: [{ id: "a", label: "Pizza margherita met extra mozzarella en verse basilicum", amount: 12.5, claimed_by: ME }, { id: "b", label: "Cola", amount: 3, claimed_by: "Noor" }, { id: "c", label: "Pasta pesto", amount: 14 }] },
+    { id: "e-6", paid_by: "Alex", amount: 12, currency: "EUR", description: "Drinken", date: dateKey(-1), created_at: ago(1), shares: [share("s-13", "e-6", ME, 6), share("s-14", "e-6", "Alex", 6, "confirmed")] },
   ];
 
+  // Adds up with the expenses above, like the backend's: Sam 27.40 + 12.50 - 33.
   const settle: SettleUpOverview = {
     items: [
-      { counterparty_id: "u-sam", counterparty: "Sam", direction: "i_owe", amount: 33.4, currency: "EUR", share_count: 2, blocked_by_settlement: false },
+      { counterparty_id: "u-sam", counterparty: "Sam", direction: "i_owe", amount: 6.9, currency: "EUR", share_count: 3, blocked_by_settlement: false },
       { counterparty_id: "u-alex", counterparty: "Alex", direction: "i_owe", amount: 6, currency: "EUR", share_count: 1, blocked_by_settlement: true },
       { counterparty_id: "u-bram", counterparty: "Bram", direction: "owes_me", amount: 4.75, currency: "EUR", share_count: 1, blocked_by_settlement: false },
       { counterparty_id: "u-noor", counterparty: "Noor", direction: "even", amount: 0, currency: "EUR", share_count: 2, blocked_by_settlement: false },
@@ -202,7 +214,7 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
       trip_id: A, driver: ME, amount: 90, group: ["Bram", "Lotte"], passengers: [{ name: "Bram", amount: 30 }, { name: "Lotte", amount: 30 }],
       own_share: 30, rides: 2, last_ride: dateKey(start + 2),
     }],
-    as_passenger: [{ trip_id: A, driver: "Sam", amount: 22.5 }],
+    as_passenger: [{ trip_id: A, driver: "Sam", amount: 22.5, payment_url: "https://tikkie.me/pay/voorbeeld" }],
   };
 
   const cosplays: Cosplay[] = [
@@ -284,7 +296,13 @@ export function buildFixtures(scenario: Scenario, role: Role): Fixtures {
     { id: "f-3", kind: "other", message: "Top app!", user_name: "Noor", status: "done", created_at: ago(9) },
   ];
 
-  return { me, users, calendar: days, meals, rides, rooms, expenses, settle, rideCosts, cosplays, badges, announcements, changelog, parking, ticketPolls, storyDays, storySummary, whitelist, feedback, mainTripId: A, mainDayIds: dayIds };
+  const meetings: Meeting[] = scenario === "live" ? [
+    { id: "meet-1", trip_id: A, meet_at: `${dateKey(0)} 23:00`, place: "Hoofdingang, bij de vlaggen", purpose: "Groepsfoto", created_by: "Sam", answers: [{ user_name: "Sam", answer: "coming" }, { user_name: "Noor", answer: "late" }] },
+  ] : [];
+
+  const answers: Fixtures["answers"] = [{ trip_id: A, user_name: "Fenna", direction: "Outbound", answer: "lift" }, { trip_id: B, user_name: "Noor", direction: "Inbound", answer: "lift" }];
+
+  return { answers, me, users, calendar: days, meals, rides, rooms, expenses, settle, rideCosts, cosplays, badges, announcements, changelog, parking, meetings, ticketPolls, storyDays, storySummary, whitelist, feedback, mainTripId: A, mainDayIds: dayIds };
 }
 
 export function userPhotos(fx: Fixtures, who: string): UserStoryPhoto[] {

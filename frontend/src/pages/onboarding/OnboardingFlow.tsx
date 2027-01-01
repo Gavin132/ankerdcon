@@ -1,8 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { errorText } from "../../utils/errorText";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, ArrowLeft, Check } from "lucide-react";
 import { Button } from "../../components/common/Button";
-import { validatePhoneNumber } from "../../utils/validation";
+import { toast } from "../../store/toast.store";
+import { withTypedAlias } from "../../utils/aliases";
+import { applyPreset } from "../../constants/notifications";
 import type { User } from "../../types";
 import { TOTAL_STEPS } from "./constants";
 import type { ProfileState } from "./types";
@@ -49,16 +52,24 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
   const [profile, setProfile] = useState<ProfileState>({
     pronouns: "",
     bio: "",
-    phone: "",
     color: "",
     bannerColor: "",
     allowDm: true,
     aliases: [],
-    notificationCategories: [],
+    aliasTyped: "",
+    // The important ones are on to start with: with everything off, finishing this meant no reminders at all.
+    notificationCategories: applyPreset("important", [], false),
   });
 
-  const phoneError = profile.phone ? validatePhoneNumber(profile.phone) : null;
-  const canSave = !phoneError;
+  // Nicknames an admin already gave this member are shown, and count.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || !me?.aliases?.length) return;
+    prefilled.current = true;
+    setProfile((prev) => ({ ...prev, aliases: prev.aliases.length ? prev.aliases : me.aliases! }));
+  }, [me?.aliases]);
+
+  const aliases = withTypedAlias(profile.aliases, profile.aliasTyped);
 
   function goTo(next: number) {
     setDirection(next > step ? 1 : -1);
@@ -68,9 +79,13 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
   async function handleFinish(skip = false) {
     setSubmitting(true);
     try {
-      await onFinish(profile, skip);
+      await onFinish({ ...profile, aliases }, skip);
       setDirection(1);
       setStep(4);
+    } catch (e) {
+      // Most likely a nickname somebody else already has: back to where it can be changed.
+      toast("error", errorText(e, "Kon je profiel niet opslaan. Probeer het opnieuw."));
+      goTo(2);
     } finally {
       setSubmitting(false);
     }
@@ -99,7 +114,7 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
   const showProgress = step === 1 || step === 2 || step === 3;
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col bg-paper pt-[env(safe-area-inset-top,0px)]">
+    <div className="relative flex h-[100dvh] flex-col bg-paper pt-[env(safe-area-inset-top,0px)]">
       {overlay}
 
       {/* Progress bar */}
@@ -173,7 +188,6 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
               ) : isLastInputStep ? (
                 <Button
                   type="button"
-                  disabled={!canSave}
                   loading={submitting}
                   onClick={() => handleFinish(false)}
                   className="flex-1"
@@ -190,6 +204,7 @@ export function OnboardingFlow({ me, onFinish, doneLabel, onDone, overlay }: Onb
                 </button>
               )}
             </div>
+
 
             {isLastInputStep && (
               <div className="flex justify-center">

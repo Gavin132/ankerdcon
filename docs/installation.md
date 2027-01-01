@@ -57,7 +57,7 @@ Open **Project Settings → API Keys** (older projects: **Settings → API**).
 | **Project URL**, `https://<ref>.supabase.co` | `SUPABASE_URL` | The same value is used by the backend and, at build time, by the frontend. |
 | **Publishable key**, starts with `sb_publishable_…` (older projects: the `anon` key) | `SUPABASE_PUBLISHABLE_KEY` | Public by design, baked into the frontend. Never put the secret key here. |
 | **Secret key**, starts with `sb_secret_…` (older projects: the `service_role` key) | `SUPABASE_SECRET_KEY` | Full access to the database. Only ever in the backend's environment. |
-| **JWT secret** | `SUPABASE_JWT_SECRET` | **Project Settings → JWT Keys → Legacy JWT Secret** (older: Settings → API → JWT Settings). Needed for the admin "log in as" feature and to seed the calendar link. Normal logins do not use it. |
+| **JWT secret** | `SUPABASE_JWT_SECRET` | **Project Settings → JWT Keys → Legacy JWT Secret** (older: Settings → API → JWT Settings). Only used to seed the calendar link; you can leave it out. |
 
 `SUPABASE_PUBLISHABLE_KEY` is called `VITE_SUPABASE_PUBLISHABLE_KEY` in `frontend/.env`. The
 Docker files in this repository take it under the shorter name and pass it on.
@@ -148,6 +148,25 @@ posts go there).
 Discord → **User Settings → Advanced → Developer Mode** on. Then right-click your name →
 **Copy User ID**. You need it in [step 8](#8-first-start).
 
+### 2e. Voting on ticket polls in Discord (optional) → `DISCORD_PUBLIC_KEY`, `DISCORD_POLL_CHANNEL_ID`
+
+With these set, opening a ticket poll also posts it in one channel with a button per ticket. Members who vote there
+are found by the Discord account on their profile. The message shows counts, not names, and is edited after every vote, from
+Discord or the app.
+
+1. Developer Portal > your application > **General Information**: copy the **Public Key** into `DISCORD_PUBLIC_KEY`.
+2. Copy the channel's id (Discord with Developer Mode on: right-click the channel > Copy Channel ID) into
+   `DISCORD_POLL_CHANNEL_ID`, and give the bot "View Channel" and "Send Messages" there.
+3. Restart the app, then set **Interactions Endpoint URL** (same page) to `https://<your domain>/api/discord/interactions`.
+   Discord checks it when you save, so the app has to be running with the public key already.
+
+The same setup serves the car message: an admin presses "Vraag in Discord wie een auto meeneemt" under a trip's Vervoer
+(`services/discord_cars.py`). Its buttons register a car for whoever's Discord account is linked, like "Ik neem mijn auto mee". "Ik weet het nog niet" notes that the member has not decided: the message counts them, and an admin sees
+who in the "Auto's vragen" sheet (migration v2.55). "Ik zoek een lift" and "Ik regel het zelf" are the same answers as under
+Vervoer in the app (migration v2.57). Deciding (seats or "niet") removes them from that list.
+
+An application has one endpoint URL: use a second bot for beta if it should have its own polls.
+
 ---
 
 ## 3. Google login (optional)
@@ -227,7 +246,8 @@ value once and the compose file passes it on.
 The repository has one **`Dockerfile`** in its root. It builds the frontend in a first stage,
 copies the result into the FastAPI image, and starts `uvicorn` on port 8000. One container serves
 both the API (`/api/…`) and the app. It runs as an unprivileged user and has a health check on
-`/api/health`. `docker-compose.yml` next to it wraps that in one service.
+`/api/health`. `docker-compose.yml` next to it wraps that in one service. The image holds the receipt reader
+(RapidOCR, about 250 MB of packages plus its models, which the build downloads once); nothing is fetched at run time.
 
 > The Dockerfile and compose file were written from the project's build steps and have **not**
 > been run against a Docker daemon yet. Do a first build somewhere you can throw away and watch
@@ -395,7 +415,7 @@ the beta's `HOST_PORT`.
 5. Work through the check-list:
 
    - [ ] the Hub loads after login
-   - [ ] **Admin → CDN** lists files (proves the MinIO key can list) and **Uploaden** works
+   - [ ] **Beheer → Opslag** lists files (proves the MinIO key can list) and **Uploaden** works
    - [ ] a test meal or ride notification reaches you as a Discord DM (needs the bot invited)
    - [ ] the backend log has no `ERROR` lines: `docker logs ankerdcon`
    - [ ] Agenda → "Abonneren" gives a link that opens in a calendar app
@@ -421,7 +441,7 @@ old image again.
 | Symptom | Likely cause |
 | --- | --- |
 | The build fails with "set SUPABASE_URL" | a required value is missing from the stack's variables (compose stops on purpose) |
-| The installed app is a white page for up to a minute and then says "kan niet starten" with "Geen foutmelding ontvangen", and pulling the page down fixes it | A stale copy on the phone: the cached shell asked for scripts that were no longer there, or a script request hung while the server was slow or restarting. Since 2.2.3 the service worker keeps hashed scripts across builds and gives a script request 15 seconds (two tries), and `public/boot-guard.js` removes the worker and its caches and reloads once by itself after 20 seconds (or 4 seconds after an error) before it shows the message; it remembers that for ten minutes so a phone that really cannot start gets the message, not a loop |
+| The installed app is a white page for up to a minute and then says "kan niet starten" with "Geen foutmelding ontvangen", and pulling the page down fixes it | A stale copy on the phone: the cached shell asked for scripts that were no longer there, or a script request hung while the server was slow or restarting. Since 2.2.3 the service worker keeps hashed scripts across builds and gives a script request 15 seconds (two tries), and `public/boot-guard.js` removes the worker and its caches and reloads once by itself after 20 seconds (or 4 seconds after an error) before it shows the message, but only when `/api/health` answers (without a server there is nothing to start over with); it remembers that for ten minutes so a phone that really cannot start gets the message, not a loop |
 | One member (often an older iPhone) cannot open the app at all | A screen (added after 2.0.2) says "Ankerd Con kan niet starten" with the errors and browser it saw (`public/boot-guard.js`); ask for a screenshot of it. Usual causes: iOS too old for the bundle, a stale cached copy (Settings → Safari → Clear History and Website Data), a content blocker or DNS filter blocking the site or Supabase, or opening the link inside another app's built-in browser (Google sign-in refuses those) |
 | The page loads but is blank, the console says the Supabase URL is missing | the image was built without `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY`; set them and rebuild |
 | `/api/health` works but `/` returns 404 | the frontend was not built into the image (`backend/dist` missing). Use the root `Dockerfile`, not `backend/Dockerfile`. |
@@ -430,7 +450,7 @@ old image again.
 | Saving anything fails with a foreign-key or not-null error | a migration has not been run, or the database was built from an incomplete schema |
 | Saving fails with "permission denied for table" | the `service_role` grants in [1b](#1b-the-database) are missing |
 | Nobody gets DMs | `DISCORD_BOT_TOKEN` is empty, or the bot is not on the members' server |
-| Photo upload fails; Admin → CDN shows an error | MinIO unreachable from the container, wrong key, or the key cannot list the bucket ([minio-setup.md](minio-setup.md)) |
+| Photo upload fails; Beheer → Opslag shows an error | MinIO unreachable from the container, wrong key, or the key cannot list the bucket ([minio-setup.md](minio-setup.md)) |
 | Uploading a video gives HTTP 413 | the proxy's `client_max_body_size` is below 100M |
 | Everyone shares one rate limit / gets 429 | the proxy is not on a private address, so the forwarded client address is ignored |
 

@@ -2,6 +2,8 @@ import { apiClient, VIDEO_UPLOAD_TIMEOUT_MS } from "../lib/api/client";
 import { apiRoutes } from "../config/api-routes";
 import { filenameFromContentDisposition, triggerBlobDownload } from "../utils/downloadFile";
 import type {
+  PlanPin,
+  ParkingSpot,
   AdminStats,
   CdnListing,
   Event,
@@ -11,6 +13,7 @@ import type {
   ExpenseShare,
   Meal,
   MealCategory,
+  OpenPoint,
   Ride,
   User,
 } from "../types";
@@ -79,6 +82,7 @@ export async function getAdminUsers(): Promise<User[]> {
 }
 
 export interface AdminCreateUserPayload {
+  aliases?: string[];
   name: string;
   discord_id?: string;
   is_admin?: boolean;
@@ -92,6 +96,8 @@ export async function createAdminUser(payload: AdminCreateUserPayload): Promise<
 
 export interface AdminUpdateUserPayload {
   id: string;
+  /** Placeholders only; "" takes it off. */
+  discord_id?: string;
   hotel_room?: string;
   phone_number?: string;
   pronouns?: string;
@@ -150,7 +156,50 @@ export async function impersonateAdminUser(id: string): Promise<ImpersonateRespo
   return data;
 }
 
+/** One thing an admin did while logged in as a member. */
+export interface ImpersonationLogEntry {
+  id: number;
+  at: string;
+  admin_name: string;
+  member_name: string;
+  /** In words, from the server. */
+  action: string;
+}
+
+export async function getImpersonationLog(): Promise<ImpersonationLogEntry[]> {
+  const { data } = await apiClient.get<ImpersonationLogEntry[]>(apiRoutes.admin.users.impersonateLog);
+  return data;
+}
+
 // ── Rides ─────────────────────────────────────────────────────────────────────
+
+export async function getAdminParking(): Promise<ParkingSpot[]> {
+  const { data } = await apiClient.get<ParkingSpot[]>(apiRoutes.admin.parking.base);
+  return data;
+}
+
+export async function moveParkingSpot(id: string, lat: number, lng: number): Promise<ParkingSpot> {
+  const { data } = await apiClient.put<ParkingSpot>(apiRoutes.admin.parking.byId(id), { lat, lng });
+  return data;
+}
+
+export async function deleteAdminParkingSpot(id: string): Promise<void> {
+  await apiClient.delete(apiRoutes.admin.parking.byId(id));
+}
+
+export async function getPlanPins(): Promise<PlanPin[]> {
+  const { data } = await apiClient.get<PlanPin[]>(apiRoutes.admin.planningPins.base);
+  return data;
+}
+
+export async function setPlanPin(rideId: string, lat: number, lng: number): Promise<PlanPin> {
+  const { data } = await apiClient.put<PlanPin>(apiRoutes.admin.planningPins.byRide(rideId), { lat, lng });
+  return data;
+}
+
+export async function deletePlanPin(rideId: string): Promise<void> {
+  await apiClient.delete(apiRoutes.admin.planningPins.byRide(rideId));
+}
 
 export async function getAdminRides(): Promise<Ride[]> {
   const { data } = await apiClient.get<Ride[]>(apiRoutes.admin.rides.base);
@@ -171,7 +220,7 @@ export interface AdminUpdateRidePayload {
   start_location?: string;
   total_seats?: number;
   parking_info?: string;
-  end_location?: string;
+  end_location?: string | null;
   car_available?: boolean;
   action_required?: boolean;
 }
@@ -264,6 +313,7 @@ export interface AdminCreateEventPayload {
   hotel_location?: string | null;
   hotel_location_maps_url?: string | null;
   hotel_info?: string | null;
+  hotel_booking_name?: string | null;
   image_url?: string | null;
   description?: string | null;
   location?: string | null;
@@ -327,6 +377,11 @@ export async function updateAdminEventDay(
   payload: { date?: string; has_con?: boolean },
 ): Promise<void> {
   await apiClient.put(apiRoutes.admin.events.dayById(dayId), payload);
+}
+
+/** Moves the whole event, so that its first day falls on `firstDate`. Sign-ups, rides, activities and rooms go along. */
+export async function moveAdminEvent(eventId: string, firstDate: string): Promise<void> {
+  await apiClient.post(apiRoutes.admin.events.move(eventId), { first_date: firstDate });
 }
 
 export async function deleteAdminEventDay(dayId: string): Promise<void> {
@@ -414,10 +469,23 @@ export async function updateAdminExpense(id: string, linkedEventId: string | nul
   await apiClient.put(apiRoutes.admin.expenses.byId(id), { linked_event_id: linkedEventId });
 }
 
+export async function assignAdminReceiptItem(id: string, itemId: string, participant: string | null): Promise<void> {
+  await apiClient.put(apiRoutes.admin.expenses.item(id, itemId), { participant });
+}
+
 export async function deleteAdminExpense(id: string): Promise<void> {
   await apiClient.delete(apiRoutes.admin.expenses.byId(id));
 }
 
 export async function setAdminShareStatus(shareId: string, status: ExpenseShare["status"]): Promise<void> {
   await apiClient.put(apiRoutes.admin.expenseShares.byId(shareId), { status });
+}
+
+/** A personal Discord message to each of these people about what they still have to arrange for an event. */
+/** `unreachable`: no Discord known or messages off. `refused`: Discord did not pass it on. `problem`: it is the bot, not them. */
+export interface RemindResult { sent: number; unreachable: string[]; refused: string[]; problem: string | null }
+
+export async function remindPeople(tripId: string, people: { name: string; items: OpenPoint[] }[]): Promise<RemindResult> {
+  const { data } = await apiClient.post<RemindResult>(apiRoutes.admin.remind(tripId), { people });
+  return data;
 }

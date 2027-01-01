@@ -1,8 +1,8 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { HandCoins } from "lucide-react";
 import { UserAvatar } from "../common/UserAvatar";
 import { FinanceRow, type FinancePillTone, type FinanceTone } from "./FinanceRow";
-import { formatAmount, formatDate } from "../../utils/format";
+import { dayLabel, formatAmount, formatDate } from "../../utils/format";
 import type { Settlement, SettleUpItem, SettleUpOverview, User } from "../../types";
 
 export type SettleTarget =
@@ -26,14 +26,14 @@ export function describeSettlement(s: Settlement, meId: string | undefined) {
   // `tone` is the direction of the money (red when you pay, green when you receive); `pillTone` is what the
   // member has to do about it.
   const tone: FinanceTone = iPay ? "owe" : "owed";
-  if (s.status === "confirmed") return { other, otherId, title: iPay ? `Betaald aan ${other}` : `Ontvangen van ${other}`, pill: "Verrekend", pillTone: "neutral" as FinancePillTone, tone: "neutral" as FinanceTone };
+  if (s.status === "confirmed") return { other, otherId, title: iPay ? `Betaald aan ${other}` : `Ontvangen van ${other}`, pill: "Betaald", pillTone: "neutral" as FinancePillTone, tone: "neutral" as FinanceTone };
   if (s.status === "requested") {
     return iPay
-      ? { other, otherId, title: `${other} vraagt geld`, pill: "Te betalen", pillTone: "bad" as FinancePillTone, tone }
+      ? { other, otherId, title: `${other} vraagt geld`, pill: "Nog betalen", pillTone: "bad" as FinancePillTone, tone }
       : { other, otherId, title: `Verzoek aan ${other}`, pill: "Wacht op betaling", pillTone: "warn" as FinancePillTone, tone };
   }
   return iPay
-    ? { other, otherId, title: `Betaald aan ${other}`, pill: "Wacht op bevestiging", pillTone: "warn" as FinancePillTone, tone }
+    ? { other, otherId, title: `Betaald aan ${other}`, pill: `${other} moet nog bevestigen`, pillTone: "warn" as FinancePillTone, tone }
     : { other, otherId, title: `${other} heeft betaald`, pill: "Bevestigen", pillTone: "ok" as FinancePillTone, tone };
 }
 
@@ -46,29 +46,36 @@ function resolveUser(id: string, users: User[]) {
  * every expense, plus the settlements under way. Hidden when nothing's open.
  */
 export function SettleUpCard({ overview, users, meId, onOpen, className = "" }: Props) {
+  const [showAll, setShowAll] = useState(false);
   if (!overview) return null;
   const open = overview.settlements.filter((s) => s.status !== "confirmed");
-  const done = overview.settlements.filter((s) => s.status === "confirmed").slice(0, 3);
-  if (open.length === 0 && overview.items.length === 0 && done.length === 0) return null;
+  const confirmed = overview.settlements.filter((s) => s.status === "confirmed");
+  const done = showAll ? confirmed : confirmed.slice(0, 3);
+  // What came in after a payment was started waits for the next one. It is a line on that person's row, not a second
+  // row for the same person ("Alex vraagt geld" and "Jij betaalt Alex" read as two debts).
+  const openWith = new Set(open.flatMap((s) => [s.from_user_id, s.to_user_id]));
+  const waiting = overview.items.filter((i) => i.blocked_by_settlement && openWith.has(i.counterparty_id));
+  // What is even costs nobody anything, so it comes after the money.
+  const items = overview.items.filter((i) => !waiting.includes(i))
+    .sort((a, b) => Number(a.direction === "even") - Number(b.direction === "even"));
+  if (open.length === 0 && items.length === 0 && done.length === 0) return null;
 
   return (
     <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className={`card-surface overflow-hidden ${className}`}>
-      <div className="flex items-center gap-2 px-4 pb-1 pt-4">
-        <HandCoins size={14} className="shrink-0 text-ink-3" />
-        <p className="section-label">Afrekenen</p>
-      </div>
-      <p className="px-4 pb-2 text-[12px] text-ink-3">Eén betaling per persoon, voor alle uitgaven samen.</p>
+      <h2 className="px-4 pb-3 pt-4 text-[15px] font-semibold text-ink">Afrekenen</h2>
 
-      {(open.length > 0 || overview.items.length > 0) && (
+      {(open.length > 0 || items.length > 0) && (
         <ul className="divide-y divide-line border-t border-line">
           {open.map((s) => {
             const d = describeSettlement(s, meId);
+            const later = waiting.filter((i) => i.counterparty_id === d.otherId && i.currency === s.currency);
+            const laterText = later.map((i) => ` · daarna nog ${formatAmount(i.amount, i.currency)} (samen ${formatAmount(i.amount + s.amount, i.currency)})`).join("");
             return (
               <FinanceRow
                 key={s.id}
                 lead={<UserAvatar name={d.other} user={resolveUser(d.otherId, users)} className="h-8 w-8 shrink-0 text-[12px]" />}
                 title={d.title}
-                sub={s.created_at ? `Sinds ${formatDate(s.created_at)}` : "Afrekening"}
+                sub={`${s.created_at ? `Sinds ${dayLabel(new Date(s.created_at))}` : "Afrekening"}${laterText}`}
                 amount={s.amount}
                 currency={s.currency}
                 tone={d.tone}
@@ -77,16 +84,16 @@ export function SettleUpCard({ overview, users, meId, onOpen, className = "" }: 
               />
             );
           })}
-          {overview.items.map((item) => {
+          {items.filter((item) => item.direction === "even" || Math.abs(item.amount) >= 0.005).map((item) => {
             const n = item.share_count;
             const sub = item.blocked_by_settlement
-              ? "Nieuw sinds de lopende afrekening"
-              : `${n} ${n === 1 ? "aandeel" : "aandelen"}`;
-            // An open amount says which way it goes by its colour; only "quitte" is something to do (strike it off).
+              ? "Komt bij de volgende betaling"
+              : `${n} ${n === 1 ? "uitgave" : "uitgaven"}`;
+            // An open amount says which way it goes by its colour; only "even" is something to do (close it).
             const [title, tone]: [string, FinanceTone] =
-              item.direction === "i_owe"   ? [`Jij betaalt ${item.counterparty}`, "owe"] :
+              item.direction === "i_owe"   ? [`Betaal ${item.counterparty}`, "owe"] :
               item.direction === "owes_me" ? [`${item.counterparty} betaalt jou`, "owed"] :
-                                             [`Quitte met ${item.counterparty}`, "neutral"];
+                                             [`${item.counterparty} en jij staan gelijk`, "neutral"];
             return (
               <FinanceRow
                 key={`${item.counterparty_id}-${item.currency}`}
@@ -107,7 +114,7 @@ export function SettleUpCard({ overview, users, meId, onOpen, className = "" }: 
 
       {done.length > 0 && (
         <div className="border-t border-line px-4 pb-3 pt-2.5">
-          <p className="mb-1 text-[12px] font-semibold text-ink-3">Recent verrekend</p>
+          <p className="mb-1 text-[12px] font-semibold text-ink-3">Recent betaald</p>
           <ul>
             {done.map((s) => {
               const d = describeSettlement(s, meId);
@@ -125,6 +132,11 @@ export function SettleUpCard({ overview, users, meId, onOpen, className = "" }: 
               );
             })}
           </ul>
+          {confirmed.length > 3 && (
+            <button type="button" onClick={() => setShowAll(!showAll)} aria-expanded={showAll} className="min-h-11 w-full text-[12px] font-semibold text-ink-2 hover:text-ink">
+              {showAll ? "Minder tonen" : `Alle ${confirmed.length} tonen`}
+            </button>
+          )}
         </div>
       )}
     </motion.section>

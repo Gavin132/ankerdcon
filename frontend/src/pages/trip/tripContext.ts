@@ -14,22 +14,3 @@ export interface TripOutletContext {
 export function useTrip(): TripOutletContext {
   return useOutletContext<TripOutletContext>();
 }
-
-const LAST_TAB_KEY = "ankerd-last-trip-tab";
-
-/** The Event tab reopens the sub-tab used last, so e.g. Vervoer stays one tap away. */
-export function rememberTripTab(tab: TripTabId) {
-  try {
-    localStorage.setItem(LAST_TAB_KEY, tab);
-  } catch {
-    // storage unavailable (private mode) — just open on Overzicht next time
-  }
-}
-
-export function lastTripTab(): string | null {
-  try {
-    return localStorage.getItem(LAST_TAB_KEY);
-  } catch {
-    return null;
-  }
-}

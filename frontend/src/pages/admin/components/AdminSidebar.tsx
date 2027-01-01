@@ -1,45 +1,35 @@
-import { useState } from "react";
+import { useMemo } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import {
-  ChevronDown,
-  ArrowLeft,
-  LogOut,
-  X,
-} from "lucide-react";
+import { ArrowLeft, CalendarDays, LayoutDashboard, LogOut, type LucideIcon } from "lucide-react";
+import { APP_NAME } from "../../../constants";
 import { routes } from "../../../config/routes";
 import { useAuthStore } from "../../../store/auth.store";
+import { useCalendar } from "../../../hooks/useCalendar";
 import { useUser } from "../../../hooks/useUsers";
-import { logout } from "../../../services/auth.service";
+import { confirmLogout, logout } from "../../../services/auth.service";
+import { AccountMenu } from "../../../components/layout/AccountMenu";
 import { UserAvatar } from "../../../components/common/UserAvatar";
-import { NAV_GROUPS } from "../constants";
-
-interface Props {
-  collapsed: boolean;
-  onClose?: () => void;
-}
+import { buildTrips, isTripOver } from "../../../utils/trips";
+import { ADMIN_SECTIONS, sectionOf } from "../constants";
 
 const ACTIVE = "bg-selected text-selected-on";
 const IDLE = "text-ink-2 hover:bg-sunken hover:text-ink";
 
-export function AdminSidebar({ collapsed, onClose }: Props) {
+/** How many upcoming events the sidebar lists; the rest is on the start page. */
+const TRIPS_SHOWN = 6;
+
+/** From lg: the start page of Beheer as a sidebar, the events on top and what is not about one event below. */
+export function AdminSidebar({ collapsed }: { collapsed: boolean }) {
   const navigate = useNavigate();
-  const location = useLocation();
+  const { pathname } = useLocation();
   const currentUser = useAuthStore((s) => s.currentUser);
   const clearAuth = useAuthStore((s) => s.clearAuth);
   const { data: me } = useUser(currentUser ?? "");
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
-    beheer: true,
-    entiteiten: true,
-    testen: true,
-  });
-  // Track which nav items with children are expanded (keyed by path)
-  const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({});
-
-  function toggleGroup(key: string) {
-    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
-  }
+  const { data: events = [] } = useCalendar();
+  const trips = useMemo(() => buildTrips(events).filter((t) => !isTripOver(t)).slice(0, TRIPS_SHOWN), [events]);
 
   async function handleLogout() {
+    if (!(await confirmLogout())) return;
     try {
       await logout();
     } finally {
@@ -48,213 +38,68 @@ export function AdminSidebar({ collapsed, onClose }: Props) {
     }
   }
 
-  // In the phone drawer every row is 44 px tall; the desktop sidebar stays compact.
-  const tall = onClose ? "min-h-11" : "";
-  const tallChild = onClose ? "min-h-10 hit-area" : "";
+  const row = (active: boolean) =>
+    collapsed
+      ? `mx-auto flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${active ? ACTIVE : IDLE}`
+      : `flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors ${active ? ACTIVE : IDLE}`;
+
+  const link = (to: string, label: string, Icon: LucideIcon, active: boolean) => (
+    <NavLink key={to} to={to} title={collapsed ? label : undefined} aria-label={collapsed ? label : undefined} className={row(active)}>
+      <Icon size={collapsed ? 20 : 16} strokeWidth={active ? 2.4 : 2} className={`shrink-0 ${active ? "text-selected-icon" : ""}`} />
+      {!collapsed && <span className="truncate leading-tight">{label}</span>}
+    </NavLink>
+  );
+
+  const heading = (label: string) =>
+    collapsed ? <div className="mx-3 my-2 border-t-1.5 border-line" /> : <p className="section-label px-2.5 pb-1.5 pt-4">{label}</p>;
 
   return (
     <div className="flex h-full flex-col">
-      {/* Logo */}
-      <div
-        className={`flex h-[60px] shrink-0 items-center ${
-          collapsed ? "justify-center" : "gap-2.5 px-4"
-        }`}
-      >
+      {/* Logo: the same mark, size and spot as in the app's sidebar, so nothing jumps when switching. */}
+      <div className={`flex shrink-0 items-center gap-2.5 pb-3 ${collapsed ? "justify-center pt-4" : "px-5 pt-5"}`}>
         <img src="/icons/icon-192.png" alt="" className="h-9 w-9 shrink-0 object-contain" />
         {!collapsed && (
-          <div className="min-w-0">
-            <p className="label-quiet leading-none">
-              Ankerd Con
-            </p>
-            <p className="mt-0.5 font-display text-[22px] font-black uppercase leading-none tracking-[0.02em] text-ink">
-              Admin
-            </p>
-          </div>
-        )}
-        {onClose && (
-          <button
-            onClick={onClose}
-            aria-label="Menu sluiten"
-            className="icon-btn ml-auto"
-          >
-            <X size={16} />
-          </button>
+          <span className="font-display text-[24px] font-black uppercase leading-none tracking-[0.02em] text-ink">
+            {APP_NAME}
+          </span>
         )}
       </div>
 
-      {/* Nav groups */}
-      <nav className="flex-1 overflow-y-auto px-2.5 pb-4 pt-1">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.key} className="mb-1">
-            {!collapsed && (
-              <button
-                onClick={() => toggleGroup(group.key)}
-                className={`flex w-full items-center justify-between px-2.5 pb-1.5 pt-3 ${tall}`}
-              >
-                <span className="section-label">
-                  {group.label}
-                </span>
-                <ChevronDown
-                  size={12}
-                  className={`shrink-0 text-ink-3 transition-transform duration-200 ${
-                    openGroups[group.key] ? "" : "-rotate-90"
-                  }`}
-                />
-              </button>
-            )}
-
-            {(collapsed || openGroups[group.key]) && (
-              <div
-                className={
-                  collapsed
-                    ? "flex flex-col items-center gap-1 pt-2"
-                    : "space-y-0.5"
-                }
-              >
-                {group.items.map((item) => {
-                  const { label, path, icon: Icon, end, children } = item;
-                  const hasChildren = !!children?.length;
-                  const isChildActive = hasChildren && children!.some((c) => location.pathname === c.path);
-                  const isExpanded = expandedItems[path] ?? isChildActive;
-
-                  if (hasChildren && !collapsed) {
-                    return (
-                      <div key={path}>
-                        <button
-                          onClick={() => setExpandedItems((prev) => ({ ...prev, [path]: !isExpanded }))}
-                          className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] transition-colors ${tall} ${
-                            isChildActive ? "font-semibold text-ink" : `font-medium ${IDLE}`
-                          }`}
-                        >
-                          <Icon size={16} strokeWidth={isChildActive ? 2.4 : 2} className="shrink-0" />
-                          <span className="flex-1 text-left leading-none">{label}</span>
-                          <ChevronDown
-                            size={12}
-                            className={`shrink-0 text-ink-3 transition-transform duration-200 ${isExpanded ? "" : "-rotate-90"}`}
-                          />
-                        </button>
-                        {isExpanded && (
-                          <div className="ml-[18px] mt-0.5 space-y-0.5 border-l-1.5 border-line pl-2">
-                            {children!.map(({ label: cLabel, path: cPath, icon: CIcon, end: cEnd }) => (
-                              <NavLink
-                                key={cPath}
-                                to={cPath}
-                                end={cEnd}
-                                onClick={onClose}
-                                className={({ isActive }) =>
-                                  `flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors ${tallChild} ${
-                                    isActive ? ACTIVE : IDLE
-                                  }`
-                                }
-                              >
-                                {({ isActive }) => (
-                                  <>
-                                    <CIcon
-                                      size={14}
-                                      strokeWidth={isActive ? 2.4 : 2}
-                                      className={`shrink-0 ${isActive ? "text-selected-icon" : ""}`}
-                                    />
-                                    <span className="leading-none">{cLabel}</span>
-                                  </>
-                                )}
-                              </NavLink>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <NavLink
-                      key={path}
-                      to={path}
-                      end={end}
-                      onClick={onClose}
-                      title={collapsed ? label : undefined}
-                      className={({ isActive }) =>
-                        collapsed
-                          ? `flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${
-                              isActive ? ACTIVE : IDLE
-                            }`
-                          : `flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors ${tall} ${
-                              isActive ? ACTIVE : IDLE
-                            }`
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          <Icon
-                            size={collapsed ? 20 : 16}
-                            strokeWidth={isActive ? 2.4 : 2}
-                            className={`shrink-0 ${isActive ? "text-selected-icon" : ""}`}
-                          />
-                          {!collapsed && (
-                            <span className="truncate leading-none">{label}</span>
-                          )}
-                        </>
-                      )}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ))}
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-4 pt-1" aria-label="Beheer">
+        {link(routes.admin.base, "Overzicht", LayoutDashboard, pathname === routes.admin.base)}
+        {trips.length > 0 && heading("Evenementen")}
+        {trips.map((t) => link(routes.admin.trip.view(t.id), t.title, CalendarDays, decodeURIComponent(pathname) === `/admin/trip/${t.id}`))}
+        {heading("Algemeen")}
+        {ADMIN_SECTIONS.map((s) => {
+          const open = sectionOf(pathname) === s;
+          return (
+            <div key={s.label}>
+              {link(s.pages[0].path, s.label, s.icon, open)}
+              {open && !collapsed && s.pages.length > 1 && (
+                <div className="mb-1 mt-0.5 space-y-0.5 pl-6">
+                  {s.pages.map((p) => (
+                    <NavLink key={p.path} to={p.path} end className={({ isActive }) => `block rounded-lg px-2.5 py-1.5 text-[13px] ${isActive ? "font-semibold text-ink" : "text-ink-2 hover:bg-sunken hover:text-ink"}`}>{p.label}</NavLink>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </nav>
 
-      {/* Footer */}
-      <div className="shrink-0 space-y-0.5 border-t-1.5 border-line p-2.5">
-        {collapsed ? (
-          <button
-            title="Terug naar app"
-            aria-label="Terug naar app"
-            onClick={() => { navigate(routes.hub); onClose?.(); }}
-            className={`mx-auto flex h-10 w-10 items-center justify-center rounded-lg transition-colors ${IDLE}`}
-          >
-            <ArrowLeft size={16} />
-          </button>
-        ) : (
-          <button
-            onClick={() => { navigate(routes.hub); onClose?.(); }}
-            className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] font-medium transition-colors ${tall} ${IDLE}`}
-          >
-            <ArrowLeft size={16} className="shrink-0" />
-            Terug naar app
-          </button>
-        )}
-
+      {/* The profile sits exactly where it does in the app's own sidebar, so it does not jump when switching. */}
+      <div className={`shrink-0 space-y-0.5 ${collapsed ? "border-t-1.5 border-line p-2.5" : "px-3.5 pb-5"}`}>
+        {link(routes.hub, "Terug naar app", ArrowLeft, false)}
         {collapsed ? (
           <div className="flex flex-col items-center gap-1 pt-1">
             <UserAvatar name={me?.name ?? ""} className="h-7 w-7 text-[9px]" />
-            <button
-              title="Uitloggen"
-              aria-label="Uitloggen"
-              onClick={handleLogout}
-              className="icon-btn hover:text-bad"
-            >
+            <button type="button" title="Uitloggen" aria-label="Uitloggen" onClick={handleLogout} className="icon-btn hover:text-bad">
               <LogOut size={14} />
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
-            <UserAvatar name={me?.name ?? ""} className="h-8 w-8 shrink-0 text-[10px]" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-semibold leading-tight text-ink">
-                {me?.name ?? "Admin"}
-              </p>
-              <p className="mt-0.5 text-[12px] leading-tight text-ink-3">
-                Administrator
-              </p>
-            </div>
-            <button
-              title="Uitloggen"
-              aria-label="Uitloggen"
-              onClick={handleLogout}
-              className="icon-btn hover:text-bad"
-            >
-              <LogOut size={14} />
-            </button>
+          <div className="border-t-1.5 border-line pt-3">
+            <AccountMenu variant="row" />
           </div>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { planCarLoads } from "./carBalance";
+import { carGoal, planCarLoads, planDirection } from "./carBalance";
+import type { Ride } from "../types";
 
 const car = (id: string, capacity: number, load: number, at: number) => ({ id, capacity, load, departsAt: at });
 const range = (plan: ReturnType<typeof planCarLoads>) => plan.cars.map((c) => [c.low, c.high]);
@@ -62,5 +63,28 @@ describe("planCarLoads", () => {
   it("gives no advice range above the seats a car has", () => {
     const plan = planCarLoads(20, [car("a", 3, 0, 1), car("b", 3, 0, 2)]);
     expect(plan.cars.every((c) => c.high <= 3)).toBe(true);
+  });
+});
+
+describe("planDirection", () => {
+  const ride = (id: string, driver: string, seats: number, passengers: string[]) =>
+    ({ id, driver, passengers, total_seats: seats, departure_time: "2999-01-01 09:00", is_public_transport: false }) as unknown as Ride;
+  const lower = (n: string) => n.toLowerCase();
+
+  it("counts everybody signed up, whether they asked for a lift or not", () => {
+    // Regression: for a while only who had pressed "Ik zoek een lift" counted, and the driver's goal was gone.
+    const plan = planDirection([ride("a", "Sam", 7, ["Sam"])], ["Sam", "Noor", "Alex", "Bram"], lower)!;
+    expect(carGoal(plan, "a")).toMatchObject({ met: false, text: "doel: minstens 4 in de auto" });
+  });
+
+  it("says so when the goal is met, and nothing when the driver may go alone", () => {
+    expect(carGoal(planDirection([ride("a", "Sam", 5, ["Sam", "Noor"])], ["Sam", "noor"], lower)!, "a")).toMatchObject({ met: true, text: "doel gehaald" });
+    expect(carGoal(planDirection([ride("a", "Sam", 5, ["Sam"])], ["Sam"], lower)!, "a")).toBeNull();
+  });
+
+  it("does not promise that nobody stays behind when there are too few seats", () => {
+    const goal = carGoal(planDirection([ride("a", "Sam", 2, ["Sam"])], ["Sam", "Noor", "Alex"], lower)!, "a")!;
+    expect(goal.text).toBe("doel: minstens 2 in de auto");
+    expect(goal.why).toBe("3 mensen moeten mee en er zijn 2 plekken in 1 auto: neem mee wie je kunt.");
   });
 });

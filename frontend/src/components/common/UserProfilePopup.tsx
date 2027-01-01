@@ -3,7 +3,8 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { routes } from "../../config/routes";
-import { Phone, MapPin, Pencil, CalendarDays, User as UserIcon, BedDouble } from "lucide-react";
+import { Phone, MapPin, Pencil, CalendarDays, User as UserIcon, BedDouble, Car, X } from "lucide-react";
+import { CarLabel } from "./CarLabel";
 import { avatarColor, avatarSrc } from "../../utils/avatar";
 import { FONT_MAP, getBannerStyle, readableNameColor } from "../../utils/profile";
 import { useThemeStore } from "../../store/theme.store";
@@ -14,7 +15,7 @@ import { BadgeIcon } from "./BadgeIcon";
 import { DiscordIcon } from "./DiscordIcon";
 import { useUser } from "../../hooks/useUsers";
 import { useBadges } from "../../hooks/useBadges";
-import { parseEventDate } from "../../utils/date";
+import { parseEventDate, toDateKey, todayKey } from "../../utils/date";
 import { groupCalendarEntries, getGroupTitle, formatDateRange } from "../../utils/multiDay";
 import type { User, CalendarEvent } from "../../types";
 import { useBackClose } from "../../hooks/useBackClose";
@@ -80,11 +81,16 @@ export function UserProfilePopup({
     : {};
 
   const room = u ? roomNumbers.get(u.name.toLowerCase()) : undefined;
+  // Said out loud, or somebody who needs to call keeps looking for it. Only once the whole profile is there.
+  const noPhone = !isOwn && !!fullUser && !fullUser.phone_number;
   const hasDetails = !!(
     room ||
     u?.phone_number ||
+    u?.car_description ||
+    u?.car_color ||
     isPingFresh(u?.live_location_ping) ||
-    u?.discord_username
+    u?.discord_username ||
+    noPhone
   );
 
   // Events this user is attending (future or ongoing), collapsed so a
@@ -94,7 +100,7 @@ export function UserProfilePopup({
       ? calendarEvents
           .filter((ev) => ev.participants.includes(u.name))
           .map((ev) => ({ ev, date: parseEventDate(ev.date) }))
-          .filter((x): x is { ev: CalendarEvent; date: Date } => x.date !== null)
+          .filter((x): x is { ev: CalendarEvent; date: Date } => x.date !== null && toDateKey(x.date) >= todayKey())
       : [];
   const userEventItems = groupCalendarEntries(userEventEntries);
   const visibleEventItems = userEventItems.slice(0, 3);
@@ -137,7 +143,15 @@ export function UserProfilePopup({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.14 }}
           >
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden card-surface shadow-xl">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden card-surface shadow-xl">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Sluiten"
+                className="hit-area absolute right-2.5 top-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-surface text-ink"
+              >
+                <X size={16} />
+              </button>
               {/* Banner and body scroll together when they don't fit (someone going
                   to many events, a small phone); the profile button below stays put. */}
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -158,7 +172,7 @@ export function UserProfilePopup({
                       }
                     >
                       {hasAvatar ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={avatarSrc(u!.avatar_url!, 96)}
                           alt={u!.name}
                           className="h-full w-full object-cover"
@@ -255,6 +269,14 @@ export function UserProfilePopup({
                             <span className="text-[12px] text-ink-2">Kamer {room}</span>
                           </div>
                         )}
+                        {(u?.car_description || u?.car_color) && (
+                          <div className="flex items-center gap-2.5">
+                            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-sunken text-ink-2">
+                              <Car size={12} />
+                            </div>
+                            <CarLabel description={u.car_description} color={u.car_color} className="text-[12px] text-ink-2" />
+                          </div>
+                        )}
                         {u?.phone_number && (
                           <div className="flex items-center gap-2.5">
                             <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-sunken text-ink-2">
@@ -268,6 +290,9 @@ export function UserProfilePopup({
                               {u.phone_number}
                             </a>
                           </div>
+                        )}
+                        {noPhone && (
+                          <p className="text-[12px] text-ink-3">Geen telefoonnummer ingevuld</p>
                         )}
                         {isPingFresh(u?.live_location_ping) && (
                           <div className="flex items-center gap-2.5">
@@ -295,7 +320,7 @@ export function UserProfilePopup({
                       <div className="space-y-1.5">
                         {visibleEventItems.map((item) => {
                           const name = item.type === "single" ? item.ev.event_name : getGroupTitle(item.events);
-                          const dateLabel = item.type === "single" ? item.ev.date : formatDateRange(item.events.map((x) => x.date));
+                          const dateLabel = item.type === "single" ? formatDateRange([item.date]) : formatDateRange(item.events.map((x) => x.date));
                           const key = item.type === "single" ? item.ev.id : item.multiDayId;
                           return (
                             <div

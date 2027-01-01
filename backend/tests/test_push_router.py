@@ -30,10 +30,10 @@ class _Table:
 def test_subscribe_upserts_on_endpoint(monkeypatch):
     calls = []
     monkeypatch.setattr(push, "supabase", type("S", (), {"table": staticmethod(lambda _n: _Table(calls))})())
-    body = PushSubscriptionRequest(endpoint="https://push.test/x", keys=PushKeys(p256dh="p", auth="a"))
+    body = PushSubscriptionRequest(endpoint="https://fcm.googleapis.com/fcm/send/x", keys=PushKeys(p256dh="p", auth="a"))
     push.subscribe(body, "Sam")
     assert calls == [{
-        "row": {"user_name": "Sam", "endpoint": "https://push.test/x", "p256dh": "p", "auth": "a"},
+        "row": {"user_name": "Sam", "endpoint": "https://fcm.googleapis.com/fcm/send/x", "p256dh": "p", "auth": "a"},
         "on_conflict": "endpoint",
     }]
 
@@ -41,5 +41,5 @@ def test_subscribe_upserts_on_endpoint(monkeypatch):
 def test_unsubscribe_deletes_by_endpoint(monkeypatch):
     calls = []
     monkeypatch.setattr(push, "supabase", type("S", (), {"table": staticmethod(lambda _n: _Table(calls))})())
-    push.unsubscribe(UnsubscribeRequest(endpoint="https://push.test/x"), "Sam")
-    assert calls == [("deleted", "https://push.test/x")]
+    push.unsubscribe(UnsubscribeRequest(endpoint="https://fcm.googleapis.com/fcm/send/x"), "Sam")
+    assert calls == [("deleted", "https://fcm.googleapis.com/fcm/send/x")]

@@ -54,3 +54,18 @@ describe("a member signed up under two names", () => {
     expect(tripRoomGaps(trip, [], members)).toEqual(["Marshmallow", "Sam"]);
   });
 });
+
+describe("tripGaps with answers", () => {
+  const trip = buildTrip([day("d1", "2026-11-21", ["Sam", "Marshmallow"])], "trip")!;
+
+  it("stops looking for a ride for somebody who arranges it themselves, under either name, that way only", () => {
+    const answers = [
+      { user_name: "marshxmallow.fluff", direction: "Inbound" as const, answer: "self" as const },
+      { user_name: "Sam", direction: "Inbound" as const, answer: "lift" as const },
+    ];
+    expect(tripGaps(trip, [], [], members, answers).transport.map((g) => [g.name, g.items])).toEqual([
+      ["Sam", ["Heen", "Terug"]],
+      ["Marshmallow", ["Terug"]],
+    ]);
+  });
+});

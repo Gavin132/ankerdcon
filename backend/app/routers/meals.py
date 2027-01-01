@@ -3,13 +3,15 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.config import Settings, get_settings
 from app.constants import Tables
+from app.core.activity_emoji import activity_emoji
 from app.core.atomic import update_list
 from app.core.logging import get_logger
+from app.core.throttle import spend_message_budget
 from app.core.meal_categories import default_category_id, list_meals_with_category, require_category
-from app.dependencies import act_for_anyone, get_current_user, require_owner_or_admin
+from app.dependencies import act_for_anyone_bulk, get_current_user, require_owner_or_admin
 from app.models.meal import CreateMealRequest, Meal, RsvpRequest, UpdateMealRequest
 from app.routes import MealRoutes
-from app.services import notification_service
+from app.services import change_messages, notification_service
 from app.services.discord_bot import escape_markdown
 from app.services.geocoding_service import resolve_location
 from app import messages as M
@@ -19,6 +21,20 @@ logger = get_logger(__name__)
 router = APIRouter(prefix=MealRoutes.PREFIX, tags=["meals"])
 
 _DB_ERROR = "Databasefout. Probeer het opnieuw."
+
+
+def _parse_cost(raw: str) -> float:
+    """The price typed in the form: "12,50" and "12.50" both work; anything else is a 422, not a 500."""
+    text = (raw or "").strip().replace("€", "").replace(",", ".").strip()
+    if not text:
+        return 0.0
+    try:
+        value = float(text)
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Vul een geldige prijs in, bijvoorbeeld 12,50.")
+    if not 0 <= value <= 10000:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Vul een prijs tussen 0 en 10.000 in.")
+    return round(value, 2)
 
 
 @router.get(MealRoutes.LIST, response_model=list[Meal])
@@ -37,20 +53,18 @@ async def create_meal(
     current_user: str = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
+    spend_message_budget(current_user)
     # These handlers are `async` for the geocoding await, so every database call in them goes
     # through the thread pool: called directly, a slow query would freeze the whole server.
     if body.category_id:
         await run_in_threadpool(require_category, body.category_id)
-    coords = await resolve_location(body.location, body.maps_url)
     meal_data = {
         "created_by": current_user,
         "meal_name": body.meal_name,
         "time": body.time,
         "location": body.location,
-        "location_lat": coords[0] if coords else None,
-        "location_lng": coords[1] if coords else None,
         "maps_url": body.maps_url,
-        "cost": float(body.cost) if body.cost else 0.0,
+        "cost": _parse_cost(body.cost),
         "transport_needed": body.transport_needed,
         "participants": [],
         "linked_event_id": body.linked_event_id,
@@ -65,43 +79,80 @@ async def create_meal(
     if category_id:
         meal_data["category_id"] = category_id
     try:
-        await run_in_threadpool(lambda: supabase.table(Tables.MEALS).insert(meal_data).execute())
+        saved = await run_in_threadpool(lambda: supabase.table(Tables.MEALS).insert(meal_data).execute())
     except Exception as e:
         logger.error("Failed to create meal: %s", e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
-    # Who it is for: the people on the trip it is planned for (everyone, if it is for no trip).
-    trip_names = await run_in_threadpool(notification_service.trip_names_for_day, body.linked_event_id)
+    # Both can take seconds, and the person saving has no use for either.
+    if saved.data:
+        background_tasks.add_task(_place_pin, saved.data[0]["id"], body.location, body.maps_url)
+    background_tasks.add_task(_announce_meal, settings.discord_bot_token, body, category_id)
 
-    background_tasks.add_task(
-        notification_service.broadcast_category_dm,
-        settings.discord_bot_token,
+
+async def _place_pin(meal_id: str, location: str | None, maps_url: str | None) -> None:
+    """Looks up where the place is (up to eight seconds) and puts it on the map."""
+    try:
+        coords = await resolve_location(location, maps_url)
+        if coords:
+            await run_in_threadpool(
+                lambda: supabase.table(Tables.MEALS)
+                .update({"location_lat": coords[0], "location_lng": coords[1]})
+                .eq("id", meal_id)
+                .execute()
+            )
+    except Exception as e:
+        logger.warning("Could not place activity %s on the map: %s", meal_id, e)
+
+
+def _category(category_id: str | None) -> dict:
+    if not category_id:
+        return {}
+    try:
+        rows = supabase.table(Tables.MEAL_CATEGORIES).select("*").eq("id", category_id).execute().data
+        return rows[0] if rows else {}
+    except Exception as e:
+        logger.warning("Could not read category %s: %s", category_id, e)
+        return {}
+
+
+def _announce_meal(bot_token: str, body: CreateMealRequest, category_id: str | None) -> None:
+    category = _category(category_id)
+    message = M.DM_MEAL_CREATED.format(
+        emoji=activity_emoji(body.meal_name, category.get("name"), bool(category.get("is_meal", not category))),
+        meal_name=escape_markdown(body.meal_name),
+        time=escape_markdown(body.time),
+        location_line=f"\n📍 {escape_markdown(body.location)}" if body.location else "",
+    )
+    # Who it is for: the people on the trip it is planned for (everyone, if it is for no trip).
+    notification_service.broadcast_category_dm(
+        bot_token,
         notification_service.NotificationCategory.MEAL_CREATED,
-        M.DM_MEAL_CREATED.format(
-            meal_name=escape_markdown(body.meal_name),
-            time=escape_markdown(body.time),
-            location_line=f"\n📍 {escape_markdown(body.location)}" if body.location else "",
-        ),
-        trip_names=trip_names,
+        message,
+        trip_names=notification_service.trip_names_for_day(body.linked_event_id),
     )
 
 
 @router.post(MealRoutes.RSVP, status_code=status.HTTP_204_NO_CONTENT)
 def rsvp(meal_id: str, body: RsvpRequest, current_user: str = Depends(get_current_user)) -> None:
-    user_name = act_for_anyone(current_user, body.user_name, adding=True)
+    wanted = list(dict.fromkeys(act_for_anyone_bulk(current_user, body.names, adding=True)))
+
+    def add(names: list, _row: dict) -> list | None:
+        new = [n for n in wanted if n not in names]
+        return names + new if new else None
+
     update_list(
-        Tables.MEALS, meal_id, "participants",
-        lambda names, _row: None if user_name in names else names + [user_name],
+        Tables.MEALS, meal_id, "participants", add,
         not_found="Maaltijd niet gevonden.",
     )
 
 
 @router.post(MealRoutes.CANCEL_RSVP, status_code=status.HTTP_204_NO_CONTENT)
 def cancel_rsvp(meal_id: str, body: RsvpRequest, current_user: str = Depends(get_current_user)) -> None:
-    user_name = act_for_anyone(current_user, body.user_name)
+    gone = set(act_for_anyone_bulk(current_user, body.names))
     update_list(
         Tables.MEALS, meal_id, "participants",
-        lambda names, _row: [n for n in names if n != user_name] if user_name in names else None,
+        lambda names, _row: [n for n in names if n not in gone] if gone & set(names) else None,
         not_found="Maaltijd niet gevonden.",
     )
 
@@ -144,11 +195,12 @@ async def _resolve_meal_update_coords(meal_id: str, updates: dict) -> None:
 async def update_meal(
     meal_id: str,
     body: UpdateMealRequest,
+    background_tasks: BackgroundTasks,
     current_user: str = Depends(get_current_user),
 ) -> None:
     """Let whoever created a meal — or an admin — correct it afterwards."""
     try:
-        row = await run_in_threadpool(lambda: supabase.table(Tables.MEALS).select("created_by").eq("id", meal_id).execute())
+        row = await run_in_threadpool(lambda: supabase.table(Tables.MEALS).select("*").eq("id", meal_id).execute())
     except Exception as e:
         logger.error("Failed to fetch meal %s for update: %s", meal_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -168,7 +220,6 @@ async def update_meal(
         return
     if updates.get("category_id"):
         await run_in_threadpool(require_category, updates["category_id"])
-    await _resolve_meal_update_coords(meal_id, updates)
 
     try:
         resp = await run_in_threadpool(lambda: supabase.table(Tables.MEALS).update(updates).eq("id", meal_id).execute())
@@ -177,12 +228,25 @@ async def update_meal(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maaltijd niet gevonden.")
+    if "location" in updates or "maps_url" in updates:
+        background_tasks.add_task(_move_pin, meal_id, dict(updates))
+    background_tasks.add_task(change_messages.activity_changed, row.data[0], dict(updates), current_user)
+
+
+async def _move_pin(meal_id: str, updates: dict) -> None:
+    try:
+        await _resolve_meal_update_coords(meal_id, updates)
+        pin = {k: updates[k] for k in ("location_lat", "location_lng") if k in updates}
+        if pin:
+            await run_in_threadpool(lambda: supabase.table(Tables.MEALS).update(pin).eq("id", meal_id).execute())
+    except Exception as e:
+        logger.warning("Could not move the pin of activity %s: %s", meal_id, e)
 
 
 @router.delete(MealRoutes.DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def delete_meal(meal_id: str, current_user: str = Depends(get_current_user)) -> None:
+def delete_meal(meal_id: str, background_tasks: BackgroundTasks, current_user: str = Depends(get_current_user)) -> None:
     try:
-        row = supabase.table(Tables.MEALS).select("created_by").eq("id", meal_id).execute()
+        row = supabase.table(Tables.MEALS).select("*").eq("id", meal_id).execute()
     except Exception as e:
         logger.error("Failed to fetch meal %s for delete: %s", meal_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -202,3 +266,4 @@ def delete_meal(meal_id: str, current_user: str = Depends(get_current_user)) -> 
     except Exception as e:
         logger.error("Failed to delete meal %s: %s", meal_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    background_tasks.add_task(change_messages.activity_deleted, row.data[0], current_user)

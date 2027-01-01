@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTransportView, dayForDateKey, driversMissing, rideHow } from "./transportView";
+import { defaultTransportView, dayForDateKey, dayOfDirection, directionOfDay, isTravelDay, rideHow } from "./transportView";
 import { buildTrip } from "./trips";
 import type { CalendarEvent, Meal } from "../types";
 
@@ -46,6 +46,13 @@ describe("defaultTransportView", () => {
     expect(defaultTransportView(trip(false), m, at(21, 15))).toEqual({ direction: "Restaurant", dayId: "sat" });
   });
 
+  it("opens on the day the member goes", () => {
+    expect(defaultTransportView(trip(true), [], at(10, 15), ["sun"]).dayId).toBe("sun");
+    expect(defaultTransportView(trip(true), [], at(21, 10), ["sun"]).dayId).toBe("sun");
+    // Their day is behind them: still theirs, not one they skipped.
+    expect(defaultTransportView(trip(true), [], at(22, 10), ["sat"]).dayId).toBe("sat");
+  });
+
   it("ignores a meal that has already started, needs no transport, or belongs to a hotel trip", () => {
     expect(defaultTransportView(trip(false), [meal("2026-11-21T12:00")], at(21, 15)).direction).toBe("Outbound");
     expect(defaultTransportView(trip(false), [meal("2026-11-21T19:00", false)], at(21, 15)).direction).toBe("Outbound");
@@ -66,38 +73,14 @@ describe("dayForDateKey", () => {
   });
 });
 
-describe("driversMissing", () => {
-  const ride = (driver: string, direction: "Inbound" | "Outbound" | "Restaurant") => ({ driver, direction });
-
-  it("lists who drives Heen but has no Terug yet", () => {
-    const rides = [ride("Anna", "Inbound"), ride("Bram", "Inbound"), ride("Cas", "Inbound"), ride("Cas", "Outbound")];
-    expect(driversMissing(rides, "Inbound", "Outbound")).toEqual(["Anna", "Bram"]);
+describe("isTravelDay", () => {
+  it("with a hotel: there on the first day, back on the last", () => {
+    expect([0, 1].map((i) => isTravelDay(trip(true), i, "Inbound"))).toEqual([true, false]);
+    expect([0, 1].map((i) => isTravelDay(trip(true), i, "Outbound"))).toEqual([false, true]);
   });
 
-  it("is empty when everyone has planned both ways", () => {
-    const rides = [ride("Anna", "Inbound"), ride("Anna", "Outbound")];
-    expect(driversMissing(rides, "Inbound", "Outbound")).toEqual([]);
-  });
-
-  it("works the other way round", () => {
-    const rides = [ride("Anna", "Outbound"), ride("Bram", "Inbound"), ride("Bram", "Outbound")];
-    expect(driversMissing(rides, "Outbound", "Inbound")).toEqual(["Anna"]);
-  });
-
-  it("ignores restaurant rides and counts a driver once", () => {
-    const rides = [ride("Anna", "Inbound"), ride("Anna", "Inbound"), ride("Anna", "Restaurant")];
-    expect(driversMissing(rides, "Inbound", "Outbound")).toEqual(["Anna"]);
-  });
-
-  it("matches a driver under a former name through the canonical form", () => {
-    const canonical = (n: string) => (n === "Annie" ? "anna" : n.toLowerCase());
-    const rides = [ride("Annie", "Inbound"), ride("Anna", "Outbound")];
-    expect(driversMissing(rides, "Inbound", "Outbound", canonical)).toEqual([]);
-  });
-
-  it("sorts the names", () => {
-    const rides = [ride("Zoë", "Inbound"), ride("Anna", "Inbound")];
-    expect(driversMissing(rides, "Inbound", "Outbound")).toEqual(["Anna", "Zoë"]);
+  it("without one: both ways every day", () => {
+    expect([0, 1].every((i) => isTravelDay(trip(false), i, "Inbound") && isTravelDay(trip(false), i, "Outbound"))).toBe(true);
   });
 });
 
@@ -114,5 +97,25 @@ describe("rideHow", () => {
 
   it("never says you drive on your own public transport journey", () => {
     expect(rideHow({ driver: "Gavin", is_public_transport: true }, isMe)).toBe("Met het ov");
+  });
+});
+
+describe("directionOfDay", () => {
+  it("goes there on the first day of a hotel trip and back on the last, whatever the time of day says", () => {
+    expect(directionOfDay(trip(true), "sat", "Outbound")).toBe("Inbound");
+    expect(directionOfDay(trip(true), "sun", "Inbound")).toBe("Outbound");
+  });
+
+  it("keeps what was meant without a hotel, where people go both ways every day", () => {
+    expect(directionOfDay(trip(false), "sat", "Outbound")).toBe("Outbound");
+  });
+});
+
+describe("dayOfDirection", () => {
+  it("moves to the day people travel that way with a hotel, and keeps the day without one", () => {
+    expect(dayOfDirection(trip(true), "sat", "Outbound")).toBe("sun");
+    expect(dayOfDirection(trip(true), "sun", "Outbound")).toBe("sun");
+    expect(dayOfDirection(trip(true), "sun", "Inbound")).toBe("sat");
+    expect(dayOfDirection(trip(false), "sat", "Outbound")).toBe("sat");
   });
 });

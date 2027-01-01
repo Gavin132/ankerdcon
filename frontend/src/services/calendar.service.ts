@@ -21,14 +21,6 @@ export async function getCalendarFeedPath(): Promise<string> {
   return data.path;
 }
 
-export async function rsvpCalendarEvent(id: string, userName: string): Promise<void> {
-  await apiClient.post(apiRoutes.calendar.rsvp(id), { user_name: userName });
-}
-
-export async function leaveCalendarEvent(id: string, userName: string): Promise<void> {
-  await apiClient.post(apiRoutes.calendar.leave(id), { user_name: userName });
-}
-
 /** Sign several people up for one day at once — one request instead of one per person. */
 export async function rsvpCalendarEventBulk(id: string, userNames: string[]): Promise<void> {
   await apiClient.post(apiRoutes.calendar.rsvpBulk(id), { user_names: userNames });

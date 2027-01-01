@@ -1,30 +1,23 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, UTC
+from zoneinfo import ZoneInfo
 
-import re
-import time
-import uuid
 
 from fastapi.concurrency import run_in_threadpool
-from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile, status
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 import jwt
 
 from app.config import Settings, get_settings
 from app.constants import Tables
-from app.core import minio_client
+from app.core import impersonation
 from app.core.atomic import update_list
 from app.core.logging import get_logger
 from app.core.meal_categories import default_category_id, list_meals_with_category, require_category
-from app.core.thumbnails import derivative_keys_by_name, derivative_urls, is_derivative
-from app.core.uploads import clean_image, read_capped, shrink_image, sniff_video
-from app.core.zip_stream import stream_zip
+from app.core.updates import build_updates
 from app.dependencies import _unique_profile_name, forget_viewer, get_admin_user
+from app.models.expense import AssignItemRequest
 from app.models.meal_category import CreateMealCategoryRequest, MealCategory, UpdateMealCategoryRequest
 from app.models.admin import (
-    CdnListing,
-    CdnObject,
     AdminCreateEventRequest,
     AdminCreateMealRequest,
     AdminCreateUserRequest,
@@ -42,30 +35,35 @@ from app.models.admin import (
     BulkDeleteEventGroupsRequest,
     BulkRsvpRequest,
     MergeUserRequest,
+    MoveEventRequest,
     MergeUserResult,
+    PlanPin,
+    SetPlanPinRequest,
     BulkSetEventGroupRequest,
     CreateEventDayRequest,
     UpdateEventDayRequest,
     EventGroup,
     CreateEventGroupRequest,
+    ImpersonationLogEntry,
     UpdateEventGroupRequest,
 )
-from app.models.announcement import Announcement, CreateAnnouncementRequest, UpdateAnnouncementRequest
+from app.models.parking import MoveParkingSpotRequest, ParkingSpot
 from app.models.whitelist import WhitelistEntry, CreateWhitelistEntryRequest
-from app.models.feedback import Feedback, UpdateFeedbackRequest
-from app.models.changelog import ChangelogEntry, CreateChangelogEntryRequest, UpdateChangelogEntryRequest
 from app.models.badge import Badge, BadgeOrderItem, CreateBadgeRequest, UpdateBadgeRequest
 from app.models.calendar import Event, EventDay, HotelRoom
 from app.routers.calendar import _hotel_group_key
-from app.routers.expenses import expense_in_open_settlement, share_in_open_settlement
+from app.routers.expenses import assign_receipt_item, expense_in_open_settlement, share_in_open_settlement
 from app.routers.rides import _notify_ride_created
+from app.routers.settlements import confirm_settlement_of_share
+from app.services import change_messages
+from app.services.reminder_scheduler import _parse_date as parse_day, countdown_date
+from app.services.trip_days import move_days, rename_trip
 from app.services.geocoding_service import resolve_location
 from app.models.meal import Meal
 from app.models.rides import CreateRideRequest, Ride
 from app.models.user import User
 from app.routes import AdminRoutes
-import app.services.discord_service as discord_service
-from app.services import discord_bot, notification_service, profile_merge
+from app.services import discord_bot, impersonation_log, notification_service, profile_merge
 from app import messages as M
 from app.core.database import supabase
 
@@ -74,25 +72,6 @@ router = APIRouter(prefix=AdminRoutes.PREFIX, tags=["admin"])
 
 _DB_ERROR = "Databasefout. Probeer het opnieuw."
 
-# Upload kind -> folder in the MinIO bucket
-_IMAGE_FOLDERS = {"event-cover": "event-covers", "badge": "badges"}
-_IMAGE_MAX_BYTES = 10 * 1024 * 1024  # 10 MB
-_VIDEO_MAX_BYTES = 80 * 1024 * 1024  # 80 MB (the request limit for this route is 90)
-
-
-def _build_updates(body, nullable_fields: set[str] | None = None) -> dict:
-    """Build a partial-update dict.
-
-    Fields set to ``None`` are normally excluded so they don't accidentally
-    overwrite existing data.  Pass field names in *nullable_fields* to allow
-    those fields to be explicitly cleared (set to NULL) when the caller
-    includes them in the request body.
-    """
-    updates = {k: v for k, v in body.model_dump().items() if v is not None}
-    for field in (nullable_fields or set()):
-        if field in body.model_fields_set:
-            updates[field] = getattr(body, field)
-    return updates
 
 
 async def _resolve_update_coords(table: str, row_id: str, updates: dict, text_field: str, maps_field: str) -> None:
@@ -160,6 +139,22 @@ def admin_list_users(_: str = Depends(get_admin_user)) -> list[User]:
     return users
 
 
+def _reject_taken_aliases(aliases: list[str]) -> None:
+    """A new member may not be given a name somebody else goes by: their sign-ups are stored under it."""
+    try:
+        rows = supabase.table(Tables.PROFILES).select("name, aliases").execute().data or []
+    except Exception as e:
+        logger.error("Failed to check aliases against other profiles: %s", e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    taken = {n.casefold() for r in rows for n in [r["name"], *(r.get("aliases") or [])] if n}
+    claimed = [a for a in aliases if a.casefold() in taken]
+    if claimed:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Deze naam hoort al bij een ander account: {', '.join(claimed)}.",
+        )
+
+
 @router.post(AdminRoutes.USERS, response_model=User, status_code=status.HTTP_201_CREATED)
 def admin_create_user(body: AdminCreateUserRequest, _: str = Depends(get_admin_user)) -> User:
     """Create a stub profile to allowlist a new user before they log in with Discord."""
@@ -173,6 +168,10 @@ def admin_create_user(body: AdminCreateUserRequest, _: str = Depends(get_admin_u
         data["is_viewer"] = True
     if body.discord_id:
         data["discord_id"] = body.discord_id
+    aliases = list(dict.fromkeys(a.strip() for a in body.aliases or [] if a.strip()))[:10]
+    if aliases:
+        _reject_taken_aliases(aliases)
+        data["aliases"] = aliases
     try:
         resp = supabase.table(Tables.PROFILES).insert(data).execute()
     except Exception as e:
@@ -231,6 +230,16 @@ def admin_merge_user(source_id: str, body: MergeUserRequest, admin: str = Depend
     return MergeUserResult(dry_run=body.dry_run, **plan.summary())
 
 
+@router.get(AdminRoutes.IMPERSONATE_LOG, response_model=list[ImpersonationLogEntry])
+def admin_impersonation_log(_: str = Depends(get_admin_user)) -> list[dict]:
+    """The latest things admins did while logged in as somebody else, newest first."""
+    try:
+        return impersonation_log.latest()
+    except Exception as e:
+        logger.error("Failed to list the impersonation log (has migration v2.58 run?): %s", e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
 @router.post(AdminRoutes.IMPERSONATE)
 def admin_impersonate_user(
     user_id: str,
@@ -241,7 +250,8 @@ def admin_impersonate_user(
     browse and act in the app as that user. Mainly for guest ("dummy")
     profiles that have no Discord account and can't log in themselves, but
     works for any profile."""
-    if not settings.supabase_jwt_secret:
+    key = impersonation.signing_key(settings)
+    if not key:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Inloggen als gebruiker is niet geconfigureerd op deze server.",
@@ -267,18 +277,21 @@ def admin_impersonate_user(
     if profile.get("is_admin") and profile["name"] != admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Je kunt niet inloggen als een andere admin.")
     logger.warning("Impersonation: admin %s signed in as %s (%s)", admin, profile["name"], profile["id"])
+    impersonation_log.record(admin, profile["name"], impersonation_log.LOGIN)
 
     # get_current_user resolves this token by `sub` alone (profiles.id), so it
     # works for guest profiles without any linked login too. The metadata only
     # mirrors a real token's shape; nothing on the backend reads it.
     is_discord = bool(profile.get("discord_id")) or not profile.get("email")
-    now = int(datetime.now(timezone.utc).timestamp())
+    now = int(datetime.now(UTC).timestamp())
     payload: dict = {
+        "iss": impersonation.ISSUER,
         "sub": profile["id"],
         "aud": "authenticated",
         "role": "authenticated",
         "iat": now,
-        "exp": now + 2 * 60 * 60,  # 2 hours
+        "exp": now + impersonation.LIFETIME_SECONDS,
+        "act": {"sub": admin},  # who is really behind it (RFC 8693)
         "app_metadata": {
             "provider": "discord" if is_discord else "google",
             "providers": ["discord" if is_discord else "google"],
@@ -293,7 +306,7 @@ def admin_impersonate_user(
     }
     if profile.get("email"):
         payload["email"] = profile["email"]
-    token = jwt.encode(payload, settings.supabase_jwt_secret, algorithm="HS256")
+    token = jwt.encode(payload, key, algorithm="HS256")
     return {"access_token": token, "name": profile["name"]}
 
 
@@ -363,6 +376,29 @@ def _revoke_whitelist(row: dict) -> None:
             logger.error("Failed to remove %s from the whitelist for %s: %s", column, row.get("name"), e)
 
 
+def _check_new_discord_id(row: dict, user_id: str, discord_id: str | None) -> None:
+    """The Discord ID decides whose login a profile is, so it is only typed in while nobody has logged in to it,
+    and never one that already belongs to another profile."""
+    if not profile_merge.is_placeholder(row):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{row['name']} is al ingelogd, dus het Discord ID ligt vast.",
+        )
+    if not discord_id:
+        return
+    try:
+        others = supabase.table(Tables.PROFILES).select("id, name").eq("discord_id", discord_id).execute().data or []
+    except Exception as e:
+        logger.error("Failed to look up Discord ID for user %s: %s", user_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    other = next((o for o in others if o["id"] != user_id), None)
+    if other:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Dit Discord ID hoort al bij {other['name']}. Voeg de profielen samen of haal het daar eerst weg.",
+        )
+
+
 @router.put(AdminRoutes.USER_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_update_user(
     user_id: str,
@@ -375,7 +411,12 @@ def admin_update_user(
         return
 
     try:
-        current = supabase.table(Tables.PROFILES).select("name, discord_id, is_active, allow_dm, aliases").eq("id", user_id).execute()
+        current = (
+            supabase.table(Tables.PROFILES)
+            .select("name, discord_id, discord_username, email, avatar_url, is_active, allow_dm, aliases")
+            .eq("id", user_id)
+            .execute()
+        )
     except Exception as e:
         logger.error("Failed to fetch user %s for update: %s", user_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -383,6 +424,11 @@ def admin_update_user(
     if not current.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gebruiker niet gevonden.")
     row = current.data[0]
+
+    if "discord_id" in updates:
+        updates["discord_id"] = updates["discord_id"] or None
+        if updates["discord_id"] != row.get("discord_id"):
+            _check_new_discord_id(row, user_id, updates["discord_id"])
 
     try:
         resp = supabase.table(Tables.PROFILES).update(updates).eq("id", user_id).execute()
@@ -400,10 +446,19 @@ def admin_update_user(
         _after_deactivation(row, settings)
 
 
+def _report_bulk_failures(failed: int, total: int) -> None:
+    """A bulk action that skips items on errors must not answer "done"; the admin sees how many did not go through."""
+    if failed:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"{failed} van {total} is niet gelukt. Ververs de pagina en probeer het opnieuw.",
+        )
+
+
 @router.delete(AdminRoutes.USER_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_delete_user(
     user_id: str,
-    _: str = Depends(get_admin_user),
+    admin_name: str = Depends(get_admin_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
     try:
@@ -415,6 +470,11 @@ def admin_delete_user(
     if not current.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gebruiker niet gevonden.")
     row = current.data[0]
+    if row.get("name") == admin_name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Je kunt je eigen account niet verwijderen. Vraag een andere beheerder.",
+        )
 
     if row.get("name"):
         _remove_user_from_all_events(row["name"], row.get("aliases"))
@@ -436,24 +496,30 @@ def admin_delete_user(
 @router.post(AdminRoutes.USERS_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_delete_users(
     body: BulkDeleteUsersRequest,
-    _: str = Depends(get_admin_user),
+    admin_name: str = Depends(get_admin_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
+    failed = 0
     for user_id in body.user_ids:
         try:
             current = supabase.table(Tables.PROFILES).select("name, discord_id, email, allow_dm, aliases").eq("id", user_id).execute()
         except Exception as e:
             logger.error("Failed to fetch user %s during bulk delete: %s", user_id, e)
+            failed += 1
             continue
         if not current.data:
             continue
         row = current.data[0]
+        if row.get("name") == admin_name:
+            failed += 1  # never your own account
+            continue
         if row.get("name"):
             _remove_user_from_all_events(row["name"], row.get("aliases"))
         try:
             supabase.table(Tables.PROFILES).delete().eq("id", user_id).execute()
         except Exception as e:
             logger.error("Failed to delete user %s during bulk delete: %s", user_id, e)
+            failed += 1
             continue
         _revoke_whitelist(row)
         if row.get("allow_dm", True) and row.get("discord_id"):
@@ -461,28 +527,35 @@ def admin_bulk_delete_users(
                 discord_bot.send_removed_dm(settings.discord_bot_token, row["discord_id"])
             except Exception as e:
                 logger.warning("Failed to send removal DM to %s: %s", row.get("discord_id"), e)
+    _report_bulk_failures(failed, len(body.user_ids))
 
 
 @router.post(AdminRoutes.USERS_BULK_DEACTIVATE, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_deactivate_users(
     body: BulkDeactivateUsersRequest,
-    _: str = Depends(get_admin_user),
+    admin_name: str = Depends(get_admin_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
     """The same as deactivating each member in their edit sheet: no more login, off every list, a message on Discord."""
+    failed = 0
     for user_id in body.user_ids:
         try:
             current = supabase.table(Tables.PROFILES).select("name, discord_id, is_active, allow_dm, aliases").eq("id", user_id).execute()
             if not current.data:
                 continue
             row = current.data[0]
+            if row.get("name") == admin_name:
+                failed += 1  # an admin who deactivates themselves locks themselves out
+                continue
             supabase.table(Tables.PROFILES).update({"is_active": False}).eq("id", user_id).execute()
         except Exception as e:
             logger.error("Failed to deactivate user %s: %s", user_id, e)
+            failed += 1
             continue
         forget_viewer(row["name"])
         if row.get("is_active") is not False:
             _after_deactivation(row, settings)
+    _report_bulk_failures(failed, len(body.user_ids))
 
 
 # ── Whitelist ──────────────────────────────────────────────────────────────────
@@ -531,6 +604,94 @@ def admin_delete_whitelist_entry(entry_id: str, _: str = Depends(get_admin_user)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
 
+# ── Parking spots (everybody's, to move or clear) ─────────────────────────────
+
+@router.get(AdminRoutes.PARKING, response_model=list[ParkingSpot])
+def admin_list_parking_spots(_: str = Depends(get_admin_user)) -> list[ParkingSpot]:
+    try:
+        return supabase.table(Tables.PARKING_SPOTS).select("*").order("created_at", desc=True).execute().data or []
+    except Exception as e:
+        logger.error("Failed to list all parking spots: %s", e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
+@router.put(AdminRoutes.PARKING_SPOT, response_model=ParkingSpot)
+def admin_move_parking_spot(spot_id: str, body: MoveParkingSpotRequest, admin: str = Depends(get_admin_user)) -> ParkingSpot:
+    try:
+        res = (
+            supabase.table(Tables.PARKING_SPOTS)
+            .update({"lat": body.lat, "lng": body.lng, "placed_by": admin})
+            .eq("id", spot_id)
+            .execute()
+        )
+    except Exception as e:
+        logger.error("Failed to move parking spot %s: %s", spot_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not res.data:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parkeerplek niet gevonden.")
+    return res.data[0]
+
+
+@router.delete(AdminRoutes.PARKING_SPOT, status_code=status.HTTP_204_NO_CONTENT)
+def admin_delete_parking_spot(spot_id: str, _: str = Depends(get_admin_user)) -> None:
+    try:
+        supabase.table(Tables.PARKING_SPOTS).delete().eq("id", spot_id).execute()
+    except Exception as e:
+        logger.error("Failed to delete parking spot %s: %s", spot_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
+# ── Planning (where the admins put each car on the map) ───────────────────────
+
+@router.get(AdminRoutes.PLAN_PINS, response_model=list[PlanPin])
+def admin_list_plan_pins(_: str = Depends(get_admin_user)) -> list[PlanPin]:
+    try:
+        return supabase.table(Tables.RIDE_PLAN_PINS).select("ride_id, lat, lng").execute().data or []
+    except Exception as e:
+        logger.error("Failed to list planning pins: %s", e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
+@router.put(AdminRoutes.PLAN_PIN, response_model=PlanPin)
+def admin_set_plan_pin(ride_id: str, body: SetPlanPinRequest, _: str = Depends(get_admin_user)) -> PlanPin:
+    try:
+        if not supabase.table(Tables.RIDES).select("id").eq("id", ride_id).execute().data:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rit niet gevonden.")
+        row = {"ride_id": ride_id, "lat": body.lat, "lng": body.lng, "updated_at": "now()"}
+        supabase.table(Tables.RIDE_PLAN_PINS).upsert(row, on_conflict="ride_id").execute()
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Failed to set the planning pin of ride %s: %s", ride_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    return PlanPin(ride_id=ride_id, lat=body.lat, lng=body.lng)
+
+
+@router.delete(AdminRoutes.PLAN_PIN, status_code=status.HTTP_204_NO_CONTENT)
+def admin_delete_plan_pin(ride_id: str, _: str = Depends(get_admin_user)) -> None:
+    try:
+        supabase.table(Tables.RIDE_PLAN_PINS).delete().eq("ride_id", ride_id).execute()
+    except Exception as e:
+        logger.error("Failed to remove the planning pin of ride %s: %s", ride_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
+def _without(name: str):
+    """For `update_list`: the list as it is at that moment, minus this name."""
+    return lambda names, _row: [n for n in names if n != name] if name in names else None
+
+
+def _row_before(table: str, row_id: str) -> dict:
+    """A ride or activity as it is before a change, to tell its people what is different. Not being able to read it is
+    no reason to refuse the change; then nobody is told."""
+    try:
+        rows = supabase.table(table).select("*").eq("id", row_id).execute().data
+        return rows[0] if rows else {}
+    except Exception as e:
+        logger.warning("Could not read %s %s before changing it: %s", table, row_id, e)
+        return {}
+
+
 # ── Rides ──────────────────────────────────────────────────────────────────────
 
 @router.get(AdminRoutes.RIDES, response_model=list[Ride])
@@ -566,11 +727,22 @@ def admin_create_ride(
 def admin_update_ride(
     ride_id: str,
     body: AdminUpdateRideRequest,
-    _: str = Depends(get_admin_user),
+    background_tasks: BackgroundTasks,
+    admin: str = Depends(get_admin_user),
 ) -> None:
-    updates = _build_updates(body, nullable_fields={"linked_event_id"})
+    updates = build_updates(body, nullable_fields={"linked_event_id", "end_location"})
     if not updates:
         return
+    before = _row_before(Tables.RIDES, ride_id)
+    # A time an admin picks for a car without one makes it known (23:59 is the stand-in it had).
+    if "departure_time" in updates and not str(updates["departure_time"]).endswith("23:59"):
+        if before.get("time_known") is False:
+            updates["time_known"] = True
+        # A new departure time gets its own reminder.
+        if before.get("reminded_at"):
+            old = str(before.get("departure_time") or "").replace(" ", "T")[:16]
+            if old != str(updates["departure_time"]).replace(" ", "T")[:16]:
+                updates["reminded_at"] = None
     try:
         resp = supabase.table(Tables.RIDES).update(updates).eq("id", ride_id).execute()
     except Exception as e:
@@ -578,41 +750,42 @@ def admin_update_ride(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rit niet gevonden.")
+    background_tasks.add_task(change_messages.ride_changed, before, dict(updates), admin)
 
 
 @router.delete(AdminRoutes.RIDE_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def admin_delete_ride(ride_id: str, _: str = Depends(get_admin_user)) -> None:
+def admin_delete_ride(ride_id: str, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user)) -> None:
     try:
-        supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute()
+        gone = supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute().data
     except Exception as e:
         logger.error("Failed to delete ride %s: %s", ride_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if gone:
+        background_tasks.add_task(change_messages.ride_deleted, gone[0], admin)
 
 
 @router.post(AdminRoutes.RIDES_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
-def admin_bulk_delete_rides(body: BulkDeleteRidesRequest, _: str = Depends(get_admin_user)) -> None:
+def admin_bulk_delete_rides(body: BulkDeleteRidesRequest, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user)) -> None:
+    failed = 0
     for ride_id in body.ride_ids:
         try:
+            before = _row_before(Tables.RIDES, ride_id)
             supabase.table(Tables.RIDES).delete().eq("id", ride_id).execute()
+            background_tasks.add_task(change_messages.ride_deleted, before, admin)
         except Exception as e:
             logger.error("Failed to delete ride %s during bulk delete: %s", ride_id, e)
+            failed += 1
+    _report_bulk_failures(failed, len(body.ride_ids))
 
 
 @router.delete(AdminRoutes.RIDE_PASSENGER, status_code=status.HTTP_204_NO_CONTENT)
-def admin_remove_passenger(ride_id: str, passenger: str, _: str = Depends(get_admin_user)) -> None:
-    try:
-        resp = supabase.table(Tables.RIDES).select("passengers").eq("id", ride_id).execute()
-    except Exception as e:
-        logger.error("Failed to fetch ride %s for passenger removal: %s", ride_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not resp.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Rit niet gevonden.")
-    passengers = [p for p in (resp.data[0].get("passengers") or []) if p != passenger]
-    try:
-        supabase.table(Tables.RIDES).update({"passengers": passengers}).eq("id", ride_id).execute()
-    except Exception as e:
-        logger.error("Failed to update passengers for ride %s: %s", ride_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+def admin_remove_passenger(
+    ride_id: str, passenger: str, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user),
+) -> None:
+    ride, _now = update_list(Tables.RIDES, ride_id, "passengers", _without(passenger), select="*", not_found="Rit niet gevonden.")
+    if passenger in (ride.get("passengers") or []):
+        background_tasks.add_task(change_messages.ride_seat_lost, ride, [passenger], admin)
+        background_tasks.add_task(change_messages.ride_left, ride, [passenger], admin)
 
 
 # ── Meals ──────────────────────────────────────────────────────────────────────
@@ -653,9 +826,10 @@ async def admin_create_meal(body: AdminCreateMealRequest, _: str = Depends(get_a
 async def admin_update_meal(
     meal_id: str,
     body: AdminUpdateMealRequest,
-    _: str = Depends(get_admin_user),
+    background_tasks: BackgroundTasks,
+    admin: str = Depends(get_admin_user),
 ) -> None:
-    updates = _build_updates(body, nullable_fields={
+    updates = build_updates(body, nullable_fields={
         "linked_event_id", "website", "menu_url", "maps_url", "description",
         "dietary_options", "parking_info", "extra_notes",
     })
@@ -663,6 +837,7 @@ async def admin_update_meal(
         return
     if updates.get("category_id"):
         await run_in_threadpool(require_category, updates["category_id"])
+    before = await run_in_threadpool(_row_before, Tables.MEALS, meal_id)
     await _resolve_update_coords(Tables.MEALS, meal_id, updates, "location", "maps_url")
     try:
         resp = await run_in_threadpool(lambda: supabase.table(Tables.MEALS).update(updates).eq("id", meal_id).execute())
@@ -671,6 +846,7 @@ async def admin_update_meal(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maaltijd niet gevonden.")
+    background_tasks.add_task(change_messages.activity_changed, before, dict(updates), admin)
 
 
 def _delete_meal(meal_id: str) -> None:
@@ -681,40 +857,35 @@ def _delete_meal(meal_id: str) -> None:
 
 
 @router.delete(AdminRoutes.MEAL_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def admin_delete_meal(meal_id: str, _: str = Depends(get_admin_user)) -> None:
+def admin_delete_meal(meal_id: str, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user)) -> None:
+    before = _row_before(Tables.MEALS, meal_id)
     try:
         _delete_meal(meal_id)
     except Exception as e:
         logger.error("Failed to delete meal %s: %s", meal_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    background_tasks.add_task(change_messages.activity_deleted, before, admin)
 
 
 @router.post(AdminRoutes.MEALS_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
-def admin_bulk_delete_meals(body: BulkDeleteMealsRequest, _: str = Depends(get_admin_user)) -> None:
+def admin_bulk_delete_meals(body: BulkDeleteMealsRequest, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user)) -> None:
+    failed = 0
     for meal_id in body.meal_ids:
         try:
+            before = _row_before(Tables.MEALS, meal_id)
             _delete_meal(meal_id)
+            background_tasks.add_task(change_messages.activity_deleted, before, admin)
         except Exception as e:
             logger.error("Failed to delete meal %s during bulk delete: %s", meal_id, e)
+            failed += 1
+    _report_bulk_failures(failed, len(body.meal_ids))
 
 
 @router.delete(AdminRoutes.MEAL_PARTICIPANT, status_code=status.HTTP_204_NO_CONTENT)
 def admin_remove_meal_participant(
     meal_id: str, participant: str, _: str = Depends(get_admin_user)
 ) -> None:
-    try:
-        resp = supabase.table(Tables.MEALS).select("participants").eq("id", meal_id).execute()
-    except Exception as e:
-        logger.error("Failed to fetch meal %s for participant removal: %s", meal_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not resp.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maaltijd niet gevonden.")
-    participants = [p for p in (resp.data[0].get("participants") or []) if p != participant]
-    try:
-        supabase.table(Tables.MEALS).update({"participants": participants}).eq("id", meal_id).execute()
-    except Exception as e:
-        logger.error("Failed to update participants for meal %s: %s", meal_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    update_list(Tables.MEALS, meal_id, "participants", _without(participant), not_found="Activiteit niet gevonden.")
 
 
 # ── Expenses ───────────────────────────────────────────────────────────────────
@@ -725,7 +896,7 @@ def admin_update_expense(
     body: AdminUpdateExpenseRequest,
     _: str = Depends(get_admin_user),
 ) -> None:
-    updates = _build_updates(body, nullable_fields={"linked_event_id"})
+    updates = build_updates(body, nullable_fields={"linked_event_id"})
     if not updates:
         return
     try:
@@ -735,6 +906,20 @@ def admin_update_expense(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Uitgave niet gevonden.")
+
+
+@router.put(AdminRoutes.EXPENSE_ITEM, status_code=status.HTTP_204_NO_CONTENT)
+def admin_assign_receipt_item(expense_id: str, item_id: str, body: AssignItemRequest, _: str = Depends(get_admin_user)) -> None:
+    """Who had this line of the receipt, chosen for them."""
+    if body.participant:
+        try:
+            known = supabase.table(Tables.PROFILES).select("name").eq("name", body.participant).execute().data
+        except Exception as e:
+            logger.error("Failed to look up %s: %s", body.participant, e)
+            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+        if not known:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gebruiker niet gevonden.")
+    assign_receipt_item(expense_id, item_id, body.participant)
 
 
 @router.delete(AdminRoutes.EXPENSE_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
@@ -757,17 +942,22 @@ def admin_delete_expense(expense_id: str, _: str = Depends(get_admin_user)) -> N
 def admin_set_share_status(
     share_id: str,
     body: AdminSetShareStatusRequest,
+    background_tasks: BackgroundTasks,
     _: str = Depends(get_admin_user),
+    settings: Settings = Depends(get_settings),
 ) -> None:
     """Lets an admin directly set a share's status (including reverting it),
     unlike the user-facing claim/confirm endpoints which only move forward
     one step at a time."""
     if share_in_open_settlement(share_id):
+        if body.status == "confirmed":
+            confirm_settlement_of_share(share_id, background_tasks, settings)
+            return
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Dit aandeel zit in een lopende afrekening. Bevestig of trek die in onder Afrekenen.",
         )
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     updates: dict = {"status": body.status}
     if body.status == "pending":
         updates["claimed_at"] = None
@@ -783,8 +973,8 @@ def admin_set_share_status(
             )
             if existing.data and not existing.data.get("claimed_at"):
                 updates["claimed_at"] = now
-        except Exception:
-            pass  # non-fatal — worst case claimed_at stays as it was
+        except Exception as e:
+            logger.warning("Could not read claimed_at, leaving it as it was: %s", e)
 
     try:
         resp = supabase.table(Tables.EXPENSE_SHARES).update(updates).eq("id", share_id).execute()
@@ -823,21 +1013,27 @@ def admin_list_event_days(_: str = Depends(get_admin_user)) -> list[EventDay]:
 @router.post(AdminRoutes.EVENTS_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_delete_events(body: BulkDeleteEventsRequest, _: str = Depends(get_admin_user)) -> None:
     """Deletes each event and, via ON DELETE CASCADE, every one of its days."""
+    failed = 0
     for event_id in body.event_ids:
         try:
             supabase.table(Tables.EVENTS).delete().eq("id", event_id).execute()
         except Exception as e:
             logger.error("Failed to delete event %s during bulk delete: %s", event_id, e)
+            failed += 1
+    _report_bulk_failures(failed, len(body.event_ids))
 
 
 @router.post(AdminRoutes.EVENTS_BULK_SET_GROUP, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_set_event_group(body: BulkSetEventGroupRequest, _: str = Depends(get_admin_user)) -> None:
     """Assign or clear the event_group_id filter label on multiple events."""
+    failed = 0
     for event_id in body.event_ids:
         try:
             supabase.table(Tables.EVENTS).update({"event_group_id": body.group_id}).eq("id", event_id).execute()
         except Exception as e:
             logger.error("Failed to set event_group_id for event %s: %s", event_id, e)
+            failed += 1
+    _report_bulk_failures(failed, len(body.event_ids))
 
 
 @router.post(AdminRoutes.EVENTS, response_model=Event, status_code=status.HTTP_201_CREATED)
@@ -861,15 +1057,32 @@ async def admin_create_event(body: AdminCreateEventRequest, _: str = Depends(get
     return resp.data[0]
 
 
+def _moment(value: str | None) -> datetime | None:
+    """A sale time to compare: "2027-01-10T10:00" is the same one as with seconds, or with its offset."""
+    if not value:
+        return None
+    try:
+        when = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return when.replace(tzinfo=ZoneInfo("Europe/Amsterdam")) if when.tzinfo is None else when
+
+
 @router.put(AdminRoutes.EVENT_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 async def admin_update_event(event_id: str, body: AdminUpdateEventRequest, _: str = Depends(get_admin_user)) -> None:
-    updates = _build_updates(body, nullable_fields={
-        "event_group_id", "event_type", "hotel_location", "hotel_location_maps_url", "hotel_info",
+    updates = build_updates(body, nullable_fields={
+        "event_group_id", "event_type", "hotel_location", "hotel_location_maps_url", "hotel_info", "hotel_booking_name",
         "image_url", "description", "location", "location_maps_url", "website", "ticket_url",
         "ticket_sale_start", "locker_info", "parking_info", "special_instructions", "what_to_bring",
     })
     if not updates:
         return
+    if "ticket_sale_start" in updates:
+        # A corrected sale time must be announced again; the old "already sent" marks no longer apply. The form always
+        # sends the time along, so only when it really is another one.
+        before = await run_in_threadpool(_row_before, Tables.EVENTS, event_id)
+        if not before or _moment(before.get("ticket_sale_start")) != _moment(updates["ticket_sale_start"]):
+            updates["ticket_reminders_sent"] = []
     await _resolve_update_coords(Tables.EVENTS, event_id, updates, "location", "location_maps_url")
     await _resolve_update_coords(Tables.EVENTS, event_id, updates, "hotel_location", "hotel_location_maps_url")
     try:
@@ -909,16 +1122,24 @@ def admin_create_event_day(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evenement niet gevonden.")
 
     try:
-        existing_days = supabase.table(Tables.EVENT_DAYS).select("id").eq("event_id", event_id).execute().data
+        existing_days = supabase.table(Tables.EVENT_DAYS).select("id, date, has_con").eq("event_id", event_id).execute().data
+        if any(str(parse_day(d["date"])) == body.date for d in existing_days):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Dit evenement heeft deze dag al.")
         resp = supabase.table(Tables.EVENT_DAYS).insert({
             "event_id": event_id,
             "date": body.date,
             "has_con": body.has_con,
         }).execute()
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error("Failed to create day for event %s: %s", event_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
+    _rearm_if_moved(event_id, existing_days)
+    if len(existing_days) == 1:
+        # From now on the trip goes by the event's id.
+        rename_trip(existing_days[0]["id"], event_id)
     if not existing_days:
         # First day added to a brand-new event — this is the moment there's
         # actually a date to announce, so the "event created" DM fires here
@@ -929,22 +1150,110 @@ def admin_create_event_day(
             settings.discord_bot_token,
             notification_service.NotificationCategory.EVENT_CREATED,
             M.DM_EVENT_CREATED.format(
-                event_name=event["event_name"],
+                event_name=discord_bot.escape_markdown(event["event_name"]),
                 date=body.date,
-                location_line=f"\n📍 {event['location']}" if event.get("location") else "",
+                location_line=f"\n📍 {discord_bot.escape_markdown(event['location'])}" if event.get("location") else "",
             ),
         )
 
     return resp.data[0]
 
 
+def _rearm_event_reminders(event_id: str | None) -> None:
+    """The countdown notices are marked as sent per event; when its first day moves they are due again."""
+    if not event_id:
+        return
+    try:
+        supabase.table(Tables.EVENTS).update({"reminders_sent": []}).eq("id", event_id).execute()
+    except Exception as e:
+        logger.warning("Could not re-arm the reminders of event %s: %s", event_id, e)
+
+
+def _rearm_if_moved(event_id: str | None, before: list[dict]) -> None:
+    """Only when the date it counts down to is another one: a day added at the end must not send "nog 7 dagen" again."""
+    if not event_id:
+        return
+    try:
+        now = supabase.table(Tables.EVENT_DAYS).select("id, date, has_con").eq("event_id", event_id).execute().data or []
+    except Exception as e:
+        logger.warning("Could not read the days of event %s for its reminders: %s", event_id, e)
+        return
+    if countdown_date(now) != countdown_date(before):
+        _rearm_event_reminders(event_id)
+
+
+def _event_days(event_id: str) -> list[dict]:
+    return supabase.table(Tables.EVENT_DAYS).select("*").eq("event_id", event_id).execute().data or []
+
+
+def _move(event_id: str, moves: dict[str, date], admin: str, background_tasks: BackgroundTasks) -> None:
+    """Days to another date, with what is on them, and tell who signed up."""
+    try:
+        days = _event_days(event_id)
+        after = [moves.get(d["id"]) or parse_day(d["date"]) for d in days]
+        if len(set(after)) < len(after):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Dit evenement heeft al een dag op die datum.")
+        move_days(days, moves, parse_day)
+        event = supabase.table(Tables.EVENTS).select("event_name").eq("id", event_id).execute().data or [{}]
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("Failed to move days of event %s: %s", event_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Verplaatsen is niet gelukt. Er is niets veranderd. Probeer het opnieuw.")
+    _rearm_if_moved(event_id, days)
+    moved = [d for d in days if d["id"] in moves and moves[d["id"]] != parse_day(d["date"])]
+    if moved:
+        names = list(dict.fromkeys(n for d in moved for n in d.get("participants") or []))
+        first = min(moves[d["id"]] for d in moved).isoformat()
+        background_tasks.add_task(
+            change_messages.event_moved, event[0], names, first, event_id if len(days) > 1 else days[0]["id"], admin,
+        )
+
+
+@router.post(AdminRoutes.EVENT_MOVE, status_code=status.HTTP_204_NO_CONTENT)
+def admin_move_event(
+    event_id: str, body: MoveEventRequest, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user),
+) -> None:
+    """The whole event to another first date; the other days keep their distance to it."""
+    try:
+        days = {d["id"]: parse_day(d["date"]) for d in _event_days(event_id)}
+    except Exception as e:
+        logger.error("Failed to read the days of event %s: %s", event_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    known = [d for d in days.values() if d]
+    if not known or len(known) < len(days):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dit evenement heeft geen dagen om te verplaatsen.")
+    by = body.first_date - min(known)
+    if by:
+        _move(event_id, {i: d + by for i, d in days.items() if d}, admin, background_tasks)
+
+
 @router.put(AdminRoutes.EVENT_DAY_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_update_event_day(
     day_id: str,
     body: UpdateEventDayRequest,
-    _: str = Depends(get_admin_user),
+    background_tasks: BackgroundTasks,
+    admin: str = Depends(get_admin_user),
 ) -> None:
-    updates = _build_updates(body)
+    updates = build_updates(body)
+    if not updates:
+        return
+    try:
+        day = supabase.table(Tables.EVENT_DAYS).select("event_id").eq("id", day_id).execute().data
+        before = _event_days(day[0]["event_id"]) if day else []
+    except Exception as e:
+        logger.error("Failed to read day %s: %s", day_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    if not day:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dag niet gevonden.")
+    # Another date takes along what is on the day.
+    new_date = updates.pop("date", None)
+    if new_date:
+        try:
+            target = date.fromisoformat(new_date)
+        except ValueError:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Deze datum bestaat niet.")
+        _move(day[0]["event_id"], {day_id: target}, admin, background_tasks)
     if not updates:
         return
     try:
@@ -954,12 +1263,35 @@ def admin_update_event_day(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dag niet gevonden.")
+    _rearm_if_moved(day[0]["event_id"], before)
 
 
 @router.delete(AdminRoutes.EVENT_DAY_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_delete_event_day(day_id: str, _: str = Depends(get_admin_user)) -> None:
     try:
+        linked = {
+            label: len(supabase.table(table).select("id").eq("linked_event_id", day_id).execute().data or [])
+            for label, table in (("ritten", Tables.RIDES), ("activiteiten", Tables.MEALS), ("uitgaven", Tables.EXPENSES))
+        }
+        linked = {label: n for label, n in linked.items() if n}
+        if linked:
+            # Deleting would silently unlink them, leaving rides and bills that belong to no day.
+            parts = ", ".join(f"{n} {label}" for label, n in linked.items())
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Deze dag heeft nog {parts}. Verplaats of verwijder die eerst.",
+            )
+        day = supabase.table(Tables.EVENT_DAYS).select("event_id").eq("id", day_id).execute().data
+        before = _event_days(day[0]["event_id"]) if day else []
         supabase.table(Tables.EVENT_DAYS).delete().eq("id", day_id).execute()
+        if day:
+            _rearm_if_moved(day[0]["event_id"], before)
+            left = [d["id"] for d in before if d["id"] != day_id]
+            if len(left) == 1:
+                # One day left: the trip goes by that day's id again.
+                rename_trip(day[0]["event_id"], left[0])
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error("Failed to delete day %s: %s", day_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -969,40 +1301,15 @@ def admin_delete_event_day(day_id: str, _: str = Depends(get_admin_user)) -> Non
 def admin_remove_event_participant(
     day_id: str, participant: str, _: str = Depends(get_admin_user)
 ) -> None:
-    try:
-        resp = supabase.table(Tables.EVENT_DAYS).select("participants").eq("id", day_id).execute()
-    except Exception as e:
-        logger.error("Failed to fetch day %s for participant removal: %s", day_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not resp.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dag niet gevonden.")
-    participants = [p for p in (resp.data[0].get("participants") or []) if p != participant]
-    try:
-        supabase.table(Tables.EVENT_DAYS).update({"participants": participants}).eq("id", day_id).execute()
-    except Exception as e:
-        logger.error("Failed to update participants for day %s: %s", day_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    update_list(Tables.EVENT_DAYS, day_id, "participants", _without(participant), not_found="Dag niet gevonden.")
 
 
 @router.post(AdminRoutes.EVENT_DAY_BULK_RSVP, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_rsvp_event(day_id: str, body: BulkRsvpRequest, _: str = Depends(get_admin_user)) -> None:
-    try:
-        resp = supabase.table(Tables.EVENT_DAYS).select("participants").eq("id", day_id).execute()
-    except Exception as e:
-        logger.error("Failed to fetch day %s for bulk RSVP: %s", day_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not resp.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dag niet gevonden.")
-
-    participants = list(resp.data[0].get("participants") or [])
-    new_names = [n for n in body.user_names if n not in participants]
-    if new_names:
-        participants.extend(new_names)
-        try:
-            supabase.table(Tables.EVENT_DAYS).update({"participants": participants}).eq("id", day_id).execute()
-        except Exception as e:
-            logger.error("Failed to update participants for day %s during bulk RSVP: %s", day_id, e)
-            raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    update_list(
+        Tables.EVENT_DAYS, day_id, "participants",
+        lambda names, _row: list(dict.fromkeys([*names, *body.user_names])), not_found="Dag niet gevonden.",
+    )
 
 
 # ── Hotel Rooms (admin) ──────────────────────────────────────────────────────────
@@ -1127,10 +1434,22 @@ def admin_create_event_group(body: CreateEventGroupRequest, _: str = Depends(get
     return resp.data[0]
 
 
+def _delete_event_group(group_id: str) -> None:
+    """Removes the group and clears it from the events that carried its name."""
+    named = supabase.table(Tables.EVENT_GROUPS).select("name").eq("id", group_id).execute().data
+    supabase.table(Tables.EVENT_GROUPS).delete().eq("id", group_id).execute()
+    if named:
+        supabase.table(Tables.EVENTS).update({"event_group_id": None}).eq("event_group_id", named[0]["name"]).execute()
+
+
 @router.put(AdminRoutes.EVENT_GROUP_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_update_event_group(group_id: str, body: UpdateEventGroupRequest, _: str = Depends(get_admin_user)) -> None:
     try:
+        old = supabase.table(Tables.EVENT_GROUPS).select("name").eq("id", group_id).execute().data
         resp = supabase.table(Tables.EVENT_GROUPS).update({"name": body.name}).eq("id", group_id).execute()
+        if resp.data and old and old[0]["name"] != body.name:
+            # Events store the group's name, not its id, so they follow the rename.
+            supabase.table(Tables.EVENTS).update({"event_group_id": body.name}).eq("event_group_id", old[0]["name"]).execute()
     except Exception as e:
         logger.error("Failed to update event group %s: %s", group_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -1141,7 +1460,7 @@ def admin_update_event_group(group_id: str, body: UpdateEventGroupRequest, _: st
 @router.delete(AdminRoutes.EVENT_GROUP_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_delete_event_group(group_id: str, _: str = Depends(get_admin_user)) -> None:
     try:
-        supabase.table(Tables.EVENT_GROUPS).delete().eq("id", group_id).execute()
+        _delete_event_group(group_id)
     except Exception as e:
         logger.error("Failed to delete event group %s: %s", group_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -1149,11 +1468,14 @@ def admin_delete_event_group(group_id: str, _: str = Depends(get_admin_user)) ->
 
 @router.post(AdminRoutes.EVENT_GROUPS_BULK_DELETE, status_code=status.HTTP_204_NO_CONTENT)
 def admin_bulk_delete_event_groups(body: BulkDeleteEventGroupsRequest, _: str = Depends(get_admin_user)) -> None:
+    failed = 0
     for group_id in body.group_ids:
         try:
-            supabase.table(Tables.EVENT_GROUPS).delete().eq("id", group_id).execute()
+            _delete_event_group(group_id)
         except Exception as e:
             logger.error("Failed to delete event group %s during bulk delete: %s", group_id, e)
+            failed += 1
+    _report_bulk_failures(failed, len(body.group_ids))
 
 
 # ── Badges ─────────────────────────────────────────────────────────────────────
@@ -1259,497 +1581,3 @@ def admin_unassign_badge(user_id: str, badge_id: str, _: str = Depends(get_admin
         supabase.table(Tables.PROFILES).update({"badge_ids": [b for b in ids if b != badge_id]}).eq("id", user_id).execute()
     except Exception as e:
         logger.error("Failed to unassign badge %s from user %s: %s", badge_id, user_id, e)
-
-
-# ── Announcements ────────────────────────────────────────────────────────────
-
-@router.get(AdminRoutes.ANNOUNCEMENTS, response_model=list[Announcement])
-def admin_list_announcements(_: str = Depends(get_admin_user)) -> list[Announcement]:
-    try:
-        return (
-            supabase.table(Tables.ANNOUNCEMENTS)
-            .select("*")
-            .order("created_at", desc=True)
-            .execute()
-            .data
-        )
-    except Exception as e:
-        logger.error("Failed to list announcements: %s", e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-
-
-@router.post(AdminRoutes.ANNOUNCEMENTS, response_model=Announcement, status_code=status.HTTP_201_CREATED)
-def admin_create_announcement(
-    body: CreateAnnouncementRequest,
-    background_tasks: BackgroundTasks,
-    admin: str = Depends(get_admin_user),
-    settings: Settings = Depends(get_settings),
-) -> Announcement:
-    try:
-        resp = (
-            supabase.table(Tables.ANNOUNCEMENTS)
-            .insert({**body.model_dump(), "created_by": admin})
-            .execute()
-        )
-    except Exception as e:
-        logger.error("Failed to create announcement: %s", e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-
-    if body.notify_discord:
-        background_tasks.add_task(
-            discord_service.notify_announcement,
-            settings.discord_webhook_url,
-            settings.app_url,
-            message=body.message,
-            severity=body.severity,
-        )
-
-    return resp.data[0]
-
-
-@router.put(AdminRoutes.ANNOUNCEMENT_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def admin_update_announcement(
-    announcement_id: str, body: UpdateAnnouncementRequest, _: str = Depends(get_admin_user)
-) -> None:
-    updates = {k: v for k, v in body.model_dump().items() if v is not None}
-    if not updates:
-        return
-    try:
-        resp = supabase.table(Tables.ANNOUNCEMENTS).update(updates).eq("id", announcement_id).execute()
-    except Exception as e:
-        logger.error("Failed to update announcement %s: %s", announcement_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not resp.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Aankondiging niet gevonden.")
-
-
-@router.delete(AdminRoutes.ANNOUNCEMENT_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def admin_delete_announcement(announcement_id: str, _: str = Depends(get_admin_user)) -> None:
-    try:
-        supabase.table(Tables.ANNOUNCEMENTS).delete().eq("id", announcement_id).execute()
-    except Exception as e:
-        logger.error("Failed to delete announcement %s: %s", announcement_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-
-
-# ── Feedback ─────────────────────────────────────────────────────────────────
-
-@router.get(AdminRoutes.FEEDBACK, response_model=list[Feedback])
-def admin_list_feedback(_: str = Depends(get_admin_user)) -> list[Feedback]:
-    try:
-        return supabase.table(Tables.FEEDBACK).select("*").order("created_at", desc=True).execute().data
-    except Exception as e:
-        logger.error("Failed to list feedback: %s", e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-
-
-@router.put(AdminRoutes.FEEDBACK_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def admin_update_feedback(feedback_id: str, body: UpdateFeedbackRequest, _: str = Depends(get_admin_user)) -> None:
-    try:
-        resp = supabase.table(Tables.FEEDBACK).update({"status": body.status}).eq("id", feedback_id).execute()
-    except Exception as e:
-        logger.error("Failed to update feedback %s: %s", feedback_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not resp.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Feedback niet gevonden.")
-
-
-@router.delete(AdminRoutes.FEEDBACK_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def admin_delete_feedback(feedback_id: str, _: str = Depends(get_admin_user)) -> None:
-    try:
-        supabase.table(Tables.FEEDBACK).delete().eq("id", feedback_id).execute()
-    except Exception as e:
-        logger.error("Failed to delete feedback %s: %s", feedback_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-
-
-# ── Changelog ──────────────────────────────────────────────────────────────────
-
-@router.get(AdminRoutes.CHANGELOG, response_model=list[ChangelogEntry])
-def admin_list_changelog_entries(_: str = Depends(get_admin_user)) -> list[ChangelogEntry]:
-    try:
-        return (
-            supabase.table(Tables.CHANGELOG_ENTRIES)
-            .select("*")
-            .order("released_at", desc=True)
-            .order("created_at", desc=True)
-            .execute()
-            .data
-        )
-    except Exception as e:
-        logger.error("Failed to list changelog entries: %s", e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-
-
-@router.post(AdminRoutes.CHANGELOG, response_model=ChangelogEntry, status_code=status.HTTP_201_CREATED)
-def admin_create_changelog_entry(
-    body: CreateChangelogEntryRequest,
-    admin: str = Depends(get_admin_user),
-) -> ChangelogEntry:
-    try:
-        resp = (
-            supabase.table(Tables.CHANGELOG_ENTRIES)
-            .insert({**body.model_dump(), "created_by": admin})
-            .execute()
-        )
-    except Exception as e:
-        logger.error("Failed to create changelog entry: %s", e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    return resp.data[0]
-
-
-@router.put(AdminRoutes.CHANGELOG_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def admin_update_changelog_entry(
-    entry_id: str, body: UpdateChangelogEntryRequest, _: str = Depends(get_admin_user)
-) -> None:
-    updates = {k: v for k, v in body.model_dump().items() if v is not None}
-    if not updates:
-        return
-    try:
-        resp = supabase.table(Tables.CHANGELOG_ENTRIES).update(updates).eq("id", entry_id).execute()
-    except Exception as e:
-        logger.error("Failed to update changelog entry %s: %s", entry_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    if not resp.data:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Wijzigingslog-item niet gevonden.")
-
-
-@router.delete(AdminRoutes.CHANGELOG_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def admin_delete_changelog_entry(entry_id: str, _: str = Depends(get_admin_user)) -> None:
-    try:
-        supabase.table(Tables.CHANGELOG_ENTRIES).delete().eq("id", entry_id).execute()
-    except Exception as e:
-        logger.error("Failed to delete changelog entry %s: %s", entry_id, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-
-
-# ── Image uploads ──────────────────────────────────────────────────────────────
-
-# An event cover is shown across a phone screen on the Hub, the agenda and the recap, and is usually
-# straight from a camera: stored at up to 1600 px of WebP, not as the 10 MB it came as.
-_COVER_MAX_SIDE = 1600
-
-
-def _store_admin_image(kind: str, folder: str, content: bytes) -> dict:
-    received = len(content)
-    started = time.perf_counter()
-    content, content_type, ext = clean_image(content, {"JPEG", "PNG", "WEBP"})
-    if kind == "event-cover":
-        shrunk = shrink_image(content, max_side=_COVER_MAX_SIDE)
-        if shrunk:
-            content, content_type, ext = shrunk
-    processed = time.perf_counter()
-    key = f"{folder}/{uuid.uuid4().hex}.{ext}"
-    try:
-        url = minio_client.upload_bytes(key, content, content_type)
-        # Where a slow upload spends its time, when somebody asks: the browser's own upload is the part before this.
-        logger.info(
-            "Stored a %s: %d KB received, %d KB stored, %.2fs processing, %.2fs storing",
-            kind, received // 1024, len(content) // 1024, processed - started, time.perf_counter() - processed,
-        )
-        return {"url": url}
-    except RuntimeError as e:
-        logger.error("%s upload failed (MinIO not configured): %s", kind, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
-    except Exception as e:
-        logger.error("MinIO upload of a %s failed: %s", kind, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Uploaden mislukt. Probeer het opnieuw.")
-
-
-@router.post(AdminRoutes.UPLOAD_IMAGE)
-async def admin_upload_image(
-    kind: str,
-    file: UploadFile = File(...),
-    _: str = Depends(get_admin_user),
-) -> dict:
-    """Store an event cover or badge image in MinIO and return its public URL.
-
-    These used to be uploaded from the browser straight into Supabase Storage,
-    which meant storage had to accept writes from any signed-in Supabase user —
-    including people who aren't on the whitelist. Now only the backend (and so
-    only admins) can write them, next to the rest of the app's images.
-    """
-    folder = _IMAGE_FOLDERS.get(kind)
-    if not folder:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Onbekend soort afbeelding.")
-
-    content = await read_capped(file, _IMAGE_MAX_BYTES)
-    return await run_in_threadpool(_store_admin_image, kind, folder, content)
-
-
-def _store_quick_upload(content: bytes) -> dict:
-    video = sniff_video(content)
-    if video:
-        content_type, ext = video
-        media = "video"
-    else:
-        if len(content) > _IMAGE_MAX_BYTES:
-            raise HTTPException(
-                status_code=413,
-                detail=f"Afbeelding te groot. Maximum is {_IMAGE_MAX_BYTES // (1024 * 1024)} MB.",
-            )
-        try:
-            content, content_type, ext = clean_image(content, {"JPEG", "PNG", "WEBP", "GIF"})
-        except HTTPException:
-            raise HTTPException(
-                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-                detail="Alleen afbeeldingen (JPG, PNG, WebP, GIF) en video's (MP4, MOV, WebM) zijn toegestaan.",
-            )
-        media = "image"
-    key = f"uploads/{uuid.uuid4().hex}.{ext}"
-    try:
-        url = minio_client.upload_bytes(key, content, content_type)
-    except RuntimeError as e:
-        logger.error("Quick upload failed (MinIO not configured): %s", e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
-    except Exception as e:
-        logger.error("MinIO quick upload failed: %s", e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Uploaden mislukt. Probeer het opnieuw.")
-    return {"url": url, "key": key, "media": media, "size": len(content)}
-
-
-@router.post(AdminRoutes.QUICK_UPLOAD)
-async def admin_quick_upload(
-    file: UploadFile = File(...),
-    _: str = Depends(get_admin_user),
-) -> dict:
-    """Upload an image or video to embed somewhere, and get its public URL.
-
-    Only what the bytes really are is accepted: images are re-encoded (which
-    also strips their location data), videos are checked by their file header
-    and stored as they are. Nothing else — no HTML, SVG or PDF — can be stored
-    here, so a link to an upload can never run a script in someone's browser.
-    """
-    content = await read_capped(file, _VIDEO_MAX_BYTES)
-    return await run_in_threadpool(_store_quick_upload, content)
-
-
-# ── CDN (the whole photo bucket) ───────────────────────────────────────────────
-
-_CDN_FOLDER_KINDS = {
-    "cosplay": "cosplay", "banners": "banner", "avatars": "avatar", "badges": "badge",
-    "event-covers": "event-cover", "uploads": "upload",
-}
-
-
-_STORY_KEY = re.compile(r"^[0-9a-f-]{36}/[0-9a-f-]{36}/[^/]+$")
-
-
-def _cdn_kind(key: str) -> str:
-    """Folders named after a feature are that feature's; story photos live
-    under <event id>/<day id>/; anything else is something we didn't put there."""
-    kind = _CDN_FOLDER_KINDS.get(key.split("/", 1)[0])
-    if kind:
-        return kind
-    return "story" if _STORY_KEY.match(key) else "other"
-
-
-def _cdn_owners(items: list[dict]) -> dict[str, str]:
-    """key -> who uploaded it, for what the database can tell us. Best effort:
-    a failed lookup just leaves those without an owner."""
-    owners: dict[str, str] = {}
-    urls = {i["url"]: i["key"] for i in items}
-    story_urls = [i["url"] for i in items if i["kind"] == "story"]
-    if story_urls:
-        try:
-            rows = supabase.table(Tables.STORY_PHOTOS).select("image_url, uploaded_by").in_("image_url", story_urls).execute().data or []
-            for r in rows:
-                owners[urls[r["image_url"]]] = r["uploaded_by"]
-        except Exception as e:
-            logger.error("CDN: story owner lookup failed: %s", e)
-    profile_items = [i for i in items if i["kind"] in ("banner", "avatar")]
-    if profile_items:
-        try:
-            names = {p["id"]: p["name"] for p in supabase.table(Tables.PROFILES).select("id, name").execute().data or []}
-            for i in profile_items:
-                parts = i["key"].split("/")  # banners|avatars/<user id>/<file>
-                if len(parts) >= 3 and parts[1] in names:
-                    owners[i["key"]] = names[parts[1]]
-        except Exception as e:
-            logger.error("CDN: banner/avatar owner lookup failed: %s", e)
-    cosplay_urls = [i["url"] for i in items if i["kind"] == "cosplay"]
-    if cosplay_urls:
-        try:
-            rows = supabase.table(Tables.COSPLAYS).select("user_name, inspo_images").overlaps("inspo_images", cosplay_urls).execute().data or []
-            for r in rows:
-                for u in r.get("inspo_images") or []:
-                    if u in urls:
-                        owners[urls[u]] = r["user_name"]
-        except Exception as e:
-            logger.error("CDN: cosplay owner lookup failed: %s", e)
-    return owners
-
-
-_EVENT_ID = re.compile(r"^[0-9a-f-]{36}$")
-
-# One zip is built and streamed in a single request, so it is bounded; a bigger
-# selection is downloaded in pieces (by feature or by event).
-_ZIP_MAX_BYTES = 1500 * 1024 * 1024
-_ZIP_MAX_FILES = 3000
-
-
-def _cdn_objects(kind: Optional[str], event: Optional[str]) -> tuple[list[dict], bool]:
-    """The bucket's objects, each tagged with its kind. Raises the 503 the CDN
-    endpoints share when the bucket cannot be read."""
-    if event is not None and not _EVENT_ID.match(event):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Ongeldig evenement.")
-    try:
-        objects, capped = minio_client.list_all_objects()
-    except RuntimeError as e:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
-    except Exception as e:
-        logger.error("CDN: listing the bucket failed: %s", e)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="De bucket kon niet worden uitgelezen. Controleer of MinIO bereikbaar is en de sleutel mag lijsten.",
-        )
-    # A story photo's thumbnail, preview and video poster belong to it: they are made and removed with it,
-    # so they are not listed (or zipped, or counted) as files of their own.
-    objects = [o for o in objects if not is_derivative(o["key"])]
-    for o in objects:
-        o["kind"] = _cdn_kind(o["key"])
-    return objects, capped
-
-
-def _cdn_choose(objects: list[dict], kind: Optional[str], event: Optional[str]) -> list[dict]:
-    """Narrow to one feature and/or one event (story photos are stored under
-    <event id>/, so the event is a key prefix)."""
-    chosen = objects
-    if kind:
-        chosen = [o for o in chosen if o["kind"] == kind]
-    if event:
-        chosen = [o for o in chosen if o["key"].startswith(f"{event}/")]
-    return chosen
-
-
-@router.get(AdminRoutes.CDN, response_model=CdnListing)
-def admin_cdn(
-    limit: int = Query(60, ge=1, le=300),
-    offset: int = Query(0, ge=0),
-    kind: Optional[str] = None,
-    event: Optional[str] = None,
-    _: str = Depends(get_admin_user),
-) -> CdnListing:
-    """Every file in the photo bucket, newest first — so an admin can look for
-    anything that shouldn't be there. `kind` narrows it to one feature, `event`
-    to the story photos of one event."""
-    objects, capped = _cdn_objects(kind, event)
-    counts: dict[str, int] = {}
-    for o in objects:
-        counts[o["kind"]] = counts.get(o["kind"], 0) + 1
-    chosen = _cdn_choose(objects, kind, event)
-    page = chosen[offset:offset + limit]
-    owners = _cdn_owners(page)
-    return CdnListing(
-        total=len(chosen),
-        total_size=sum(o["size"] for o in chosen),
-        capped=capped,
-        counts=counts,
-        download_limit_bytes=_ZIP_MAX_BYTES,
-        items=[CdnObject(**o, owner=owners.get(o["key"])) for o in page],
-    )
-
-
-def _cdn_zip_entries(objects: list[dict]):
-    for o in objects:
-        try:
-            content, _ = minio_client.get_object_bytes(o["key"])
-        except Exception as e:
-            # One unreadable file shouldn't ruin the rest; the log says which.
-            logger.error("CDN zip: skipping %s: %s", o["key"], e)
-            continue
-        yield o["key"], content
-
-
-@router.get(AdminRoutes.CDN_DOWNLOAD)
-def admin_download_cdn(
-    kind: Optional[str] = None,
-    event: Optional[str] = None,
-    admin: str = Depends(get_admin_user),
-) -> StreamingResponse:
-    """Everything the CDN page currently shows (one feature and/or event) as a
-    single zip, keeping the bucket's folders. Streamed as it is built, so a
-    large selection starts downloading at once."""
-    objects, _ = _cdn_objects(kind, event)
-    chosen = _cdn_choose(objects, kind, event)
-    if not chosen:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Er zijn geen bestanden om te downloaden.")
-    if len(chosen) > _ZIP_MAX_FILES or sum(o["size"] for o in chosen) > _ZIP_MAX_BYTES:
-        raise HTTPException(
-            status_code=413,
-            detail="Dit is te veel voor één zip. Kies eerst een onderdeel (of een evenement) en download die apart.",
-        )
-    logger.warning("CDN: admin %s downloads %d files (kind=%s, event=%s)", admin, len(chosen), kind, event)
-    label = "-".join(p for p in ("cdn", kind, event[:8] if event else None) if p)
-    return StreamingResponse(
-        stream_zip(_cdn_zip_entries(chosen)),
-        media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{label}.zip"'},
-    )
-
-
-def _forget_file(key: str, url: str) -> list[str]:
-    """Take every reference to a file out of the database before it is deleted,
-    so nothing is left pointing at an image that is gone. A badge cannot do
-    without its image, so a file a badge still uses is refused instead."""
-    badge = supabase.table(Tables.BADGES).select("name").eq("image_url", url).execute().data or []
-    if badge:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f"Deze afbeelding is het plaatje van de badge \"{badge[0]['name']}\". Vervang eerst de afbeelding van de badge.",
-        )
-    # The lighter copies of a story photo go with it (read before its row is deleted).
-    derived = [
-        _key_of_url(u)
-        for row in supabase.table(Tables.STORY_PHOTOS).select("*").eq("image_url", url).execute().data or []
-        for u in derivative_urls(row)
-    ]
-    supabase.table(Tables.STORY_PHOTOS).delete().eq("image_url", url).execute()
-    supabase.table(Tables.EVENTS).update({"image_url": None}).eq("image_url", url).execute()
-    supabase.table(Tables.PROFILES).update({"banner_url": None, "banner_position": None}).eq("banner_url", url).execute()
-    supabase.table(Tables.PROFILES).update({"avatar_url": None, "avatar_custom": False, "avatar_synced_at": None}).eq("avatar_url", url).execute()
-    for row in supabase.table(Tables.COSPLAYS).select("id, inspo_images").overlaps("inspo_images", [url]).execute().data or []:
-        kept = [u for u in (row.get("inspo_images") or []) if u != url]
-        supabase.table(Tables.COSPLAYS).update({"inspo_images": kept}).eq("id", row["id"]).execute()
-    return derived
-
-
-def _key_of_url(url: str) -> str:
-    return url.split(f"/{get_settings().minio_bucket}/", 1)[-1]
-
-
-@router.delete(AdminRoutes.CDN, status_code=status.HTTP_204_NO_CONTENT)
-def admin_delete_cdn_file(
-    key: str = Query(..., min_length=1, max_length=512),
-    admin: str = Depends(get_admin_user),
-) -> None:
-    """Delete any file in the bucket, whoever uploaded it. The story photo,
-    cosplay image, banner or event cover that used it loses it too."""
-    if ".." in key or key.startswith("/"):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Ongeldige bestandsnaam.")
-    try:
-        url = minio_client.public_url(key)
-    except Exception as e:
-        logger.error("CDN delete: MinIO not configured: %s", e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Opslag is niet ingesteld.")
-    try:
-        derived = _forget_file(key, url)
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error("CDN delete: cleaning up references to %s failed: %s", key, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    try:
-        minio_client.delete_object(key)
-    except Exception as e:
-        logger.error("CDN delete of %s failed: %s", key, e)
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Verwijderen mislukt. Probeer het opnieuw.")
-    # The ones the database named, and (a story file whose row is already gone, say after its event was deleted,
-    # names nothing) the ones its file name implies.
-    extras = list(dict.fromkeys([*derived, *(derivative_keys_by_name(key) if _cdn_kind(key) == "story" else [])]))
-    for extra in extras:
-        try:
-            minio_client.delete_object(extra)
-        except Exception:
-            pass
-    logger.warning("CDN: admin %s deleted %s", admin, key)

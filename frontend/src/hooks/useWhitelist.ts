@@ -19,7 +19,7 @@ export function useCreateWhitelistEntry() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateWhitelistEntryPayload) => createAdminWhitelistEntry(payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.adminWhitelist }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminWhitelist }),
   });
 }
 
@@ -27,6 +27,6 @@ export function useDeleteWhitelistEntry() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteAdminWhitelistEntry(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.adminWhitelist }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminWhitelist }),
   });
 }

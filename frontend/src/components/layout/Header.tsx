@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { ChevronLeft, Search } from "lucide-react";
+import { ChevronLeft, Eye, Search } from "lucide-react";
 import { APP_NAME } from "../../constants";
 import { AccountMenu } from "./AccountMenu";
 import { TimeTravelControl } from "../common/TimeTravelWidget";
@@ -9,6 +9,8 @@ import { GlobalSearch } from "./GlobalSearch";
 import { useSmartBack } from "../../hooks/useSmartBack";
 import { usePageHeaderStore } from "../../store/pageHeader.store";
 import { routes } from "../../config/routes";
+import { toast } from "../../store/toast.store";
+import { useIsViewer } from "../../hooks/useIsViewer";
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/": { title: "Hub", subtitle: "Alles op één plek" },
@@ -21,9 +23,26 @@ const TITLE_CLASS = "truncate font-display text-[22px] font-extrabold uppercase 
 
 function pageMeta(pathname: string) {
   if (pathname === "/trip" || pathname.startsWith("/trip/") || pathname.startsWith("/trips/")) {
-    return { title: "Event", subtitle: "Alles voor deze trip" };
+    return { title: "Event", subtitle: "Alles voor dit evenement" };
   }
   return PAGE_META[pathname] ?? { title: APP_NAME, subtitle: "" };
+}
+
+/** A read-only member sees this in the bar instead of a separate strip above the app. */
+function ViewerChip() {
+  if (!useIsViewer()) return null;
+  return (
+    // A tap says what it means: on a narrow phone only the eye is there, and a title does not show on a touch screen.
+    <button
+      type="button"
+      onClick={() => toast("info", "Je kunt alleen meekijken. Aanmelden en wijzigen staat voor jou uit; vraag een beheerder als dat niet klopt.")}
+      title="Je kunt alleen meekijken"
+      className="hit-area flex shrink-0 items-center gap-1 rounded-full bg-sunken px-2 py-1 text-xs font-semibold text-ink-2"
+    >
+      <Eye size={14} aria-hidden />
+      <span className="max-[399px]:sr-only">Alleen kijken</span>
+    </button>
+  );
 }
 
 /**
@@ -39,9 +58,17 @@ export function Header() {
   const goBack = useSmartBack(own?.backTo ?? routes.hub);
   const [searchOpen, setSearchOpen] = useState(false);
 
+  // The tab and a screen reader name the page: "Agenda · Ankerd Con", and an event by its own name.
+  const pageName = own?.subtitle && own.backTo ? own.subtitle : meta.title;
+  useEffect(() => {
+    document.title = pageName === APP_NAME ? APP_NAME : `${pageName} · ${APP_NAME}`;
+  }, [pageName]);
+  // A page that has its own heading (the Hub greeting, an event's name, a profile) does not get a second h1 from the bar.
+  const barIsPlain = pathname === "/" || own?.plainTitle || pathname.startsWith("/trips/") || pathname.startsWith("/profile/");
+
   return (
     <header className="sticky top-0 z-30 border-b-1.5 border-line bg-surface pt-[env(safe-area-inset-top,0px)] lg:bg-paper">
-      <div className="flex h-14 items-center gap-3 px-4 max-[359px]:gap-2 md:px-8 lg:px-10">
+      <div className="flex h-14 items-center gap-3 px-4 max-[399px]:gap-1.5 max-[399px]:px-3 md:px-8 lg:px-10">
         {own ? (
           <button type="button" onClick={goBack} aria-label="Terug" className="icon-btn -ml-2 shrink-0">
             <ChevronLeft size={20} />
@@ -51,8 +78,8 @@ export function Header() {
         )}
 
         <div className="flex min-w-0 flex-1 items-baseline gap-3">
-          {/* The Hub has its own heading (the greeting), so there the bar's title is not a second h1. */}
-          {pathname === "/" ? <p className={TITLE_CLASS}>{meta.title}</p> : <h1 className={TITLE_CLASS}>{meta.title}</h1>}
+          {/* The Hub (the greeting) and a page with a hero have their own heading, so there the bar's title is not a second h1. */}
+          {barIsPlain ? <p className={TITLE_CLASS}>{meta.title}</p> : <h1 className={TITLE_CLASS}>{meta.title}</h1>}
           {meta.subtitle && (
             <p className="hidden truncate font-mono text-xs text-ink-3 sm:block">
               {meta.subtitle}
@@ -60,6 +87,7 @@ export function Header() {
           )}
         </div>
 
+        <ViewerChip />
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
@@ -71,7 +99,7 @@ export function Header() {
         <div className="md:hidden">
           <TimeTravelControl variant="icon" />
         </div>
-        <div id={HEADER_ACTIONS_ID} className="flex items-center gap-2 empty:hidden" />
+        <div id={HEADER_ACTIONS_ID} className="flex items-center gap-2 max-[399px]:gap-0.5 empty:hidden" />
         <div className="lg:hidden">
           <AccountMenu />
         </div>

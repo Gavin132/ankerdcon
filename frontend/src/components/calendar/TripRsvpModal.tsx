@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
 import { Button } from "../common/Button";
 import { NamePicker } from "../common/NamePicker";
@@ -29,12 +28,14 @@ export function TripRsvpModal({ trip: openTrip, users, onClose, onConfirm }: Tri
   const [mode, setMode] = useState<"join" | "leave">("join");
   const [names, setNames] = useState<string[]>([]);
   const [dayIds, setDayIds] = useState<string[]>([]);
+  const [tried, setTried] = useState(false);
 
   const openId = openTrip?.id ?? null;
   useEffect(() => {
     if (!lastTrip.current || openId === null) return;
     setMode("join");
     setNames([]);
+    setTried(false);
     setDayIds(lastTrip.current.eventIds);
   }, [openId]);
 
@@ -51,7 +52,7 @@ export function TripRsvpModal({ trip: openTrip, users, onClose, onConfirm }: Tri
   const count = names.length;
   const dayText = multiDay ? (dayIds.length === trip!.days.length ? " voor alle dagen" : ` voor ${dayIds.length} ${dayIds.length === 1 ? "dag" : "dagen"}`) : "";
   const label = count === 0
-    ? "Kies wie"
+    ? (mode === "join" ? "Aanmelden" : "Afmelden")
     : `${count} ${count === 1 ? "persoon" : "personen"} ${mode === "join" ? "aanmelden" : "afmelden"}${dayText}`;
 
   return (
@@ -60,31 +61,30 @@ export function TripRsvpModal({ trip: openTrip, users, onClose, onConfirm }: Tri
       onClose={onClose}
       title={mode === "join" ? "Wie gaat er mee?" : "Wie gaat er niet mee?"}
       subtitle={trip ? `${trip.title} · ${trip.dateRange}` : undefined}
+      headerExtra={
+        <Segmented
+          label="Aan- of afmelden"
+          fill
+          options={[{ value: "join", label: "Aanmelden" }, { value: "leave", label: "Afmelden" }]}
+          value={mode}
+          onChange={(m) => { setMode(m); setNames([]); setTried(false); }}
+        />
+      }
       footer={
         <Button
           variant={mode === "leave" ? "danger" : "primary"}
-          disabled={count === 0 || dayIds.length === 0}
           className="w-full"
-          onClick={() => { onConfirm(mode, names, dayIds); onClose(); }}
+          onClick={() => { if (count === 0 || dayIds.length === 0) { setTried(true); return; } onConfirm(mode, names, dayIds); onClose(); }}
         >
-          <Check size={16} />
           {label}
         </Button>
       }
     >
       {trip && (
-        <div className="space-y-4">
-          <Segmented
-            label="Aan- of afmelden"
-            fill
-            options={[{ value: "join", label: "Aanmelden" }, { value: "leave", label: "Afmelden" }]}
-            value={mode}
-            onChange={(m) => { setMode(m); setNames([]); }}
-          />
-
+        <div className="space-y-8">
           {multiDay && (
             <div>
-              <p className="section-label mb-2">Dagen</p>
+              <p className="field-label">Welke dagen?</p>
               <SelectableDayCards
                 days={trip.days}
                 selected={dayIds}
@@ -96,7 +96,7 @@ export function TripRsvpModal({ trip: openTrip, users, onClose, onConfirm }: Tri
           )}
 
           <div>
-            <p className="section-label mb-2">Namen</p>
+            <p className="field-label">Wie?</p>
             {mode === "leave" && options.length === 0 ? (
               <p className="text-[13px] text-ink-3">Er is nog niemand aangemeld voor {multiDay ? "deze dagen" : "dit evenement"}.</p>
             ) : (
@@ -106,8 +106,10 @@ export function TripRsvpModal({ trip: openTrip, users, onClose, onConfirm }: Tri
                 value={names}
                 onChange={setNames}
                 color={mode === "leave" ? "rose" : "sky"}
+                invalid={tried && count === 0}
               />
             )}
+            {tried && (count === 0 || dayIds.length === 0) && <p className="field-error" role="alert">{count === 0 ? "Kies eerst een naam." : "Kies minstens één dag."}</p>}
           </div>
         </div>
       )}

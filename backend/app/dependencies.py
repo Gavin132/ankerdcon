@@ -6,8 +6,10 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Any, Callable
+from datetime import datetime, timedelta, UTC
+from typing import Any
+from collections.abc import Callable
+from zoneinfo import ZoneInfo
 
 import httpx
 from gotrue.errors import AuthRetryableError
@@ -16,6 +18,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
 
 from app.config import Settings, get_settings
+from app.core import impersonation
 from app.core.database import supabase
 from app.core.logging import get_logger
 from app.services import discord_bot, notification_service
@@ -84,7 +87,22 @@ def _avatar_stale(profile_row: dict) -> bool:
         synced = datetime.fromisoformat(str(synced_at).replace("Z", "+00:00"))
     except ValueError:
         return True
-    return datetime.now(timezone.utc) - synced > timedelta(seconds=_AVATAR_RESYNC_SECONDS)
+    return datetime.now(UTC) - synced > timedelta(seconds=_AVATAR_RESYNC_SECONDS)
+
+
+def _login_avatar_is_news(profile_row: dict, signed_in_at: datetime | None) -> bool:
+    """Whether the picture Supabase has may replace the stored one. Supabase's is from the last login with
+    that provider; a picture checked since then (services/avatar_refresh.py asks Discord itself) is newer, and
+    putting the login's back would bring back an address that no longer exists."""
+    if profile_row.get("avatar_custom"):
+        return False
+    if not signed_in_at or not profile_row.get("avatar_synced_at"):
+        return True
+    try:
+        synced = datetime.fromisoformat(str(profile_row["avatar_synced_at"]).replace("Z", "+00:00"))
+        return signed_in_at > synced
+    except (TypeError, ValueError):
+        return True
 
 
 def _strip_discriminator(name: str | None) -> str | None:
@@ -138,11 +156,14 @@ def _decode_token(token: str, settings: Settings) -> dict[str, Any] | None:
         algorithm = jwt.get_unverified_header(token).get("alg")
         options: dict[str, Any] = {"require": ["exp", "sub"]}
         if algorithm == _HS256:
-            if not settings.supabase_jwt_secret:
+            # The only HS256 token trusted here is our own "log in as" one. Anything else is for Supabase to judge,
+            # so a leaked JWT secret is worth nothing once it has been revoked there.
+            key = impersonation.signing_key(settings)
+            if not key or jwt.decode(token, options={"verify_signature": False}).get("iss") != impersonation.ISSUER:
                 return None
             return jwt.decode(
                 token,
-                settings.supabase_jwt_secret,
+                key,
                 algorithms=[_HS256],
                 audience=_JWT_AUDIENCE,
                 leeway=_CLOCK_LEEWAY_SECONDS,
@@ -201,9 +222,11 @@ class VerifiedIdentity:
     discord_username: str | None = None
     discord_display_name: str | None = None
     discord_avatar: str | None = None
+    discord_signed_in_at: datetime | None = None  # how old discord_avatar is
     email: str | None = None  # only set once Supabase has confirmed it
     email_display_name: str | None = None
     email_avatar: str | None = None
+    email_signed_in_at: datetime | None = None
 
 
 _identity_cache: dict[str, tuple[float, VerifiedIdentity | None]] = {}
@@ -243,9 +266,11 @@ def _verified_identity(user_id: str) -> VerifiedIdentity | None:
             discord_username=_strip_discriminator(discord_data.get("preferred_username") or discord_data.get("name")),
             discord_display_name=discord_data.get("full_name") or discord_data.get("name"),
             discord_avatar=discord_data.get("avatar_url") or discord_data.get("picture"),
+            discord_signed_in_at=getattr(discord, "last_sign_in_at", None),
             email=user.email.lower() if user.email and user.email_confirmed_at else None,
             email_display_name=other_data.get("full_name") or other_data.get("name"),
             email_avatar=other_data.get("avatar_url") or other_data.get("picture"),
+            email_signed_in_at=getattr(other, "last_sign_in_at", None),
         )
 
     with _identity_lock:
@@ -278,6 +303,10 @@ def _unique_profile_name(candidate: str) -> str:
 # looking records. An admin is never read-only, whatever the flag says.
 
 _SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_THEIRS_ALONE = (
+    "Dit kan alleen {name} zelf doen. Je bent als {name} ingelogd: "
+    "betalingen, naam, koppelingen en het beheer werken dan niet."
+)
 _READ_ONLY = "Je account is alleen-lezen: je kunt de app bekijken, maar niets aanpassen."
 
 _VIEWER_WRITABLE: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = tuple(
@@ -291,6 +320,7 @@ _VIEWER_WRITABLE: tuple[tuple[frozenset[str], re.Pattern[str]], ...] = tuple(
         ("DELETE", r"^/api/users/me/discord$"),
         ("POST", r"^/api/users/me/deletion-request$"),        # they may still ask for their account to go
         ("POST|DELETE", r"^/api/push/subscribe$"),
+        ("DELETE", r"^/api/push/subscriptions$"),            # switching push off everywhere
         ("POST", r"^/api/feedback/?$"),                      # they may still say what is wrong
         ("PUT", r"^/api/stories/[^/]+/seen$"),               # watching a story marks it seen
     )
@@ -335,8 +365,18 @@ def get_current_user(
     settings: Settings = Depends(get_settings),
 ) -> str:
     """The signed-in member's display name (see `_authenticate`), refused for a read-only member
-    when the request would change something."""
+    when the request would change something, and for an admin logged in as a member when it is
+    something only that member may do."""
     name = _authenticate(credentials, settings)
+    admin = impersonation.acting_admin(credentials.credentials)
+    if admin:
+        if impersonation.is_theirs_alone(request.method, request.url.path):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_THEIRS_ALONE.format(name=name))
+        if request.method not in _SAFE_METHODS:
+            # Everything is stored under the member's name: this line and the Logboek (services/impersonation_log.py,
+            # which reads the note once the request went through) say who did it.
+            logger.warning("Impersonation: admin %s as %s: %s %s", admin, name, request.method, request.url.path)
+            request.state.impersonation = (admin, name)
     if not viewer_may_write(request.method, request.url.path) and _is_viewer(name):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_READ_ONLY)
     return name
@@ -446,9 +486,8 @@ def _finalize_returning_user(profile_row: dict, user_id: str, settings: Settings
     Backfill only ever fills a field that is currently empty; it never
     overwrites one that already has a value, and it only uses what Supabase
     verified (see _verified_identity). The avatar is the one exception: it is
-    also re-checked periodically (_avatar_stale) and overwritten when Discord
-    or Google's current picture differs, so a changed or since-broken avatar
-    doesn't stay wrong or missing forever.
+    also re-checked periodically (_avatar_stale) and overwritten when a login
+    since then brought another picture (_login_avatar_is_news).
     """
     profile_name = profile_row["name"]
 
@@ -469,7 +508,7 @@ def _finalize_returning_user(profile_row: dict, user_id: str, settings: Settings
     # touched here — it's a member's own choice, not something to resync back
     # to whatever Discord/Google currently has.
     avatar_custom = bool(profile_row.get("avatar_custom"))
-    avatar_due = not avatar_custom and (not profile_row.get("avatar_url") or _avatar_stale(profile_row))
+    avatar_due = not avatar_custom and _avatar_stale(profile_row)
     if not missing and not avatar_due:
         return profile_name
 
@@ -486,15 +525,16 @@ def _finalize_returning_user(profile_row: dict, user_id: str, settings: Settings
             sync["email"] = identity.email
         if avatar_due:
             avatar = identity.discord_avatar or identity.email_avatar
-            if avatar and avatar != profile_row.get("avatar_url"):
+            signed_in_at = identity.discord_signed_in_at if identity.discord_avatar else identity.email_signed_in_at
+            if avatar and avatar != profile_row.get("avatar_url") and _login_avatar_is_news(profile_row, signed_in_at):
                 sync["avatar_url"] = avatar
             # Stamped whether or not it changed, so an unchanged avatar isn't
             # re-fetched from Supabase on every request either.
-            sync["avatar_synced_at"] = datetime.now(timezone.utc).isoformat()
+            sync["avatar_synced_at"] = datetime.now(UTC).isoformat()
         if sync:
             supabase.table("profiles").update(sync).eq("id", user_id).execute()
-    except Exception:
-        pass  # a transient DB error — non-fatal
+    except Exception as e:
+        logger.warning("Could not sync the profile, the next request tries again: %s", e)
 
     return profile_name
 
@@ -517,7 +557,7 @@ def _resolve_discord_user(identity: VerifiedIdentity, user_id: str, settings: Se
     discord_id = identity.discord_id
     assert discord_id  # the caller only routes verified Discord identities here
 
-    _select = "id, name, is_active, is_first_login, allow_dm, discord_id, avatar_url, avatar_custom, discord_username"
+    _select = "id, name, is_active, is_first_login, allow_dm, discord_id, avatar_url, avatar_custom, avatar_synced_at, discord_username"
     profile_row: dict | None = None
     profile_name: str | None = None
     _db_error = False
@@ -598,17 +638,18 @@ def _resolve_discord_user(identity: VerifiedIdentity, user_id: str, settings: Se
         if profile_row.get("discord_id") != discord_id:
             sync["discord_id"] = discord_id
         if (
-            not profile_row.get("avatar_custom")
-            and identity.discord_avatar
+            identity.discord_avatar
             and profile_row.get("avatar_url") != identity.discord_avatar
+            and _login_avatar_is_news(profile_row, identity.discord_signed_in_at)
         ):
             sync["avatar_url"] = identity.discord_avatar
+            sync["avatar_synced_at"] = datetime.now(UTC).isoformat()
         if identity.discord_username and profile_row.get("discord_username") != identity.discord_username:
             sync["discord_username"] = identity.discord_username
         if sync:
             supabase.table("profiles").update(sync).eq("id", profile_row["id"]).execute()
-    except Exception:
-        pass  # non-fatal
+    except Exception as e:
+        logger.warning("Could not sync the Discord details of a profile: %s", e)
 
     return profile_name
 
@@ -703,7 +744,7 @@ def _resolve_email_user(identity: VerifiedIdentity, user_id: str, settings: Sett
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    _select = "id, name, is_active, is_first_login, allow_dm, avatar_url, avatar_custom, email"
+    _select = "id, name, is_active, is_first_login, allow_dm, avatar_url, avatar_custom, avatar_synced_at, email"
     profile_row: dict | None = None
     profile_name: str | None = None
     _db_error = False
@@ -757,13 +798,15 @@ def _resolve_email_user(identity: VerifiedIdentity, user_id: str, settings: Sett
 
     try:
         if (
-            not profile_row.get("avatar_custom")
-            and identity.email_avatar
+            identity.email_avatar
             and profile_row.get("avatar_url") != identity.email_avatar
+            and _login_avatar_is_news(profile_row, identity.email_signed_in_at)
         ):
-            supabase.table("profiles").update({"avatar_url": identity.email_avatar}).eq("id", profile_row["id"]).execute()
-    except Exception:
-        pass
+            supabase.table("profiles").update({
+                "avatar_url": identity.email_avatar, "avatar_synced_at": datetime.now(UTC).isoformat(),
+            }).eq("id", profile_row["id"]).execute()
+    except Exception as e:
+        logger.warning("Could not store the login's avatar: %s", e)
 
     return profile_name
 
@@ -850,6 +893,28 @@ def act_for_anyone_bulk(current_user: str, requested: list[str], *, adding: bool
                     detail=f"Onbekend lid: {', '.join(missing)}. Kies een naam uit de lijst.",
                 )
     return names
+
+
+def require_admin_for_finished_trip(current_user: str, day_id: str, names: list[str]) -> None:
+    """Once every day of a trip is over, who was there is history: a member may still change their own sign-up
+    (under any of their names), somebody else's only an admin."""
+    if all(n == current_user for n in names):
+        return
+    mine = _own_names(current_user)
+    if all(n in mine for n in names) or _is_admin(current_user):
+        return
+    try:
+        day = supabase.table("event_days").select("event_id").eq("id", day_id).execute().data
+        days = supabase.table("event_days").select("date").eq("event_id", day[0]["event_id"]).execute().data if day else []
+    except Exception as e:
+        logger.error("Failed to look up the days of %s: %s", day_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Databasefout. Probeer het opnieuw.")
+    today = datetime.now(ZoneInfo("Europe/Amsterdam")).date().isoformat()
+    if days and max(str(d["date"])[:10] for d in days) < today:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Dit evenement is voorbij. Alleen een beheerder kan nog anderen aan- of afmelden.",
+        )
 
 
 def _own_names(current_user: str) -> set[str]:

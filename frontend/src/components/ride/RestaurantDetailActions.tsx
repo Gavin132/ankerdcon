@@ -1,34 +1,26 @@
 import { useState } from "react";
-import { AnimatePresence } from "framer-motion";
-import {
-  Car,
-  UserMinus,
-  AlertCircle,
-  CheckCircle2,
-  CalendarPlus,
-  ArrowRight,
-} from "lucide-react";
+import { AlertCircle, CalendarPlus, Car, CheckCircle2, Users } from "lucide-react";
 import { Button } from "../common/Button";
-import { TripSheet } from "../trip/TripSheet";
+import { EmptyState } from "../common/EmptyState";
 import { NamePicker } from "../common/NamePicker";
 import { SeatPicker } from "../common/SeatPicker";
-import { AvatarStack } from "../common/AvatarStack";
-import { CarCard } from "./CarCard";
-import {
-  useClaimSeat,
-  useLeaveSeat,
-  useAddRestaurantDriver,
-  useLeaveRestaurantDriver,
-  useAssignToDriver,
-  useUnassignFromDriver,
-} from "../../hooks/useRides";
+import { UserAvatar } from "../common/UserAvatar";
+import { SheetSection } from "../trip/SheetSection";
+import { TripSheet } from "../trip/TripSheet";
+import { useAddRestaurantDriver, useClaimSeat, useLeaveRestaurantDriver, useLeaveSeat, useUnassignFromDriver } from "../../hooks/useRides";
+import { useIsViewer } from "../../hooks/useIsViewer";
 import { useRestaurantCars } from "../../hooks/useRestaurantCars";
-import { exportRideToIcs } from "../../utils/ics";
-import { getRideStatus } from "../../utils/rides";
-import { restaurantCarGaps } from "../../utils/restaurantCars";
+import { useUsualSeats } from "../../hooks/useUsualSeats";
+import { useCurrentUser } from "../../hooks/useUsers";
+import { askConfirm } from "../../store/confirm.store";
 import { toast } from "../../store/toast.store";
-import type { Meal, Ride, User } from "../../types";
-import { EmptyState } from "../common/EmptyState";
+import { errorText } from "../../utils/errorText";
+import { listNames } from "../../utils/format";
+import { exportRideToIcs } from "../../utils/ics";
+import { groupPeople } from "../../utils/people";
+import { carOfPerson, restaurantCarGaps } from "../../utils/restaurantCars";
+import { getRideStatus } from "../../utils/rides";
+import type { Meal, RestaurantDriver, Ride, User } from "../../types";
 
 interface Props {
   ride: Ride;
@@ -37,367 +29,296 @@ interface Props {
   linkedMeal?: Meal;
 }
 
-export function RestaurantDetailActions({
-  ride,
-  userNames,
-  users,
-  linkedMeal,
-}: Props) {
-  const [driverOpen, setDriverOpen] = useState(false);
-  const [leaveOpen, setLeaveOpen] = useState(false);
-  const [assignPersonOpen, setAssignPersonOpen] = useState(false);
-  const [driverName, setDriverName] = useState("");
-  const [driverSeats, setDriverSeats] = useState(5);
-  const [leaveName, setLeaveName] = useState("");
-  const [assignPersonName, setAssignPersonName] = useState("");
-  const [assignPersonDriver, setAssignPersonDriver] = useState("");
+/** Who else is in this car: the driver takes one of the seats, but is not a passenger of their own. */
+const riders = (d: RestaurantDriver) => d.passengers.filter((n) => n !== d.name);
+const seatsLeft = (d: RestaurantDriver) => Math.max(0, d.seats - d.passengers.length);
 
-  const addDriverMutation = useAddRestaurantDriver();
-  const leaveDriverMutation = useLeaveRestaurantDriver();
-  const claimMutation = useClaimSeat();
-  const leaveSeatMutation = useLeaveSeat();
-  const assignMutation = useAssignToDriver();
-  const unassignMutation = useUnassignFromDriver();
+/**
+ * "Hoe ga je?" on an activity (and on a restaurant ride of its own): first your own place in one line with the one thing
+ * you can do about it, then the cars as rows. Everything you do for somebody else is in one sheet ("Iemand indelen"):
+ * choose who, then where they sit.
+ */
+export function RestaurantDetailActions({ ride, userNames, users, linkedMeal }: Props) {
   const cars = useRestaurantCars(ride, linkedMeal);
+  const addDriver = useAddRestaurantDriver();
+  const leaveDriver = useLeaveRestaurantDriver();
+  const claim = useClaimSeat();
+  const leaveSeat = useLeaveSeat();
+  const unassign = useUnassignFromDriver();
+  const viewer = useIsViewer();
+  const { data: me } = useCurrentUser();
+  const usualSeats = useUsualSeats();
 
   const { status } = getRideStatus(ride.departure_time);
-  const canAct = status !== "past" && status !== "recent";
-
+  const canAct = status !== "past" && status !== "recent" && !viewer;
   const drivers = ride.restaurant_drivers ?? [];
-  const attendees = linkedMeal ? (linkedMeal.participants ?? []) : ride.passengers;
-  const driverNames = new Set(drivers.map((d) => d.name));
+  const { attendees } = cars;
   // People, not names: the same worked out for the Hub and the Vervoer sheet (`restaurantCarGaps`).
   const { unassigned, hasPassengers } = restaurantCarGaps(attendees, drivers, users);
-  const allParticipants = Array.from(
-    new Set([...attendees, ...drivers.map((d) => d.name)]),
-  );
+  const busy = addDriver.isPending || leaveDriver.isPending || claim.isPending || leaveSeat.isPending || unassign.isPending || cars.isPending;
 
-  const isMutating =
-    addDriverMutation.isPending ||
-    leaveDriverMutation.isPending ||
-    claimMutation.isPending ||
-    assignMutation.isPending ||
-    unassignMutation.isPending;
+  // ── Your own car ────────────────────────────────────────────────
+  const [driveOpen, setDriveOpen] = useState(false);
+  const [seats, setSeats] = useState(usualSeats);
+  const myCar = drivers.find((d) => d.name === cars.drivingName);
+  const hasSeat = !!myCar || !!cars.seatedIn;
+  const canJoin = canAct && cars.canActSelf && !hasSeat;
 
-  async function handleAddDriver() {
-    if (!driverName.trim()) return;
+  function openDrive() {
+    setSeats(usualSeats);
+    setDriveOpen(true);
+  }
+
+  async function putDriver(name: string, count: number) {
+    await cars.ensureOnMeal(name);
+    await addDriver.mutateAsync({ id: ride.id, payload: { user_name: name, seats: count } });
+    if (!attendees.includes(name)) await claim.mutateAsync({ id: ride.id, payload: { user_name: name } });
+  }
+
+  async function driveSelf() {
+    if (!me) return;
     try {
-      await cars.ensureOnMeal(driverName.trim());
-      await addDriverMutation.mutateAsync({
-        id: ride.id,
-        payload: { user_name: driverName.trim(), seats: driverSeats },
-      });
-      if (!attendees.includes(driverName.trim())) {
-        await claimMutation.mutateAsync({
-          id: ride.id,
-          payload: { user_name: driverName.trim() },
-        });
-      }
-      toast(
-        "success",
-        `${driverName.trim()} rijdt mee (${driverSeats} plaatsen)`,
-      );
-      setDriverName("");
-      setDriverOpen(false);
-    } catch {
-      toast("error", "Kon chauffeur niet registreren.");
+      await putDriver(me.name, seats);
+      toast("success", `Je rijdt, met ${seats} plekken.`);
+      setDriveOpen(false);
+    } catch (e) {
+      toast("error", errorText(e, "Kon je auto niet aanmelden. Probeer opnieuw."));
     }
   }
 
-  async function handleAssignPerson() {
-    if (!assignPersonName || !assignPersonDriver) return;
-    try {
-      await cars.ensureOnMeal(assignPersonName);
-      if (!attendees.includes(assignPersonName)) {
-        await claimMutation.mutateAsync({ id: ride.id, payload: { user_name: assignPersonName } });
-      }
-      await assignMutation.mutateAsync({
-        id: ride.id,
-        payload: { user_name: assignPersonName, driver_name: assignPersonDriver },
+  async function stopDriving() {
+    if (!myCar) return;
+    const lost = riders(myCar);
+    if (lost.length > 0) {
+      const sure = await askConfirm({
+        title: "Rijd je niet meer?",
+        message: `${listNames(lost)} ${lost.length === 1 ? "moet" : "moeten"} dan een andere auto zoeken.`,
+        confirmLabel: "Auto weghalen",
+        cancelLabel: "Annuleren",
+        destructive: true,
       });
-      toast("success", `${assignPersonName} rijdt mee met ${assignPersonDriver}`);
-      setAssignPersonOpen(false);
-      setAssignPersonName("");
-      setAssignPersonDriver("");
-    } catch {
-      toast("error", "Kon niet toewijzen.");
+      if (!sure) return;
+    }
+    try {
+      await leaveDriver.mutateAsync({ id: ride.id, payload: { user_name: myCar.name } });
+      toast("success", "Je auto is weggehaald.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon je auto niet weghalen. Probeer opnieuw."));
     }
   }
 
-  async function handleLeave() {
-    if (!leaveName.trim()) return;
-    const isDriver = driverNames.has(leaveName.trim());
+  // ── Somebody else ───────────────────────────────────────────────
+  const [otherOpen, setOtherOpen] = useState(false);
+  // Pressed too early: only then does the sheet say what is missing.
+  const [tried, setTried] = useState(false);
+  const [who, setWho] = useState("");
+  /** The driver whose car they go in, "drive" for a car of their own, "none" for no car. */
+  const [place, setPlace] = useState<{ to: "car"; driver: string } | { to: "drive" } | { to: "none" } | null>(null);
+  const [otherSeats, setOtherSeats] = useState(usualSeats);
+  const everyone = groupPeople([...userNames, ...attendees, ...drivers.flatMap((d) => [d.name, ...d.passengers])], users).map((p) => p.name);
+  const whoNow = carOfPerson(who, drivers, users);
+  const nowDrives = whoNow?.drives ? whoNow.car : undefined;
+  const losing = nowDrives ? riders(nowDrives) : [];
+  const canLeave = !!whoNow || (!linkedMeal && groupPeople(attendees, users).some((p) => p.name === who));
+
+  function openOther(name = "") {
+    setTried(false);
+    setWho(name);
+    setPlace(null);
+    setOtherSeats(usualSeats);
+    setOtherOpen(true);
+  }
+
+  async function saveOther() {
+    if (!who || !place) { setTried(true); return; }
+    // A list may still have them under an older name: act on that one, or they would be on it twice.
+    const stored = groupPeople(attendees, users).find((p) => p.name === who)?.names ?? [who];
     try {
-      if (isDriver) {
-        await leaveDriverMutation.mutateAsync({
-          id: ride.id,
-          payload: { user_name: leaveName.trim() },
-        });
+      if (whoNow?.drives) await leaveDriver.mutateAsync({ id: ride.id, payload: { user_name: whoNow.car.name } });
+      if (place.to === "car") {
+        if (!(await cars.join(place.driver, [stored[0]]))) return;
+      } else if (place.to === "drive") {
+        await putDriver(stored[0], otherSeats);
+        toast("success", `${who} rijdt, met ${otherSeats} plekken.`);
       } else {
-        await unassignMutation.mutateAsync({
-          id: ride.id,
-          payload: { user_name: leaveName.trim() },
-        });
+        if (whoNow && !whoNow.drives) await unassign.mutateAsync({ id: ride.id, payload: { user_names: whoNow.names } });
+        if (!linkedMeal) await leaveSeat.mutateAsync({ id: ride.id, payload: { user_names: stored } });
+        toast("success", whoNow?.drives ? `De auto van ${who} is weggehaald.` : `${who} zit niet meer in de auto.`);
       }
-      await leaveSeatMutation.mutateAsync({
-        id: ride.id,
-        payload: { user_name: leaveName.trim() },
-      });
-      toast("success", `${leaveName.trim()} afgemeld.`);
-      setLeaveName("");
-      setLeaveOpen(false);
-    } catch {
-      toast("error", "Kon afmelding niet verwerken.");
+      setOtherOpen(false);
+    } catch (e) {
+      toast("error", errorText(e, "Kon dit niet opslaan. Probeer opnieuw."));
     }
   }
 
-  const allClear =
-    drivers.length > 0 &&
-    hasPassengers &&
-    unassigned.length === 0;
+  const option = (on: boolean) =>
+    `flex min-h-12 w-full items-center gap-3 rounded-xl border-1.5 px-4 py-2.5 text-left ${on ? "border-outline bg-brand-soft" : "border-line"}`;
+
+  // Your own car first.
+  const listed = [...drivers].sort((a, b) => Number(b.name === cars.drivingName || b.name === cars.seatedIn) - Number(a.name === cars.drivingName || a.name === cars.seatedIn));
 
   return (
     <>
-      <div className="space-y-4">
-        {/* Everyone has a car: the one good-news line. (Who still has none is the box under the cars.) */}
-        {allClear && canAct && (
-          <div className="notice-ok flex items-center gap-2 px-4 py-3 text-sm font-semibold text-ok">
-            <CheckCircle2 size={16} className="shrink-0" />
-            Iedereen heeft een auto.
-          </div>
-        )}
+      <section className="card-surface overflow-hidden" aria-labelledby="cars-title">
+        <div className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
+          <h2 id="cars-title" className="section-label">{canAct ? "Hoe ga je?" : "Auto's"}</h2>
+          {canAct && drivers.length > 0 && (
+            <button type="button" onClick={() => openOther()} className="btn-ghost btn-compact -mr-2 px-2.5">
+              <Users size={14} /> Iemand indelen
+            </button>
+          )}
+        </div>
 
-        {/* Cars section */}
-        <div className="card-surface overflow-hidden">
-          <div className="space-y-4 px-4 py-4">
-            {/* Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="whitespace-nowrap">
-                <h2 className="section-label">
-                  Auto's
-                </h2>
-                <p className="mt-0.5 whitespace-nowrap font-display text-[26px] font-extrabold leading-none text-ink">
-                  {drivers.length}{" "}
-                  <span className="font-sans text-sm font-semibold text-ink-3">
-                    {drivers.length === 1 ? "auto" : "auto's"} beschikbaar
-                  </span>
-                </p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0 ml-auto">
-                {canAct && allParticipants.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLeaveName("");
-                      setLeaveOpen(true);
-                    }}
-                    className="btn-primary btn-compact px-3.5"
-                  >
-                    <UserMinus size={14} /> Afmelden
-                  </button>
-                )}
-                {canAct && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDriverName("");
-                      setDriverOpen(true);
-                    }}
-                    className="btn-primary btn-compact px-3.5"
-                  >
-                    <Car size={14} /> Ik rijd
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Car cards */}
-            {drivers.length === 0 ? (
-              <EmptyState
-                compact
-                icon={<Car size={22} />}
-                title="Nog geen auto's aangemeld"
-                description={`Wie rijdt er mee naar ${ride.start_location}?`}
-                action={
-                  canAct && (
-                    <Button
-                      onClick={() => {
-                        setDriverName("");
-                        setDriverOpen(true);
-                      }}
-                    >
-                      <Car size={16} />
-                      Eerste auto aanmelden
-                    </Button>
-                  )
-                }
-              />
+        {/* Your own place, and the one thing to do about it. */}
+        {canAct && drivers.length > 0 && (
+          <div className="flex items-center gap-3 border-t border-line px-4 py-3">
+            <span className={`h-9 w-9 ${hasSeat ? "flex shrink-0 items-center justify-center rounded-lg pill-ok" : "icon-tile-warn"}`}>
+              {hasSeat ? <CheckCircle2 size={18} /> : <Car size={18} />}
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block text-[14px] font-semibold text-ink">
+                {myCar ? "Je rijdt zelf" : cars.seatedIn ? `Je rijdt mee met ${cars.seatedIn}` : "Je hebt nog geen auto"}
+              </span>
+              <span className="mt-0.5 block text-[12.5px] text-ink-3">
+                {myCar
+                  ? seatsLeft(myCar) > 0 ? `Nog ${seatsLeft(myCar)} ${seatsLeft(myCar) === 1 ? "plek" : "plekken"} vrij` : "Je auto is vol"
+                  : cars.seatedIn ? "Je plek is geregeld"
+                  : drivers.some((d) => seatsLeft(d) > 0) ? "Stap hieronder in, of rijd zelf" : "Alle auto's zijn vol"}
+              </span>
+            </span>
+            {myCar ? (
+              <button type="button" disabled={busy} onClick={stopDriving} className="btn-soft btn-compact shrink-0 px-3">Auto weghalen</button>
+            ) : cars.seatedIn ? (
+              <button type="button" disabled={busy} onClick={() => cars.leaveSelf(cars.seatedIn!)} className="btn-soft btn-compact shrink-0 px-3">Uitstappen</button>
             ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <AnimatePresence mode="popLayout">
-                  {drivers.map((d) => (
-                    <CarCard
-                      key={d.name}
-                      driver={d}
-                      canAct={canAct}
-                      userNames={userNames}
-                      onJoin={cars.join}
-                      onUnassign={cars.unassign}
-                      isPending={isMutating}
-                    />
-                  ))}
-                </AnimatePresence>
-              </div>
+              <button type="button" onClick={openDrive} className="btn-soft btn-compact shrink-0 px-3">Ik kan rijden</button>
             )}
           </div>
-        </div>
+        )}
 
-        {/* Who has no car yet */}
-        {unassigned.length > 0 && (
-          <div className="notice-warn space-y-3 px-4 py-3.5">
-            <div className="flex items-center gap-2">
-              <AlertCircle size={16} className="shrink-0 text-warn" />
-              <p className="text-sm font-semibold leading-tight text-ink">
-                {unassigned.length}{" "}
-                {unassigned.length === 1 ? "persoon heeft" : "personen hebben"}{" "}
-                nog geen auto
-              </p>
-            </div>
-            <div className="space-y-2">
-              {unassigned.map((person) => (
-                <div key={person.name} className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <AvatarStack names={[person.name]} size="sm" ringClass="!border-0" />
-                    <span className="truncate text-sm font-semibold text-ink">{person.name}</span>
-                  </div>
-                  {canAct && drivers.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAssignPersonName(person.names[0]);
-                        setAssignPersonDriver("");
-                        setAssignPersonOpen(true);
-                      }}
-                      className="btn-primary shrink-0 px-3"
-                    >
-                      Wijs toe
+        {drivers.length === 0 ? (
+          <div className="border-t border-line p-4">
+            <EmptyState
+              compact
+              icon={<Car size={22} />}
+              title="Nog geen auto's"
+              description={`Wie rijdt er naar ${ride.start_location}?`}
+              action={canAct && <Button onClick={openDrive}><Car size={16} /> Ik kan rijden</Button>}
+            />
+          </div>
+        ) : (
+          <ul className="divide-y divide-line border-t border-line">
+            {listed.map((d) => {
+              const left = seatsLeft(d);
+              const with_ = riders(d);
+              return (
+                <li key={d.name} className="flex items-center gap-3 px-4 py-3">
+                  <UserAvatar name={d.name} className="h-9 w-9 shrink-0 text-[12px]" />
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <span className="block truncate text-[14px] font-semibold text-ink">{d.name}</span>
+                    <span className="mt-0.5 block text-[12.5px] text-ink-2">{with_.length > 0 ? `Met ${listNames(with_)}` : "Nog geen meerijders"}</span>
+                  </span>
+                  <span className={`shrink-0 text-[12.5px] tabular-nums ${left === 0 ? "font-semibold text-bad" : "text-ink-2"}`}>{left === 0 ? "Vol" : `${left} vrij`}</span>
+                  {canJoin && left > 0 && (
+                    <button type="button" disabled={busy} onClick={() => cars.joinSelf(d.name)} aria-label={`Instappen bij ${d.name}`} className="btn-primary btn-compact shrink-0 px-3">
+                      Instappen
                     </button>
                   )}
-                </div>
-              ))}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {/* Who has no car yet, or that everyone does. */}
+        {unassigned.length > 0 && drivers.length > 0 && (
+          <div className="border-t border-line px-4 py-3">
+            <p className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+              <AlertCircle size={16} className="shrink-0 text-warn" />
+              Nog geen auto
+            </p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {unassigned.map((person) =>
+                canAct ? (
+                  <button key={person.name} type="button" onClick={() => openOther(person.name)} aria-label={`${person.name} indelen`} className="chip chip-off gap-1.5">
+                    <UserAvatar name={person.name} user={person.user} className="h-5 w-5 text-[8px]" /> {person.name}
+                  </button>
+                ) : (
+                  <span key={person.name} className="tag">{person.name}</span>
+                ),
+              )}
             </div>
           </div>
         )}
+        {drivers.length > 0 && hasPassengers && unassigned.length === 0 && (
+          <p className="flex items-center gap-2 border-t border-line px-4 py-3 text-[13px] font-semibold text-ok">
+            <CheckCircle2 size={16} className="shrink-0" /> Iedereen heeft een auto.
+          </p>
+        )}
 
-        {/* Calendar export */}
-        <button
-          onClick={() => exportRideToIcs(ride)}
-          className="btn-primary w-full px-4"
-        >
-          <CalendarPlus size={14} />
-          Toevoegen aan kalender
+        <button type="button" onClick={() => exportRideToIcs(ride)} className="flex min-h-11 w-full items-center gap-2 border-t border-line px-4 text-[13px] font-semibold text-brand-text hover:bg-sunken">
+          <CalendarPlus size={16} /> Zet de rit in je agenda
         </button>
-      </div>
+      </section>
 
-      {/* Ik rijd */}
       <TripSheet
-        open={driverOpen}
-        onClose={() => {
-          setDriverOpen(false);
-          setDriverName("");
-        }}
-        title="Ik rijd"
-        subtitle="Hoeveel mensen kun je meenemen?"
-        footer={
-          <Button
-            onClick={handleAddDriver}
-            loading={addDriverMutation.isPending || claimMutation.isPending}
-            className="w-full"
-            disabled={!driverName.trim()}
-          >
-            <Car size={16} />
-            {driverName.trim() ? `${driverName} rijdt met ${driverSeats} plaatsen` : "Selecteer een naam"}
-          </Button>
-        }
+        open={driveOpen}
+        onClose={() => setDriveOpen(false)}
+        title="Ik kan rijden"
+        subtitle={linkedMeal?.meal_name}
+        footer={<Button onClick={driveSelf} loading={busy} className="w-full">Auto aanbieden</Button>}
       >
-        <div className="space-y-4">
-          <NamePicker options={userNames} value={driverName} onChange={setDriverName} color="sky" />
-          <SeatPicker value={driverSeats} onChange={setDriverSeats} />
-        </div>
+        <SheetSection><SeatPicker value={seats} onChange={setSeats} /></SheetSection>
       </TripSheet>
 
-      {/* Afmelden */}
       <TripSheet
-        open={leaveOpen}
-        onClose={() => {
-          setLeaveOpen(false);
-          setLeaveName("");
-        }}
-        title="Afmelden"
-        subtitle="Verwijder jezelf van de lijst"
+        open={otherOpen}
+        onClose={() => setOtherOpen(false)}
+        title="Iemand indelen"
+        subtitle={linkedMeal?.meal_name}
         footer={
-          <Button
-            onClick={handleLeave}
-            variant="danger"
-            loading={leaveDriverMutation.isPending || leaveSeatMutation.isPending || unassignMutation.isPending}
-            className="w-full"
-            disabled={!leaveName.trim()}
-          >
-            {leaveName ? `${leaveName} afmelden` : "Selecteer een naam"}
+          <Button onClick={saveOther} loading={busy} className="w-full">
+            {!who || !place ? "Opslaan" : place.to === "car" ? `${who} rijdt mee met ${place.driver}` : place.to === "drive" ? `${who} rijdt zelf` : nowDrives ? `Auto van ${who} weghalen` : `${who} uit de auto`}
           </Button>
         }
       >
-        <NamePicker options={allParticipants} value={leaveName} onChange={setLeaveName} color="rose" />
-      </TripSheet>
-
-      {/* Wijs toe */}
-      <TripSheet
-        open={assignPersonOpen}
-        onClose={() => { setAssignPersonOpen(false); setAssignPersonName(""); setAssignPersonDriver(""); }}
-        title={`${assignPersonName} toewijzen`}
-        subtitle="Kies een auto om deze persoon in te plaatsen"
-        footer={
-          <Button
-            onClick={handleAssignPerson}
-            loading={assignMutation.isPending || claimMutation.isPending}
-            className="w-full"
-            disabled={!assignPersonDriver}
-          >
-            <ArrowRight size={16} />
-            {assignPersonDriver ? `${assignPersonName} → ${assignPersonDriver}` : "Selecteer een auto"}
-          </Button>
-        }
-      >
-        <div className="space-y-3">
-          {drivers.map((d) => {
-            const isFull = d.passengers.length >= d.seats;
-            const isSelected = assignPersonDriver === d.name;
-            return (
-              <button
-                key={d.name}
-                type="button"
-                disabled={isFull}
-                onClick={() => setAssignPersonDriver(d.name)}
-                aria-pressed={isSelected}
-                className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-left transition-colors ${
-                  isSelected
-                    ? "border-1.5 border-outline bg-brand-soft"
-                    : isFull
-                    ? "cursor-not-allowed border-1.5 border-line opacity-50"
-                    : "cursor-pointer border-1.5 border-line hover:border-ink-3"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Car size={14} className={isSelected ? "text-ink" : "text-ink-3"} />
-                  <span className="font-semibold text-ink">{d.name}</span>
-                </div>
-                <span className={`font-mono text-xs font-semibold tabular-nums ${isFull ? "text-bad" : "text-ok"}`}>
-                  {d.passengers.length}/{d.seats} {isFull ? "vol" : "vrij"}
-                </span>
+        <SheetSection>
+          <NamePicker options={everyone} value={who} onChange={(n) => { setWho(n); setPlace(null); setTried(false); }} color="sky" invalid={tried && !who} />
+          {tried && !who && <p className="field-error" role="alert">Kies eerst een naam.</p>}
+        </SheetSection>
+        {who && (
+          <SheetSection>
+            <p className="field-label">Waar zit {who}?</p>
+            <div className="space-y-2">
+              {drivers.filter((d) => d !== nowDrives).map((d) => {
+                const here = whoNow?.car === d;
+                const full = seatsLeft(d) === 0 && !here;
+                const on = here ? !place : place?.to === "car" && place.driver === d.name;
+                return (
+                  <button key={d.name} type="button" disabled={full} aria-pressed={on} onClick={() => setPlace(here ? null : { to: "car", driver: d.name })} className={`${option(on)} disabled:opacity-50`}>
+                    <Car size={16} className="shrink-0 text-ink-3" />
+                    <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">Bij {d.name}</span>
+                    <span className="shrink-0 text-[12.5px] text-ink-2">{here ? "Zit hier nu" : full ? "Vol" : `${seatsLeft(d)} vrij`}</span>
+                  </button>
+                );
+              })}
+              <button type="button" aria-pressed={nowDrives ? !place : place?.to === "drive"} onClick={() => setPlace(nowDrives ? null : { to: "drive" })} className={option(nowDrives ? !place : place?.to === "drive")}>
+                <Car size={16} className="shrink-0 text-ink-3" />
+                <span className="min-w-0 flex-1 text-[14px] font-semibold text-ink">Rijdt zelf</span>
+                {nowDrives && <span className="shrink-0 text-[12.5px] text-ink-2">Nu</span>}
               </button>
-            );
-          })}
-        </div>
+              {canLeave && (
+                <button type="button" aria-pressed={place?.to === "none"} onClick={() => setPlace({ to: "none" })} className={option(place?.to === "none")}>
+                  <span className="min-w-0 flex-1 text-[14px] font-semibold text-ink">{linkedMeal ? "Geen auto" : "Gaat niet mee"}</span>
+                </button>
+              )}
+            </div>
+            {tried && !place && <p className="field-error" role="alert">Kies een andere plek voor {who}.</p>}
+            {place?.to === "drive" && <div className="mt-4"><SeatPicker label="Totaal aantal plekken in de auto" forOther value={otherSeats} onChange={setOtherSeats} /></div>}
+            {place && losing.length > 0 && <p className="mt-3 text-[13px] text-ink-2">{listNames(losing)} {losing.length === 1 ? "moet" : "moeten"} dan een andere auto zoeken.</p>}
+            {place?.to === "none" && linkedMeal && <p className="mt-3 text-[13px] text-ink-2">Aangemeld voor de activiteit blijft {who} gewoon.</p>}
+          </SheetSection>
+        )}
       </TripSheet>
     </>
   );

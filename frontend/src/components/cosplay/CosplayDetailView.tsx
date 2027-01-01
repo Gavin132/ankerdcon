@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Sparkles, Calendar, ImageOff, ExternalLink, Trash2, X } from "lucide-react";
+import { ImageOff, ExternalLink, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "../common/Button";
@@ -11,7 +11,6 @@ import { safeHref } from "../../utils/validation";
 import { routes } from "../../config/routes";
 import type { Cosplay, CalendarEvent, User } from "../../types";
 import { useBackClose } from "../../hooks/useBackClose";
-import { EmptyState } from "../common/EmptyState";
 
 /**
  * One cosplay in full. Like the filter, this is a *view of the cosplay sheet*
@@ -51,39 +50,27 @@ export function CosplayDetailBody({ cosplay, events, users, onLeave: onClose }: 
 
   return (
     <>
-    <div className="space-y-6">
+    <div className="space-y-8">
 
-      {/* ── User + day chips ── */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2 rounded-full border-1.5 border-line bg-surface py-1 pl-1.5 pr-3">
-          <UserAvatar
-            name={user?.name ?? cosplay.user_name}
-            user={user}
-            className="h-5 w-5 text-[8px]"
-          />
-          <span className="text-xs font-semibold text-ink">
-            {user?.name ?? cosplay.user_name}
-          </span>
+      <div className="flex items-center gap-3">
+        <UserAvatar name={user?.name ?? cosplay.user_name} user={user} className="h-10 w-10 shrink-0 text-sm" />
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-semibold text-ink">{user?.name ?? cosplay.user_name}</p>
+          <p className="flex flex-wrap gap-x-3 text-[13px]">
+            {linkedEvents.map((e) => (
+              <Link key={e.id} to={routes.event.view(e.id)} onClick={onClose} className="hit-area font-semibold text-brand-text hover:underline">
+                {formatDate(e.date)}
+              </Link>
+            ))}
+          </p>
         </div>
-
-        {linkedEvents.map((e) => (
-          <Link
-            key={e.id}
-            to={routes.event.view(e.id)}
-            onClick={onClose}
-            className="flex items-center gap-1.5 rounded-full border-1.5 border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
-          >
-            <Calendar size={12} />
-            {formatDate(e.date)}
-          </Link>
-        ))}
       </div>
 
-      {/* ── Inspiratie afbeeldingen ── */}
+      {/* ── Voorbeeldfoto's ── */}
       {cosplay.inspo_images.length > 0 && (
         <div>
-          <p className="section-label mb-3">
-            Inspiratie
+          <p className="section-label mb-2">
+            Voorbeeldfoto's
           </p>
           <div className={`grid gap-2 ${
             cosplay.inspo_images.length === 1
@@ -103,7 +90,7 @@ export function CosplayDetailBody({ cosplay, events, users, onLeave: onClose }: 
                   <ImageOff size={16} />
                   <span className="text-[12px]">Niet beschikbaar</span>
                 </div>
-                <img
+                <img loading="lazy" decoding="async"
                   src={url}
                   alt={`Inspiratie ${i + 1}`}
                   className="relative h-full w-full object-cover"
@@ -117,19 +104,10 @@ export function CosplayDetailBody({ cosplay, events, users, onLeave: onClose }: 
         </div>
       )}
 
-      {cosplay.inspo_images.length === 0 && (
-        <EmptyState compact icon={<Sparkles size={22} />} title="Geen inspiratieafbeeldingen" />
-      )}
-
-      {/* ── Notes ── */}
       {cosplay.notes && (
-        <div className="rounded-xl border-1.5 border-line bg-sunken px-4 py-4">
-          <p className="section-label mb-2">
-            Notities
-          </p>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
-            {cosplay.notes}
-          </p>
+        <div>
+          <p className="section-label">Notities</p>
+          <p className="mt-1 whitespace-pre-wrap text-[15px] leading-relaxed text-ink-2">{cosplay.notes}</p>
         </div>
       )}
     </div>
@@ -157,7 +135,7 @@ export function CosplayDetailBody({ cosplay, events, users, onLeave: onClose }: 
             <X size={16} />
           </button>
           <div className="flex max-h-full max-w-full flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
-            <img
+            <img loading="lazy" decoding="async"
               src={lightbox}
               alt="Inspiratie"
               className="min-h-0 max-w-full flex-1 rounded-xl object-contain"
@@ -181,44 +159,9 @@ export function CosplayDetailBody({ cosplay, events, users, onLeave: onClose }: 
   );
 }
 
-/** The delete button, shown only to the cosplayer themselves (or an admin). Returns null for anyone else. */
-export function CosplayDetailFooter({
-  cosplay,
-  onDelete,
-  deleteLoading,
-}: {
-  cosplay: Cosplay;
-  onDelete: (id: string) => void;
-  deleteLoading?: boolean;
-}) {
-  const [confirmDelete, setConfirmDelete] = useState(false);
+/** "Wijzigen", shown only to the cosplayer themselves (or an admin); deleting is the last row of that form. */
+export function CosplayDetailFooter({ cosplay, onEdit }: { cosplay: Cosplay; onEdit: () => void }) {
   const { canActFor } = useActingPermissions();
-
   if (!canActFor(cosplay.user_name)) return null;
-
-  function handleDelete() {
-    if (!confirmDelete) {
-      setConfirmDelete(true);
-      return;
-    }
-    onDelete(cosplay.id);
-    setConfirmDelete(false);
-  }
-
-  return confirmDelete ? (
-    <div className="flex items-center gap-2">
-      <p className="flex-1 text-xs font-semibold text-ink">Zeker verwijderen?</p>
-      <Button size="sm" variant="secondary" onClick={() => setConfirmDelete(false)}>
-        Annuleren
-      </Button>
-      <Button size="sm" variant="danger" loading={deleteLoading} onClick={handleDelete}>
-        Verwijderen
-      </Button>
-    </div>
-  ) : (
-    <button type="button" className="btn-danger-soft w-full" onClick={handleDelete}>
-      <Trash2 size={14} />
-      Cosplay verwijderen
-    </button>
-  );
+  return <Button variant="soft" className="w-full" onClick={onEdit}>Wijzigen</Button>;
 }

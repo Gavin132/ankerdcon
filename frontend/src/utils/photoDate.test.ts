@@ -72,6 +72,15 @@ describe("parseExifDate", () => {
     expect(parseExifDate(jpegWithDate("0000:00:00 00:00:00"))).toBeNull();
   });
 
+  it("finds the date in a HEIC, wherever its EXIF block is", () => {
+    // The JPEG helper's block from "Exif" on, behind a HEIC's opening box and some image data.
+    const exif = new Uint8Array(jpegWithDate("2026:08:14 09:05:30")).slice(6);
+    const heic = new Uint8Array(12 + 5000 + exif.length);
+    heic.set([0, 0, 0, 12, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]);
+    heic.set(exif, 12 + 5000);
+    expect(parseExifDate(heic.buffer)).toBe(expected);
+  });
+
   it("returns null for non-JPEG and truncated data", () => {
     expect(parseExifDate(new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer)).toBeNull();
     expect(parseExifDate(jpegWithDate("2026:08:14 09:05:30").slice(0, 20))).toBeNull();

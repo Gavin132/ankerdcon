@@ -149,7 +149,7 @@ def test_the_message_names_the_person_and_points_to_the_merge_page(world):
     _login()
     content = sent["dm"][0][1]
     assert "nieuwkomer heeft voor het eerst ingelogd" in content
-    assert "placeholder" in content and "Admin → Gebruikers" in content
+    assert "placeholder" in content and "Beheer → Leden" in content
     assert content.endswith("https://con.example.org/admin/users")
 
 

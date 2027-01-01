@@ -7,7 +7,8 @@ import { buildTrips, tripPhase, type Trip, type TripPhase } from "../../utils/tr
 import { TripSheet } from "./TripSheet";
 import { EmptyState } from "../common/EmptyState";
 
-const PAST_SHOWN = 8;
+/** The past only grows: a few at first, then a few more per tap. */
+const PAST_STEP = 5;
 
 const PHASE_LABEL: Record<TripPhase, string | null> = { live: "Nu bezig", upcoming: null, past: null };
 
@@ -19,18 +20,18 @@ function TripRow({ trip, current, going, onPick }: { trip: Trip; current: boolea
         to={routes.trip.view(trip.id)}
         onClick={onPick}
         aria-current={current ? "page" : undefined}
-        className={`flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-sunken active:bg-sunken ${current ? "bg-sunken" : ""}`}
+        className={`flex items-center gap-3 px-5 py-2.5 transition-colors hover:bg-sunken active:bg-sunken ${current ? "bg-brand-soft" : ""}`}
       >
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[14.5px] font-semibold text-ink">{trip.title}</span>
-          <span className="mt-0.5 block truncate font-mono text-[12px] text-ink-3">
+          <span className="block truncate text-[15px] font-semibold text-ink">{trip.title}</span>
+          <span className="mt-0.5 block truncate text-[13px] text-ink-2">
             {trip.dateRange}
             {trip.location ? ` · ${trip.location}` : ""}
           </span>
         </span>
-        {current && <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-[12px] font-semibold text-brand-text">Dit evenement</span>}
+        {current && <span className="shrink-0 text-[13px] font-semibold text-brand-text">Dit evenement</span>}
         {!current && PHASE_LABEL[phase] && <span className="shrink-0 rounded-full bg-brand px-2 py-0.5 text-[12px] font-semibold text-brand-on">{PHASE_LABEL[phase]}</span>}
-        {going && !current && <span className="shrink-0 text-[12px] font-semibold text-ink-3">Jij gaat mee</span>}
+        {going && !current && <span className="shrink-0 text-[13px] text-ink-2">Jij gaat mee</span>}
         <ChevronRight size={16} className="shrink-0 text-ink-3" />
       </Link>
     </li>
@@ -44,33 +45,34 @@ function TripRow({ trip, current, going, onPick }: { trip: Trip; current: boolea
  */
 export function TripSwitcher({ open, onClose, currentId, myNames }: { open: boolean; onClose: () => void; currentId: string; myNames: string[] }) {
   const { data: events = [] } = useCalendar();
-  const [showAllPast, setShowAllPast] = useState(false);
+  const [pastCount, setPastCount] = useState(PAST_STEP);
 
   const trips = buildTrips(events);
   const ahead = trips.filter((t) => tripPhase(t) !== "past").sort((a, b) => a.days[0].date.getTime() - b.days[0].date.getTime());
   const past = trips.filter((t) => tripPhase(t) === "past").sort((a, b) => b.days[0].date.getTime() - a.days[0].date.getTime());
   const goingTo = (t: Trip) => t.participants.some((p) => myNames.includes(p));
-  const pastShown = showAllPast ? past : past.slice(0, PAST_SHOWN);
+  const pastShown = past.slice(0, pastCount);
+  const more = Math.min(PAST_STEP, past.length - pastShown.length);
 
   return (
-    <TripSheet open={open} onClose={onClose} title="Evenementen" subtitle="Kies een ander evenement">
+    <TripSheet open={open} onClose={onClose} title="Evenementen" short>
       {ahead.length > 0 && (
         <section>
           <p className="section-label mb-1">Nu en binnenkort</p>
-          <ul className="-mx-2 divide-y divide-line">
+          <ul className="sheet-rows -mx-5">
             {ahead.map((t) => <TripRow key={t.id} trip={t} current={t.id === currentId} going={goingTo(t)} onPick={onClose} />)}
           </ul>
         </section>
       )}
       {past.length > 0 && (
-        <section className={ahead.length > 0 ? "mt-5" : ""}>
+        <section className={ahead.length > 0 ? "mt-8" : ""}>
           <p className="section-label mb-1">Geweest</p>
-          <ul className="-mx-2 divide-y divide-line">
+          <ul className="sheet-rows -mx-5">
             {pastShown.map((t) => <TripRow key={t.id} trip={t} current={t.id === currentId} going={goingTo(t)} onPick={onClose} />)}
           </ul>
-          {past.length > PAST_SHOWN && !showAllPast && (
-            <button type="button" onClick={() => setShowAllPast(true)} className="hit-area mt-2 text-xs font-semibold text-brand-text hover:underline">
-              Toon alle {past.length}
+          {more > 0 && (
+            <button type="button" onClick={() => setPastCount((n) => n + PAST_STEP)} className="btn-soft mt-3 w-full">
+              Toon nog {more}
             </button>
           )}
         </section>
@@ -80,20 +82,10 @@ export function TripSwitcher({ open, onClose, currentId, myNames }: { open: bool
   );
 }
 
-/** Opens the switcher. `iconOnly` is the top-bar variant; the full one sits under the tiles. */
-export function TripSwitcherButton({ iconOnly, onClick }: { iconOnly?: boolean; onClick: () => void }) {
-  return iconOnly ? (
-    <button
-      type="button"
-      onClick={onClick}
-      title="Andere evenementen"
-      aria-label="Andere evenementen"
-      className="icon-btn"
-    >
-      <CalendarRange size={16} />
-    </button>
-  ) : (
-    <button type="button" onClick={onClick} className="btn-primary flex w-full items-center justify-center gap-2 px-4">
+/** Opens the switcher; it sits under the tiles. */
+export function TripSwitcherButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="btn-soft flex w-full items-center justify-center gap-2 px-4">
       <CalendarRange size={16} />
       Andere evenementen
     </button>

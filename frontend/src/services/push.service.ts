@@ -13,3 +13,7 @@ export async function subscribePush(payload: PushSubscribePayload): Promise<void
 export async function unsubscribePush(endpoint: string): Promise<void> {
   await apiClient.delete(apiRoutes.push.subscribe, { data: { endpoint } });
 }
+
+export async function unsubscribeAllPush(): Promise<void> {
+  await apiClient.delete(apiRoutes.push.all);
+}

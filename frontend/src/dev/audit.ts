@@ -13,7 +13,7 @@
 export type Severity = "error" | "warn" | "info";
 
 export interface Finding {
-  kind: "clipped-text" | "clipped-box" | "offscreen" | "page-scrolls-sideways" | "small-tap-target" | "small-text" | "broken-image" | "truncated";
+  kind: "clipped-text" | "clipped-box" | "offscreen" | "page-scrolls-sideways" | "strip-scrolls-sideways" | "small-tap-target" | "small-text" | "broken-image" | "truncated";
   severity: Severity;
   /** A short path to the element, enough to find it in the code. */
   where: string;
@@ -42,6 +42,8 @@ function describe(el: Element): string {
 
 function visible(el: Element): boolean {
   const cs = getComputedStyle(el);
+  // Folded away: the browser still gives it a box, so it looked like text that was cut off.
+  if (el.closest("details:not([open])") && !el.closest("summary")) return false;
   if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) return false;
   const r = el.getBoundingClientRect();
   if (r.width === 0 && r.height === 0) return false;
@@ -50,6 +52,8 @@ function visible(el: Element): boolean {
   if (r.right <= 0) return false;
   // Not for a person to use right now (a carousel card out of view), so not for the layout check either.
   if (el.closest("[inert]")) return false;
+  // The chart library measures text in a span far off the screen; nobody sees it.
+  if (el.id === "recharts_measurement_span") return false;
   // A screen-reader-only helper, or something parked off screen on purpose.
   if (/\bsr-only\b/.test(typeof el.className === "string" ? el.className : "")) return false;
   return true;
@@ -130,6 +134,14 @@ export function audit(options: AuditOptions = {}): Finding[] {
   if (document.documentElement.scrollWidth > viewport + 1) {
     add({ kind: "page-scrolls-sideways", severity: "error", where: "html", text: "", detail: `the page is ${document.documentElement.scrollWidth}px wide in a ${viewport}px screen` });
   }
+  // Beheer has no strips to swipe through: what does not fit goes in a sheet, a select or on the next line.
+  if (location.pathname.startsWith("/admin")) {
+    for (const el of document.querySelectorAll<HTMLElement>("main *, [role=dialog] *")) {
+      if (el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) {
+        add({ kind: "strip-scrolls-sideways", severity: "error", where: describe(el), text: "", detail: `${el.scrollWidth}px of content in ${el.clientWidth}px` });
+      }
+    }
+  }
 
   for (const el of Array.from(document.body.querySelectorAll("*"))) {
     if (!visible(el)) continue;
@@ -172,7 +184,9 @@ export function audit(options: AuditOptions = {}): Finding[] {
       // A link inside a sentence is as big as its words; that is how links work.
       if (el instanceof HTMLAnchorElement && cs.display === "inline") continue;
       if (el instanceof HTMLInputElement && el.type === "file") continue;
-      const { w, h } = hitSize(el);
+      // A checkbox in its label is as big as the label: a tap anywhere on it counts.
+      const box = el instanceof HTMLInputElement && el.type === "checkbox" ? el.closest("label") : null;
+      const { w, h } = hitSize(box ?? el);
       if (w < minTap || h < minTap) {
         // Under 40 px is a real miss; 40 to 44 (a menu row, say) is close enough to mention but not to insist on.
         add({ kind: "small-tap-target", severity: Math.min(w, h) < 40 ? "warn" : "info", where: describe(el), text: sample || (el.getAttribute("aria-label") ?? ""), detail: `${Math.round(w)}×${Math.round(h)}px (at least ${minTap}×${minTap} is easy to hit)` });

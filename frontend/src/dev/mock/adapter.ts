@@ -29,6 +29,10 @@ const GETS: [RegExp, Handler][] = [
   [/^\/api\/announcements\/active$/, (_m, _q, fx) => fx.announcements],
   [/^\/api\/changelog$/, (_m, _q, fx) => fx.changelog],
   [/^\/api\/parking\/([^/]+)$/, (m, _q, fx) => fx.parking.filter((p) => p.trip_id === decodeURIComponent(m[1]))],
+  [/^\/api\/meetings\/([^/]+)$/, (m, _q, fx) => fx.meetings.filter((p) => p.trip_id === decodeURIComponent(m[1]))],
+  [/^\/api\/rides\/answers\/([^/]+)$/, (m, _q, fx) => fx.answers.filter((a) => a.trip_id === decodeURIComponent(m[1]))],
+  [/^\/api\/discord\/car-call\/[^/]+\/unsure$/, () => ({ unsure: ["Fenna", "Daan"] })],
+  [/^\/api\/ticket-polls\/[^/]+\/marks$/, () => []],
   [/^\/api\/ticket-polls\/([^/]+)$/, (m, _q, fx) => fx.ticketPolls.find((p) => p.trip_id === decodeURIComponent(m[1])) ?? null],
   [/^\/api\/stories\/summary$/, (_m, q, fx) => {
     const wanted = (q.get("event_day_ids") ?? "").split(",").filter(Boolean);
@@ -43,6 +47,9 @@ const GETS: [RegExp, Handler][] = [
   [/^\/api\/admin\/stats$/, (_m, _q, fx) => ({ users: fx.users.length, rides: fx.rides.length, meals: fx.meals.length, events: 4 })],
   [/^\/api\/admin\/users$/, (_m, _q, fx) => fx.users],
   [/^\/api\/admin\/rides$/, (_m, _q, fx) => fx.rides],
+  // Two cars already placed, so the planning screen shows a map with something on it.
+  [/^\/api\/admin\/planning\/pins$/, (_m, _q, fx) => fx.rides.slice(0, 2).map((r, i) => ({ ride_id: r.id, lat: 52.1 + i * 0.25, lng: 5.2 + i * 0.4 }))],
+  [/^\/api\/admin\/parking$/, (_m, _q, fx) => fx.parking],
   [/^\/api\/admin\/meals$/, (_m, _q, fx) => fx.meals],
   [/^\/api\/admin\/meal-categories$/, () => CATEGORIES],
   [/^\/api\/admin\/events$/, (_m, _q, fx) => adminEvents(fx).events],
@@ -50,6 +57,8 @@ const GETS: [RegExp, Handler][] = [
   [/^\/api\/admin\/event-groups$/, (_m, _q, fx) => [...new Set(fx.calendar.map((d) => d.event_group_id).filter(Boolean))].map((name, i) => ({ id: `g-${i}`, name, created_at: new Date().toISOString() }))],
   [/^\/api\/admin\/whitelist$/, (_m, _q, fx) => fx.whitelist],
   [/^\/api\/admin\/feedback$/, (_m, _q, fx) => fx.feedback],
+  [/^\/api\/admin\/impersonate-log$/, () => ["In een hotelkamer gezet", "Indeling van een auto naar een activiteit gewijzigd", "Aangemeld voor een evenement", "Ingelogd"]
+    .map((action, i) => ({ id: 9 - i, at: new Date(Date.now() - i * 60_000).toISOString(), admin_name: "Gavin", member_name: i === 1 ? "Bartholomeus van der Meulen-Verstappen" : "Noor", action }))],
   [/^\/api\/admin\/announcements$/, (_m, _q, fx) => fx.announcements],
   [/^\/api\/admin\/changelog$/, (_m, _q, fx) => fx.changelog],
   [/^\/api\/admin\/badges$/, (_m, _q, fx) => fx.badges],
@@ -85,6 +94,89 @@ function mergeAnswer(fx: Fixtures, sourceId: string, body: { target_id?: string;
   return { dry_run: body.dry_run !== false, source_name: name, target_name: target.name, counts, dropped, alias_names: [name] };
 }
 
+type SignupBody = { user_name?: string; user_names?: string[]; driver_name?: string; seats?: number; switch?: boolean };
+
+/** The sign-ups are remembered until the page is reloaded, so one-tap joining and undo can be tried out. */
+const MEAL_SIGNUP = /^\/api\/meals\/([^/]+)\/(rsvp|cancel-rsvp)$/;
+const RIDE_SIGNUP = /^\/api\/rides\/([^/]+)\/(claim|leave|restaurant-driver\/assign|restaurant-driver\/unassign)$/;
+
+function signUp(fx: Fixtures, path: string, body: SignupBody): void {
+  const names = body.user_names ?? (body.user_name ? [body.user_name] : []);
+  const meal = path.match(MEAL_SIGNUP);
+  if (meal) {
+    const [, id, action] = meal;
+    fx.meals = fx.meals.map((m) => {
+      if (m.id !== id) return m;
+      const participants = action === "rsvp" ? [...new Set([...m.participants, ...names])] : m.participants.filter((n) => !names.includes(n));
+      return { ...m, participants };
+    });
+    return;
+  }
+  const ride = path.match(RIDE_SIGNUP);
+  if (!ride) return;
+  const [, id, action] = ride;
+  const wanted = fx.rides.find((r) => r.id === id);
+  fx.rides = fx.rides.map((r) => {
+    // Changing cars: out of the one going the same way that day.
+    if (r.id !== id && action === "claim" && body.switch && r.direction === wanted?.direction && r.linked_event_id === wanted?.linked_event_id) {
+      const passengers = r.passengers.filter((n) => !names.includes(n));
+      const left = Math.max(0, r.total_seats - passengers.length);
+      return { ...r, passengers, seats_left: left, is_full: r.total_seats ? left === 0 : r.is_full };
+    }
+    if (r.id !== id) return r;
+    if (action === "claim" || action === "leave") {
+      const passengers = action === "claim" ? [...new Set([...r.passengers, ...names])] : r.passengers.filter((n) => !names.includes(n));
+      const left = Math.max(0, r.total_seats - passengers.length);
+      return { ...r, passengers, seats_left: r.total_seats ? left : r.seats_left, is_full: r.total_seats ? left === 0 : r.is_full };
+    }
+    const target = action.endsWith("unassign") ? undefined : body.driver_name;
+    const restaurant_drivers = r.restaurant_drivers?.map((d) => {
+      const others = d.passengers.filter((n) => !names.includes(n));
+      return { ...d, passengers: d.name === target ? [...others, ...names] : others };
+    });
+    return { ...r, restaurant_drivers };
+  });
+}
+
+/** A driver who drops out: the car is gone and the chosen passengers sit in another one. */
+function removeCar(fx: Fixtures, path: string, moves: { name: string; ride_id: string }[] = []): void {
+  const id = path.match(/^\/api\/rides\/([^/]+)\/remove$/)?.[1];
+  if (!id) return;
+  fx.rides = fx.rides.filter((r) => r.id !== id).map((r) => {
+    const passengers = [...r.passengers, ...moves.filter((m) => m.ride_id === r.id).map((m) => m.name)];
+    const left = r.total_seats - passengers.length;
+    return passengers.length === r.passengers.length ? r : { ...r, passengers, seats_left: left, is_full: left <= 0 };
+  });
+}
+
+/** Meeting points are kept too: setting one, answering and removing it. */
+function meet(fx: Fixtures, method: string, path: string, body: { meet_at?: string; place?: string; purpose?: string; answer?: "coming" | "late" | null }): void {
+  const found = path.match(/^\/api\/meetings\/([^/]+)(?:\/([^/]+))?(\/answer)?$/);
+  if (!found) return;
+  const [, trip, id, answering] = found;
+  if (method === "post") {
+    fx.meetings = [...fx.meetings, {
+      id: `meet-${fx.meetings.length + 1}`, trip_id: decodeURIComponent(trip), meet_at: (body.meet_at ?? "").replace("T", " "),
+      place: body.place ?? "", purpose: body.purpose, created_by: ME, answers: [{ user_name: ME, answer: "coming" }],
+    }];
+  } else if (method === "put" && answering) {
+    fx.meetings = fx.meetings.map((m) => (m.id !== id ? m : {
+      ...m, answers: [...m.answers.filter((a) => a.user_name !== ME), ...(body.answer ? [{ user_name: ME, answer: body.answer }] : [])],
+    }));
+  } else if (method === "delete") {
+    fx.meetings = fx.meetings.filter((m) => m.id !== id);
+  }
+}
+
+/** "Ik zoek een lift" and "Ik regel het zelf" are kept too. */
+function answerRide(fx: Fixtures, method: string, path: string, body: { direction?: "Inbound" | "Outbound"; answer?: "lift" | "self" | null }): void {
+  const found = method === "put" ? path.match(/^\/api\/rides\/answers\/([^/]+)$/) : null;
+  if (!found || !body.direction) return;
+  const trip_id = decodeURIComponent(found[1]);
+  const others = fx.answers.filter((a) => !(a.trip_id === trip_id && a.user_name === ME && a.direction === body.direction));
+  fx.answers = body.answer ? [...others, { trip_id, user_name: ME, direction: body.direction, answer: body.answer }] : others;
+}
+
 const SLEEP = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** What a request had no mock for. Read by the audit (`window.__mock.unhandled`), so a screen that looks empty
@@ -108,8 +200,40 @@ export function makeAdapter(fx: Fixtures, delayMs: number): AxiosAdapter {
       if (route) data = await route[1](path.match(route[0])!, query, fx);
       else if (!unhandled.includes(path)) unhandled.push(path);
     } else {
-      // A change is accepted and forgotten: the next read still shows the fixtures.
+      // A change is accepted and forgotten: the next read still shows the fixtures. Sign-ups are kept (signUp).
+      const sent = typeof config.data === "string" ? JSON.parse(config.data) : (config.data ?? {});
+      if (method === "post") signUp(fx, path, sent);
+      if (method === "post") removeCar(fx, path, sent.moves);
+      meet(fx, method, path, sent);
+      answerRide(fx, method, path, sent);
+      if (method === "put") fx.cosplays = fx.cosplays.map((c) => (path === `/api/cosplays/${c.id}` ? { ...c, ...sent } : c));
+      const changed = method === "patch" ? path.match(/^\/api\/rides\/([^/]+)$/) : null;
+      if (changed) {
+        fx.rides = fx.rides.map((r) => {
+          if (r.id !== changed[1]) return r;
+          const next = { ...r, ...sent, time_known: true };
+          const left = Math.max(0, next.total_seats - next.passengers.length);
+          return { ...next, seats_left: left, is_full: left === 0 };
+        });
+      }
       status = method === "delete" ? 204 : 200;
+      // The reminder of "Wie moet nog wat": the last person has no Discord, so that line shows too.
+      if (/^\/api\/admin\/trips\/[^/]+\/remind$/.test(path)) {
+        const names = (sent.people as { name: string }[]).map((p) => p.name);
+        data = { sent: Math.max(1, names.length - 1), unreachable: names.slice(1).slice(-1) };
+      }
+      const poll = method === "put" ? path.match(/^\/api\/ticket-polls\/([^/]+)\/closed$/) : null;
+      if (poll) {
+        fx.ticketPolls = fx.ticketPolls.map((p) => (p.trip_id === decodeURIComponent(poll[1]) ? { ...p, status: sent.closed ? "closed" : "open" } : p));
+        data = fx.ticketPolls.find((p) => p.trip_id === decodeURIComponent(poll[1]));
+      }
+      if (method === "post" && /^\/api\/ride-costs\/[^/]+\/ask$/.test(path)) data = { asked: sent.names };
+      if (method === "put" && /^\/api\/ride-costs\/[^/]+\/paid$/.test(path)) {
+        fx.rideCosts = {
+          ...fx.rideCosts,
+          as_driver: fx.rideCosts.as_driver.map((d) => ({ ...d, passengers: d.passengers.map((p) => (p.name === sent.name ? { ...p, paid: sent.paid } : p)) })),
+        };
+      }
       const merge = method === "post" ? path.match(/^\/api\/admin\/users\/([^/]+)\/merge$/) : null;
       if (merge) {
         const body = typeof config.data === "string" ? JSON.parse(config.data) : (config.data ?? {});

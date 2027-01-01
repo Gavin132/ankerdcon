@@ -4,22 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Sparkles, X } from "lucide-react";
 import { useChangelog } from "../../hooks/useChangelog";
 import { routes } from "../../config/routes";
-
-const SEEN_KEY = "ankerd-changelog-last-seen";
-
-function getLastSeenId(): string | null {
-  try {
-    return localStorage.getItem(SEEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function markSeen(id: string) {
-  try {
-    localStorage.setItem(SEEN_KEY, id);
-  } catch {}
-}
+import { lastSeenChangelog, markChangelogSeen } from "../../utils/changelogSeen";
 
 /** Dismissible "what's new" bar for the single most recent changelog entry.
  * Reappears automatically whenever a newer entry gets published, regardless
@@ -29,10 +14,10 @@ export function ChangelogBanner() {
   const latest = entries?.[0];
   const [dismissed, setDismissed] = useState(false);
 
-  if (!latest || dismissed || getLastSeenId() === latest.id) return null;
+  if (!latest || dismissed || lastSeenChangelog() === latest.id) return null;
 
   function dismiss() {
-    markSeen(latest!.id);
+    markChangelogSeen(latest!.id);
     setDismissed(true);
   }
 

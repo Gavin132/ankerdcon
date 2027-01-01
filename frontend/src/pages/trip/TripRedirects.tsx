@@ -1,9 +1,10 @@
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { CalendarDays } from "lucide-react";
 import { useCalendar } from "../../hooks/useCalendar";
+import { useMyNames } from "../../hooks/useUsers";
 import { routes } from "../../config/routes";
 import { currentTripId, isTripTabId, tripIdOf, type TripTabId } from "../../utils/trips";
-import { lastTripTab } from "./tripContext";
+import { recentTrip } from "../../store/lastTrip";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingSpinner } from "../../components/common/LoadingSpinner";
 
@@ -17,17 +18,20 @@ function Loading() {
 
 /**
  * `/trip/:tab?` — the Event tab itself. Opens the current trip on the asked-for
- * sub-tab, or else the one used last. Navigation state (e.g. the Hub asking
+ * sub-tab, or else on the page itself. Navigation state (e.g. the Hub asking
  * for the Restaurant rides) is passed along.
  */
 export function CurrentTripRedirect() {
   const { tab } = useParams<{ tab?: string }>();
   const location = useLocation();
   const { data: events = [], isLoading } = useCalendar();
+  const { myNames } = useMyNames();
 
   if (isLoading) return <Loading />;
 
-  const tripId = currentTripId(events);
+  // Back from Financiën, the Event tab is still on the event you were looking at.
+  const recent = recentTrip();
+  const tripId = recent && events.some((e) => tripIdOf(e) === recent) ? recent : currentTripId(events, myNames);
   if (!tripId) {
     return (
       <EmptyState
@@ -42,8 +46,7 @@ export function CurrentTripRedirect() {
     );
   }
 
-  const remembered = lastTripTab() ?? undefined;
-  const target: TripTabId = isTripTabId(tab) ? tab : isTripTabId(remembered) ? remembered : "overview";
+  const target: TripTabId = isTripTabId(tab) ? tab : "overview";
   return <Navigate to={routes.trip.view(tripId, target)} state={location.state} replace />;
 }
 

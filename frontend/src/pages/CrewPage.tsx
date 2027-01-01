@@ -1,14 +1,15 @@
-import { lazy, Suspense, useState } from "react";
+import { Fragment, lazy, Suspense, useState } from "react";
 import { Search, Users, X, BedDouble, Car, MapPin } from "lucide-react";
 import { motion } from "framer-motion";
-import { useUsers } from "../hooks/useUsers";
+import { groupPeople } from "../utils/people";
+import { useMyNames, useUsers } from "../hooks/useUsers";
 import { useCalendar } from "../hooks/useCalendar";
 import { useMeals } from "../hooks/useMeals";
 import { useRides } from "../hooks/useRides";
 import { useAuthStore } from "../store/auth.store";
 import { useBadges } from "../hooks/useBadges";
 import { useCurrentTripRoomNumbers } from "../hooks/useTripRooms";
-import { buildTrip, currentTripId, tripRides } from "../utils/trips";
+import { buildTrip, currentTripId, tripPhase, tripRides } from "../utils/trips";
 import { todayKey, toDateKey } from "../utils/date";
 import { toast } from "../store/toast.store";
 import { useRouteAction } from "../hooks/useRouteAction";
@@ -54,7 +55,8 @@ export function CrewPage() {
   const currentUser = useAuthStore((s) => s.currentUser);
   const roomNumbers = useCurrentTripRoomNumbers();
 
-  const tripId = currentTripId(calendarEvents);
+  const { myNames } = useMyNames();
+  const tripId = currentTripId(calendarEvents, myNames);
   const currentTrip = tripId ? buildTrip(calendarEvents, tripId) : null;
   const currentTripRides = currentTrip ? tripRides(rides, meals, currentTrip) : [];
   // currentUser (from the auth store) is the Supabase auth id, but rides
@@ -65,32 +67,30 @@ export function CrewPage() {
   // you share a ride with (either direction) — mirrors the backend's own
   // check in app/routers/parking.py.
   const manageableDrivers = currentUserName
-    ? [...new Set(
+    ? [currentUserName, ...[...new Set(
         currentTripRides
-          .filter((r) => r.driver === currentUserName || r.passengers.includes(currentUserName))
+          .filter((r) => !r.is_public_transport && r.driver !== currentUserName && r.passengers.includes(currentUserName))
           .map((r) => r.driver),
-      )].sort((a, b) => a.localeCompare(b, "nl"))
+      )].sort((a, b) => a.localeCompare(b, "nl"))]
     : [];
-  // Only worth setting on the actual day of a ride you're on — before that
-  // the car hasn't arrived yet, and after, the pin isn't something to keep
-  // nudging. The button always shows (so people know it's there), greyed out
-  // while it can't be used; tapping it then says why.
+  // On a day of the event, or the day of a ride you're on: before that there is no car to find back. Not only the ride's
+  // own day: a car is moved, and somebody who came by themselves parks too. The button only shows while it can be
+  // used; the search's action still says why not.
   const todayStr = todayKey();
-  const canSetParkingToday = currentTripRides.some((r) => {
+  const tripIsOn = !!currentTrip && tripPhase(currentTrip) === "live" && currentTrip.participants.some((p) => myNames.includes(p));
+  const canSetParkingToday = tripIsOn || currentTripRides.some((r) => {
     if (!currentUserName || !(r.driver === currentUserName || r.passengers.includes(currentUserName))) return false;
     const departed = new Date(r.departure_time.replace(" ", "T"));
     return !isNaN(departed.getTime()) && toDateKey(departed) === todayStr;
   });
   const parkingBlockedReason = !tripId
     ? "Er is nog geen evenement om een parkeerplek bij op te slaan."
-    : manageableDrivers.length === 0
-      ? "Je kunt een parkeerplek opslaan als je in een rit zit, op de dag van die rit."
-      : !canSetParkingToday
-        ? "Je kunt een parkeerplek alleen opslaan op de dag van je rit."
-        : null;
+    : !canSetParkingToday
+      ? `Een parkeerplek opslaan kan op de dagen van ${currentTrip?.title ?? "het evenement"}, en op de dag van je rit.`
+      : null;
 
   const openParking = () => (parkingBlockedReason ? toast("info", parkingBlockedReason) : setParkingOpen(true));
-  // The global search's "Locatie pingen" / "Parkeerplek opslaan" cards land here.
+  // The global search's "Locatie delen" / "Parkeerplek opslaan" cards land here.
   useRouteAction("ping", () => setPingOpen(true));
   useRouteAction("parking", openParking);
 
@@ -98,6 +98,8 @@ export function CrewPage() {
   const pinged = sorted.filter((u) => isPingFresh(u.live_location_ping));
   // Of those, the ones who shared a GPS position (a text-only ping has nothing to put on a map).
   const pinned = pinged.filter((u) => parsePing(u.live_location_ping)?.lat !== undefined);
+  // Weeks before an event there is nobody to find: the map waits for an event that is on, or for someone who shared anyway.
+  const showWhere = pinged.length > 0 || (!!currentTrip && tripPhase(currentTrip) === "live");
   const filtered = query.trim()
     ? sorted.filter((u) => {
         const q = query.toLowerCase();
@@ -108,6 +110,17 @@ export function CrewPage() {
         );
       })
     : sorted;
+
+  // On an event day the people who are there come first: those are the ones you look for.
+  const todayDay = currentTrip && tripPhase(currentTrip) === "live" ? currentTrip.days.find((d) => toDateKey(d.date) === todayStr) : undefined;
+  const hereNames = new Set(todayDay ? groupPeople(todayDay.ev.participants, users).flatMap((p) => (p.user ? [p.user.name] : [])) : []);
+  const here = filtered.filter((u) => hereNames.has(u.name));
+  const groups = here.length > 0
+    ? [
+        { label: `Vandaag op ${currentTrip!.title}`, members: here },
+        { label: "Niet vandaag", members: filtered.filter((u) => !hereNames.has(u.name)) },
+      ].filter((g) => g.members.length > 0)
+    : [{ label: null, members: filtered }];
 
   function openPopup(u: User, e: React.MouseEvent<HTMLElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -126,30 +139,25 @@ export function CrewPage() {
     <div className="space-y-5">
 
       {/* ── Waar is iedereen ─────────────────────────────────────────── */}
+      {showWhere && (
       <section className="card-surface overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3.5 pb-3">
           <p className="section-label whitespace-nowrap">Waar is iedereen</p>
           {!viewer && (
           <div className="flex flex-wrap items-center gap-2">
-            {/* aria-disabled instead of disabled: a disabled button swallows the
-                tap, and on a phone there is no hover tooltip to say why. */}
-            <button
-              type="button"
-              onClick={openParking}
-              aria-disabled={!!parkingBlockedReason}
-              title={parkingBlockedReason ?? undefined}
-              className="btn-primary px-3 aria-disabled:opacity-60"
-            >
-              <Car size={14} />
-              Parkeerplek
-            </button>
+            {!parkingBlockedReason && (
+              <button type="button" onClick={openParking} className="btn-soft px-3">
+                <Car size={14} />
+                Parkeerplek opslaan
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setPingOpen(true)}
               className="btn-primary px-3"
             >
               <MapPin size={14} />
-              Locatie pingen
+              Locatie delen
             </button>
           </div>
           )}
@@ -172,7 +180,8 @@ export function CrewPage() {
         </Suspense>
         {pinged.length === 0 ? (
           <p className="border-t border-line px-4 py-3.5 text-[13px] text-ink-3">
-            Nog niemand heeft een locatie gedeeld.
+            Nog niemand heeft laten weten waar ze zijn. De pins op de kaart zijn het evenement, het hotel, activiteiten en
+            geparkeerde auto's (P).
           </p>
         ) : (
           <ul className="divide-y divide-line border-t border-line">
@@ -192,6 +201,7 @@ export function CrewPage() {
           </ul>
         )}
       </section>
+      )}
 
       {/* ── Leden ──────────────────────────────────────────────────── */}
       <section className="card-surface overflow-hidden">
@@ -215,7 +225,7 @@ export function CrewPage() {
             autoCapitalize="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Zoek op naam of alias…"
+            placeholder="Zoek op naam of bijnaam…"
             aria-label="Zoek leden"
             className="input-field pl-10 pr-9"
             autoComplete="off"
@@ -260,7 +270,14 @@ export function CrewPage() {
             initial="hidden"
             animate="show"
           >
-            {filtered.map((u) => {
+            {groups.map((group) => (
+            <Fragment key={group.label ?? "all"}>
+            {group.label && (
+              <h2 className="col-span-full border-b border-line bg-sunken px-4 py-2 text-[12.5px] font-semibold text-ink-2">
+                {group.label} <span className="font-normal tabular-nums text-ink-3">· {group.members.length}</span>
+              </h2>
+            )}
+            {group.members.map((u) => {
               const badges = getUserBadges(u);
               const room = roomNumbers.get(u.name.toLowerCase());
               return (
@@ -307,6 +324,8 @@ export function CrewPage() {
                 </motion.button>
               );
             })}
+            </Fragment>
+            ))}
           </motion.div>
         )}
       </section>
@@ -332,6 +351,7 @@ export function CrewPage() {
           onClose={() => setParkingOpen(false)}
           tripId={tripId}
           manageableDrivers={manageableDrivers}
+          own={currentUserName}
         />
       )}
     </div>

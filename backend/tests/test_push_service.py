@@ -117,3 +117,9 @@ def test_headline_leaves_a_full_sentence_alone_even_with_a_title():
     # "Nieuwe rit" only appears mid-sentence here, not as a "title: detail" prefix.
     content = "🚗 **Sam heeft een nieuwe rit aangemaakt**"
     assert headline(content, title="Nieuwe rit") == "🚗 Sam heeft een nieuwe rit aangemaakt"
+
+
+def test_headline_says_what_follows_when_the_first_line_is_only_the_title():
+    feedback = "💬 **Nieuwe feedback (idee) van Sam**\nDonkere modus\n\nLees hem."
+    assert headline(feedback, title="Nieuwe feedback") == "💬 (idee) van Sam: Donkere modus"
+    assert headline("🔔 **Testmelding**\nDit is een proefbericht.", title="Testmelding") == "🔔 Dit is een proefbericht."

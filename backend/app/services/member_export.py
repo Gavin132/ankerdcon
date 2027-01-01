@@ -6,7 +6,8 @@ places). It only ever reads, and only what is the member's own: their rows, neve
 """
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 from fastapi import HTTPException, status
 
@@ -68,5 +69,7 @@ def build_export(profile: dict, names: list[str]) -> dict[str, Any]:
         "cosplays": _rows(Tables.COSPLAYS, lambda c: c.get("user_name") in mine),
         "photos": _only(_rows(Tables.STORY_PHOTOS, lambda p: p.get("uploaded_by") in mine), "image_url", "taken_on", "created_at"),
         "ticket_votes": _only(_rows(Tables.TICKET_VOTES, lambda v: v.get("voter") in mine, optional=True), "choice", "updated_at"),
+        "meeting_points": _only(_rows(Tables.MEETING_POINTS, lambda m: m.get("created_by") in mine, optional=True), "meet_at", "place"),
+        "meeting_answers": _only(_rows(Tables.MEETING_ANSWERS, lambda a: a.get("user_name") in mine, optional=True), "answer"),
         "feedback": _rows(Tables.FEEDBACK, lambda f: f.get("user_name") in mine, optional=True),
     }

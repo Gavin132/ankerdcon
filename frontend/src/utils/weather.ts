@@ -9,7 +9,7 @@ export function getWeatherAdvice(w: EventWeather): WeatherAdvice {
   if (w.precip_prob_max >= 70)
     return {
       emoji: "🌧️",
-      tip: "Er is veel kans op regen — vergeet je regenjack zeker niet!",
+      tip: "Er is veel kans op regen: vergeet je regenjack zeker niet!",
     };
   if (w.precip_prob_max >= 40)
     return {
@@ -34,7 +34,7 @@ export function getWeatherAdvice(w: EventWeather): WeatherAdvice {
   if (w.temp_max >= 25)
     return {
       emoji: "☀️",
-      tip: "Lekker warm weer — geniet ervan, maar vergeet de zonnebrand niet.",
+      tip: "Lekker warm weer. Geniet ervan, maar vergeet de zonnebrand niet.",
     };
   if (w.wind_max_kmh >= 50)
     return {
@@ -61,7 +61,7 @@ export function getClimateAdvice(c: ClimateAverage): WeatherAdvice {
   if (c.precip_prob >= 50)
     return {
       emoji: "🌧️",
-      tip: "Op deze datum regende het historisch gezien vaak — hou een regenjas achter de hand.",
+      tip: "Op deze datum regende het historisch gezien vaak: hou een regenjas achter de hand.",
     };
   if (c.temp_min_avg < 8)
     return {
@@ -71,15 +71,15 @@ export function getClimateAdvice(c: ClimateAverage): WeatherAdvice {
   if (c.temp_max_avg >= 25)
     return {
       emoji: "☀️",
-      tip: "Historisch gezien is het op deze datum lekker warm — denk aan zonnebrand.",
+      tip: "Historisch gezien is het op deze datum lekker warm: denk aan zonnebrand.",
     };
   if (c.wind_avg_kmh >= 35)
     return {
       emoji: "💨",
-      tip: "Op deze datum staat er gemiddeld een stevige wind — een winddicht jasje is handig.",
+      tip: "Op deze datum staat er gemiddeld een stevige wind: een winddicht jasje is handig.",
     };
   return {
     emoji: "🌤️",
-    tip: "Dit is een gemiddelde, geen voorspelling — check dichter bij de datum nog eens terug.",
+    tip: "Dit is een gemiddelde, geen voorspelling. Check dichter bij de datum nog eens terug.",
   };
 }

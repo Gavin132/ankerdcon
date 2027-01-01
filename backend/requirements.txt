@@ -1,14 +1,21 @@
 fastapi==0.141.1
 uvicorn[standard]==0.53.0
 pydantic==2.13.5
-pydantic-settings==2.2.1
+pydantic-settings==2.16.4
 PyJWT[crypto]==2.14.0
-httpx==0.27.0
-python-dotenv==1.0.1
+httpx==0.28.1
+python-dotenv==1.2.4
 python-multipart==0.0.32
 supabase==2.16.0
 apscheduler>=3.10,<4
 minio>=7.2,<8
 Pillow>=11,<12
+# Reads HEIC photos, to store them as JPEG (app/core/heic.py). 1.9 asks for a newer Pillow.
+pillow-heif>=1,<1.9
+# Ships the ffmpeg that converts HEVC story videos (app/core/transcode.py).
+imageio-ffmpeg>=0.6,<1
 tzdata
 pywebpush>=2,<3
+# Reads receipts (app/services/receipt_scan.py): PaddleOCR's models run by onnxruntime. About 250 MB of packages.
+rapidocr>=3.10,<4
+onnxruntime>=1.20,<2

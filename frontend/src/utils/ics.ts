@@ -1,4 +1,5 @@
-import type { Ride, Meal } from "../types";
+import type { Ride } from "../types";
+import { triggerBlobDownload } from "./downloadFile";
 
 function formatIcsDate(dateStr: string): string {
   const d = new Date(dateStr.replace(" ", "T"));
@@ -32,14 +33,7 @@ function buildIcs(fields: {
   return lines.join("\r\n");
 }
 
-function downloadIcs(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
+const downloadIcs = triggerBlobDownload;
 
 function shareOrDownloadIcs(content: string, filename: string) {
   const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
@@ -64,7 +58,7 @@ export function exportRideToIcs(ride: Ride) {
     ride.direction === "Restaurant"
       ? `Organisator: ${ride.driver}${ride.action_required ? "\nActie vereist" : ""}`
       : [
-          `Chauffeur: ${ride.driver}`,
+          `Bestuurder: ${ride.driver}`,
           ride.passengers.length > 0 ? `Meerijders: ${ride.passengers.join(", ")}` : "",
           ride.parking_info ? `Parkeerinfo: ${ride.parking_info}` : "",
         ]
@@ -80,24 +74,4 @@ export function exportRideToIcs(ride: Ride) {
   });
 
   shareOrDownloadIcs(ics, `rit-${ride.id}.ics`);
-}
-
-export function exportMealToIcs(meal: Meal) {
-  const description = [
-    meal.participants.length > 0 ? `Aangemeld: ${meal.participants.join(", ")}` : "",
-    meal.cost ? `Kosten p.p.: ${meal.cost}` : "",
-    meal.transport_needed ? "Vervoer nodig vanuit hotel" : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const ics = buildIcs({
-    uid: `meal-${meal.id}@ankerdcon`,
-    dtstart: formatIcsDate(meal.time),
-    summary: meal.meal_name,
-    location: meal.location || undefined,
-    description: description || undefined,
-  });
-
-  shareOrDownloadIcs(ics, `maaltijd-${meal.id}.ics`);
 }

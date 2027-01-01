@@ -9,7 +9,7 @@ const MAX_TYPED = 1500;
 /**
  * "Vertel wat er gebeurde", on the crash screen: the moment something broke is the
  * best moment to report it, and the member has just seen it. It sends a normal bug report
- * with the technical message and the page appended, so whoever reads it in Admin → Feedback
+ * with the technical message and the page appended, so whoever reads it in Beheer → Feedback
  * does not have to ask for either.
  *
  * Deliberately independent of React Query and the router: the crash screen is also shown when

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 import time
 from collections import deque
 from urllib.parse import urlparse
@@ -122,6 +123,11 @@ def _sweep(now: float) -> None:
         _hits.pop(key, None)
 
 
+# These go through the whole photo bucket, or build a zip, on every call.
+_HEAVY_PATH = re.compile(r"^/api/(admin/cdn(/download)?|stories/[^/]+/download-all|users/me/export)/?$")
+_HEAVY_PER_MINUTE = 60
+
+
 def rate_limit(settings: Settings):
     per_minute = settings.rate_limit_per_minute
     writes_per_minute = max(per_minute // 4, 1)
@@ -129,14 +135,17 @@ def rate_limit(settings: Settings):
     async def middleware(request: Request, call_next) -> Response:
         # The API, plus the public link previews (they read the database).
         path = request.url.path
-        if per_minute <= 0 or not (path.startswith(API_PREFIX) or path.startswith("/events/")):
+        # Discord's button clicks come from a few shared addresses and are checked by their signature.
+        signed = path == f"{API_PREFIX}/discord/interactions"
+        if per_minute <= 0 or signed or not (path.startswith(API_PREFIX) or path.startswith("/events/") or path.startswith("/trips/")):
             return await call_next(request)
 
         now = time.monotonic()
         _sweep(now)
         is_write = request.method not in ("GET", "HEAD", "OPTIONS")
-        key = f"{'w' if is_write else 'r'}:{_client_key(request)}"
-        limit = writes_per_minute if is_write else per_minute
+        is_heavy = not is_write and bool(_HEAVY_PATH.match(path))
+        key = f"{'w' if is_write else 'h' if is_heavy else 'r'}:{_client_key(request)}"
+        limit = writes_per_minute if is_write else min(_HEAVY_PER_MINUTE, per_minute) if is_heavy else per_minute
 
         hits = _hits.setdefault(key, deque())
         while hits and now - hits[0] > _WINDOW_SECONDS:
@@ -162,21 +171,34 @@ def rate_limit(settings: Settings):
 
 MAX_BODY_BYTES = 20 * 1024 * 1024
 
-# The one exception: the admin quick upload takes videos. Kept under the
-# 100 MB Cloudflare allows through in any case.
-LARGE_UPLOAD_PATHS = {"/api/admin/quick-upload": 90 * 1024 * 1024}
+# The exceptions take videos: the admin quick upload, and a story upload (the
+# path ends in the event day's id). Kept under the 100 MB Cloudflare allows
+# through in any case; the routes still cap each file at what it may be.
+VIDEO_BODY_BYTES = 90 * 1024 * 1024
+LARGE_UPLOAD_PATHS = {"/api/admin/quick-upload": VIDEO_BODY_BYTES}
+_STORY_UPLOAD_PATH = re.compile(r"^/api/stories/[^/]+$")
+
+
+def _body_limit(method: str, path: str) -> int:
+    path = path.rstrip("/")
+    if method == "POST" and _STORY_UPLOAD_PATH.match(path):
+        return VIDEO_BODY_BYTES
+    return LARGE_UPLOAD_PATHS.get(path, MAX_BODY_BYTES)
 
 
 def limit_body_size():
     async def middleware(request: Request, call_next) -> Response:
         length = request.headers.get("content-length")
+        if length is None and "chunked" in request.headers.get("transfer-encoding", "").lower():
+            # No stated size to check, and a body read before the sign-in check: it could be any length.
+            return JSONResponse(status_code=411, content={"detail": "Verzoek zonder grootte geweigerd."})
         is_upload = request.headers.get("content-type", "").startswith("multipart/")
         if length is None and is_upload:
             # Browsers always state the size of a form upload; one without it
             # (chunked) could otherwise stream past this check.
             return JSONResponse(status_code=411, content={"detail": "Upload zonder bestandsgrootte geweigerd."})
         if length is not None:
-            limit = LARGE_UPLOAD_PATHS.get(request.url.path.rstrip("/"), MAX_BODY_BYTES)
+            limit = _body_limit(request.method, request.url.path)
             try:
                 too_big = int(length) > limit
             except ValueError:

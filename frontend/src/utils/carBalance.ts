@@ -43,6 +43,23 @@ export interface CarPlan {
   cars: CarGuidance[];
 }
 
+/**
+ * The goal in a few words for the driver, and where it comes from. Null when there is nothing to aim for: a car that
+ * may as well leave with only its driver.
+ */
+export function carGoal(plan: CarPlan, rideId: string): { met: boolean; text: string; why: string } | null {
+  const car = plan.cars.find((c) => c.rideId === rideId);
+  if (!car || car.low <= 1) return null;
+  const cars = plan.cars.length === 1 ? "1 auto" : `${plan.cars.length} auto's`;
+  return {
+    met: car.status !== "short",
+    text: car.status !== "short" ? "doel gehaald" : `doel: minstens ${car.low} in de auto`,
+    why: plan.seatShortage > 0
+      ? `${plan.people} mensen moeten mee en er zijn ${plan.seats} plekken in ${cars}: neem mee wie je kunt.`
+      : `${plan.people} mensen moeten mee in ${cars}. Vertrek met minstens ${car.low} (jij telt mee), dan blijft er niemand achter.`,
+  };
+}
+
 interface Car {
   id: string;
   capacity: number;
@@ -97,7 +114,8 @@ const timeOf = (departure: string) => {
  * The plan for one direction of one day.
  *
  * `rides` are that day's rides in that direction, `participants` everyone signed
- * up for the day, and `canon` maps any name (or former name) to one form, so
+ * up for the day who does not arrange it themselves (few people press "Ik zoek een lift", so waiting for that would
+ * leave a driver without a goal), and `canon` maps any name (or former name) to one form, so
  * someone on a ride under an old name is not counted twice.
  * Public transport and cars that left more than two hours ago are left out, along
  * with their passengers. Returns null when there is no car to give advice about.

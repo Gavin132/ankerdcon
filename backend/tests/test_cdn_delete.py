@@ -2,7 +2,7 @@
 import pytest
 from fastapi import HTTPException
 
-from app.routers import admin
+from app.routers import admin_media as admin
 
 URL = "https://cdn.test/story-photos/cosplay/abc.jpg"
 KEY = "cosplay/abc.jpg"

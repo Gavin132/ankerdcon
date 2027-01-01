@@ -44,13 +44,16 @@ Postgres on Supabase. Only the backend talks to it (see
 
 | Table | Purpose | Notes |
 | --- | --- | --- |
-| `profiles` | One row per member | `id` is the Supabase auth user id. `name`, `aliases` (former names), `discord_id`, `discord_username`, `email`, `avatar_url`, banner (`banner_color`, `banner_url`, `banner_position`), `color`, `font`, `bio`, `pronouns`, `phone_number`, `live_location_ping` (JSON text), `badge_ids`, `is_viewer` (read-only member, see [features.md](features.md#read-only-members-kijkers)), `notification_categories` (the keys of `NotificationCategory`; `feedback_submitted` and `new_user` are admin-only and not set by default), `notify_own_trips_only` (only hear about activities and expenses of trips you go on; default true), `quiet_hours_start` / `quiet_hours_end` (hours 0-23, Dutch time; both NULL: no quiet hours; no category DM or push in between, see migration v2.44), `allow_dm`, `show_greeting`, `is_admin`, `is_active`, `is_first_login`, `onboarding_completed`, `avatar_synced_at` (when the avatar was
+| `profiles` | One row per member | `id` is the Supabase auth user id. `name`, `aliases` (former names), `discord_id`, `discord_username`, `email`, `avatar_url`, banner (`banner_color`, `banner_url`, `banner_position`), `color`, `font`, `bio`, `car_description` / `car_color` (v2.54), `pronouns`, `phone_number`, `live_location_ping` (JSON text), `badge_ids`, `is_viewer` (read-only member, see [features.md](features.md#read-only-members-kijkers)), `notification_categories` (the keys of `NotificationCategory`; `feedback_submitted` and `new_user` are admin-only and not set by default), `notify_own_trips_only` (only hear about activities and expenses of trips you go on; default true), `quiet_hours_start` / `quiet_hours_end` (hours 0-23, Dutch time; both NULL: no quiet hours; no category DM or push in between, see migration v2.44), `allow_dm`, `show_greeting`, `is_admin`, `is_active`, `is_first_login`, `onboarding_completed`, `avatar_synced_at` (when the avatar was
 last refreshed from Discord/Google — see [security.md](security.md#authentication)), `avatar_custom`
 (true once a member uploads their own picture — stops the resync from overwriting it). Created by the backend after a whitelisted login, or by an admin as a stub (a *placeholder*: no email, discord_username or avatar) that is claimed at first login or merged into the real profile by an admin ([security.md](security.md#placeholders-and-merging), which lists every table and column a merge rewrites). Never by a database trigger. |
 | `whitelist` | Who may log in | `discord_id` and/or `email`; one of them is required. `viewer`: whoever gets in through this entry gets a read-only account. |
 | `push_subscriptions` | Web push, per device | `user_name`, `endpoint` (unique — a device's own push-service URL, upserted on resubscribe, deleted when a push comes back 404/410), `p256dh`, `auth`. See [deployment.md#web-push](deployment.md#web-push). |
 | `parking_spots` | Where a driver's car is parked, for the crew map | `trip_id` (plain text, not a foreign key — see the migration's own header for why), `driver`, `lat`/`lng`, `placed_by`. `UNIQUE (trip_id, driver)`: one row per driver per trip, upserted. |
-| `ride_costs` | What a driver spent on a trip, for the ride-cost overview in Financiën | `trip_id` (plain text, like `parking_spots`), `driver`, `total_amount` (the one amount the trip cost the driver), `parking_amount` (unused since the amounts became one: always 0, an older value is added to `total_amount` when read), `updated_at`. `UNIQUE (trip_id, driver)`. `rides.distance_km` / `distance_source` are unused leftovers of an earlier by-distance version. |
+| `meeting_points` | A time and place to gather on a day of a trip | `trip_id` (plain text, like `parking_spots`), `day_id` (cascades), `meet_at` (text, Dutch time), `place`, `purpose` (nullable, v2.53), `created_by`. |
+| `meeting_answers` | Who is coming to a meeting point, and who is later | `meeting_id` (cascades) + `user_name` are the key, `answer` (`coming` or `late`). |
+| `ride_costs` | What a driver spent on a trip, for the ride-cost overview in Financiën | `trip_id` (plain text, like `parking_spots`), `driver`, `total_amount` (the one amount the trip cost the driver), `payment_url` (the driver's link, one for everybody because the shares are equal), `asked_at`, `parking_amount` (unused since the amounts became one: always 0, an older value is added to `total_amount` when read), `updated_at`. `UNIQUE (trip_id, driver)`. `rides.distance_km` / `distance_source` are unused leftovers of an earlier by-distance version. |
+| `ride_plan_pins` | Where the admins put a car on the planning map (Admin > Planning), never shown to members | `ride_id` (primary key, cascades with the ride), `lat`, `lng`, `updated_at`. |
 | `ticket_polls` | The ticket vote on a trip ("Kaartverkoop"): one per trip, open until an admin says who bought the tickets | `event_id` (the real parent event, `UNIQUE`, cascades), `status` (`open` or `bought`), `options` (jsonb `[{id, label, price}]`, own ids `o1`, `o2`… because `events.ticket_types` has none), `buyer` (a name), `chosen_option`, `created_at`, `bought_at`. |
 | `ticket_votes` | One vote per member per ticket vote | `poll_id` (cascades), `voter` (a name), `choice` (an option id, or `unsure`), `updated_at`. `UNIQUE (poll_id, voter)`. Kept after the tickets are bought. |
 | `badges` | Badge definitions | `name`, `description`, `image_url`, `display_order`. Members reference them through `profiles.badge_ids`. |
@@ -62,13 +65,13 @@ last refreshed from Discord/Google — see [security.md](security.md#authenticat
 | `events` | A **trip**, one row per convention | `event_name`, `event_group_id` (series label), `location` + `location_lat`/`location_lng` + `location_maps_url`, `description`, `image_url`, hotel (`is_hotel`, `hotel_location` + `hotel_location_lat`/`hotel_location_lng` + `hotel_location_maps_url`, `hotel_info`), `event_type` (`con`/`gathering`/`concert`/NULL — shown at the top of the ticket card; `is_party` is the old boolean it replaced, left in place but unread), links and tickets (`website`, `ticket_url`, `ticket_sale_start`, `ticket_types` jsonb), practical info (`parking_info`, `locker_info`, `special_instructions`, `what_to_bring`), and `reminders_sent`, `ticket_reminders_sent` so a reminder is only sent once. The `_lat`/`_lng` columns are resolved server-side (`app/services/geocoding_service.py`'s `resolve_location()`) whenever the location is saved — from `_maps_url` when given (its own embedded coordinates win over a geocoded guess), otherwise by geocoding the location text. Best-effort, NULL when neither resolves (e.g. a hotel chain whose name doesn't geocode to the right branch, and no Maps link set either) — and these columns feed the crew map's venue pins. |
 | `event_days` | A **day** of a trip | `event_id` → `events` (cascade), `date`, `has_con` (false = travel or hotel-only day), `participants`. Unique per `(event_id, date)`. |
 | `event_groups` | Series labels ("HDCC") | `name` is what `events.event_group_id` stores. |
-| `hotel_rooms` | Rooms of a hotel trip | `event_id` → the parent `events` row, `room_number` (nullable), `floor`, `capacity` (nullable), `instructions`, `occupants`. |
+| `hotel_rooms` | Rooms of a hotel trip | `event_id` → the parent `events` row, `name` (nullable, v2.50), `room_number` (nullable), `floor`, `capacity` (nullable), `instructions`, `occupants`. |
 
 ### Things people do on a trip
 
 | Table | Purpose | Notes |
 | --- | --- | --- |
-| `rides` | Heen, Terug and Restaurant rides | `direction`, `driver`, `vehicle_type`, `departure_time`, `start_location`, `end_location`, `total_seats`, `passengers`, `parking_info`, `car_available`, `action_required`, `restaurant_drivers` (jsonb: cars with their own seats and passengers), `linked_event_id` (a day), `linked_meal_id`. |
+| `rides` | Heen, Terug and Restaurant rides | `direction`, `driver`, `vehicle_type`, `departure_time`, `start_location`, `end_location`, `total_seats`, `passengers`, `parking_info`, `car_available`, `action_required`, `restaurant_drivers` (jsonb: cars with their own seats and passengers), `linked_event_id` (a day), `linked_meal_id`, `reminded_at` (when the departure message went out, v2.51). |
 | `meals` | Planned activities (started as meals) | `category_id` (→ `meal_categories`), `meal_name`, `time`, `location` + `location_lat`/`location_lng` (resolved the same way as an event's, for the crew map), `maps_url` (an optional exact Google Maps link — its own coordinates win over geocoding `location` when given), `cost`, `transport_needed`, `participants`, `linked_event_id` (a day), `created_by`, and links and notes. |
 | `meal_categories` | Kinds of activity | `name` (unique), `sort_order`, and four switches: `has_signup`, `has_cost`, `has_transport`, `is_meal`. Managed by admins; `meals.category_id` is `ON DELETE RESTRICT`. |
 | `cosplays` | A character worn by a member | `user_name`, `character_name`, `series`, `notes`, `inspo_images` (max 3, enforced by the API), `linked_event_ids` (days). |
@@ -155,6 +158,22 @@ order, not the number in the title.
 | `migration_v2.33_venue_geocoding` | `events.location_lat/lng`, `events.hotel_location_lat/lng`, `meals.location_lat/lng`, `meals.maps_url` — venue pins for the crew map. **Run before the deploy** — the backend writes these columns on every event/meal save. |
 | `migration_v2.34_venue_maps_url` | `events.location_maps_url`, `events.hotel_location_maps_url` — admin-set exact Maps links, for a venue (e.g. a hotel chain) whose address doesn't geocode reliably. **Run before the deploy**, same reason as v2.33. |
 | `migration_v2.35_parking_spots` | `parking_spots` table — one pin per (trip, driver) for the crew map. **Run before the deploy**: setting a spot writes to this table, and it doesn't exist until this runs. |
+| `migration_v2.49_ride_plan_pins` | `ride_plan_pins` table. Run before the deploy; only the planning page needs it (it answers 503 until then). |
+| `migration_v2.48_receipts` | `expenses.receipt_url` and `receipt_items`. Run before the deploy, after v2.45: without it adding a receipt fails. |
+| `migration_v2.51_ride_reminder` | `rides.reminded_at`, and the "Vertrek" notification for members who already chose some. Run before the deploy: without it no departure message is sent. |
+| `migration_v2.52_meeting_points` | `meeting_points` and `meeting_answers` tables, and the "Verzamelpunt" notification. Run before the deploy: without it a meeting point cannot be saved. |
+| `migration_v2.53_meeting_purpose` | `meeting_points.purpose`. Run before the deploy: without it a meeting point with a "waarvoor" cannot be saved. |
+| `migration_v2.61_close_ticket_poll` | `ticket_polls.status` may be `closed`. Before or after the deploy; until it is run "Poll sluiten" fails. |
+| `migration_v2.60_ride_cost_paid` | `ride_costs.paid_names`: who the driver ticked off as paid. Before or after the deploy; until it is run ticking fails and nobody shows as paid. |
+| `migration_v2.59_booking_and_ride_link` | `events.hotel_booking_name`, `ride_costs.payment_url` and `ride_costs.asked_at`. **Run before the deploy**: without it saving an event and asking for ride costs fail. |
+| `migration_v2.58_impersonation_log` | `impersonation_log` table: what admins did while logged in as somebody else (the Logboek). Before or after the deploy; until it is run nothing is kept and the Logboek does not load. |
+| `migration_v2.57_transport_answers` | `transport_answers` table: "Ik zoek een lift" / "Ik regel het zelf" under Vervoer. Before or after the deploy; until it is run, choosing one fails. |
+| `migration_v2.56_ticket_marks` | `ticket_marks` table: what an admin says by hand about who has a ticket for an event (Admin > Tickets). Before or after the deploy; until it is run, marking fails and the list reads as empty. |
+| `migration_v2.55_car_call_unsure` | `car_call_unsure` table: who pressed "Ik weet het nog niet" on the Discord car message. Before or after the deploy; until it is run the button answers that it cannot be used yet. |
+| `migration_v2.54_car_on_profile` | `profiles.car_description` and `profiles.car_color`. Run before the deploy: without it a car cannot be saved on a profile. |
+| `migration_v2.47_ride_time_unknown` | `rides.time_known`. Run before the deploy: without it registering a car without a time fails. |
+| `migration_v2.46_ticket_poll_message` | `ticket_polls.discord_channel_id` and `discord_message_id`. Run before the deploy: without them votes cast in the app do not update the Discord message. |
+| `migration_v2.45_open_expenses` | `expenses.open_split` and `expenses.payment_url`. Run before the deploy: without them those two options fail, ordinary expenses keep working. |
 | `migration_v2.44_quiet_hours` | `profiles.quiet_hours_start` and `quiet_hours_end`. Safe to run any time: without them quiet hours cannot be saved (the app says so) and notifications go out as before. |
 | `migration_v2.43_story_photo_days` | `story_photos.taken_on`. Safe to run any time: without it a photo of the day before or after an event is saved on its nearest event day instead. |
 | `migration_v2.42_ticket_polls` | `ticket_polls` and `ticket_votes` tables. **Run before the deploy**: until then the ticket vote on the trip page answers 503 (nothing else is affected). |
@@ -201,6 +220,22 @@ Run in the SQL editor:
 | v2.42 | `select to_regclass('public.ticket_polls')` is not null |
 | v2.43 | `select 1 from information_schema.columns where table_name = 'story_photos' and column_name = 'taken_on'` returns a row |
 | v2.44 | `select 1 from information_schema.columns where table_name = 'profiles' and column_name = 'quiet_hours_start'` returns a row |
+| v2.45 | `select 1 from information_schema.columns where table_name = 'expenses' and column_name = 'open_split'` returns a row |
+| v2.49 | `select to_regclass('public.ride_plan_pins')` is not null |
+| v2.48 | `select 1 from information_schema.columns where table_name = 'expenses' and column_name = 'receipt_items'` returns a row |
+| v2.47 | `select 1 from information_schema.columns where table_name = 'rides' and column_name = 'time_known'` returns a row |
+| v2.51 | `select 1 from information_schema.columns where table_name = 'rides' and column_name = 'reminded_at'` returns a row |
+| v2.52 | `select to_regclass('public.meeting_points')` is not null |
+| v2.53 | `select 1 from information_schema.columns where table_name = 'meeting_points' and column_name = 'purpose'` returns a row |
+| v2.54 | `select 1 from information_schema.columns where table_name = 'profiles' and column_name = 'car_color'` returns a row |
+| v2.55 | `select to_regclass('public.car_call_unsure')` is not null |
+| v2.61 | `select pg_get_constraintdef(oid) from pg_constraint where conname = 'ticket_polls_status_check'` mentions `closed` |
+| v2.60 | `select 1 from information_schema.columns where table_name = 'ride_costs' and column_name = 'paid_names'` returns a row |
+| v2.59 | `select 1 from information_schema.columns where table_name = 'events' and column_name = 'hotel_booking_name'` returns a row |
+| v2.58 | `select to_regclass('public.impersonation_log')` is not null |
+| v2.57 | `select to_regclass('public.transport_answers')` is not null |
+| v2.56 | `select to_regclass('public.ticket_marks')` is not null |
+| v2.46 | `select 1 from information_schema.columns where table_name = 'ticket_polls' and column_name = 'discord_message_id'` returns a row |
 
 `db/check_schema.py` compares `db/schema.sql` with the live database, but
 `schema.sql` is out of date (see below), so it reports differences that are not

@@ -42,3 +42,13 @@ def unsubscribe(body: UnsubscribeRequest, _: str = Depends(get_current_user)) ->
     except Exception as e:
         logger.error("Push unsubscribe failed: %s", e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+
+
+@router.delete(PushRoutes.ALL, status_code=status.HTTP_204_NO_CONTENT)
+def unsubscribe_everywhere(current_user: str = Depends(get_current_user)) -> None:
+    """Stop push on every device of the signed-in member ("Geen meldingen")."""
+    try:
+        supabase.table(Tables.PUSH_SUBSCRIPTIONS).delete().eq("user_name", current_user).execute()
+    except Exception as e:
+        logger.error("Push unsubscribe-all failed for %s: %s", current_user, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)

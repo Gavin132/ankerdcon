@@ -13,7 +13,7 @@ Pure functions only (no database), so they can be tested on their own.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Iterable, Optional
+from collections.abc import Callable, Iterable
 
 
 @dataclass
@@ -25,7 +25,7 @@ class PairBalance:
     share_ids: list[str] = field(default_factory=list)
 
 
-def build_name_resolver(profiles: Iterable[dict]) -> Callable[[str], Optional[str]]:
+def build_name_resolver(profiles: Iterable[dict]) -> Callable[[str], str | None]:
     """Map a name as stored on an expense or share to a profile id.
 
     Expenses and shares store names, and older rows keep someone's name from
@@ -36,7 +36,7 @@ def build_name_resolver(profiles: Iterable[dict]) -> Callable[[str], Optional[st
     for p in profiles:
         by_name[p["name"]] = p["id"]
 
-    alias_owner: dict[str, Optional[str]] = {}
+    alias_owner: dict[str, str | None] = {}
     for p in profiles:
         for alias in p.get("aliases") or []:
             if alias in by_name:
@@ -44,7 +44,7 @@ def build_name_resolver(profiles: Iterable[dict]) -> Callable[[str], Optional[st
             # Claimed by two profiles: ambiguous, so it resolves to nobody.
             alias_owner[alias] = p["id"] if alias not in alias_owner else None
 
-    def resolve(name: str) -> Optional[str]:
+    def resolve(name: str) -> str | None:
         if name in by_name:
             return by_name[name]
         return alias_owner.get(name)
@@ -59,7 +59,7 @@ def is_open(share: dict) -> bool:
 
 def pair_balances(
     expenses: Iterable[dict],
-    resolve: Callable[[str], Optional[str]],
+    resolve: Callable[[str], str | None],
 ) -> list[PairBalance]:
     """Net every open share into one balance per pair of members and currency.
 
@@ -96,7 +96,7 @@ def pair_balances(
 
 def balance_between(
     balances: Iterable[PairBalance], user_a: str, user_b: str, currency: str
-) -> Optional[PairBalance]:
+) -> PairBalance | None:
     for bal in balances:
         if bal.currency == currency and {bal.debtor_id, bal.creditor_id} == {user_a, user_b}:
             return bal
@@ -106,7 +106,7 @@ def balance_between(
 _IBAN_LENGTHS = {"NL": 18, "BE": 16, "DE": 22, "FR": 27, "LU": 20, "AT": 20, "ES": 24, "IT": 27, "GB": 22, "IE": 22}
 
 
-def normalize_iban(raw: str) -> Optional[str]:
+def normalize_iban(raw: str) -> str | None:
     """Return the IBAN without spaces and in capitals, or None if it's not valid."""
     iban = "".join(raw.split()).upper()
     if not (15 <= len(iban) <= 34) or not iban[:2].isalpha() or not iban[2:4].isdigit() or not iban.isalnum():
@@ -132,7 +132,7 @@ PAYMENT_LINK_DOMAINS = (
 )
 
 
-def is_allowed_payment_link_host(host: Optional[str]) -> bool:
+def is_allowed_payment_link_host(host: str | None) -> bool:
     """True for exactly one of the known domains or a subdomain of one
     (betaalverzoek.rabobank.nl). Matching on the host, not the text, so
     `https://tikkie.me@evil.example` or `tikkie.me.evil.example` don't pass."""

@@ -1,19 +1,22 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { BedDouble, Globe, MapPin, Ticket } from "lucide-react";
+import { BedDouble, ChevronUp, Globe, MapPin, Ticket } from "lucide-react";
 import { AvatarStack } from "../common/AvatarStack";
+import { Countdown } from "../common/Countdown";
+import { useCountdownStore } from "../../store/countdown.store";
 import { InfoChip } from "../common/InfoChip";
 import { TripDayPicker } from "./TripDayPicker";
 import { TripParticipants } from "./TripParticipants";
 import { daysBetween, toDateKey, todayKey } from "../../utils/date";
 import { tripImage, tripPeople, type Trip, type TripDay, type TripPhase } from "../../utils/trips";
 import { getNow } from "../../store/time.store";
-import { mapsUrl, siteLabel } from "../../utils/format";
+import { mapsUrl, siteLabel, titleCaseClass } from "../../utils/format";
 import { safeHref } from "../../utils/validation";
 import { useIsViewer } from "../../hooks/useIsViewer";
+import { useCurrentUser } from "../../hooks/useUsers";
 import type { User } from "../../types";
 
-/** The trip's description: three lines, and "Meer" to read the rest when it is longer than that. */
+/** The trip's description: whole from `md` up, where there is room; on a phone three lines, with "Meer" for the rest. */
 function Description({ text }: { text: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [open, setOpen] = useState(false);
@@ -27,13 +30,13 @@ function Description({ text }: { text: string }) {
 
   return (
     <div className="mt-3 max-w-2xl">
-      <p ref={ref} className={`text-[13px] leading-relaxed text-ink-2 ${open ? "" : "line-clamp-3"}`}>{text}</p>
+      <p ref={ref} className={`text-[13px] leading-relaxed text-ink-2 ${open ? "" : "line-clamp-3 md:line-clamp-none"}`}>{text}</p>
       {(clamped || open) && (
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="hit-area mt-1 text-[12.5px] font-semibold text-brand-text hover:underline"
+          className="hit-area mt-1 text-[12.5px] font-semibold text-brand-text hover:underline md:hidden"
         >
           {open ? "Minder" : "Meer"}
         </button>
@@ -58,6 +61,8 @@ interface TripTicketProps {
   onJoin: () => void;
   onLeave: () => void;
   onManage: () => void;
+  /** Folds the card to one line (`TripHeaderBar`). */
+  onCollapse: () => void;
 }
 
 /**
@@ -67,9 +72,11 @@ interface TripTicketProps {
  */
 export function TripTicket({
   trip, phase, users, myNames, description, hotel, website, justJoined,
-  onToggleDay, onJoin, onLeave, onManage,
+  onToggleDay, onJoin, onLeave, onManage, onCollapse,
 }: TripTicketProps) {
+  const live = useCountdownStore((st) => st.live);
   const viewer = useIsViewer();
+  const { data: me } = useCurrentUser();
   const image = tripImage(trip);
   const websiteUrl = safeHref(website);
   const today = todayKey();
@@ -98,17 +105,26 @@ export function TripTicket({
 
   const dayNumber = trip.days.findIndex((d) => toDateKey(d.date) === today) + 1;
   const count = {
-    upcoming: { big: String(daysBetween(today, firstKey)), small: daysBetween(today, firstKey) === 1 ? "dag" : "dagen" },
+    upcoming: { big: String(daysBetween(today, firstKey)), small: daysBetween(today, firstKey) === 1 ? "dag te gaan" : "dagen te gaan" },
     live: { big: "Nu", small: trip.days.length > 1 && dayNumber > 0 ? `bezig, dag ${dayNumber} van ${trip.days.length}` : "bezig" },
     past: { big: String(daysBetween(lastKey, today)), small: daysBetween(lastKey, today) === 1 ? "dag geleden" : "dagen geleden" },
   }[phase];
-  const stamp = phase === "past" ? (going ? "Geweest" : "Gemist") : phase === "live" ? "Erbij" : "Je gaat mee";
+  const stamp = phase === "past" ? (going ? "Geweest" : "Gemist") : phase === "live" ? "Je bent erbij" : "Je gaat mee";
 
   return (
-    <article className="ticket-notch grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-hero border-2 border-outline bg-surface md:grid-cols-[200px_minmax(0,1fr)_168px] lg:grid-cols-[240px_minmax(0,1fr)_188px]">
+    <article className="ticket-notch relative grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-hero border-2 border-outline bg-surface md:grid-cols-[200px_minmax(0,1fr)_168px] lg:grid-cols-[240px_minmax(0,1fr)_188px]">
       {/* ── Cover ── */}
-      <div className={`relative overflow-hidden bg-hero md:h-auto md:min-h-[280px] ${image ? "h-28 sm:h-52" : "h-16"}`}>
-        {image && <img src={image} alt="" className={`absolute inset-0 h-full w-full object-cover ${phase === "past" ? "saturate-50" : ""}`} />}
+      <div className={`relative overflow-hidden bg-hero md:h-auto ${trip.days.length > 1 || description ? "md:min-h-[280px]" : "md:min-h-[200px]"} ${image ? "h-28 sm:h-52" : "h-16"}`}>
+        {image ? (
+          <img src={image} alt="" className={`absolute inset-0 h-full w-full object-cover ${phase === "past" ? "saturate-50" : ""}`} />
+        ) : (
+          // The Hub card's dots, so an event without a picture does not look like one that failed to load.
+          <span
+            aria-hidden
+            className="absolute inset-0"
+            style={{ backgroundImage: "radial-gradient(circle, rgb(var(--cyan) / .55) 1.5px, transparent 1.9px)", backgroundSize: "9px 9px" }}
+          />
+        )}
       </div>
 
       {/* ── Body ── */}
@@ -118,7 +134,7 @@ export function TripTicket({
         </p>
 
         <div>
-          <h1 className="font-display text-[32px] font-black uppercase leading-[0.92] tracking-[0.01em] text-ink [text-wrap:balance] sm:text-[40px] md:text-[30px] lg:text-[38px]">
+          <h1 className={`font-display text-[32px] font-black ${titleCaseClass(trip.title)} leading-[0.92] tracking-[0.01em] text-ink [text-wrap:balance] sm:text-[40px] md:text-[30px] lg:text-[38px]`}>
             {trip.title}
           </h1>
           {/* Where and how to find it: chips, so they read as separate things to tap and not as the first line of the description. */}
@@ -149,11 +165,21 @@ export function TripTicket({
 
         {/* Days: tap one to sign up for it or off it, until it has passed */}
         {trip.days.length > 1 && (
-          <TripDayPicker trip={trip} myNames={myNames} readOnly={phase === "past" || viewer} onToggleDay={onToggleDay} />
+          <TripDayPicker trip={trip} myNames={myNames} readOnly={phase === "past" || viewer} onToggleDay={onToggleDay} onJoinAll={going ? onJoin : undefined} />
+        )}
+        {/* Not on it yet: one clear button under the days (every day; untick the ones you skip), not only the boxes. */}
+        {trip.days.length > 1 && !going && phase !== "past" && !viewer && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <button type="button" onClick={onJoin} className="btn-primary px-4">
+              <Ticket size={16} />
+              Ik ga mee
+            </button>
+            <span className="text-[13px] text-ink-2">Voor alle dagen; tik daarna een dag om die weg te halen.</span>
+          </div>
         )}
 
         <div className="mt-auto flex flex-wrap items-center gap-2.5">
-          <TripParticipants trip={trip} users={users} myNames={myNames} phase={phase} onManage={viewer ? undefined : onManage}>
+          <TripParticipants trip={trip} users={users} myNames={myNames} phase={phase} onManage={viewer || (phase === "past" && !me?.is_admin) ? undefined : onManage}>
           <AvatarStack names={participants} />
           <span className="min-w-0 flex-1 text-[13px] text-ink-2">
             {crewText}
@@ -162,14 +188,29 @@ export function TripTicket({
             )}
           </span>
           </TripParticipants>
+          {/* Quiet and next to "Jij en 3 anderen", where it is about you; not in the stub with the countdown. */}
+          {going && phase !== "past" && !viewer && (
+            <button
+              type="button"
+              onClick={onLeave}
+              className="hit-area shrink-0 text-[12.5px] font-semibold text-ink-2 transition-colors hover:text-ink hover:underline"
+            >
+              {trip.days.length === 1 ? "Toch niet? Afmelden" : "Afmelden"}
+            </button>
+          )}
         </div>
       </div>
 
       {/* ── Stub ── */}
       <div className="relative flex min-h-[118px] flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t-2 border-dashed border-line px-5 py-3 md:h-auto md:flex-col md:flex-nowrap md:items-stretch md:border-l-2 md:border-t-0 md:py-5">
         <div className="flex items-end gap-2.5 md:flex-col md:items-start md:gap-1">
-          <span className="font-display text-[60px] font-black leading-[0.8] text-ink md:text-[96px]">{count.big}</span>
+          {live && phase === "upcoming" ? <Countdown to={trip.days[0].date} besideFrom="md" /> : (
+          <>
+          {/* Until you have answered, the question is what matters: the number is smaller then. */}
+          <span className={`font-display font-black leading-[0.8] text-ink ${!going && phase === "upcoming" ? "text-[40px] md:text-[64px]" : "text-[60px] md:text-[96px]"}`}>{count.big}</span>
           <span className="pb-0.5 text-[13px] leading-tight text-ink-2">{count.small}</span>
+          </>
+          )}
         </div>
 
         {/* The stamp is for what is over or under way: before the trip the checked day cards and "Jij en 3 anderen" already say it. */}
@@ -187,26 +228,27 @@ export function TripTicket({
           </motion.span>
         )}
 
-        {/* Multi-day trips sign up per day (see the day boxes); only a single day needs a button. */}
-        {phase !== "past" && trip.days.length === 1 && !viewer && (
+        {/* A multi-day trip has its button under the day boxes; a single day has it here. */}
+        {phase !== "past" && !viewer && !going && trip.days.length === 1 && (
           <div className="flex flex-col items-end gap-2 md:items-stretch">
-            {going ? (
-              <button
-                type="button"
-                onClick={onLeave}
-                className="hit-area text-[12.5px] font-semibold text-ink-3 transition-colors hover:text-ink hover:underline md:text-left"
-              >
-                Toch niet? Afmelden
-              </button>
-            ) : (
-              <button type="button" onClick={onJoin} className="btn-primary px-4">
-                <Ticket size={16} />
-                Ik ga mee
-              </button>
-            )}
+            <button type="button" onClick={onJoin} className="btn-primary px-4">
+              <Ticket size={16} />
+              Ik ga mee
+            </button>
           </div>
         )}
       </div>
+
+      {/* The corner of the whole card, where the folded bar has its arrow too; from `md` the picture is only the left column. */}
+      <button
+        type="button"
+        onClick={onCollapse}
+        aria-expanded
+        aria-label="Kaart inklappen"
+        className="hit-area absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full border-1.5 border-line bg-surface text-ink"
+      >
+        <ChevronUp size={18} />
+      </button>
     </article>
   );
 }

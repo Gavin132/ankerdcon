@@ -8,12 +8,13 @@ export function parseEventDate(str: string): Date | null {
   if (!str) return null;
   if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
     const d = new Date(str + "T00:00:00");
-    return isNaN(d.getTime()) ? null : d;
+    // 2026-02-31 would quietly become 3 March; a date that does not exist is none.
+    return isNaN(d.getTime()) || toDateKey(d) !== str ? null : d;
   }
   const m = str.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
   if (m) {
     const d = new Date(+m[3], +m[2] - 1, +m[1]);
-    return isNaN(d.getTime()) ? null : d;
+    return isNaN(d.getTime()) || d.getDate() !== +m[1] || d.getMonth() !== +m[2] - 1 ? null : d;
   }
   return null;
 }
@@ -46,31 +47,21 @@ export function splitDateTime(value: string): [string, string] {
   return [date, time.slice(0, 5)];
 }
 
+/** A way home at 01:30 belongs to the evening before: people pick the day they were there. From five on it is that morning. */
+export const isAfterMidnight = (time: string): boolean => /^0[0-4]:/.test(time);
+
 /** "yyyy-mm-ddTHH:mm", the value shape a datetime-local input (or a split date+time pair) needs. */
 export function toDateTimeLocal(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** Quick presets for "when do we leave" pickers — covers the common cases
- * (heading off right away, later tonight, or first thing tomorrow) without
- * having to dial in an exact date and time by hand. */
-export function quickDepartureOptions(): { label: string; value: string }[] {
-  const now = getNow();
 
-  const asap = new Date(now);
-  asap.setMinutes(Math.ceil(asap.getMinutes() / 5) * 5, 0, 0);
-
-  const tonight = new Date(now);
-  tonight.setHours(19, 0, 0, 0);
-
-  const tomorrowMorning = new Date(now);
-  tomorrowMorning.setDate(tomorrowMorning.getDate() + 1);
-  tomorrowMorning.setHours(9, 0, 0, 0);
-
-  return [
-    { label: "Nu", value: toDateTimeLocal(asap) },
-    { label: "Vanavond", value: toDateTimeLocal(tonight) },
-    { label: "Morgenochtend", value: toDateTimeLocal(tomorrowMorning) },
-  ];
+/** What is still coming first, in the order it happens; what is over after it, the latest first. */
+export function nextFirst<T>(items: T[], timeOf: (item: T) => string): T[] {
+  const today = todayKey();
+  const at = (item: T) => timeOf(item).replace(" ", "T");
+  const ahead = items.filter((i) => at(i).slice(0, 10) >= today).sort((a, b) => at(a).localeCompare(at(b)));
+  const past = items.filter((i) => at(i).slice(0, 10) < today).sort((a, b) => at(b).localeCompare(at(a)));
+  return [...ahead, ...past];
 }

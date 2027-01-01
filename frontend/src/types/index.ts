@@ -1,14 +1,3 @@
-// Auth
-export interface LoginRequest {
-  user_name: string;
-  passcode: string;
-}
-
-export interface TokenResponse {
-  access_token: string;
-  token_type: string;
-}
-
 // Badges
 export interface Badge {
   id: string;
@@ -73,6 +62,9 @@ export interface User {
   color: string;
   font: string;
   bio: string;
+  /** What their car is ("Zwarte Opel Corsa") and its colour; shown on their card and on the rides they drive. */
+  car_description?: string | null;
+  car_color?: string | null;
   banner_color: string;
   pronouns: string;
   avatar_url?: string;
@@ -115,6 +107,8 @@ export interface UpdatePreferencesRequest {
   color?: string;
   font?: FontOption;
   bio?: string;
+  car_description?: string;
+  car_color?: string;
   banner_color?: string;
   banner_position?: string;
   pronouns?: string;
@@ -144,12 +138,21 @@ export interface LocationPingRequest {
 export type VehicleType = "Car" | "Public Transport";
 export type Direction = "Inbound" | "Outbound" | "Restaurant";
 
+/** Where an admin put a car on the planning map. */
+export interface PlanPin {
+  ride_id: string;
+  lat: number;
+  lng: number;
+}
+
 export interface Ride {
   id: string;
   direction: Direction;
   vehicle_type: VehicleType;
   driver: string;
   departure_time: string;
+  /** False for a car registered before its time is known; departure_time then only says which day. */
+  time_known?: boolean;
   start_location: string;
   total_seats: number;
   passengers: string[];
@@ -165,7 +168,26 @@ export interface Ride {
   restaurant_drivers?: RestaurantDriver[];
 }
 
+/** A passenger of a car that is taken away, and the ride they go in instead. */
+export interface SeatMove {
+  name: string;
+  ride_id: string;
+}
+
+export interface UpdateRideRequest {
+  departure_time: string;
+  start_location: string;
+  /** The driver included; left out, the car keeps its seats. */
+  total_seats?: number;
+  /** Left out, they stay as they are; empty clears them. */
+  end_location?: string;
+  parking_info?: string;
+  /** False: the time still follows, only the rest is saved. */
+  time_known?: false;
+}
+
 export interface CreateRideRequest {
+  time_known?: boolean;
   direction: Direction;
   vehicle_type: VehicleType;
   driver: string;
@@ -180,9 +202,21 @@ export interface CreateRideRequest {
   linked_meal_id?: string;
 }
 
-export interface ClaimSeatRequest {
+/** One person or several, in one request. */
+export type OneOrMoreNames = { user_name: string; user_names?: never } | { user_name?: never; user_names: string[] };
+
+/** What a member says about getting somewhere when they are in no car. */
+/** What somebody can still have to arrange for an event (`utils/openPoints.ts`, `app/models/reminder.py`). */
+export type OpenPoint = "ticket" | "ride_there" | "ride_back" | "room" | "payment";
+
+export interface TransportAnswer {
   user_name: string;
+  direction: "Inbound" | "Outbound";
+  answer: "lift" | "self";
 }
+
+/** `switch`: get out of the car they already sit in that way that day, instead of being refused. */
+export type ClaimSeatRequest = OneOrMoreNames & { switch?: boolean };
 
 export interface RestaurantDriver {
   name: string;
@@ -212,20 +246,42 @@ export interface ParkingSpot {
   created_at?: string;
 }
 
+/** "15:00 at the main entrance", with who is coming and who is later. */
+export interface Meeting {
+  id: string;
+  trip_id: string;
+  day_id?: string | null;
+  /** "YYYY-MM-DD HH:MM", Dutch time. */
+  meet_at: string;
+  place: string;
+  /** What it is for ("groepsfoto"); empty when not said. */
+  purpose?: string | null;
+  created_by: string;
+  answers: MeetingAnswer[];
+}
+
+export interface MeetingAnswer {
+  user_name: string;
+  answer: "coming" | "late";
+}
+
+export interface CreateMeetingRequest {
+  day_id: string;
+  /** "YYYY-MM-DDTHH:MM" */
+  meet_at: string;
+  place: string;
+  purpose?: string;
+}
+
 export interface SetParkingSpotRequest {
   driver: string;
   lat: number;
   lng: number;
 }
 
-export interface RestaurantAssignRequest {
-  user_name: string;
-  driver_name: string;
-}
+export type RestaurantAssignRequest = OneOrMoreNames & { driver_name: string };
 
-export interface RestaurantUnassignRequest {
-  user_name: string;
-}
+export type RestaurantUnassignRequest = OneOrMoreNames;
 
 // Meals
 // Ride costs: what passengers owe a driver for a trip (an overview, nothing is booked).
@@ -233,6 +289,8 @@ export interface RestaurantUnassignRequest {
 export interface RidePassengerCost {
   name: string;
   amount: number;
+  /** The driver ticked that this one paid. */
+  paid?: boolean;
 }
 
 export interface DriverCostSheet {
@@ -248,12 +306,19 @@ export interface DriverCostSheet {
   rides: number;
   /** The date of the last of them (YYYY-MM-DD). */
   last_ride: string;
+  /** The link everybody pays with. */
+  payment_url?: string | null;
+  /** When the driver last asked for the money. */
+  asked_at?: string | null;
 }
 
 export interface PassengerCostLine {
   trip_id: string;
   driver: string;
   amount: number;
+  /** The driver ticked that you paid. */
+  paid?: boolean;
+  payment_url?: string | null;
 }
 
 export interface RideCostOverview {
@@ -318,6 +383,8 @@ export interface StoryPhoto {
   thumb_url?: string | null;
   /** A 1280 px copy for the story viewer, only for a photo bigger than that (see `utils/storyMedia`). */
   preview_url?: string | null;
+  /** The short clip of a motion photo, played on request. */
+  motion_url?: string | null;
   media_type: "image" | "video";
   created_at: string;
   /** Set for a photo of the day just before or after the event, which has no event day of its own. */
@@ -401,6 +468,8 @@ export interface CreateCosplayRequest {
   linked_event_ids: string[];
 }
 
+export type UpdateCosplayRequest = Omit<CreateCosplayRequest, "user_name">;
+
 export interface CreateMealRequest {
   meal_name: string;
   time: string;
@@ -435,9 +504,7 @@ export interface UpdateMealRequest {
   category_id?: string;
 }
 
-export interface RsvpRequest {
-  user_name: string;
-}
+export type RsvpRequest = OneOrMoreNames;
 
 // Ticket vote on a trip (Kaartverkoop)
 export interface TicketPollOption {
@@ -452,10 +519,17 @@ export interface TicketPollVote {
   choice: string;
 }
 
+/** What an admin said by hand about one person's ticket. */
+export interface TicketMark {
+  user_name: string;
+  has_ticket: boolean;
+}
+
 export interface TicketPoll {
   id: string;
   event_id: string;
-  status: "open" | "bought";
+  /** `closed`: everybody can look, only an admin still changes a choice. */
+  status: "open" | "closed" | "bought";
   options: TicketPollOption[];
   votes: TicketPollVote[];
   buyer: string | null;
@@ -471,6 +545,7 @@ export interface TicketType {
 export interface HotelRoom {
   id: string;
   event_id: string;
+  name?: string | null;
   room_number: string | null;
   floor?: string;
   instructions?: string;
@@ -494,6 +569,7 @@ export interface HotelRoomMoves {
 export type HotelRoomCreated = HotelRoom & HotelRoomMoves;
 
 export interface CreateHotelRoomRequest {
+  name?: string;
   room_number?: string;
   floor?: string;
   instructions?: string;
@@ -503,6 +579,7 @@ export interface CreateHotelRoomRequest {
 
 /** Editing a room: `null` clears a field, leaving it out keeps it; `occupants` replaces the whole list. */
 export interface UpdateHotelRoomRequest {
+  name?: string | null;
   room_number?: string | null;
   floor?: string | null;
   instructions?: string | null;
@@ -540,6 +617,8 @@ export interface CalendarEvent {
    * whose name geocodes to the wrong city. */
   hotel_location_maps_url?: string | null;
   hotel_info?: string;
+  /** The name the hotel is booked under. */
+  hotel_booking_name?: string | null;
   participants: string[];
   image_url?: string;
   description?: string;
@@ -571,6 +650,8 @@ export interface Event {
   hotel_location_lng?: number | null;
   hotel_location_maps_url?: string | null;
   hotel_info?: string;
+  /** The name the hotel is booked under. */
+  hotel_booking_name?: string | null;
   image_url?: string;
   description?: string;
   location?: string;
@@ -604,10 +685,6 @@ export interface AdminStats {
   events: number;
 }
 
-export interface CalendarRsvpRequest {
-  user_name: string;
-}
-
 // UI helpers
 export type TabId = "hub" | "trip" | "calendar" | "finance" | "crew";
 
@@ -615,9 +692,17 @@ export type BaseProps = {
   options: string[];
   placeholder?: string;
   color?: "sky" | "rose" | "green";
+  /** Put the cursor in the field as it appears, so typing finds a name straight away. */
+  autoFocus?: boolean;
+  /** The field is required and empty: it is shown red. */
+  invalid?: boolean;
+  /** A line under a name in the list ("Slaapt in kamer 12"), for what you want to know before you pick them. */
+  note?: (name: string) => string | undefined;
 };
 
 export type SingleProps = BaseProps & {
+  /** For a field without a visible label. */
+  ariaLabel?: string;
   multiple?: false;
   value: string;
   onChange: (name: string) => void;
@@ -632,17 +717,6 @@ export type MultiProps = BaseProps & {
 };
 
 export type NamePickerProps = SingleProps | MultiProps;
-
-export interface MissingItem {
-  name: string;
-  items: string[];
-}
-
-export interface ActionAlert {
-  date: string;
-  eventName: string;
-  missing: MissingItem[];
-}
 
 // Expenses
 export interface ExpenseShare {
@@ -667,6 +741,20 @@ export interface Expense {
   created_at?: string;
   linked_event_id?: string;
   shares: ExpenseShare[];
+  /** Everyone fills in their own amount. */
+  open_split?: boolean;
+  /** Where to pay this bill. */
+  payment_url?: string | null;
+  receipt_url?: string | null;
+  /** The lines of the receipt, each claimed by one member at most. */
+  receipt_items?: ReceiptItem[] | null;
+}
+
+export interface ReceiptItem {
+  id: string;
+  label: string;
+  amount: number;
+  claimed_by?: string | null;
 }
 
 /** One payment settling everything open between two members (see Afrekenen). */
@@ -727,6 +815,10 @@ export interface CreateExpenseRequest {
   /** Any day of the trip this expense belongs to. */
   linked_event_id?: string;
   shares: CreateExpenseShareInput[];
+  open_split?: boolean;
+  payment_url?: string;
+  receipt_url?: string;
+  receipt_items?: Pick<ReceiptItem, "id" | "label" | "amount">[];
 }
 
 export interface RestaurantGap {

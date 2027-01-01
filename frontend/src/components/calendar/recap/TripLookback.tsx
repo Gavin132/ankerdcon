@@ -80,7 +80,7 @@ export function TripLookback({ trip, dayKey, onDayChange, onClose, myNames, user
   const findUser = (p: string) => findMember(users, p);
 
   const stats = [
-    { value: names.length, label: went ? "waren erbij" : "gingen" },
+    { value: names.length, label: went ? "waren erbij" : "gingen mee" },
     { value: totalPhotos, label: totalPhotos === 1 ? "foto" : "foto's" },
     nights > 0
       ? { value: nights, label: nights === 1 ? "hotelnacht" : "hotelnachten" }
@@ -150,7 +150,7 @@ export function TripLookback({ trip, dayKey, onDayChange, onClose, myNames, user
                   onClick={() => onDayChange(on ? null : key)}
                   aria-pressed={on}
                   className={`min-w-0 rounded-lg px-1 py-1.5 text-center transition-colors border-1.5 ${
-                    on ? "border-outline bg-brand-soft" : `border-line hover:border-ink-3 ${ev.has_con === false ? "bg-hatch-surface" : "bg-surface"}`
+                    on ? "border-outline bg-brand-soft" : "border-line bg-surface hover:border-ink-3"
                   }`}
                 >
                   <span className="block font-mono text-xs leading-none text-ink-3">
@@ -178,7 +178,7 @@ export function TripLookback({ trip, dayKey, onDayChange, onClose, myNames, user
           </div>
           {shownTotal === 0 ? (
             <p className="text-[13px] text-ink-3">
-              Geen foto's{dayKey ? " van deze dag" : ""}. Voeg ze toe op het tabblad{" "}
+              Geen foto's{dayKey ? " van deze dag" : ""}. Voeg ze toe bij{" "}
               <Link to={routes.trip.view(trip.id, "photos")} className="font-semibold text-brand-text hover:underline">Foto's</Link>.
             </p>
           ) : (
@@ -251,7 +251,7 @@ export function TripLookback({ trip, dayKey, onDayChange, onClose, myNames, user
           to={routes.trip.view(trip.id)}
           className="flex items-center justify-between rounded-xl border-1.5 border-line px-3 py-2.5 text-[13px] font-semibold text-ink transition-colors hover:border-ink-3"
         >
-          Naar de trip
+          Naar het evenement
           <ChevronRight size={16} className="text-ink-3" />
         </Link>
       </div>

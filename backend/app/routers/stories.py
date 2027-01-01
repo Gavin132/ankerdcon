@@ -1,19 +1,21 @@
 from __future__ import annotations
 
+import re
 import uuid
 from collections import defaultdict
 from datetime import date
 
 from fastapi.concurrency import run_in_threadpool
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 
 from app.config import get_settings
 from app.constants import Tables
-from app.core import minio_client
+from app.core import minio_client, transcode
 from app.core.database import supabase
+from app.core.heic import heic_to_jpeg, is_heic
 from app.core.logging import get_logger
-from app.core.thumbnails import POSTER_SUFFIX, PREVIEW_SUFFIX, THUMB_SUFFIX, derivative_urls, make_derivatives
+from app.core.thumbnails import CONVERTED_SUFFIX, LIVE_STILL_SUFFIX, MOTION_SUFFIX, POSTER_SUFFIX, PREVIEW_SUFFIX, THUMB_SUFFIX, derivative_urls, make_derivatives
 from app.core.uploads import clean_image, read_capped, sniff_video
 from app.core.zip_stream import stream_zip
 from app.dependencies import get_current_user, is_own_name
@@ -29,7 +31,7 @@ _DB_ERROR = "Databasefout. Probeer het opnieuw."
 # safety net (a broken/bypassed client, not the expected path), not the
 # normal ceiling.
 _MAX_BYTES = 15 * 1024 * 1024  # 15 MB
-_ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
+_ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
 _EXT = {
     "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
     "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm",
@@ -52,7 +54,7 @@ def _require_day_id(event_day_id: str) -> None:
     otherwise reach Supabase as a malformed filter and surface as an opaque
     503/500 instead of a clear 422."""
     if not event_day_id:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="event_day_id ontbreekt.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="event_day_id ontbreekt.")
 
 
 def _preview_of(photo: dict) -> str:
@@ -70,7 +72,7 @@ def _clean_taken_on(taken_on: str | None, day_date: str | None) -> str | None:
         taken = date.fromisoformat(taken_on)
         day = date.fromisoformat(day_date[:10]) if day_date else None
     except ValueError:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="De datum van de foto klopt niet.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="De datum van de foto klopt niet.")
     if day is None:
         return None
     gap = abs((taken - day).days)
@@ -79,7 +81,7 @@ def _clean_taken_on(taken_on: str | None, day_date: str | None) -> str | None:
     if gap == 1:
         return taken.isoformat()
     raise HTTPException(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         detail="Deze foto is te lang voor of na het evenement genomen voor deze dag.",
     )
 
@@ -253,12 +255,41 @@ def _discard(keys: list[str]) -> None:
     for k in keys:
         try:
             minio_client.delete_object(k)
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning("Could not remove %s of a failed upload: %s", k, e)
+
+
+def _convert_to_h264(photo_id: str, key: str) -> None:
+    """Swaps a stored HEVC video for an H.264 copy, which every browser plays. Runs after the upload has been
+    answered; whatever goes wrong, the video stays as it was uploaded."""
+    new_key = f"{key.rsplit('.', 1)[0]}{CONVERTED_SUFFIX}"
+    try:
+        content, _ = minio_client.get_object_bytes(key)
+        url = minio_client.upload_bytes(new_key, transcode.to_h264(content), "video/mp4")
+        updated = supabase.table(Tables.STORY_PHOTOS).update({"image_url": url}).eq("id", photo_id).execute()
+    except Exception as e:
+        logger.error("Could not convert story video %s to H.264: %s", photo_id, e)
+        _discard([new_key])
+        return
+    # No row: the video was deleted while it was being converted, so the copy goes too.
+    _discard([key] if updated.data else [new_key])
+
+
+def _motion_clip(content: bytes) -> bytes | None:
+    """The clip of a motion photo as H.264 without its metadata (location among it), or None when it cannot be
+    used: the photo is then kept as an ordinary one."""
+    if sniff_video(content) is None:
+        return None
+    try:
+        return transcode.to_h264(content)
+    except Exception as e:
+        logger.warning("Could not use the clip of a motion photo: %s", e)
+        return None
 
 
 def _store_story_photo(
     event_day_id: str, current_user: str, content: bytes, poster: bytes | None = None, taken_on: str | None = None,
+    motion: bytes | None = None,
 ) -> dict:
     """A photo, or (with `poster`) a video: both end up as one `story_photos` row, with the lighter
     copies (thumbnail, and for a big photo a preview) that grids and the viewer show instead of the original."""
@@ -273,6 +304,8 @@ def _store_story_photo(
         poster, poster_type, _ = clean_image(poster, {"JPEG", "WEBP", "PNG"})
         thumb, preview = make_derivatives(poster, preview=False)
     else:
+        if is_heic(content):
+            content = heic_to_jpeg(content)
         content, content_type, ext = clean_image(content, {"JPEG", "PNG", "WEBP"})
         thumb, preview = make_derivatives(content)
 
@@ -296,6 +329,9 @@ def _store_story_photo(
     taken_on = _clean_taken_on(taken_on, day_row.data[0].get("date"))
 
     base = f"{event_id}/{event_day_id}/{uuid.uuid4().hex}"
+    clip = _motion_clip(motion) if poster is None and motion and ext == "jpg" else None
+    if clip is not None:
+        base += LIVE_STILL_SUFFIX[: -len(".jpg")]
     key = f"{base}.{ext}"
     # key -> bytes, content type of everything stored for this item besides the file itself.
     extras = {f"{base}{THUMB_SUFFIX}": (thumb, "image/webp")}
@@ -303,6 +339,8 @@ def _store_story_photo(
         extras[f"{base}{PREVIEW_SUFFIX}"] = (preview, "image/webp")
     if poster is not None:
         extras[f"{base}{POSTER_SUFFIX}"] = (poster, poster_type)
+    if clip is not None:
+        extras[f"{base}{MOTION_SUFFIX}"] = (clip, "video/mp4")
 
     stored: list[str] = []
     try:
@@ -361,8 +399,11 @@ def _store_story_photo(
                     stored.remove(extra_key)
                     try:
                         minio_client.delete_object(extra_key)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.warning("Could not remove the unused copy %s: %s", extra_key, e)
+        if poster is not None and transcode.is_hevc(content):
+            photo_id = resp.data[0]["id"]
+            transcode.schedule(lambda: _convert_to_h264(photo_id, key))
         return resp.data[0]
     except Exception as e:
         logger.error("Failed to save story photo row for day %s: %s", event_day_id, e)
@@ -377,6 +418,7 @@ async def upload_story_photo(
     event_day_id: str,
     file: UploadFile = File(...),
     poster: UploadFile | None = File(None),
+    motion: UploadFile | None = File(None, description="The clip of a motion photo"),
     taken_on: str | None = Query(None, description="The day just before or after the event this was taken, if it was"),
     current_user: str = Depends(get_current_user),
 ):
@@ -387,18 +429,23 @@ async def upload_story_photo(
     if not is_video and file.content_type not in _ALLOWED_TYPES:
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            detail="Bestandstype niet toegestaan. Gebruik JPG, PNG, WebP, MP4, MOV of WebM.",
+            detail="Bestandstype niet toegestaan. Gebruik JPG, PNG, WebP, HEIC, MP4, MOV of WebM.",
         )
     if is_video and poster is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Bij een video hoort een stilstaand beeld.")
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Bij een video hoort een stilstaand beeld.")
 
     content = await read_capped(file, _VIDEO_MAX_BYTES if is_video else _MAX_BYTES)
     poster_bytes = await read_capped(poster, _POSTER_MAX_BYTES) if is_video and poster else None
-    return await run_in_threadpool(_store_story_photo, event_day_id, current_user, content, poster_bytes, taken_on)
+    motion_bytes = await read_capped(motion, _MAX_BYTES) if motion and not is_video else None
+    return await run_in_threadpool(
+        _store_story_photo, event_day_id, current_user, content, poster_bytes, taken_on, motion_bytes,
+    )
 
 
 @router.delete(StoryRoutes.DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def delete_story_photo(photo_id: str, current_user: str = Depends(get_current_user)):
+def delete_story_photo(
+    photo_id: str, current_user: str = Depends(get_current_user), background_tasks: BackgroundTasks = None,
+):
     try:
         row = supabase.table(Tables.STORY_PHOTOS).select("*").eq("id", photo_id).execute()
     except Exception as e:
@@ -419,14 +466,12 @@ def delete_story_photo(photo_id: str, current_user: str = Depends(get_current_us
         logger.error("Failed to delete story photo %s: %s", photo_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
 
-    # Best-effort storage cleanup — derive the object key from the stored URL's
-    # path (everything after the bucket name), same non-fatal pattern as the
-    # banner upload's old-file cleanup.
-    for url in (row.data[0]["image_url"], *derivative_urls(row.data[0])):
-        try:
-            minio_client.delete_object(_key_of(url))
-        except Exception:
-            pass
+    # The photo is gone for everyone now. Removing its files can take the storage a while, and nobody waits for that.
+    keys = [_key_of(url) for url in (row.data[0]["image_url"], *derivative_urls(row.data[0]))]
+    if background_tasks is None:
+        _discard(keys)
+    else:
+        background_tasks.add_task(_discard, keys)
 
 
 @router.get(StoryRoutes.DOWNLOAD)
@@ -475,7 +520,9 @@ def _day_zip_entries(photos: list[dict]):
             logger.error("Story zip: skipping %s: %s", p["id"], e)
             continue
         ext = _EXT.get(content_type) or p["image_url"].rsplit(".", 1)[-1]
-        yield f"{p['seq']:03d}-{p['uploaded_by']}.{ext}", content
+        # A name typed by somebody (a display name with / or ..) must not decide where an extracted file lands.
+        who = re.sub(r"[^\w .-]", "_", str(p["uploaded_by"])).strip(" .") or "onbekend"
+        yield f"{p['seq']:03d}-{who}.{ext}", content
 
 
 @router.get(StoryRoutes.DOWNLOAD_ALL)

@@ -6,6 +6,7 @@ import { useTimeStore } from "../../store/time.store";
 import { daysBetween, toDateKey, todayKey } from "../../utils/date";
 import { getGroupTitle } from "../../utils/multiDay";
 import { buildTrip, currentTripId } from "../../utils/trips";
+import { useMyNames } from "../../hooks/useUsers";
 import { AccountMenu } from "./AccountMenu";
 import { TimeTravelControl } from "../common/TimeTravelWidget";
 
@@ -16,7 +17,8 @@ import { TimeTravelControl } from "../common/TimeTravelWidget";
 function TripWristband() {
   useTimeStore((s) => s.override); // re-render when the time-travel override changes
   const { data: events = [] } = useCalendar();
-  const tripId = currentTripId(events);
+  const { myNames } = useMyNames();
+  const tripId = currentTripId(events, myNames);
   const trip = tripId ? buildTrip(events, tripId) : null;
   if (!trip) return null;
 

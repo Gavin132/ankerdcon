@@ -9,6 +9,11 @@
   "background_color": "#0D1216",
   "theme_color": "#FFFFFF",
   "lang": "nl",
+  "share_target": {
+    "action": "/finance",
+    "method": "GET",
+    "params": { "title": "share_title", "text": "share_text", "url": "share_url" }
+  },
   "icons": [
     {
       "src": "/icons/icon-192.png",

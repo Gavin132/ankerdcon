@@ -9,7 +9,6 @@ class Tables:
     RIDES        = "rides"
     MEALS        = "meals"
     MEAL_CATEGORIES = "meal_categories"
-    PAYMENTS     = "payments"
     EVENTS       = "events"
     EVENT_DAYS   = "event_days"
     BADGES       = "badges"
@@ -30,6 +29,13 @@ class Tables:
     RIDE_COSTS     = "ride_costs"
     TICKET_POLLS   = "ticket_polls"
     TICKET_VOTES   = "ticket_votes"
+    TICKET_MARKS   = "ticket_marks"
+    TRANSPORT_ANSWERS = "transport_answers"
+    RIDE_PLAN_PINS = "ride_plan_pins"
+    MEETING_POINTS = "meeting_points"
+    MEETING_ANSWERS = "meeting_answers"
+    CAR_CALL_UNSURE = "car_call_unsure"
+    IMPERSONATION_LOG = "impersonation_log"
 
 
 # ── API ───────────────────────────────────────────────────────────

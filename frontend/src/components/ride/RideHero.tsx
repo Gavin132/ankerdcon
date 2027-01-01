@@ -1,14 +1,14 @@
 import { Link } from "react-router-dom";
+import type { useRideSignup } from "../../hooks/useRideSignup";
 import { Clock, Timer, CalendarDays, MapPin, Users, Utensils, Plus, UserMinus, AlertCircle } from "lucide-react";
 import { UserAvatar } from "../common/UserAvatar";
 import { HeroActions, HeroChip, HeroButton, heroChipClass } from "../common/HeroActions";
 import { HeroPeople } from "../common/HeroPeople";
-import { useCurrentUser } from "../../hooks/useUsers";
 import { useIsViewer } from "../../hooks/useIsViewer";
-import { useIsOnList } from "../../hooks/useIsOnList";
+import { ridersOf } from "../../utils/rehome";
 import { findUser } from "../../utils/people";
 import { formatDateTime } from "../../utils/format";
-import { getRideStatus, formatCountdown, rideLocationLabel, rideVehicleIcon } from "../../utils/rides";
+import { isTimeOpen, getRideStatus, formatCountdown, rideLocationLabel, rideVehicleIcon } from "../../utils/rides";
 import { routes } from "../../config/routes";
 import type { CalendarEvent, Meal, Ride, User } from "../../types";
 
@@ -19,15 +19,13 @@ interface RideHeroProps {
   users: User[];
   /** Omit both on a Restaurant-direction ride — that one has its own
    * multi-driver sign-up flow instead of a simple claim/leave. */
-  onClaimClick?: () => void;
-  onLeaveClick?: () => void;
+  signup?: ReturnType<typeof useRideSignup>;
+  onOthersClick?: () => void;
 }
 
 /** Flat ink hero for a ride: chips, the route in the display face, the driver, and the sign-up row. */
-export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, onLeaveClick }: RideHeroProps) {
+export function RideHero({ ride, linkedEvent, linkedMeal, users, signup, onOthersClick }: RideHeroProps) {
   const viewer = useIsViewer();
-  const { data: me } = useCurrentUser();
-  const onRide = useIsOnList(ride.passengers);
   const { status, minutesUntil } = getRideStatus(ride.departure_time);
   const isPT = ride.is_public_transport;
   const isRecent = status === "recent";
@@ -35,7 +33,7 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, o
 
   const isInbound = ride.direction === "Inbound";
   const isRestaurant = ride.direction === "Restaurant";
-  const fromLabel = rideLocationLabel(ride.start_location, linkedEvent, "Onbekende locatie");
+  const fromLabel = rideLocationLabel(ride.start_location, linkedEvent, "Nog niet bekend");
   // A restaurant ride's destination is always the linked meal's own location —
   // there's no separate "end_location" input for these, so derive it here
   // instead of falling back to a generic placeholder.
@@ -51,9 +49,10 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, o
 
   // A viewer (read-only member) sees who is in the car, but gets no buttons.
   const canAct = status !== "recent" && status !== "past" && !viewer;
-  const showSignup = !isRestaurant && (onClaimClick || onLeaveClick) && (ride.passengers.length > 0 || canAct);
-  // "Uitstappen" is for someone on the ride (or an admin, who sorts out other people's rides).
-  const canLeave = !!onLeaveClick && ride.passengers.length > 0 && (onRide || !!me?.is_admin);
+  // After departure nobody can get in any more, but a passenger can still be taken off the car.
+  const canLeaveNow = !viewer && !!signup && (signup.onRide || ride.passengers.some((p) => p !== ride.driver));
+  const showSignup = !isRestaurant && !!signup && (ride.passengers.length > 0 || canAct);
+  const hasOthers = !ride.is_full || ride.passengers.some((p) => p !== ride.driver);
 
   // One status chip at a time, the most pressing first: leaving now > leaving soon > gone > something to do.
   const statusChip: { tone: "neutral" | "warn" | "bad"; icon: React.ReactNode; text: string } | null =
@@ -61,7 +60,7 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, o
       ? { tone: "bad", icon: <Timer size={12} />, text: `Vertrekt over ${formatCountdown(minutesUntil)}!` }
       : status === "soon"
         ? { tone: "warn", icon: <Timer size={12} />, text: `Vertrekt over ${formatCountdown(minutesUntil)}` }
-        : isRecent
+        : isRecent || isPast
           ? { tone: "neutral", icon: <Clock size={12} />, text: "Vertrokken" }
           : ride.action_required && !isPast
             ? { tone: "warn", icon: <AlertCircle size={12} />, text: "Actie vereist" }
@@ -95,7 +94,7 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, o
           )}
           <HeroChip className="normal-case tracking-normal">
             <Clock size={12} />
-            {formatDateTime(ride.departure_time)}
+            {isTimeOpen(ride) ? "Tijd volgt" : formatDateTime(ride.departure_time)}
           </HeroChip>
           {!isPT && !isRestaurant && !isRecent && !isPast && !ride.is_full && (
             <HeroChip>
@@ -156,7 +155,7 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, o
               className="h-9 w-9 text-xs !border-hero"
             />
             <div className="leading-tight">
-              <p className="label-quiet text-hero-ink/70">Chauffeur</p>
+              <p className="label-quiet text-hero-ink/70">Bestuurder</p>
               <p className="text-sm font-semibold text-hero-ink">{ride.driver}</p>
             </div>
           </div>
@@ -164,20 +163,30 @@ export function RideHero({ ride, linkedEvent, linkedMeal, users, onClaimClick, o
 
         {/* Passengers + sign-up */}
         {showSignup && (
-          <HeroPeople names={ride.passengers} singular="meerijder" plural="meerijders">
-            {canAct && (
+          <HeroPeople names={isPT ? ride.passengers : ridersOf(ride, users)} singular="meerijder" plural="meerijders">
+            {(canAct || canLeaveNow) && (
               <HeroActions>
-                {canLeave && (
-                  <HeroButton onClick={onLeaveClick}>
+                {canAct && hasOthers && (
+                  <HeroButton quiet onClick={onOthersClick}>
+                    <Users size={14} /> {signup.isDriver ? "Iemand toevoegen" : "Iemand anders"}
+                  </HeroButton>
+                )}
+                {!canAct && canLeaveNow && (
+                  <HeroButton quiet onClick={onOthersClick}>
+                    <Users size={14} /> Voor iemand anders
+                  </HeroButton>
+                )}
+                {signup.onRide && (
+                  <HeroButton quiet disabled={signup.leaving} onClick={signup.leaveSelf}>
                     <UserMinus size={14} /> Uitstappen
                   </HeroButton>
                 )}
-                {onClaimClick && !ride.is_full && (
-                  <HeroButton onClick={onClaimClick}>
-                    <Plus size={14} /> Stap in
+                {canAct && signup.canJoinSelf && (
+                  <HeroButton disabled={signup.joining} onClick={signup.joinSelf}>
+                    <Plus size={14} /> {signup.joinLabel}
                   </HeroButton>
                 )}
-                {ride.is_full && <p className="text-xs text-hero-ink/75">Deze rit zit vol</p>}
+                {canAct && ride.is_full && <p className="text-xs text-hero-ink/75">Deze rit zit vol</p>}
               </HeroActions>
             )}
           </HeroPeople>

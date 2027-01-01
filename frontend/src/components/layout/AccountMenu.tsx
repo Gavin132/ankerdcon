@@ -9,7 +9,8 @@ import { useBadges } from "../../hooks/useBadges";
 import { BadgeIcon } from "../common/BadgeIcon";
 import { avatarColor, avatarSrc } from "../../utils/avatar";
 import { HERO_COLOR } from "../../utils/profile";
-import { logout } from "../../services/auth.service";
+import { confirmLogout, logout } from "../../services/auth.service";
+import { useBackClose } from "../../hooks/useBackClose";
 
 interface AccountMenuProps {
   /**
@@ -34,8 +35,11 @@ export function AccountMenu({ variant = "avatar" }: AccountMenuProps) {
     .sort((a, b) => a!.display_order - b!.display_order) as typeof allBadges;
 
   const [open, setOpen] = useState(false);
-  const [avatarImgError, setAvatarImgError] = useState(false);
+  const [failedAvatar, setFailedAvatar] = useState<string>();
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // The back gesture closes the menu, not the page behind it.
+  useBackClose(open, () => setOpen(false));
 
   // Close on outside click and Escape
   useEffect(() => {
@@ -43,8 +47,23 @@ export function AccountMenu({ variant = "avatar" }: AccountMenuProps) {
     function handleClick(e: PointerEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpen(false);
     }
+    // Keyboard model of a menu: arrows move between the items, Home and End jump, Escape closes and the focus goes
+    // back to the button that opened it.
+    const opener = document.activeElement as HTMLElement | null;
+    const items = () => Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
+    items()[0]?.focus();
     function handleKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        opener?.focus?.();
+        return;
+      }
+      const list = items();
+      if (list.length === 0 || !["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      const at = list.indexOf(document.activeElement as HTMLElement);
+      const next = e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : (at + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length;
+      list[next]?.focus();
     }
     document.addEventListener("pointerdown", handleClick);
     document.addEventListener("keydown", handleKey);
@@ -58,6 +77,7 @@ export function AccountMenu({ variant = "avatar" }: AccountMenuProps) {
 
   async function handleLogout() {
     setOpen(false);
+    if (!(await confirmLogout())) return;
     try {
       await logout();
     } finally {
@@ -74,7 +94,7 @@ export function AccountMenu({ variant = "avatar" }: AccountMenuProps) {
   const displayName = me?.name || "Gebruiker";
   const displayInitial = me?.name ? me.name.charAt(0).toUpperCase() : "-";
   const useInlineColor = me?.color && me.color.startsWith("#");
-  const showDiscordAvatar = !!me?.avatar_url && !avatarImgError;
+  const showDiscordAvatar = !!me?.avatar_url && me.avatar_url !== failedAvatar;
 
   function avatar(sizeClass: string) {
     return (
@@ -83,7 +103,7 @@ export function AccountMenu({ variant = "avatar" }: AccountMenuProps) {
         style={useInlineColor && !showDiscordAvatar ? { backgroundColor: me.color, backgroundImage: "none" } : undefined}
       >
         {showDiscordAvatar ? (
-          <img src={avatarSrc(me.avatar_url!, 40)} alt="" decoding="async" className="h-full w-full object-cover" onError={() => setAvatarImgError(true)} />
+          <img src={avatarSrc(me.avatar_url!, 40)} alt="" decoding="async" className="h-full w-full object-cover" onError={() => setFailedAvatar(me.avatar_url)} />
         ) : displayInitial}
       </span>
     );

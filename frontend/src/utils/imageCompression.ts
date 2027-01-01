@@ -44,6 +44,22 @@ export function compressImage(file: File, maxDimension = 2560, quality = 0.88): 
   });
 }
 
+export function isHeicFile(file: File): boolean {
+  return /^image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name);
+}
+
+/** The blob to send for a story photo: compressed here, except a HEIC this browser cannot read (anything but
+ * Safari), which goes as it is for the server to turn into a JPEG. */
+export async function preparePhoto(file: File): Promise<Blob> {
+  try {
+    return await compressImage(file);
+  } catch (err) {
+    if (!isHeicFile(file)) throw err;
+    // Some pickers hand it over without a type, and the server goes by that first.
+    return new Blob([file], { type: "image/heic" });
+  }
+}
+
 /** Mirrors backend/app/routers/users.py's AVATAR_GIF_MAX_BYTES — checked
  * here too so an oversized gif fails fast instead of after a slow upload. */
 export const AVATAR_GIF_MAX_BYTES = 2 * 1024 * 1024;

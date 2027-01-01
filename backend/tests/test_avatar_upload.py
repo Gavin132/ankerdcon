@@ -4,7 +4,7 @@ cleans up the file it replaces — but only when that file was itself a custom u
 from io import BytesIO
 
 import pytest
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 from PIL import Image
 
 from app.routers import users
@@ -90,14 +90,16 @@ def test_replacing_a_previous_custom_avatar_deletes_the_old_file(monkeypatch):
 
 def test_deleting_a_custom_avatar_clears_it(monkeypatch):
     fake, removed = _patch(monkeypatch, [{"avatar_url": "https://cdn.test/avatars/u1/old.jpg", "avatar_custom": True}])
-    users.delete_avatar("Sam")
+    tasks = BackgroundTasks()
+    users.delete_avatar(tasks, "Sam")
+    assert [t.args for t in tasks.tasks] == [("Sam",)]  # and Discord is asked for the current one
     assert fake.updates[0] == {"avatar_url": None, "avatar_custom": False, "avatar_synced_at": None}
     assert removed == ["avatars/u1/old.jpg"]
 
 
 def test_deleting_when_there_is_nothing_custom_is_a_noop(monkeypatch):
     fake, removed = _patch(monkeypatch, [{"avatar_url": "https://cdn.discordapp.com/x.png", "avatar_custom": False}])
-    users.delete_avatar("Sam")
+    users.delete_avatar(BackgroundTasks(), "Sam")
     assert fake.updates == []
     assert removed == []
 

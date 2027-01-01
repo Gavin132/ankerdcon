@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS rides (
   vehicle_type       TEXT     NOT NULL,
   driver             TEXT     NOT NULL,
   departure_time     TEXT     NOT NULL,
+  time_known         BOOLEAN  NOT NULL DEFAULT TRUE,
   start_location     TEXT     NOT NULL,
   total_seats        INTEGER  NOT NULL DEFAULT 0,
   passengers         TEXT[]   NOT NULL DEFAULT '{}',
@@ -57,7 +58,8 @@ CREATE TABLE IF NOT EXISTS rides (
   car_available      BOOLEAN  NOT NULL DEFAULT false,
   action_required    BOOLEAN  NOT NULL DEFAULT false,
   restaurant_drivers JSONB    NOT NULL DEFAULT '[]',
-  linked_event_id    UUID     REFERENCES calendar(id) ON DELETE SET NULL
+  linked_event_id    UUID     REFERENCES calendar(id) ON DELETE SET NULL,
+  reminded_at        TIMESTAMPTZ
 );
 
 
@@ -171,3 +173,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.announcements TO service_role;
 -- backend (service_role). After running the migrations, run
 -- migrations/migration_v2.22_lock_down_direct_access.sql to remove the
 -- anon/authenticated grants Supabase adds by default and enable RLS everywhere.
+
+-- Where the admins put each car on the planning map (migration v2.49).
+CREATE TABLE IF NOT EXISTS ride_plan_pins (
+  ride_id uuid PRIMARY KEY REFERENCES rides(id) ON DELETE CASCADE,
+  lat double precision NOT NULL,
+  lng double precision NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

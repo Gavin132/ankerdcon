@@ -1,7 +1,11 @@
+import { LoadFailed } from "../components/common/LoadFailed";
 import { useState } from "react";
+import { SomeoneElseSheet } from "../components/common/SomeoneElseSheet";
+import { useMealSignup } from "../hooks/useMealSignup";
+import { whoText } from "../utils/signup";
 import { useParams } from "react-router-dom";
-import { Car, Pencil, UserCheck, UserMinus, UtensilsCrossed } from "lucide-react";
-import { useMeals, useRsvpMeal, useCancelRsvp } from "../hooks/useMeals";
+import { Car, Pencil, UtensilsCrossed } from "lucide-react";
+import { useMeals } from "../hooks/useMeals";
 import { useCalendar } from "../hooks/useCalendar";
 import { useRides } from "../hooks/useRides";
 import { useUsers, useCurrentUser, useMyNames } from "../hooks/useUsers";
@@ -10,17 +14,12 @@ import { useIsViewer } from "../hooks/useIsViewer";
 import { toast } from "../store/toast.store";
 import { routes } from "../config/routes";
 import { DetailTopbar } from "../components/detail/DetailTopbar";
-import { LinkedEventCard } from "../components/detail/LinkedEventCard";
 import { MealHero } from "../components/meal/MealHero";
-import { MealLinks } from "../components/meal/MealLinks";
-import { MealPractical } from "../components/meal/MealPractical";
+import { MealDetails } from "../components/meal/MealDetails";
 import { MealEditSheet } from "../components/meal/MealEditSheet";
 import { RestaurantDetailActions } from "../components/ride/RestaurantDetailActions";
 import { RestaurantQuickDriverModal } from "../components/transport/RestaurantQuickDriverModal";
-import { Button } from "../components/common/Button";
-import { Modal } from "../components/common/Modal";
 import { mealCategory } from "../utils/mealCategory";
-import { NamePicker } from "../components/common/NamePicker";
 import { DetailSkeleton } from "../components/common/Skeleton";
 
 export function MealDetailPage() {
@@ -29,7 +28,7 @@ export function MealDetailPage() {
   const [quickRideOpen, setQuickRideOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
 
-  const { data: meals = [], isLoading } = useMeals();
+  const { data: meals = [], isLoading, isError, refetch } = useMeals();
   const { data: events = [] } = useCalendar();
   const { data: rides = [] } = useRides();
   const { data: users = [] } = useUsers();
@@ -37,14 +36,10 @@ export function MealDetailPage() {
   const { isMine } = useMyNames();
   const viewer = useIsViewer();
 
-  const [rsvpOpen, setRsvpOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [rsvpNames, setRsvpNames] = useState<string[]>([]);
-  const [cancelNames, setCancelNames] = useState<string[]>([]);
-  const rsvpMutation = useRsvpMeal();
-  const cancelMutation = useCancelRsvp();
 
   const meal = meals.find((m) => m.id === id);
+  const signup = useMealSignup(meal);
+  const [othersOpen, setOthersOpen] = useState(false);
   const linkedEvent = meal?.linked_event_id
     ? events.find((e) => e.id === meal.linked_event_id)
     : undefined;
@@ -74,56 +69,20 @@ export function MealDetailPage() {
     }
   }
 
-  async function onRsvp() {
-    if (!meal || rsvpNames.length === 0) return;
-    try {
-      for (const name of rsvpNames) {
-        await rsvpMutation.mutateAsync({ id: meal.id, payload: { user_name: name } });
-      }
-      setRsvpNames([]);
-      setRsvpOpen(false);
-      toast(
-        "success",
-        rsvpNames.length === 1
-          ? `${rsvpNames[0]} is aangemeld!`
-          : `${rsvpNames.length} personen aangemeld!`,
-      );
-    } catch {
-      toast("error", "Kon je niet aanmelden. Probeer opnieuw.");
-    }
-  }
-
-  async function onCancel() {
-    if (!meal || cancelNames.length === 0) return;
-    try {
-      for (const name of cancelNames) {
-        await cancelMutation.mutateAsync({ id: meal.id, payload: { user_name: name } });
-      }
-      setCancelNames([]);
-      setCancelOpen(false);
-      toast(
-        "success",
-        cancelNames.length === 1
-          ? `${cancelNames[0]} afgemeld.`
-          : `${cancelNames.length} personen afgemeld.`,
-      );
-    } catch {
-      toast("error", "Kon aanmelding niet annuleren.");
-    }
-  }
-
   if (isLoading) {
     return (
-      <div className="min-h-dvh bg-paper">
-        <DetailTopbar title="Laden…" onBack={goBack} />
+      <div>
+        <DetailTopbar title="Laden…" backTo={routes.currentTrip.tab("overview")} />
         <DetailSkeleton />
       </div>
     );
   }
 
+  if (!meal && isError && meals.length === 0) return <LoadFailed onRetry={() => void refetch()} />;
+
   if (!meal) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-paper px-4 text-center">
+      <div className="flex min-h-[50dvh] flex-col items-center justify-center gap-3 text-center">
         <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-sunken text-ink-3">
           <UtensilsCrossed size={22} />
         </span>
@@ -136,11 +95,11 @@ export function MealDetailPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-paper">
+    <div>
       <DetailTopbar
         title="Activiteit"
         plainTitle
-        onBack={goBack}
+        backTo={routes.currentTrip.tab("overview")}
         onShare={onShare}
         actions={
           canEdit && (
@@ -157,12 +116,13 @@ export function MealDetailPage() {
         }
       />
 
-      <div className="mx-auto max-w-3xl space-y-5 px-4 pb-10 pt-5 sm:pt-8">
+      <div className="mx-auto max-w-3xl space-y-5">
         <MealHero
           meal={meal}
           linkedEvent={linkedEvent}
-          onRsvpClick={() => setRsvpOpen(true)}
-          onCancelClick={() => setCancelOpen(true)}
+          onRsvpClick={signup.joinSelf}
+          onCancelClick={signup.leaveSelf}
+          onOthersClick={() => setOthersOpen(true)}
         />
 
         {/* ── Transport for this meal — leads the page, same as the ride
@@ -181,15 +141,13 @@ export function MealDetailPage() {
                 <span className="block text-xs text-ink-3">Bied een rit aan</span>
               </span>
               <button type="button" onClick={() => setQuickRideOpen(true)} className="btn-primary px-4">
-                Ik rijd
+                Ik kan rijden
               </button>
             </div>
           )
         )}
 
-        <MealPractical meal={meal} />
-        <MealLinks website={meal.website} menuUrl={meal.menu_url} />
-        {linkedEvent && <LinkedEventCard event={linkedEvent} />}
+        <MealDetails meal={meal} />
       </div>
 
       {linkedEvent && (
@@ -202,68 +160,20 @@ export function MealDetailPage() {
         />
       )}
 
-      {/* Aanmelden modal */}
-      <Modal
-        open={rsvpOpen}
-        onClose={() => { setRsvpOpen(false); setRsvpNames([]); }}
-        title="Aanmelden"
-        description={meal.meal_name}
-        footer={
-          <Button
-            onClick={onRsvp}
-            loading={rsvpMutation.isPending}
-            className="w-full"
-            disabled={rsvpNames.length === 0}
-          >
-            <UserCheck size={16} />
-            {rsvpNames.length === 0
-              ? "Selecteer een naam"
-              : rsvpNames.length === 1
-                ? `${rsvpNames[0]} aanmelden`
-                : `${rsvpNames.length} personen aanmelden`}
-          </Button>
-        }
-      >
-        <NamePicker
-          multiple
-          options={userNames.filter((n) => !participants.includes(n))}
-          value={rsvpNames}
-          onChange={setRsvpNames}
-          color="sky"
-        />
-      </Modal>
-
-      {/* Afmelden modal */}
-      <Modal
-        open={cancelOpen}
-        onClose={() => { setCancelOpen(false); setCancelNames([]); }}
-        title="Afmelden"
-        description={meal.meal_name}
-        footer={
-          <Button
-            variant="danger"
-            onClick={onCancel}
-            loading={cancelMutation.isPending}
-            className="w-full"
-            disabled={cancelNames.length === 0}
-          >
-            <UserMinus size={16} />
-            {cancelNames.length === 0
-              ? "Selecteer een naam"
-              : cancelNames.length === 1
-                ? `${cancelNames[0]} afmelden`
-                : `${cancelNames.length} personen afmelden`}
-          </Button>
-        }
-      >
-        <NamePicker
-          multiple
-          options={participants}
-          value={cancelNames}
-          onChange={setCancelNames}
-          color="rose"
-        />
-      </Modal>
+      <SomeoneElseSheet
+        open={othersOpen}
+        onClose={() => setOthersOpen(false)}
+        title="Voor iemand anders"
+        subtitle={meal.meal_name}
+        pending={signup.pending}
+        add={{
+          title: "Aanmelden",
+          options: userNames.filter((n) => !participants.includes(n)),
+          run: signup.addOthers,
+          label: (n) => `${whoText(n)} aanmelden`,
+        }}
+        remove={{ title: "Afmelden", options: participants, run: signup.removeOthers, label: (n) => `${whoText(n)} afmelden` }}
+      />
 
       {canEdit && (
         <MealEditSheet

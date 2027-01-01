@@ -1,7 +1,7 @@
 """The scheduled reminders, run against canned rows. A regression test: the daily job
 used to crash on every event (`.date()` on a plain date), so nothing was ever sent."""
 import asyncio
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, UTC
 
 import pytest
 
@@ -99,7 +99,7 @@ def test_now_is_dutch_time_not_the_servers():
     # Naive (comparable to the naive dates in the database) and within a day of UTC.
     now = rs._local_now()
     assert now.tzinfo is None
-    assert abs((now - datetime.now(timezone.utc).replace(tzinfo=None)).total_seconds()) < 3 * 3600
+    assert abs((now - datetime.now(UTC).replace(tzinfo=None)).total_seconds()) < 3 * 3600
 
 
 def _tickets(monkeypatch, sale_at, now, sent_before=None):
@@ -127,3 +127,14 @@ def test_ticket_times_with_an_offset_are_read_as_dutch_time(monkeypatch, sent):
     # 08:00 UTC is 10:00 in Amsterdam in summer, so at 10:05 local it has just opened.
     _tickets(monkeypatch, "2026-09-26T08:00:00+00:00", datetime(2026, 9, 26, 10, 5))
     assert len(sent) == 1
+
+
+def test_a_missed_run_is_caught_up_the_next_day(monkeypatch, sent):
+    """The 08:00 run did not happen on 18 September (a restart); the 19th still sends the week-before notice once."""
+    _run(monkeypatch, date(2026, 9, 19), [{"event_id": "e1", "date": "2026-09-25", "has_con": True}])
+    assert len(sent) == 1
+
+
+def test_two_days_late_is_too_late(monkeypatch, sent):
+    _run(monkeypatch, date(2026, 9, 20), [{"event_id": "e1", "date": "2026-09-25", "has_con": True}])
+    assert sent == []

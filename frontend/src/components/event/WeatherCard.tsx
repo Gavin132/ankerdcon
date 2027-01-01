@@ -5,7 +5,7 @@ import { getWeatherAdvice, getClimateAdvice } from "../../utils/weather";
 /** The "Advies" footer shared by both weather cards, with the mascot at the edge. */
 function AdviceRow({ tip }: { tip: string }) {
   return (
-    <div className="flex items-center gap-3 border-t border-line px-4 pt-3.5">
+    <div className="flex items-center gap-3 border-t border-line px-5 pt-3.5">
       <div className="mb-3.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink">
         <Lightbulb size={14} />
       </div>
@@ -48,9 +48,9 @@ export function WeatherCard({ weather }: { weather: EventWeather }) {
   const advice = getWeatherAdvice(weather);
 
   return (
-    <div className="card-surface overflow-hidden">
+    <div className="-mx-5">
       {/* Header */}
-      <div className="px-4 pb-4 pt-4">
+      <div className="px-5 pb-4">
         <p className="section-label mb-2">
           Weersvoorspelling
         </p>
@@ -116,7 +116,7 @@ export function WeatherCard({ weather }: { weather: EventWeather }) {
 
       {/* Hourly timeline */}
       {weather.hourly.length > 0 && (
-        <div className="border-t border-line px-4 py-3">
+        <div className="border-t border-line px-5 py-3">
           <div className="grid grid-cols-6 gap-1">
             {weather.hourly.map((slot) => (
               <div
@@ -154,9 +154,9 @@ export function ClimateAverageCard({ climate }: { climate: ClimateAverage }) {
   const advice = getClimateAdvice(climate);
 
   return (
-    <div className="card-surface overflow-hidden">
+    <div className="-mx-5">
       {/* Header */}
-      <div className="px-4 pb-4 pt-4">
+      <div className="px-5 pb-4">
         <div className="mb-2 flex items-center gap-1.5">
           <History size={12} className="text-ink-3" />
           <p className="section-label">
@@ -199,8 +199,8 @@ export function ClimateAverageCard({ climate }: { climate: ClimateAverage }) {
 
 export function WeatherSkeleton() {
   return (
-    <div className="card-surface animate-pulse overflow-hidden">
-      <div className="space-y-2.5 px-4 py-4">
+    <div className="-mx-5 animate-pulse">
+      <div className="space-y-2.5 px-5 pb-4">
         <div className="h-3 w-28 rounded-md bg-sunken" />
         <div className="h-10 w-24 rounded-lg bg-sunken" />
         <div className="h-3 w-40 rounded-md bg-sunken" />
@@ -210,7 +210,7 @@ export function WeatherSkeleton() {
           <div key={i} className="h-9" />
         ))}
       </div>
-      <div className="grid grid-cols-6 gap-2 border-t border-line px-4 py-3">
+      <div className="grid grid-cols-6 gap-2 border-t border-line px-5 py-3">
         {[...Array(6)].map((_, i) => (
           <div
             key={i}
@@ -218,7 +218,7 @@ export function WeatherSkeleton() {
           />
         ))}
       </div>
-      <div className="flex items-center gap-3 border-t border-line px-4 py-3.5">
+      <div className="flex items-center gap-3 border-t border-line px-5 pt-3.5">
         <div className="h-8 w-8 shrink-0 rounded-lg bg-sunken" />
         <div className="h-3 flex-1 rounded-md bg-sunken" />
       </div>

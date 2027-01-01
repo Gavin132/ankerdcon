@@ -12,6 +12,11 @@ export async function createSettlement(payload: CreateSettlementRequest): Promis
   return data;
 }
 
+/** Asks the one you owe to send a payment request. */
+export async function askForPaymentRequest(payload: { counterparty_id: string; currency: string }): Promise<void> {
+  await apiClient.post(apiRoutes.settlements.ask, payload);
+}
+
 export async function markSettlementPaid(id: string): Promise<void> {
   await apiClient.post(apiRoutes.settlements.paid(id));
 }
@@ -22,4 +27,9 @@ export async function confirmSettlement(id: string): Promise<void> {
 
 export async function withdrawSettlement(id: string): Promise<void> {
   await apiClient.delete(apiRoutes.settlements.byId(id));
+}
+
+/** Takes back "Ontvangen" or "Al ontvangen", for a short while after. */
+export async function undoSettlement(id: string): Promise<void> {
+  await apiClient.post(apiRoutes.settlements.undo(id));
 }

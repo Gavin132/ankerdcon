@@ -21,17 +21,19 @@ export type NotificationGroupId = "events" | "plans" | "admin";
 
 export const NOTIFICATION_GROUPS: { id: NotificationGroupId; label: string; hint?: string }[] = [
   { id: "events", label: "Evenementen" },
-  { id: "plans", label: "Plannen", hint: "Rondom een trip waar je naartoe gaat." },
+  { id: "plans", label: "Plannen", hint: "Rondom een evenement waar je naartoe gaat." },
   { id: "admin", label: "Voor beheerders" },
 ];
 
 export const NOTIFICATION_CATEGORIES: NotificationCategoryDef[] = [
   { id: "event_created", group: "events", label: "Nieuw evenement", description: "Wanneer een beheerder een nieuw evenement aanmaakt." },
   { id: "ticket_sale", group: "events", label: "Kaartverkoop", description: "24 uur voor en op het moment dat de verkoop start." },
-  { id: "event_reminder_7d", group: "events", label: "Herinnering — 1 week van tevoren", description: "Een week voordat een evenement begint." },
-  { id: "event_reminder_1d", group: "events", label: "Herinnering — 1 dag van tevoren", description: "De dag voordat een evenement begint." },
-  { id: "event_reminder_day_of", group: "events", label: "Herinnering — op de dag zelf", description: "Op de dag van het evenement zelf." },
+  { id: "event_reminder_7d", group: "events", label: "Herinnering: 1 week van tevoren", description: "Een week voordat een evenement begint." },
+  { id: "event_reminder_1d", group: "events", label: "Herinnering: 1 dag van tevoren", description: "De dag voordat een evenement begint." },
+  { id: "event_reminder_day_of", group: "events", label: "Herinnering: op de dag zelf", description: "Op de dag van het evenement zelf." },
   { id: "ride_created", group: "plans", label: "Nieuwe rit", description: "Wanneer iemand een rit aanmaakt." },
+  { id: "ride_reminder", group: "plans", label: "Vertrek", description: "Een uur voordat een auto waarin je zit vertrekt, met tijd en vertrekplek." },
+  { id: "meeting_point", group: "plans", label: "Verzamelpunt", description: "Wanneer iemand op de dag zelf een tijd en plek afspreekt." },
   { id: "expense_created", group: "plans", label: "Nieuwe uitgave", description: "Wanneer iemand een groepsuitgave toevoegt." },
   { id: "ticket_vote", group: "plans", label: "Ticket poll", description: "Wanneer een beheerder een poll over de tickets opent en wanneer de tickets gekocht zijn." },
   { id: "meal_created", group: "plans", label: "Nieuwe activiteit", description: "Wanneer iemand een activiteit plant, zoals een etentje of bowlen." },
@@ -59,6 +61,8 @@ export function categoriesToSave(chosen: string[], isAdmin: boolean): string[] {
 export const IMPORTANT_CATEGORY_IDS: readonly string[] = [
   "event_created",
   "ticket_sale",
+  "ride_reminder",
+  "meeting_point",
   "expense_created",
   "ticket_vote",
   "meal_created",
@@ -76,6 +80,13 @@ function presetIds(preset: NotificationPreset, available: NotificationCategoryDe
  * A preset applied to the current choices. A category the member cannot see or change with the presets
  * (the admin ones) is left exactly as it was.
  */
+/** The quick choices, as shown in Instellingen and in onboarding. */
+export const PRESETS: { id: NotificationPreset; label: string }[] = [
+  { id: "all", label: "Alles" },
+  { id: "important", label: "Alleen belangrijk" },
+  { id: "none", label: "Alleen betalingen" },
+];
+
 export function applyPreset(preset: NotificationPreset, current: string[], isAdmin: boolean): string[] {
   const regular = categoriesFor(isAdmin).filter((c) => !c.adminOnly);
   const kept = current.filter((id) => !regular.some((c) => c.id === id));

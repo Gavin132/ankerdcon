@@ -13,8 +13,6 @@ export type AnyAction =
   | { kind: "payment_due";      share:   ExpenseShare; expense: Expense }
   | { kind: "payment_confirm";  shares:  ExpenseShare[]; expense: Expense };
 
-export type ActionKind = AnyAction["kind"];
-
 // ── Main compute function ─────────────────────────────────────────────────────
 
 interface ComputeInput {

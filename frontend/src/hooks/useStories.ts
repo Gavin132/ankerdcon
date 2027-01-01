@@ -7,6 +7,7 @@ import {
   getUserPhotos,
 } from "../services/stories.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
+import { removeStoryPhoto } from "../utils/storyCache";
 import type { StoryDaySummary, StorySeenState } from "../types";
 
 /** `alwaysFresh` is for the viewer: members upload to the same day while
@@ -36,9 +37,17 @@ export function useDeleteStoryPhoto(eventDayId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (photoId: string) => deleteStoryPhoto(photoId),
-    onSuccess: () => {
+    // Gone from the screen at once: the server takes seconds to remove the files.
+    onMutate: async (photoId: string) => {
+      await qc.cancelQueries({ queryKey: QUERY_KEYS.storyDay(eventDayId) });
+      return { previous: removeStoryPhoto(qc, eventDayId, photoId) };
+    },
+    onError: (_err, _id, ctx) => {
+      ctx?.previous.forEach(([key, data]) => qc.setQueryData(key, data));
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: QUERY_KEYS.storyDay(eventDayId) });
-      qc.invalidateQueries({ queryKey: ["stories", "summary"] });
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.storySummaries });
     },
   });
 }
@@ -62,9 +71,9 @@ export function useMarkStorySeen(eventDayId: string) {
       // Any cached summary query (regardless of exactly which day ids it
       // covers) may include this day — patch its has_unseen flag directly.
       const prevSummaries = qc.getQueriesData<Record<string, StoryDaySummary>>({
-        queryKey: ["stories", "summary"],
+        queryKey: QUERY_KEYS.storySummaries,
       });
-      qc.setQueriesData<Record<string, StoryDaySummary>>({ queryKey: ["stories", "summary"] }, (old) => {
+      qc.setQueriesData<Record<string, StoryDaySummary>>({ queryKey: QUERY_KEYS.storySummaries }, (old) => {
         if (!old || !old[eventDayId]) return old;
         return {
           ...old,
@@ -83,7 +92,7 @@ export function useMarkStorySeen(eventDayId: string) {
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: QUERY_KEYS.storySeen(eventDayId) });
-      qc.invalidateQueries({ queryKey: ["stories", "summary"] });
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.storySummaries });
     },
   });
 }

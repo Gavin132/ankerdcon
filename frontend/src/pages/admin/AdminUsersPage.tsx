@@ -1,8 +1,9 @@
+import { errorText } from "../../utils/errorText";
 import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Shield, Plus, X, UserPlus, Ban, Copy, Check, Eye, Users, GitMerge, Hourglass } from "lucide-react";
+import { Users } from "lucide-react";
 import {
   useAdminUsers,
   useAdminCreateUser,
@@ -12,29 +13,27 @@ import {
   useAdminBulkDeactivateUsers,
 } from "../../hooks/useAdmin";
 import { UserAvatar } from "../../components/common/UserAvatar";
+import { AliasInput } from "../../components/common/AliasInput";
+import { withTypedAlias } from "../../utils/aliases";
 import { AdminDrawer } from "./AdminDrawer";
 import { toast } from "../../store/toast.store";
 import type { User } from "../../types";
-import { F, L, TH, TD, TR, TR_SELECTED, PILL_NEUTRAL, CHIP_ON, CHIP_OFF } from "./styles";
+import { F, L, SECTION } from "./styles";
+import { AdminFilter, AdminList } from "./components/AdminList";
 import { AdminPage } from "./components/AdminPage";
-import { AdminPageHeader } from "./components/AdminPageHeader";
-import { AdminSearch } from "./components/AdminSearch";
-import { AdminTableSkeleton } from "./components/AdminTableSkeleton";
-import { AdminPagination } from "./components/AdminPagination";
-import { DeleteConfirmActions } from "./components/DeleteConfirmActions";
+import { BadgeToggles } from "./components/BadgeToggles";
 import { DrawerFooter } from "./components/DrawerFooter";
-import { DiscardChangesConfirm } from "./components/DiscardChangesConfirm";
-import { AdminBulkBar } from "./components/AdminBulkBar";
-import { RowCheckbox } from "./components/RowCheckbox";
 import { ToggleRow } from "../../components/common/ToggleRow";
-import { useTableSelection } from "../../hooks/useTableSelection";
-import { useConfirmDiscard } from "../../hooks/useConfirmDiscard";
+import { OptionalMark } from "../../components/common/OptionalMark";
+import { useAdminBadges } from "../../hooks/useBadges";
+import { useCurrentUser } from "../../hooks/useUsers";
 import { askConfirm } from "../../store/confirm.store";
-import { EmptyState } from "../../components/common/EmptyState";
+import { UserGrowth } from "./components/UserGrowth";
+import { ImpersonationLog } from "./components/ImpersonationLog";
+import { SheetRow, SheetRows } from "../../components/trip/SheetRow";
+import { useImpersonate } from "../../hooks/useImpersonate";
 import { UserMergeSheet } from "./components/UserMergeSheet";
 import { countOf } from "../../utils/format";
-
-const PAGE_SIZE = 15;
 
 // ── Create drawer ─────────────────────────────────────────────────────────────
 
@@ -61,44 +60,51 @@ function UserCreateDrawer({ open, onClose }: { open: boolean; onClose: () => voi
   });
   const isAdmin = watch("is_admin");
   const isViewer = watch("is_viewer");
-  const { requestClose, confirming, confirmDiscard, cancelDiscard } = useConfirmDiscard(isDirty, onClose);
+  const [aliases, setAliases] = useState<string[]>([]);
+  const [aliasInput, setAliasInput] = useState("");
+  const dirty = isDirty || aliases.length > 0 || !!aliasInput.trim();
+  function close() {
+    reset();
+    setAliases([]);
+    setAliasInput("");
+    onClose();
+  }
 
   async function onSubmit(values: CreateForm) {
     try {
       await createMutation.mutateAsync({
         name: values.name,
         discord_id: values.discord_id || undefined,
+        aliases: withTypedAlias(aliases, aliasInput),
         is_admin: values.is_admin,
         // Only sent when it is on: a database without the column yet must still be able to add anyone.
         ...(values.is_viewer ? { is_viewer: true } : {}),
       });
       toast("success", `${values.name} toegevoegd.`);
-      reset();
-      onClose();
-    } catch {
-      toast("error", "Kon gebruiker niet aanmaken.");
+      close();
+    } catch (e) {
+      toast("error", errorText(e, "Kon gebruiker niet aanmaken."));
     }
   }
 
   return (
-    <>
     <AdminDrawer
       open={open}
-      onClose={requestClose}
-      title="Nieuwe gebruiker"
-      subtitle="Met of zonder eigen account"
+      onClose={close}
+      dirty={dirty}
+      title="Nieuw lid"
       footer={
         <DrawerFooter
-          onCancel={requestClose}
           formId="user-create-form"
           isPending={createMutation.isPending}
           isEdit={false}
         />
       }
     >
-      <form id="user-create-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form id="user-create-form" onSubmit={handleSubmit(onSubmit)}>
+        <div className={`${SECTION} space-y-4`}>
         <div>
-          <label className={L}>Naam *</label>
+          <label className={L}>Naam</label>
           <input
             {...register("name")}
             className={F}
@@ -108,46 +114,53 @@ function UserCreateDrawer({ open, onClose }: { open: boolean; onClose: () => voi
           {errors.name && (
             <p className="field-error">{errors.name.message}</p>
           )}
-          <p className="mt-1.5 text-xs text-ink-3">
-            Zichtbaar voor de hele groep bij ritten, maaltijden, kamers en uitgaven.
+          <p className="field-hint">
+            Zo staat dit lid overal in de app.
           </p>
         </div>
 
         <div>
-          <label className={L}>Discord ID (optioneel)</label>
+          <label className={L}>Discord ID <OptionalMark /></label>
           <input
             {...register("discord_id")}
             className={`${F} font-mono`}
             placeholder="123456789012345678"
           />
-          <p className="mt-1.5 text-xs text-ink-3">
-            Alleen nodig als deze persoon zelf met Discord gaat inloggen — voor een stabielere koppeling na naamwijzigingen. Laat dit leeg voor iemand zonder eigen account (bijv. iemand die niet mee wil doen aan de app); je kunt ze dan nog steeds overal aan toevoegen.
+          <p className="field-hint">
+            Alleen voor wie zelf met Discord gaat inloggen. Zonder kun je iemand ook overal aan toevoegen.
           </p>
         </div>
 
+        <div>
+          <label className={L} htmlFor="create-alias">Aliassen <OptionalMark /></label>
+          <AliasInput id="create-alias" aliases={aliases} onChange={setAliases} typed={aliasInput} onTyped={setAliasInput} />
+        </div>
+        </div>
+
+        <div className={`${SECTION} space-y-3`}>
         <ToggleRow
-          icon={<Shield size={16} />}
+          plain
           label="Admin-rechten"
           checked={!!isAdmin}
           onChange={() => setValue("is_admin", !isAdmin, { shouldDirty: true })}
         />
         <ToggleRow
-          icon={<Eye size={16} />}
+          plain
           label="Alleen kijken"
           hint="Kan alles bekijken, maar niets aanpassen of zich ergens voor aanmelden."
           checked={!!isViewer}
           onChange={() => setValue("is_viewer", !isViewer, { shouldDirty: true })}
         />
+        </div>
       </form>
     </AdminDrawer>
-    <DiscardChangesConfirm open={confirming} onCancel={cancelDiscard} onConfirm={confirmDiscard} />
-    </>
   );
 }
 
 // ── Edit drawer ───────────────────────────────────────────────────────────────
 
 const editSchema = z.object({
+  discord_id: z.string().trim().regex(/^(\d{15,22})?$/, "Een nummer van 17 tot 19 cijfers, geen gebruikersnaam").optional(),
   phone_number: z.string().optional(),
   pronouns: z.string().max(40, "Max 40 tekens").optional(),
   bio: z.string().max(200, "Max 200 tekens").optional(),
@@ -163,12 +176,24 @@ type EditForm = z.infer<typeof editSchema>;
 
 function UserEditDrawer({
   user,
+  badgeIds,
   onClose,
+  onRemove,
+  onMerge,
 }: {
   user: User | null;
+  /** The badges this member has now: they are saved at once, so the opened `user` can be behind. */
+  badgeIds: string[];
   onClose: () => void;
+  onRemove: (user: User) => void;
+  onMerge: (user: User) => void;
 }) {
   const updateMutation = useAdminUpdateUser();
+  const { data: me } = useCurrentUser();
+  const { impersonate, pending: impersonating } = useImpersonate();
+  const { data: badges = [] } = useAdminBadges();
+  const [showBadges, setShowBadges] = useState(false);
+  const badgeNames = badges.filter((b) => badgeIds.includes(b.id)).map((b) => b.name).join(", ");
   const initialAliases = useRef<string[]>(user?.aliases ?? []);
   const [aliases, setAliases] = useState<string[]>(initialAliases.current);
   const [aliasInput, setAliasInput] = useState("");
@@ -182,6 +207,7 @@ function UserEditDrawer({
   } = useForm<EditForm>({
     resolver: zodResolver(editSchema),
     defaultValues: {
+      discord_id: user?.discord_id ?? "",
       phone_number: user?.phone_number ?? "",
       pronouns: user?.pronouns ?? "",
       bio: user?.bio ?? "",
@@ -194,14 +220,6 @@ function UserEditDrawer({
   const isAdmin = watch("is_admin");
   const isViewer = watch("is_viewer");
   const isActive = watch("is_active");
-
-  function addAlias() {
-    const trimmed = aliasInput.trim();
-    if (trimmed && !aliases.includes(trimmed) && aliases.length < 10) {
-      setAliases([...aliases, trimmed]);
-      setAliasInput("");
-    }
-  }
 
   async function onSubmit(values: EditForm) {
     // Deactivating takes the member off every event and sends a Discord message, so it asks first.
@@ -217,67 +235,98 @@ function UserEditDrawer({
     }
     try {
       // is_viewer only when it was changed: a database without the column yet must still save everything else.
-      const { is_viewer, is_active, ...rest } = values;
+      const { is_viewer, is_active, discord_id, ...rest } = values;
       await updateMutation.mutateAsync({
         id: user!.id!,
         ...rest,
-        aliases,
+        aliases: withTypedAlias(aliases, aliasInput),
+        ...((discord_id ?? "") !== (user?.discord_id ?? "") ? { discord_id } : {}),
         ...((is_viewer ?? false) !== (user?.is_viewer ?? false) ? { is_viewer } : {}),
         ...((is_active ?? true) !== (user?.is_active !== false) ? { is_active } : {}),
       });
       toast("success", `${user!.name} bijgewerkt.`);
       onClose();
-    } catch {
-      toast("error", "Kon gebruiker niet bijwerken.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon gebruiker niet bijwerken."));
+    }
+  }
+
+  async function copyId(id: string) {
+    try {
+      await navigator.clipboard.writeText(id);
+      toast("success", "Discord ID gekopieerd.");
+    } catch (e) {
+      toast("error", errorText(e, "Kopiëren lukte niet. Probeer het opnieuw."));
     }
   }
 
   const aliasesDirty = JSON.stringify(aliases) !== JSON.stringify(initialAliases.current);
-  const { requestClose, confirming, confirmDiscard, cancelDiscard } =
-    useConfirmDiscard(isDirty || aliasesDirty, onClose);
+  // The server refuses to sign in as another admin, or as somebody who is switched off.
+  const canSignInAs = !!user && !user.is_admin && user.is_active !== false && user.name !== me?.name;
+  const dirty = isDirty || aliasesDirty || !!aliasInput.trim();
+  /** Merging is another sheet: what was typed here would be gone. */
+  async function merge() {
+    if (!user) return;
+    if (dirty && !(await askConfirm({ title: "Wijzigingen weggooien?", message: "Je hebt hier iets aangepast dat nog niet is opgeslagen.", confirmLabel: "Weggooien", cancelLabel: "Terug", destructive: true }))) return;
+    onMerge(user);
+  }
 
   return (
-    <>
     <AdminDrawer
       open={!!user}
-      onClose={requestClose}
+      onClose={onClose}
+      dirty={dirty}
       title={user?.name ?? ""}
       subtitle={
         user?.discord_username
           ? `@${user.discord_username}`
-          : "Gebruiker bewerken"
+          : undefined
       }
       footer={
         <DrawerFooter
-          onCancel={requestClose}
           formId="user-edit-form"
           isPending={updateMutation.isPending}
           isEdit
         />
       }
+      remove={user ? { label: "Lid verwijderen", title: `${user.name} verwijderen?`, message: "Deze persoon gaat van alle ritten, activiteiten, dagen en kamers af. Dit kan niet ongedaan worden gemaakt. Alleen de toegang blokkeren? Zet dan Account actief uit.", onConfirm: () => onRemove(user) } : undefined}
     >
       {user && (
         <form
           id="user-edit-form"
           onSubmit={handleSubmit(onSubmit)}
-          className="space-y-4"
         >
-          {/* Identity */}
-          <div className="flex items-center gap-3 pb-4 border-b border-line">
-            <UserAvatar
-              name={user.name}
-              className="h-12 w-12 text-sm shrink-0"
-            />
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-ink">{user.name}</p>
-              <p className="text-xs text-ink-3 mt-0.5 font-mono truncate">
-                {user.discord_id ?? "Geen Discord ID"}
-              </p>
-            </div>
-          </div>
+          <SheetRows>
+            <SheetRow title="Badges" sub={badgeNames || "Nog geen, tik om er een te geven"} expanded={showBadges} onClick={() => setShowBadges((v) => !v)}>
+              {showBadges && <div className="px-5 pb-3"><BadgeToggles userId={user.id!} /></div>}
+            </SheetRow>
+            {canSignInAs && (
+              <SheetRow title={`Inloggen als ${user.name}`} sub="De app gebruiken op hun naam" onClick={() => void impersonate(user)} disabled={impersonating} />
+            )}
+            {user.is_placeholder && <SheetRow title="Samenvoegen met een lid" sub="Nog niemand logde in met dit tijdelijke profiel" onClick={() => void merge()} />}
+            {user.discord_id && <SheetRow title="Discord ID" sub={user.discord_id} onClick={() => void copyId(user.discord_id!)} right="Kopiëren" />}
+          </SheetRows>
 
+          <div className={`${SECTION} space-y-4`}>
+          {user.is_placeholder && (
+            <div>
+              <label className={L} htmlFor="edit-discord-id">Discord ID <OptionalMark /></label>
+              <input
+                id="edit-discord-id"
+                inputMode="numeric"
+                className={`input-field font-mono ${errors.discord_id ? "input-invalid" : ""}`}
+                placeholder="123456789012345678"
+                {...register("discord_id")}
+              />
+              {errors.discord_id ? (
+                <p className="field-error">{errors.discord_id.message}</p>
+              ) : (
+                <p className="field-hint">Logt deze persoon daarna met Discord in, dan komt die op dit profiel. Samenvoegen is dan niet nodig.</p>
+              )}
+            </div>
+          )}
           <div>
-            <label className={L}>Telefoonnummer</label>
+            <label className={L}>Telefoonnummer <OptionalMark /></label>
             <input
               {...register("phone_number")}
               className={F}
@@ -286,7 +335,7 @@ function UserEditDrawer({
           </div>
 
           <div>
-            <label className={L}>Voornaamwoorden</label>
+            <label className={L}>Voornaamwoorden <OptionalMark /></label>
             <input
               {...register("pronouns")}
               className={F}
@@ -313,7 +362,7 @@ function UserEditDrawer({
           </div>
 
           <div>
-            <label className={L}>Kleur (hex)</label>
+            <label className={L}>Kleur</label>
             <input
               {...register("color")}
               className={`${F} font-mono`}
@@ -328,86 +377,39 @@ function UserEditDrawer({
 
           {/* Aliases */}
           <div>
-            <label className={L}>Aliassen</label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                maxLength={30}
-                value={aliasInput}
-                onChange={(e) => setAliasInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addAlias();
-                  }
-                }}
-                className={F}
-                placeholder="Bijnaam toevoegen…"
-              />
-              <button
-                type="button"
-                onClick={addAlias}
-                disabled={
-                  !aliasInput.trim() ||
-                  aliases.includes(aliasInput.trim()) ||
-                  aliases.length >= 10
-                }
-                aria-label="Alias toevoegen"
-                className="btn-primary w-11 shrink-0 self-center lg:w-10"
-              >
-                <Plus size={16} />
-              </button>
-            </div>
-            {aliases.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {aliases.map((a) => (
-                  <span
-                    key={a}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-sunken px-2.5 py-1 text-xs font-semibold text-ink-2"
-                  >
-                    {a}
-                    <button
-                      type="button"
-                      onClick={() => setAliases(aliases.filter((x) => x !== a))}
-                      aria-label={`Alias ${a} verwijderen`}
-                      className="hit-area -mr-1 p-1 text-ink-3 hover:text-bad transition-colors"
-                    >
-                      <X size={14} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-            <p className="mt-1.5 text-xs text-ink-3">
-              Zoekopdrachten in aanmeldformulieren herkennen deze namen ook.
+            <label className={L} htmlFor="edit-alias">Aliassen <OptionalMark /></label>
+            <AliasInput id="edit-alias" aliases={aliases} onChange={setAliases} typed={aliasInput} onTyped={setAliasInput} />
+            <p className="field-hint">
+              Zo vinden mensen dit lid ook als ze een van deze namen typen.
             </p>
           </div>
+          </div>
 
+          <div className={`${SECTION} space-y-3`}>
           <ToggleRow
-            icon={<Shield size={16} />}
+          plain
             label="Admin-rechten"
             checked={!!isAdmin}
             onChange={() => setValue("is_admin", !isAdmin, { shouldDirty: true })}
           />
           <ToggleRow
-            icon={<Eye size={16} />}
+          plain
             label="Alleen kijken"
             hint="Kan alles bekijken, maar niets aanpassen of zich ergens voor aanmelden."
             checked={!!isViewer}
             onChange={() => setValue("is_viewer", !isViewer, { shouldDirty: true })}
           />
           <ToggleRow
-            icon={<Ban size={16} />}
+          plain
             label="Account actief"
             hint="Uitzetten blokkeert inloggen en haalt de persoon van alle evenementen af."
             checked={isActive !== false}
             onChange={() => setValue("is_active", isActive === false, { shouldDirty: true })}
           />
+          </div>
         </form>
       )}
     </AdminDrawer>
-    <DiscardChangesConfirm open={confirming} onCancel={cancelDiscard} onConfirm={confirmDiscard} />
-    </>
   );
 }
 
@@ -418,78 +420,40 @@ export function AdminUsersPage() {
   const deleteMutation = useAdminDeleteUser();
   const bulkDeleteMutation = useAdminBulkDeleteUsers();
   const bulkDeactivateMutation = useAdminBulkDeactivateUsers();
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
   const [editing, setEditing] = useState<User | null>(null);
   const [merging, setMerging] = useState<User | null>(null);
   const [onlyPlaceholders, setOnlyPlaceholders] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [extra, setExtra] = useState<"growth" | "log" | null>(null);
 
   const placeholderCount = users.filter((u) => u.is_placeholder).length;
   // Switched on and the last placeholder merged away: back to everyone, not to an empty list with no way out.
   const placeholdersOnly = onlyPlaceholders && placeholderCount > 0;
+  const shown = placeholdersOnly ? users.filter((u) => u.is_placeholder) : users;
 
-  const filtered = users.filter((u) => {
-    if (placeholdersOnly && !u.is_placeholder) return false;
-    if (!search) return true;
-    const q = search.toLowerCase();
-    return (
-      u.name.toLowerCase().includes(q) ||
-      (u.discord_username ?? "").toLowerCase().includes(q) ||
-      (u.discord_id ?? "").includes(q) ||
-      u.aliases?.some((a) => a.toLowerCase().includes(q))
-    );
-  });
-
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-  const currentPage = Math.min(page, Math.max(0, totalPages - 1));
-  const paginated = filtered.slice(
-    currentPage * PAGE_SIZE,
-    (currentPage + 1) * PAGE_SIZE,
-  );
-
-  const { selectedIds, toggleSelect, selectAll, clearSelection, allSelected, indeterminate } =
-    useTableSelection(paginated.map((u) => u.id!));
-  const bulkIsPending = bulkDeleteMutation.isPending || bulkDeactivateMutation.isPending;
-
-  function handleSearch(v: string) {
-    setSearch(v);
-    setPage(0);
-  }
-
-  function handleCopyDiscordId(id: string, userId: string) {
-    navigator.clipboard.writeText(id);
-    setCopiedId(userId);
-    setTimeout(() => setCopiedId(null), 2000);
-  }
-
-  async function handleDelete(userId: string, name: string) {
+  async function remove(user: User) {
     try {
-      await deleteMutation.mutateAsync(userId);
-      toast("success", `${name} verwijderd.`);
-      setConfirmDeleteId(null);
-    } catch {
-      toast("error", "Kon gebruiker niet verwijderen.");
+      await deleteMutation.mutateAsync(user.id!);
+      toast("success", `${user.name} verwijderd.`);
+      setEditing(null);
+    } catch (e) {
+      toast("error", errorText(e, "Kon dit lid niet verwijderen. Probeer het opnieuw."));
     }
   }
 
-  async function handleBulkDelete() {
-    const ids = [...selectedIds];
+  async function deleteMany(ids: string[]) {
     try {
       await bulkDeleteMutation.mutateAsync(ids);
-      toast("success", `${countOf(ids.length, "gebruiker", "gebruikers")} verwijderd.`);
-      clearSelection();
-    } catch {
-      toast("error", "Kon gebruikers niet verwijderen.");
+      toast("success", `${countOf(ids.length, "lid", "leden")} verwijderd.`);
+    } catch (e) {
+      toast("error", "Kon de leden niet verwijderen. Probeer het opnieuw.");
+      throw e;
     }
   }
 
-  async function handleBulkDeactivate() {
-    const ids = [...selectedIds];
+  async function deactivateMany(ids: string[], done: () => void) {
     const ok = await askConfirm({
-      title: `${ids.length} ${ids.length === 1 ? "gebruiker" : "gebruikers"} deactiveren?`,
+      title: `${countOf(ids.length, "lid", "leden")} deactiveren?`,
       message: "Zij kunnen niet meer inloggen, gaan van alle evenementen af en krijgen een bericht op Discord.",
       confirmLabel: "Deactiveren",
       cancelLabel: "Annuleren",
@@ -498,226 +462,70 @@ export function AdminUsersPage() {
     if (!ok) return;
     try {
       await bulkDeactivateMutation.mutateAsync(ids);
-      toast("success", `${countOf(ids.length, "gebruiker", "gebruikers")} gedeactiveerd.`);
-      clearSelection();
-    } catch {
-      toast("error", "Kon gebruikers niet deactiveren.");
+      toast("success", `${countOf(ids.length, "lid", "leden")} gedeactiveerd.`);
+      done();
+    } catch (e) {
+      toast("error", errorText(e, "Kon de leden niet deactiveren. Probeer het opnieuw."));
     }
   }
 
-  const activeCount = users.filter((u) => u.is_active !== false).length;
-
   return (
     <AdminPage>
-      <AdminPageHeader
-        title="Gebruikers"
-        subtitle={`${activeCount} actief · ${users.length} totaal`}
-        action={
-          <button
-            onClick={() => setCreating(true)}
-            className="btn-primary px-4"
-          >
-            <UserPlus size={16} />
-            Nieuwe gebruiker
-          </button>
-        }
+      <AdminList
+        title="Leden"
+        items={shown}
+        noun={["lid", "leden"]}
+        isLoading={isLoading}
+        idOf={(u) => u.id!}
+        row={(u) => ({
+          lead: <UserAvatar name={u.name} user={u} className="h-9 w-9 text-xs" />,
+          title: u.name,
+          sub: u.discord_username ? `@${u.discord_username}` : undefined,
+          // Only what is not the normal case.
+          right: u.is_active === false ? "Inactief" : u.is_admin ? "Admin" : u.is_viewer ? "Kijker" : u.is_placeholder ? "Tijdelijk" : undefined,
+          faded: u.is_active === false,
+        })}
+        onOpen={setEditing}
+        matches={(u, q) => [u.name, u.discord_username, u.discord_id, ...(u.aliases ?? [])].join(" ").toLowerCase().includes(q)}
+        onNew={() => setCreating(true)}
+        newLabel="Nieuw lid"
+        filters={placeholderCount > 0 && (
+          <AdminFilter
+            label="Wie"
+            value={placeholdersOnly ? "placeholders" : "all"}
+            onChange={(v) => setOnlyPlaceholders(v === "placeholders")}
+            options={[{ value: "all", label: "Iedereen" }, { value: "placeholders", label: `Tijdelijke leden (${placeholderCount})` }]}
+          />
+        )}
+        filterText={placeholdersOnly ? "Alleen tijdelijke leden: nog niemand logde ermee in." : null}
+        onClearFilter={() => setOnlyPlaceholders(false)}
+        options={[
+          { label: "Groei per maand", onClick: () => setExtra("growth") },
+          { label: "Logboek van inloggen als", hint: "Wie deed wat op naam van een ander", onClick: () => setExtra("log") },
+        ]}
+        onDeleteMany={deleteMany}
+        bulkActions={(ids, done) => (
+          <button type="button" className="btn-soft flex-1 px-3" disabled={bulkDeactivateMutation.isPending} onClick={() => void deactivateMany(ids, done)}>Deactiveren</button>
+        )}
+        emptyIcon={<Users size={22} />}
       />
-
-      <AdminSearch
-        value={search}
-        onChange={handleSearch}
-        placeholder="Zoek op naam, Discord of alias…"
-      />
-
-      {placeholderCount > 0 && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter">
-          <button
-            type="button"
-            className={placeholdersOnly ? CHIP_OFF : CHIP_ON}
-            aria-pressed={!placeholdersOnly}
-            onClick={() => { setOnlyPlaceholders(false); setPage(0); }}
-          >
-            Iedereen · {users.length}
-          </button>
-          <button
-            type="button"
-            className={placeholdersOnly ? CHIP_ON : CHIP_OFF}
-            aria-pressed={placeholdersOnly}
-            onClick={() => { setOnlyPlaceholders(true); setPage(0); }}
-          >
-            Placeholders · {placeholderCount}
-          </button>
-        </div>
-      )}
-
-      <AdminBulkBar
-        itemsLabel="gebruikers"
-        count={selectedIds.size}
-        isPending={bulkIsPending}
-        onDelete={handleBulkDelete}
-        onClear={clearSelection}
-        extraActions={
-          <button
-            onClick={handleBulkDeactivate}
-            disabled={bulkIsPending}
-            className="btn-primary px-3"
-          >
-            <Ban size={16} />
-            Deactiveren
-          </button>
-        }
-      />
-
-      <div className="card-surface overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="stack-table w-full">
-            <thead>
-              <tr className="text-left">
-                <th className={`${TH} w-10 !pr-2`}>
-                  <RowCheckbox checked={allSelected} indeterminate={indeterminate} onChange={selectAll} label="Alles selecteren" />
-                </th>
-                <th className={TH}>Gebruiker</th>
-                <th className={`${TH} hidden sm:table-cell`}>Discord ID</th>
-                <th className={TH}>Status</th>
-                <th className={`${TH} text-right`}>Acties</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {isLoading ? (
-                <AdminTableSkeleton cols={5} />
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={5}>
-                    <EmptyState compact icon={<Users size={22} />} title="Geen gebruikers gevonden" />
-                  </td>
-                </tr>
-              ) : (
-                paginated.map((user) => {
-                  const isActive = user.is_active !== false;
-                  const isSelected = selectedIds.has(user.id!);
-                  return (
-                    <tr key={user.id} className={`${isSelected ? TR_SELECTED : TR} ${!isActive ? "opacity-60" : ""}`}>
-                      <td
-                        className={`${TD} w-10 !pr-2`}
-                        onClick={(e) => { e.stopPropagation(); toggleSelect(user.id!); }}
-                      >
-                        <RowCheckbox checked={isSelected} onChange={() => toggleSelect(user.id!)} label={`Selecteer ${user.name}`} />
-                      </td>
-                      <td className={`cell-main ${TD}`}>
-                        <div className="flex items-center gap-2 sm:gap-3">
-                          <span className="relative shrink-0">
-                            <UserAvatar
-                              name={user.name}
-                              className="h-7 w-7 sm:h-8 sm:w-8 text-[9px] sm:text-[10px]"
-                            />
-                            {/* Admin is a shield on the corner of the picture: it does not need a word of its own. */}
-                            {user.is_admin && (
-                              <span
-                                title="Admin"
-                                className="absolute -bottom-1.5 -right-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-brand text-brand-on ring-2 ring-surface"
-                              >
-                                <Shield size={12} aria-hidden />
-                                <span className="sr-only">Admin</span>
-                              </span>
-                            )}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
-                            {user.discord_username && (
-                              <p className="truncate text-xs text-ink-3">@{user.discord_username}</p>
-                            )}
-                            {/* Under the name, not in the status column: a wide pill there squeezes the name to nothing on a phone. */}
-                            {user.is_placeholder && (
-                              <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-3" title="Nog niemand heeft hiermee ingelogd">
-                                <Hourglass size={12} aria-hidden />
-                                Placeholder
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className={`hidden sm:table-cell ${TD}`}>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-xs text-ink-3">{user.discord_id ?? "—"}</span>
-                          {user.discord_id && (
-                            <button
-                              onClick={() => handleCopyDiscordId(user.discord_id!, user.id!)}
-                              className="icon-btn text-ink-3"
-                              title="Discord ID kopiëren"
-                              aria-label="Discord ID kopiëren"
-                            >
-                              {copiedId === user.id ? <Check size={14} className="text-ok" /> : <Copy size={14} />}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                      {/* Only what is not the normal case: a plain active member shows nothing here. */}
-                      <td className={TD}>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {!isActive && (
-                            <span className={PILL_NEUTRAL}>
-                              <Ban size={14} />
-                              Inactief
-                            </span>
-                          )}
-                          {user.is_viewer && !user.is_admin && (
-                            <span className="pill border border-line bg-surface text-ink-2">
-                              <Eye size={14} />
-                              Kijker
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className={`cell-actions ${TD}`}>
-                        <DeleteConfirmActions
-                          id={user.id!}
-                          confirmId={confirmDeleteId}
-                          isPending={deleteMutation.isPending}
-                          onEdit={() => setEditing(user)}
-                          onRequestDelete={() => setConfirmDeleteId(user.id!)}
-                          onConfirmDelete={() => handleDelete(user.id!, user.name)}
-                          onCancelDelete={() => setConfirmDeleteId(null)}
-                          editLabel={`${user.name} bewerken`}
-                          deleteLabel={`${user.name} verwijderen`}
-                          before={
-                            user.is_placeholder ? (
-                              <button
-                                onClick={() => setMerging(user)}
-                                className="icon-btn text-ink-3"
-                                title="Voeg samen met…"
-                                aria-label={`${user.name} samenvoegen met een lid`}
-                              >
-                                <GitMerge size={16} />
-                              </button>
-                            ) : undefined
-                          }
-                        />
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-        <AdminPagination
-          page={currentPage}
-          totalPages={totalPages}
-          total={filtered.length}
-          pageSize={PAGE_SIZE}
-          onPage={setPage}
-        />
-      </div>
 
       <UserCreateDrawer open={creating} onClose={() => setCreating(false)} />
-
       <UserMergeSheet key={merging?.id ?? "none-merge"} source={merging} users={users} onClose={() => setMerging(null)} />
-
       <UserEditDrawer
         key={editing?.id ?? "none"}
         user={editing}
+        badgeIds={users.find((u) => u.id === editing?.id)?.badge_ids ?? []}
         onClose={() => setEditing(null)}
+        onRemove={(u) => void remove(u)}
+        onMerge={(u) => { setEditing(null); setMerging(u); }}
       />
+      <AdminDrawer open={extra === "growth"} onClose={() => setExtra(null)} title="Groei per maand">
+        <UserGrowth users={users} />
+      </AdminDrawer>
+      <AdminDrawer open={extra === "log"} onClose={() => setExtra(null)} title="Logboek" subtitle="Inloggen als een ander">
+        <ImpersonationLog />
+      </AdminDrawer>
     </AdminPage>
   );
 }

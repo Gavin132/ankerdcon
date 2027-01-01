@@ -62,9 +62,13 @@ sw/service-worker.js      The service worker source
 `config/routes.ts` is the single list of page URLs (`routes.trip.view(id, "transport")`);
 never write a path by hand. `router.tsx` wraps pages in `ProtectedRoute` (needs a
 session, sends unfinished profiles to onboarding, shows "Geen toegang" or "Kan de server
-niet bereiken") and `AdminRoute`. The main pages live inside `AppShell` (top bar, sidebar,
-bottom tabs); settings, profile, ride and meal pages sit outside it with their own top bar
-(`DetailTopbar`).
+niet bereiken") and `AdminRoute`. Every member page lives inside `AppShell` (top bar, sidebar,
+bottom tabs), detail pages too: a ride, an activity, a profile, Instellingen, Meldingen and Wat is nieuw keep the tab bar,
+so somebody who just paid for dinner can jump to Financiën. A detail page renders `DetailTopbar`, which hands the shell's
+top bar its title, the back arrow (`useSmartBack` to `backTo` when there is no earlier page) and its own buttons
+(`HeaderAction`); it renders nothing in place. There is one back arrow (a chevron) and no house icon: the tab bar is the
+way home. The tab of the page a detail belongs to lights up (`activeFor` in `NAV_ITEMS`: Event for rides and activities,
+Crew for profiles). Only login, onboarding, the admin panel and the error screens are outside the shell.
 
 **Trips** are `/trips/:tripId`. The `?sheet=transport|rooms|cosplay` query parameter opens
 that part as a sheet over the page, and `?day=` preselects a day. Both are query
@@ -88,7 +92,7 @@ component ──► hook (hooks/useRides.ts) ──► service (services/rides.s
 - **Components** never call axios.
 
 `STALE_TIME` is 30 seconds; queries refetch on window focus and reconnect. Query results
-are **persisted** to `localStorage` for 24 hours, dropped when the app version changes, on
+are **persisted** to `localStorage` for a week, dropped when the app version changes, on
 logout and when an admin impersonates someone (`lib/queryPersist.ts`), so the app opens on
 the last known data.
 
@@ -108,7 +112,8 @@ the last known data.
 | --- | --- |
 | Server data | TanStack Query |
 | Session, current user | `store/auth.store.ts` (Supabase session, forbidden flag, refresh) |
-| Theme | `store/theme.store.ts` (light/dark, applied to `<html>` and the browser theme colour; the accent colour, a `data-accent` attribute; density, a `density-compact` class — see [design-system.md](design-system.md#rules); all per device in localStorage) |
+| Offline | `hooks/useOfflineCache.ts` fetches the member's data and page code ahead, into the saved query cache and the service worker; mutations use `networkMode: "always"` so they fail at once without a connection |
+| Theme | `store/theme.store.ts` (light/dark/automatic — automatic follows `prefers-color-scheme`, also while open — applied to `<html>` and the browser theme colour; the accent colour, a `data-accent` attribute; both per device in localStorage) |
 | Toasts | `store/toast.store.ts`; call `toast("success", "…")` from anywhere |
 | Time travel | `store/time.store.ts` (an admin-set fake "now") |
 | Story uploads waiting for a connection | `store/pendingStoryUploads.store.ts`, mirrored in IndexedDB |
@@ -160,6 +165,19 @@ member taps it, so nothing is lost mid-typing. Story photos that cannot be sent 
 disappears the instant the browser's `online` event fires. The full picture is in
 [architecture.md](architecture.md#working-on-bad-reception).
 
+## Accessibility helpers
+
+- `utils/autoLabel.ts` pairs a `<label>` with the field after it in the same block and names a field that only has
+  a placeholder, so forms are labelled without `for`/`id`. It runs from `AppShell`; a field that has an
+  `aria-label` is left alone.
+- `TripSheet`'s `guard` is for a sheet with a form: once something is typed, X, the backdrop, Escape, a drag, the back gesture and the
+  back chevron ask "Weggooien wat je hebt ingevuld?" first. Saving closes it as usual.
+- `utils/focusTrap.ts` (`trapTab`) keeps Tab inside a sheet or confirm; `TripSheet` and `ConfirmHost` also move
+  focus in and give it back. Only the top sheet answers Escape.
+- `LoadFailed` is what a page shows when its data does not load (with a retry); `hooks/useTodayKey` re-renders the app
+  after midnight; `lib/inFlight.ts` (`shareWhileInFlight`) makes a double tap one request.
+- A toast with `type: "error"` is an alert for a screen reader and stays while it is hovered or focused.
+
 ## Conventions
 
 - **Dutch user-facing text**, English code. Errors say what went wrong and what to do.
@@ -180,7 +198,7 @@ disappears the instant the browser's `online` event fires. The full picture is i
 2. Frontend: type in `types/`, URL in `config/api-routes.ts`, function in `services/`, hook in
    `hooks/` (with a cache key), then the component. Put a new page in `pages/` and register it
    in `router.tsx` and `config/routes.ts`.
-3. If it opens over a page, use `TripSheet`. If it is admin-only, add it to
-   `pages/admin/constants.ts` (navigation) and the admin router group.
+3. If it opens over a page, use `TripSheet` and the parts in [design-system.md](design-system.md#sheets). If it is admin-only, add it to
+   `ADMIN_SECTIONS` in `pages/admin/constants.ts`, or as a tab in `AdminTripPage` when it is about one event, and the admin router group.
 4. `npx tsc --noEmit`, `npm run build`, `npm run check-colors`, and the backend tests.
 5. Update [api.md](api.md), [features.md](features.md) and `CHANGELOG.md`.

@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  castTicketVote, deleteTicketPoll, getTicketPoll, markTicketsBought, openTicketPoll, withdrawTicketVote,
+  castTicketVote, closeTicketPoll, deleteTicketPoll, getTicketMarks, getTicketPoll, markTicketsBought, openTicketPoll, setTicketMark, withdrawTicketVote,
 } from "../services/ticketPolls.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
-import type { TicketPoll } from "../types";
+import type { TicketMark, TicketPoll } from "../types";
 
 /** `enabled` false skips the request, for a list that only needs the vote once it is opened. */
 export function useTicketPoll(tripId: string, enabled = true) {
@@ -38,7 +38,7 @@ export function useCastTicketVote(tripId: string) {
       return { previous };
     },
     onError: (_e, _v, ctx) => qc.setQueryData(key, ctx?.previous ?? null),
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: key }),
   });
 }
 
@@ -55,7 +55,7 @@ export function useWithdrawTicketVote(tripId: string) {
       return { previous };
     },
     onError: (_e, _v, ctx) => qc.setQueryData(key, ctx?.previous ?? null),
-    onSettled: () => qc.invalidateQueries({ queryKey: key }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: key }),
   });
 }
 
@@ -67,10 +67,46 @@ export function useTicketsBought(tripId: string) {
   });
 }
 
+export function useCloseTicketPoll(tripId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (closed: boolean) => closeTicketPoll(tripId, closed),
+    onSuccess: (poll) => qc.setQueryData(QUERY_KEYS.ticketPoll(tripId), poll),
+  });
+}
+
 export function useDeleteTicketPoll(tripId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => deleteTicketPoll(tripId),
     onSuccess: () => qc.setQueryData(QUERY_KEYS.ticketPoll(tripId), null),
+  });
+}
+
+/** What an admin said by hand about who has a ticket. */
+export function useTicketMarks(tripId: string, enabled = true) {
+  return useQuery({
+    queryKey: QUERY_KEYS.ticketMarks(tripId),
+    queryFn: () => getTicketMarks(tripId),
+    staleTime: STALE_TIME,
+    enabled: !!tripId && enabled,
+  });
+}
+
+/** The mark shows at once and is put back when the server refuses it. */
+export function useSetTicketMark(tripId: string) {
+  const qc = useQueryClient();
+  const key = QUERY_KEYS.ticketMarks(tripId);
+  return useMutation({
+    mutationFn: ({ name, hasTicket }: { name: string; hasTicket: boolean | null }) => setTicketMark(tripId, name, hasTicket),
+    onMutate: async ({ name, hasTicket }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const before = qc.getQueryData<TicketMark[]>(key);
+      const others = (before ?? []).filter((m) => m.user_name !== name);
+      qc.setQueryData<TicketMark[]>(key, hasTicket === null ? others : [...others, { user_name: name, has_ticket: hasTicket }]);
+      return { before };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(key, ctx?.before),
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 }

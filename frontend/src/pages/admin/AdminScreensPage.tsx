@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { AlertTriangle, ChevronRight, FileQuestion, ShieldX, WifiOff, X, Bomb, UploadCloud } from "lucide-react";
-import { Link } from "react-router-dom";
+import { UploadCloud, X } from "lucide-react";
 import { AdminPage } from "./components/AdminPage";
-import { AdminPageHeader } from "./components/AdminPageHeader";
+import { AdminHead } from "./components/AdminHead";
+import { AdminRows } from "./components/AdminRows";
+import { SheetRow } from "../../components/trip/SheetRow";
 import { ErrorFallback } from "../../components/common/ErrorBoundary";
 import { ServerUnreachable } from "../../components/common/ServerUnreachable";
 import { ForbiddenPage } from "../ForbiddenPage";
@@ -11,13 +12,13 @@ import { routes } from "../../config/routes";
 
 type ScreenKey = "crash" | "unreachable" | "forbidden" | "forbiddenGoogle" | "notFound" | "uploadQueued";
 
-const SCREENS: { key: ScreenKey; label: string; when: string; icon: typeof WifiOff }[] = [
-  { key: "crash", label: "Er ging iets mis", when: "De app crasht tijdens het renderen, en de automatische herlaad hielp niet.", icon: AlertTriangle },
-  { key: "unreachable", label: "Kan de server niet bereiken", when: "Je bent ingelogd, maar je profiel kan niet worden geladen (backend offline, 5xx, geen bereik).", icon: WifiOff },
-  { key: "forbidden", label: "Geen toegang", when: "Je Discord-account staat niet op de toegangslijst.", icon: ShieldX },
-  { key: "forbiddenGoogle", label: "Geen toegang (Google)", when: "Iemand logt in met Google, maar staat (nog) niet op de lijst, vaak omdat die eerder met Discord inlogde.", icon: ShieldX },
-  { key: "notFound", label: "404: pagina niet gevonden", when: "Een link naar een pagina die niet (meer) bestaat.", icon: FileQuestion },
-  { key: "uploadQueued", label: "Upload wacht op verbinding", when: "Een story- of cosplayfoto kon niet weg door een slechte verbinding, en wordt automatisch opnieuw geprobeerd.", icon: UploadCloud },
+const SCREENS: { key: ScreenKey; label: string; when: string }[] = [
+  { key: "crash", label: "Er ging iets mis", when: "De app crasht tijdens het renderen, en de automatische herlaad hielp niet." },
+  { key: "unreachable", label: "Kan de server niet bereiken", when: "Je bent ingelogd, maar je profiel kan niet worden geladen (backend offline, 5xx, geen bereik)." },
+  { key: "forbidden", label: "Geen toegang", when: "Je Discord-account staat niet op de toegangslijst." },
+  { key: "forbiddenGoogle", label: "Geen toegang (Google)", when: "Iemand logt in met Google, maar staat (nog) niet op de lijst, vaak omdat die eerder met Discord inlogde." },
+  { key: "notFound", label: "404: pagina niet gevonden", when: "Een link naar een pagina die niet (meer) bestaat." },
+  { key: "uploadQueued", label: "Upload wacht op verbinding", when: "Een story- of cosplayfoto kon niet weg door een slechte verbinding, en wordt automatisch opnieuw geprobeerd." },
 ];
 
 /** A static look-alike of the amber "queued" state — story photos and
@@ -55,53 +56,16 @@ export function AdminScreensPage() {
 
   return (
     <AdminPage width="narrow">
-      <AdminPageHeader
-        eyebrow="Testen"
-        title="Schermen testen"
-        subtitle="Bekijk de schermen die gebruikers zien als er iets misgaat. Knoppen in de preview doen niets echts."
-      />
+      <AdminHead title="Schermen" />
 
-      <div className="space-y-2">
-        <p className="section-label">Voorbeelden</p>
-        {SCREENS.map(({ key, label, when, icon: Icon }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setOpen(key)}
-            className="card-surface flex w-full items-center gap-3 p-4 text-left transition-colors hover:border-ink-3"
-          >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sunken text-ink-2">
-              <Icon size={16} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-ink">{label}</span>
-              <span className="mt-0.5 block text-xs text-ink-3">{when}</span>
-            </span>
-            <ChevronRight size={16} className="shrink-0 text-ink-3" />
-          </button>
-        ))}
-
-      </div>
+      <AdminRows label="Zo ziet een lid het">
+        {SCREENS.map(({ key, label, when }) => <SheetRow key={key} title={label} sub={when} onClick={() => setOpen(key)} />)}
+      </AdminRows>
 
       {/* The one that is not a preview: it really crashes the page, so it is set apart. */}
-      <div className="space-y-2">
-        <p className="section-label">Echt testen</p>
-        <Link
-          to={routes.testError}
-          className="notice-warn flex w-full items-center gap-3 p-4 transition-colors hover:border-ink-3"
-        >
-          <span className="icon-tile-warn h-9 w-9">
-            <Bomb size={16} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-ink">Echte crash veroorzaken</span>
-            <span className="mt-0.5 block text-xs text-ink-2">
-              Laat de pagina echt crashen: eerst één automatische herlaad, daarna het crashscherm.
-            </span>
-          </span>
-          <ChevronRight size={16} className="shrink-0 text-ink-3" />
-        </Link>
-      </div>
+      <AdminRows label="Echt testen">
+        <SheetRow title="Echte crash veroorzaken" sub="Eerst één automatische herlaad, daarna het crashscherm." to={routes.testError} />
+      </AdminRows>
 
       {open && (
         <div className="fixed inset-0 z-[400] overflow-y-auto bg-paper">

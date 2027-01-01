@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 
 import app.core.meal_categories as mc
 from app.models.meal import CreateMealRequest, UpdateMealRequest
@@ -137,7 +137,7 @@ def test_changing_to_an_unknown_category_is_refused(monkeypatch):
     _use(monkeypatch, db)
     monkeypatch.setattr(deps, "_is_admin", lambda _n: False)
     with pytest.raises(HTTPException) as e:
-        asyncio.run(meals_router.update_meal("m1", UpdateMealRequest(category_id="nope"), "Sam"))
+        asyncio.run(meals_router.update_meal("m1", UpdateMealRequest(category_id="nope"), _Tasks(), "Sam"))
     assert e.value.status_code == 400
     assert db.tables["meals"][0]["category_id"] == "eten"
 
@@ -197,7 +197,7 @@ def test_listing_meals_falls_back_to_plain_rows_when_the_embed_fails(monkeypatch
 def _delete(monkeypatch, db, user, is_admin=False):
     _use(monkeypatch, db)
     monkeypatch.setattr(deps, "_is_admin", lambda _n: is_admin)
-    meals_router.delete_meal("m1", user)
+    meals_router.delete_meal("m1", BackgroundTasks(), user)
 
 
 def test_the_creator_can_delete_an_activity_and_its_restaurant_ride(monkeypatch):

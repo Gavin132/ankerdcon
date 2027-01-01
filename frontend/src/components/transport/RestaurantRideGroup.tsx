@@ -1,179 +1,87 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import { AlertCircle, CalendarClock, Car, ChevronDown, ChevronRight, Plus, UserMinus, Users } from "lucide-react";
 import { Button } from "../common/Button";
 import { Collapse } from "../common/Collapse";
-import { NamePicker } from "../common/NamePicker";
+import { SomeoneElseSheet } from "../common/SomeoneElseSheet";
+import { UserAvatar } from "../common/UserAvatar";
+import { SheetRow, SheetRows } from "../trip/SheetRow";
 import { RestaurantQuickDriverModal } from "./RestaurantQuickDriverModal";
 import { useMeals } from "../../hooks/useMeals";
 import { useCalendar } from "../../hooks/useCalendar";
 import { useCurrentUser, useUsers } from "../../hooks/useUsers";
 import { useRestaurantCars } from "../../hooks/useRestaurantCars";
-import { formatTime } from "../../utils/format";
+import { whoText } from "../../utils/signup";
+import { formatTime, listNames } from "../../utils/format";
 import { getRideStatus } from "../../utils/rides";
 import { restaurantCarGaps } from "../../utils/restaurantCars";
-import { listItem } from "../../utils/motion";
 import { routes } from "../../config/routes";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import type { Meal, Ride, RestaurantDriver } from "../../types";
-import { MINE_CLASS } from "./mine";
 
-/** The member's own car. Same blue as their row under Heen and Terug (RideRow). */
-
-/** "Timo, Els en Noor" */
-function listNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`;
-}
+/** The time in front of an activity, as wide as that of a ride. */
+const Time = ({ at }: { at: string }) => <span className="w-[50px] shrink-0 font-display text-[23px] font-extrabold leading-none tabular-nums text-ink">{formatTime(at)}</span>;
 
 interface CarRowProps {
   driver: RestaurantDriver;
-  departure: string;
   canAct: boolean;
   /** Everyone who could step into this car. */
   userNames: string[];
   mine: boolean;
-  expanded: boolean;
-  onToggle: () => void;
   cars: ReturnType<typeof useRestaurantCars>;
 }
 
-/**
- * One car on an activity's ride, laid out like a ride under Heen and Terug (RideRow):
- * time, driver and who is along on one line, seats free on the right, and getting in
- * or out one tap away.
- */
-function CarRow({ driver, departure, canAct, userNames, mine, expanded, onToggle, cars }: CarRowProps) {
+/** One car to an activity: getting in or out beside it, and a tap on it to do that for somebody else. */
+function CarRow({ driver, canAct, userNames, mine, cars }: CarRowProps) {
   const viewer = useIsViewer();
-  const [action, setAction] = useState<"join" | "leave" | null>(null);
-  const [joinNames, setJoinNames] = useState<string[]>([]);
-  const [leaveNames, setLeaveNames] = useState<string[]>([]);
+  const [othersOpen, setOthersOpen] = useState(false);
 
   const spotsLeft = Math.max(0, driver.seats - driver.passengers.length);
   const isFull = spotsLeft === 0;
   const available = userNames.filter((n) => n !== driver.name && !driver.passengers.includes(n));
-
-  function open(next: "join" | "leave") {
-    setAction(next);
-    setJoinNames([]);
-    setLeaveNames([]);
-  }
-
-  async function submit() {
-    const ok = action === "join" ? await cars.join(driver.name, joinNames) : await cars.unassign(leaveNames);
-    if (ok) setAction(null);
-  }
-
-  const names = action === "join" ? joinNames : leaveNames;
-  const sub = driver.passengers.length > 0 ? listNames(driver.passengers) : "Nog geen meerijders";
+  const inThisCar = cars.seatedIn === driver.name;
+  const canJoinSelf = cars.canActSelf && !cars.drivingName && !inThisCar && !isFull;
+  // The driver takes one of their own seats, but does not ride along with themselves.
+  const riders = driver.passengers.filter((n) => n !== driver.name);
+  const act = canAct && !viewer;
 
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => {
-          if (expanded) setAction(null);
-          onToggle();
+    <>
+      <SheetRow
+        mine={mine}
+        lead={<UserAvatar name={driver.name} className="h-9 w-9 text-xs" />}
+        title={driver.name}
+        sub={`${riders.length > 0 ? `met ${listNames(riders)}` : "nog niemand mee"} · ${isFull ? "vol" : `${spotsLeft} vrij`}`}
+        onClick={act && (!isFull || driver.passengers.length > 0) ? () => setOthersOpen(true) : undefined}
+        action={
+          act && canJoinSelf ? <Button size="sm" loading={cars.isPending} onClick={() => cars.joinSelf(driver.name)}>Instappen</Button>
+            : act && inThisCar ? <Button size="sm" variant="soft" loading={cars.isPending} onClick={() => cars.leaveSelf(driver.name)}>Uitstappen</Button>
+            : undefined
+        }
+      />
+
+      <SomeoneElseSheet
+        open={othersOpen}
+        onClose={() => setOthersOpen(false)}
+        title="Voor iemand anders"
+        subtitle={`Auto van ${driver.name}`}
+        pending={cars.isPending}
+        add={isFull ? undefined : {
+          title: "Instappen",
+          options: available,
+          max: spotsLeft,
+          run: (n) => cars.join(driver.name, n),
+          label: (n) => (n.length === 1 ? `${n[0]} stapt in` : `${n.length} personen stappen in`),
         }}
-        aria-expanded={expanded}
-        className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors ${mine ? MINE_CLASS : "hover:bg-sunken"}`}
-      >
-        <span
-          className={`w-[62px] shrink-0 font-display text-[28px] font-extrabold leading-[0.95] tabular-nums ${
-            mine ? "" : isFull ? "text-ink-3" : "text-ink-2"
-          }`}
-        >
-          {formatTime(departure)}
-        </span>
-        <span className="min-w-0 flex-1 leading-[1.3]">
-          <span className={`block truncate text-[14px] font-semibold ${mine ? "" : "text-ink-2"}`}>{driver.name}</span>
-          <span className={`block truncate text-[12px] ${mine ? "text-ink-2" : "text-ink-3"}`}>{sub}</span>
-        </span>
-        <span className="shrink-0 text-right leading-[1.3]">
-          <span className={`block text-[12px] ${isFull ? "font-semibold" : ""} ${mine ? "text-ink-2" : "text-ink-2"}`}>
-            {isFull ? "Vol" : `${spotsLeft} vrij`}
-          </span>
-        </span>
-        <ChevronDown
-          size={14}
-          className={`shrink-0 transition-transform duration-200 ${expanded ? "rotate-180" : ""} ${mine ? "text-ink-2" : "text-ink-3"}`}
-        />
-      </button>
-
-      <Collapse open={expanded}>
-        <div className="space-y-2.5 pb-4 pl-[92px] pr-4 pt-3 text-[12.5px] text-ink-2">
-          <div className="flex items-start gap-2">
-            <Users size={14} className="mt-0.5 shrink-0 text-ink-3" />
-            <span>
-              {driver.passengers.length > 0
-                ? `${listNames(driver.passengers)} ${driver.passengers.length === 1 ? "rijdt" : "rijden"} mee`
-                : "Nog geen meerijders"}
-            </span>
-          </div>
-
-          {canAct && !viewer && (
-            <div className="space-y-2.5 pt-1">
-              {action ? (
-                <>
-                  {action === "join" ? (
-                    <NamePicker multiple options={available} value={joinNames} onChange={setJoinNames} maxSelect={spotsLeft} color="sky" />
-                  ) : (
-                    <NamePicker multiple options={driver.passengers} value={leaveNames} onChange={setLeaveNames} color="rose" />
-                  )}
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="secondary" onClick={() => setAction(null)}>
-                      Annuleren
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={action === "leave" ? "danger" : "primary"}
-                      className="min-w-0 flex-1"
-                      loading={cars.isPending}
-                      disabled={names.length === 0}
-                      onClick={submit}
-                    >
-                      {action === "join" ? <Plus size={16} /> : <UserMinus size={16} />}
-                      {names.length === 0
-                        ? "Selecteer een naam"
-                        : action === "join"
-                          ? names.length === 1 ? `${names[0]} stapt in` : `${names.length} personen stappen in`
-                          : names.length === 1 ? `${names[0]} uitstappen` : `${names.length} personen uitstappen`}
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {!isFull && (
-                    <Button size="sm" className="flex-1" onClick={() => open("join")}>
-                      <Plus size={14} />
-                      Stap in
-                    </Button>
-                  )}
-                  {driver.passengers.length > 0 && (
-                    <Button size="sm" onClick={() => open("leave")}>
-                      <UserMinus size={14} />
-                      Uitstappen
-                    </Button>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </Collapse>
-    </div>
+        remove={{ title: "Uitstappen", options: driver.passengers, run: cars.unassign, label: (n) => `${whoText(n)} uitstappen` }}
+      />
+    </>
   );
 }
 
-/**
- * A ride to an activity, in the Vervoer sheet: a small header naming the activity,
- * then every car going there as a row, the same look as Heen and Terug.
- */
+/** An activity with its cars, in the Vervoer sheet: one row that says whether somebody still has no car, and the cars in it. */
 export function RestaurantRideGroup({ ride, userNames }: { ride: Ride; userNames: string[] }) {
   const viewer = useIsViewer();
   const [driverOpen, setDriverOpen] = useState(false);
-  const [expandedCar, setExpandedCar] = useState<string | null>(null);
   const { data: meals = [] } = useMeals();
   const { data: events = [] } = useCalendar();
   const { data: me } = useCurrentUser();
@@ -196,74 +104,45 @@ export function RestaurantRideGroup({ ride, userNames }: { ride: Ride; userNames
   const isMine = (d: RestaurantDriver) =>
     !!me && (resolve(d.name) === me.name || d.passengers.some((p) => resolve(p) === me.name));
 
+  const mineHere = drivers.some(isMine);
+  const [open, setOpen] = useState(false);
+  const link = linkedMeal ? routes.meal.view(linkedMeal.id) : routes.ride.view(ride.id);
+
   return (
-    <motion.div variants={listItem} className="space-y-2.5">
-      <div className="flex items-center gap-2">
-        <Link
-          to={linkedMeal ? routes.meal.view(linkedMeal.id) : routes.ride.view(ride.id)}
-          className="hit-area flex min-w-0 flex-1 items-center gap-2 rounded-lg py-0.5 text-left transition-colors hover:text-ink"
-        >
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-sunken text-ink">
-            <CalendarClock size={12} />
-          </span>
-          <span className="truncate text-[13px] font-semibold text-ink">{linkedMeal?.meal_name ?? "Activiteit"}</span>
-          <ChevronRight size={16} className="shrink-0 text-ink-3" />
-        </Link>
-        {canOfferRide && (
-          <button type="button" onClick={() => setDriverOpen(true)} className="btn-primary shrink-0 px-3">
-            <Car size={14} /> Ik rijd
-          </button>
-        )}
-      </div>
-
-      {drivers.length === 0 ? (
-        canAct && (
-          <p className="notice-warn flex items-center gap-1.5 px-3.5 py-3 text-[12.5px] font-semibold text-warn">
-            <AlertCircle size={14} className="shrink-0" />
-            Nog geen auto's — wie rijdt er?
-          </p>
-        )
-      ) : (
-        <div className="card-surface divide-y divide-line overflow-hidden">
-          {drivers.map((d) => (
-            <CarRow
-              key={d.name}
-              driver={d}
-              departure={ride.departure_time}
-              canAct={canAct}
-              userNames={userNames}
-              mine={isMine(d)}
-              expanded={expandedCar === d.name}
-              onToggle={() => setExpandedCar((prev) => (prev === d.name ? null : d.name))}
-              cars={cars}
-            />
-          ))}
-        </div>
-      )}
-
-      {drivers.length > 0 && unassigned.length > 0 && canAct && (
-        <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-warn">
-          <AlertCircle size={14} className="shrink-0" />
-          {unassigned.length} {unassigned.length === 1 ? "persoon heeft" : "personen hebben"} nog geen auto
-        </p>
-      )}
+    <>
+      <SheetRow
+        lead={<Time at={ride.departure_time} />}
+        title={linkedMeal?.meal_name ?? "Activiteit"}
+        sub={drivers.length > 0 ? `${listNames(drivers.map((d) => d.name))} ${drivers.length === 1 ? "rijdt" : "rijden"}` : "Nog geen auto's"}
+        right={!canAct ? undefined : unassigned.length > 0 ? <span className="font-semibold text-warn">{unassigned.length} zonder auto</span> : mineHere ? "Je rijdt mee" : undefined}
+        expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Collapse open={open}>
+          <div className="space-y-3 px-5 pb-5">
+            {drivers.length > 0 && (
+              <SheetRows label="Auto's">
+                {drivers.map((d) => <CarRow key={d.name} driver={d} canAct={canAct} userNames={userNames} mine={isMine(d)} cars={cars} />)}
+              </SheetRows>
+            )}
+            <div className="flex gap-2">
+              {canOfferRide && <button type="button" onClick={() => setDriverOpen(true)} className="btn-soft grow whitespace-nowrap !px-3">Ik kan rijden</button>}
+              <Link to={link} className="btn-soft grow whitespace-nowrap !px-3">Naar de activiteit</Link>
+            </div>
+          </div>
+        </Collapse>
+      </SheetRow>
 
       {linkedMeal && linkedEvent && (
-        <RestaurantQuickDriverModal
-          open={driverOpen}
-          onClose={() => setDriverOpen(false)}
-          event={linkedEvent}
-          meal={linkedMeal}
-          existingRide={ride}
-        />
+        <RestaurantQuickDriverModal open={driverOpen} onClose={() => setDriverOpen(false)} event={linkedEvent} meal={linkedMeal} existingRide={ride} />
       )}
-    </motion.div>
+    </>
   );
 }
 
 /**
- * An activity that needs transport but has no ride yet. "Ik rijd" creates
- * the shared ride and registers you as its first car (see RestaurantQuickDriverModal).
+ * An activity that needs transport but has no ride yet. "Ik rijd" creates the shared ride and registers you as its first
+ * car (see RestaurantQuickDriverModal).
  */
 export function RestaurantMealPrompt({ meal }: { meal: Meal }) {
   const viewer = useIsViewer();
@@ -273,24 +152,14 @@ export function RestaurantMealPrompt({ meal }: { meal: Meal }) {
   if (!event) return null;
 
   return (
-    <motion.div variants={listItem}>
-      <div className="notice-warn flex items-center gap-2.5 p-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-warn">
-          <CalendarClock size={16} />
-        </span>
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[13px] font-semibold text-ink">{meal.meal_name}</span>
-          <span className="block text-[12px] text-warn">
-            <span className="font-mono tabular-nums">{formatTime(meal.time)}</span> · nog geen auto's
-          </span>
-        </span>
-        {!viewer && (
-          <button type="button" onClick={() => setOpen(true)} className="btn-primary shrink-0 px-3">
-            <Car size={14} /> Ik rijd
-          </button>
-        )}
-      </div>
+    <>
+      <SheetRow
+        lead={<Time at={meal.time} />}
+        title={meal.meal_name}
+        sub={<span className="text-warn">Nog geen auto's</span>}
+        action={viewer ? undefined : <Button size="sm" onClick={() => setOpen(true)}>Ik rijd</Button>}
+      />
       <RestaurantQuickDriverModal open={open} onClose={() => setOpen(false)} event={event} meal={meal} />
-    </motion.div>
+    </>
   );
 }

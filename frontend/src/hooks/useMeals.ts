@@ -1,6 +1,8 @@
+import { shareWhileInFlight } from "../lib/inFlight";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getMeals, getMealCategories, createMeal, updateMeal, deleteMeal, rsvpMeal, cancelRsvp } from "../services/meals.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
+import { namesOf } from "../utils/names";
 import type { CreateMealRequest, UpdateMealRequest, RsvpRequest, Meal, MealCategory } from "../types";
 
 export function useMeals() {
@@ -25,7 +27,7 @@ export function useCreateMeal() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload: CreateMealRequest) => createMeal(payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
   });
 }
 
@@ -34,7 +36,7 @@ export function useUpdateMeal() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateMealRequest }) =>
       updateMeal(id, payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
   });
 }
 
@@ -54,14 +56,14 @@ export function useRsvpMeal() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: RsvpRequest }) =>
-      rsvpMeal(id, payload),
+      shareWhileInFlight("rsvpMeal", { id, payload }, () => rsvpMeal(id, payload)),
     onMutate: async ({ id, payload }) => {
       await qc.cancelQueries({ queryKey: QUERY_KEYS.meals });
       const previous = qc.getQueryData<Meal[]>(QUERY_KEYS.meals);
       qc.setQueryData<Meal[]>(QUERY_KEYS.meals, (old) =>
         old?.map((m) =>
-          m.id === id && !m.participants.includes(payload.user_name)
-            ? { ...m, participants: [...m.participants, payload.user_name] }
+          m.id === id
+            ? { ...m, participants: [...new Set([...m.participants, ...namesOf(payload)])] }
             : m,
         ),
       );
@@ -70,7 +72,7 @@ export function useRsvpMeal() {
     onError: (_err, _vars, ctx) => {
       if (ctx?.previous) qc.setQueryData(QUERY_KEYS.meals, ctx.previous);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
   });
 }
 
@@ -85,7 +87,7 @@ export function useCancelRsvp() {
       qc.setQueryData<Meal[]>(QUERY_KEYS.meals, (old) =>
         old?.map((m) =>
           m.id === id
-            ? { ...m, participants: m.participants.filter((p) => p !== payload.user_name) }
+            ? { ...m, participants: m.participants.filter((p) => !namesOf(payload).includes(p)) }
             : m,
         ),
       );
@@ -94,7 +96,7 @@ export function useCancelRsvp() {
     onError: (_err, _vars, ctx) => {
       if (ctx?.previous) qc.setQueryData(QUERY_KEYS.meals, ctx.previous);
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.meals }),
   });
 }
 

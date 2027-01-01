@@ -1,6 +1,6 @@
 import { apiClient, UPLOAD_TIMEOUT_MS } from "../lib/api/client";
 import { apiRoutes } from "../config/api-routes";
-import type { Cosplay, CreateCosplayRequest } from "../types";
+import type { Cosplay, CreateCosplayRequest, UpdateCosplayRequest } from "../types";
 
 export async function getCosplays(): Promise<Cosplay[]> {
   const { data } = await apiClient.get<Cosplay[]>(apiRoutes.cosplays.base);
@@ -9,6 +9,11 @@ export async function getCosplays(): Promise<Cosplay[]> {
 
 export async function createCosplay(payload: CreateCosplayRequest): Promise<Cosplay> {
   const { data } = await apiClient.post<Cosplay>(apiRoutes.cosplays.base, payload);
+  return data;
+}
+
+export async function updateCosplay(id: string, payload: UpdateCosplayRequest): Promise<Cosplay> {
+  const { data } = await apiClient.put<Cosplay>(apiRoutes.cosplays.byId(id), payload);
   return data;
 }
 

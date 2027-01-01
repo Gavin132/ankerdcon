@@ -1,8 +1,9 @@
 import { motion } from "framer-motion";
 import { UserAvatar } from "../common/UserAvatar";
-import { formatAmount, formatDate } from "../../utils/format";
+import { formatAmount, formatDateInList } from "../../utils/format";
 import { listItem } from "../../utils/motion";
 import { isOwnName } from "../../utils/people";
+import { unclaimedAmount } from "../../utils/expenses";
 import type { Expense, User } from "../../types";
 
 interface Props {
@@ -31,7 +32,8 @@ const STATUS_PILL = {
 export function ExpenseCard({ expense, users, myNames, onClick, tripTitle }: Props) {
   const confirmedCount = expense.shares.filter((s) => s.status === "confirmed").length;
   const totalShares    = expense.shares.length;
-  const allConfirmed   = totalShares > 0 && confirmedCount === totalShares;
+  const unclaimed      = unclaimedAmount(expense);
+  const allConfirmed   = totalShares > 0 && confirmedCount === totalShares && unclaimed === 0;
 
   const myShare = expense.shares.find((s) => isOwnName(myNames, s.participant));
   const iAm    = isOwnName(myNames, expense.paid_by);
@@ -56,9 +58,9 @@ export function ExpenseCard({ expense, users, myNames, onClick, tripTitle }: Pro
             {expense.description}
           </p>
           <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-ink-3">
-            <span className="shrink-0 font-mono text-ink-2">{formatDate(expense.date)}</span>
+            <span className="shrink-0 font-mono text-ink-2">{formatDateInList(expense.date)}</span>
             <span aria-hidden>·</span>
-            <span className="truncate">{expense.paid_by}</span>
+            <span className="max-w-[50%] shrink-0 truncate">{expense.paid_by}</span>
             {tripTitle && (
               <>
                 <span aria-hidden>·</span>
@@ -66,13 +68,17 @@ export function ExpenseCard({ expense, users, myNames, onClick, tripTitle }: Pro
               </>
             )}
           </p>
+          {expense.open_split && !myShare && !iAm && (
+            <span className={`mt-1.5 ${PILL} pill-neutral`}>Zelf invullen</span>
+          )}
           {myShare && !iAm && totalShares > 0 && (
-            <span className={`mt-1.5 ${PILL} ${STATUS_PILL[myShare.status]}`}>
+            // Your open part is something to do, not an error: amber with words, not a red dot.
+            <span className={`mt-1.5 ${PILL} ${myShare.status === "pending" ? "pill-warn" : STATUS_PILL[myShare.status]}`}>
               {myShare.status === "confirmed"
                 ? "Betaald"
                 : myShare.status === "claimed"
-                ? "In afwachting"
-                : `Jij: ${formatAmount(myShare.amount, expense.currency)}`}
+                ? "Wacht op bevestiging"
+                : `Jij betaalt ${formatAmount(myShare.amount, expense.currency)}`}
             </span>
           )}
         </div>
@@ -82,9 +88,14 @@ export function ExpenseCard({ expense, users, myNames, onClick, tripTitle }: Pro
           <p className="font-mono text-[15px] font-semibold leading-none tabular-nums text-ink">
             {formatAmount(expense.amount, expense.currency)}
           </p>
-          {totalShares > 0 && (
+          {unclaimed > 0 && (
+            <span className="mt-1.5 block whitespace-nowrap text-[12px] font-semibold text-warn">
+              {formatAmount(unclaimed, expense.currency)} open
+            </span>
+          )}
+          {totalShares > 0 && unclaimed === 0 && (
             allConfirmed ? (
-              <span className={`mt-1.5 ${PILL} ${STATUS_PILL.confirmed}`}>Verrekend</span>
+              <span className={`mt-1.5 ${PILL} ${STATUS_PILL.confirmed}`}>Betaald</span>
             ) : (
               <span className="mt-1.5 flex items-center justify-end gap-2 whitespace-nowrap">
                 <span className="hidden h-1.5 w-12 overflow-hidden rounded-full sm:block bg-sunken shadow-[inset_0_0_0_1px_rgb(var(--line))]" aria-hidden>
@@ -93,7 +104,7 @@ export function ExpenseCard({ expense, users, myNames, onClick, tripTitle }: Pro
                     style={{ width: `${(confirmedCount / totalShares) * 100}%` }}
                   />
                 </span>
-                <span className="font-mono text-[12px] tabular-nums text-ink-3">{confirmedCount}/{totalShares} verrekend</span>
+                <span className="font-mono text-[12px] tabular-nums text-ink-3">{confirmedCount} van {totalShares} betaald</span>
               </span>
             )
           )}

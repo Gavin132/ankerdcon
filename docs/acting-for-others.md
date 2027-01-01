@@ -8,6 +8,9 @@ a trip day or a hotel room, and take them off again. Things that belong to one p
 stay restricted to that person (or an admin): who paid an expense, location pings and
 cosplays. Deletes always need the creator or an admin.
 
+One exception: once every day of a trip is over, only an admin changes somebody else's sign-up for it
+(`require_admin_for_finished_trip`). Your own you can still change.
+
 This was a choice between two options; the other one ("members only act for themselves")
 is described at the bottom, in case it needs to come back.
 
@@ -26,7 +29,8 @@ is described at the bottom, in case it needs to come back.
   - Settle-up (`/api/settlements`) uses neither: a settlement is always started, paid and
     confirmed as the signed-in member, because it involves their bank details. An admin who
     needs to act there has to use "log in as" ([security.md](security.md#log-in-as)).
-- **Frontend:** the name pickers for the sign-ups offer every name. `useActingPermissions()`
+- **Frontend:** your own sign-up is one tap ("Instappen", "Aanmelden", with "Ongedaan maken"); other people are picked
+  behind "Voor iemand anders" (`SomeoneElseSheet`), whose pickers offer every name. `useActingPermissions()`
   in `frontend/src/hooks/useUsers.ts` mirrors `act_as` (with `useMyNames()`: every name of the signed-in member) and is still used by the pickers
   for the restricted things (`CreateExpenseDrawer`, `LocationPingModal`, `TripCosplayTab`,
   `CosplayDetailView`):

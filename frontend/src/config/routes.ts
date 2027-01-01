@@ -1,5 +1,8 @@
 import type { TripTabId } from "../utils/trips";
 
+/** The tabs of an event in Beheer. */
+export type AdminTripTab = "people" | "transport" | "tickets" | "money" | "more";
+
 /**
  * Frontend route constants — no magic strings in navigate() or <Navigate>.
  * Use `.pattern` variants for react-router `path` props.
@@ -27,14 +30,19 @@ export const routes = {
     view: (id: string) => `/finance?settle=${encodeURIComponent(id)}`,
   },
 
+  /** Financiën with what you still owe one member (Afrekenen) already open. */
+  settleWith: {
+    view: (memberId: string) => `/finance?with=${encodeURIComponent(memberId)}`,
+  },
+
   /** Financiën showing only one trip's expenses. */
   tripExpenses: {
     view: (tripId: string) => `/finance?trip=${encodeURIComponent(tripId)}`,
   },
 
   /**
-   * The Event tab. Resolves to whichever trip is current and reopens the
-   * sub-tab used last, unless a specific `tab` is asked for.
+   * The Event tab. Resolves to whichever trip is current, on its page unless a
+   * specific `tab` (a sheet over it) is asked for.
    */
   currentTrip: {
     base:    "/trip",
@@ -98,12 +106,23 @@ export const routes = {
     stories:       "/stories",
     eventHotel:    "/events/:id/hotel",
     eventCosplays: "/events/:id/cosplays",
+    /** "Inloggen als" is in the sheet of a member now. */
+    impersonate:   "/admin/impersonate",
   },
 
   admin: {
     base:              "/admin",
+    /** Everything about one trip. `tab` is one of its tabs, `show` narrows "Wie moet nog wat" to one kind. */
+    trip: {
+      view: (tripId: string, tab?: AdminTripTab, show?: string) => {
+        const qs = new URLSearchParams({ ...(tab && tab !== "people" ? { tab } : {}), ...(show ? { show } : {}) }).toString();
+        return `/admin/trip/${encodeURIComponent(tripId)}${qs ? `?${qs}` : ""}`;
+      },
+      pattern: "/admin/trip/:tripId",
+    },
     users:             "/admin/users",
     rides:             "/admin/rides",
+    planning:          "/admin/planning",
     meals:             "/admin/meals",
     mealCategories:    "/admin/meal-categories",
     events:            "/admin/events",
@@ -111,13 +130,14 @@ export const routes = {
     badges:            "/admin/badges",
     whitelist:         "/admin/whitelist",
     betalingen:        "/admin/betalingen",
+    tickets:           "/admin/tickets",
     announcements:     "/admin/announcements",
     changelog:         "/admin/changelog",
     previewOnboarding: "/admin/preview/onboarding",
-    impersonate:       "/admin/impersonate",
     timeTravel:        "/admin/time-travel",
     screens:           "/admin/screens",
     cdn:               "/admin/cdn",
+    parking:           "/admin/parking",
     feedback:          "/admin/feedback",
   },
 } as const;

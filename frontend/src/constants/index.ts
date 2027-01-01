@@ -30,7 +30,10 @@ export const QUERY_KEYS = {
   adminUsers:  ["admin", "users"]  as const,
   /** What merging a placeholder into a member would move. Under `adminUsers`, so every change to the users drops it. */
   adminMergePreview: (sourceId: string, targetId: string) => ["admin", "users", "merge-preview", sourceId, targetId] as const,
+  adminImpersonationLog: ["admin", "impersonation-log"] as const,
   adminRides:  ["admin", "rides"]  as const,
+  planPins:    ["admin", "plan-pins"] as const,
+  adminParking: ["admin", "parking"] as const,
   adminMeals:  ["admin", "meals"]  as const,
   adminMealCategories: ["admin", "meal-categories"] as const,
   adminEvents: ["admin", "events"] as const,
@@ -48,14 +51,29 @@ export const QUERY_KEYS = {
 
   storyDay: (eventDayId: string, takenOn?: string | null) => (takenOn ? ["stories", eventDayId, "on", takenOn] : ["stories", eventDayId]) as readonly string[],
   storySeen: (eventDayId: string) => ["stories", eventDayId, "seen"] as const,
+  /** Prefix: every day summary, whichever days it was asked for. */
+  storySummaries: ["stories", "summary"] as const,
+  storyAll: ["stories"] as const,
   storySummary: (eventDayIds: string[]) => ["stories", "summary", ...eventDayIds] as const,
   userPhotos: (identifier: string) => ["stories", "user", identifier] as const,
 
   hotelRooms:      (eventId: string) => ["hotel-rooms", eventId]       as const,
+  hotelRoomsAll: ["hotel-rooms"] as const,
+  adminHotelRoomsAll: ["admin", "hotel-rooms"] as const,
+  adminCdn: ["admin", "cdn"] as const,
+  loginProviders: ["loginProviders"] as const,
+  calendarFeedPath: ["calendarFeedPath"] as const,
   adminHotelRooms: (eventId: string) => ["admin", "hotel-rooms", eventId] as const,
 
+  /** Prefix: every trip's parking spots. */
+  parkingAll: ["parking"] as const,
   parking: (tripId: string) => ["parking", tripId] as const,
+  meetingsAll: ["meetings"] as const,
+  meetings: (tripId: string) => ["meetings", tripId] as const,
+  carCallUnsure: (tripId: string) => ["car-call-unsure", tripId] as const,
   ticketPoll: (tripId: string) => ["ticket-poll", tripId] as const,
+  transportAnswers: (tripId: string) => ["transport-answers", tripId] as const,
+  ticketMarks: (tripId: string) => ["ticket-marks", tripId] as const,
 };
 
 export const STALE_TIME = 30_000; // 30 seconds
@@ -71,10 +89,10 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { id: "hub",      label: "Hub",       path: "/",         icon: Home },
-  { id: "trip",     label: "Event",     path: "/trip",     icon: Ticket, activeFor: ["/trips/"] },
+  { id: "trip",     label: "Event",     path: "/trip",     icon: Ticket, activeFor: ["/trips/", "/rides/", "/meals/"] },
   { id: "calendar", label: "Agenda",    path: "/calendar", icon: CalendarDays },
   { id: "finance",  label: "Financiën", path: "/finance",  icon: Wallet },
-  { id: "crew",     label: "Crew",      path: "/crew",     icon: Users },
+  { id: "crew",     label: "Crew",      path: "/crew",     icon: Users, activeFor: ["/profile/"] },
 ];
 
 /** Whether `pathname` belongs to a bottom-nav / sidebar tab. */

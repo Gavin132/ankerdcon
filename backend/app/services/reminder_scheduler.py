@@ -7,6 +7,9 @@ upcoming events at 7-day, 1-day, and same-day intervals, anchored to the
 reminder cycle per event, not one per day, now that a multi-day trip is a
 single `events` row rather than N separate calendar rows.
 
+`check_and_send_ride_reminders` runs every 5 minutes and tells the driver and
+passengers of a ride that it leaves within the hour, once (`rides.reminded_at`).
+
 `check_and_send_ticket_reminders` runs on a tighter interval (every 15 min)
 since ticket_sale_start carries an exact time, not just a date — it notifies
 24 hours before sale opens, and again the moment it opens.
@@ -20,7 +23,7 @@ Sent reminders are recorded on the events row (`reminders_sent` /
 
 from __future__ import annotations
 
-from datetime import datetime, date, timedelta
+from datetime import UTC, datetime, date, timedelta
 from zoneinfo import ZoneInfo
 
 from app import messages as M
@@ -28,7 +31,7 @@ from app.config import get_settings
 from app.constants import Tables
 from app.core.database import supabase
 from app.core.logging import get_logger
-from app.services import notification_service
+from app.services import discord_bot, notification_service
 from app.services.notification_service import NotificationCategory
 
 logger = get_logger(__name__)
@@ -45,6 +48,9 @@ _STALE_AFTER = timedelta(hours=12)
 def _local_now() -> datetime:
     """The current Dutch wall-clock time, without a timezone (like the dates it is compared to)."""
     return datetime.now(LOCAL_TZ).replace(tzinfo=None)
+
+# How long before departure the riders are told.
+_RIDE_LEAD = timedelta(minutes=60)
 
 # Intervals checked each run: label → days before event
 _INTERVALS: dict[str, int] = {
@@ -75,6 +81,13 @@ def _parse_date(date_str: str) -> date | None:
     return None
 
 
+def countdown_date(days: list[dict]) -> date | None:
+    """What "X days until the event" counts to: the first actual con day, so a hotel-only travel day does not shift it;
+    the earliest day overall when there is no con day at all."""
+    con_days = [d for d in days if d.get("has_con", True)]
+    return min((dt for d in con_days or days if (dt := _parse_date(d["date"]))), default=None)
+
+
 def _location_line(location: str | None) -> str:
     return f"\n📍 {location}" if location else ""
 
@@ -103,23 +116,19 @@ async def check_and_send_reminders() -> None:
 
     for event in events:
         event_days = days_by_event.get(event["id"], [])
-        # Anchor to the first actual con day so a hotel-only travel day
-        # doesn't shift "X days until the event"; fall back to the
-        # earliest day overall for the (currently impossible) case of a
-        # trip with no con days at all.
-        con_days = [d for d in event_days if d.get("has_con", True)]
-        candidates = con_days or event_days
-        parsed = [dt for d in candidates if (dt := _parse_date(d["date"]))]
-        if not parsed:
+        event_date = countdown_date(event_days)
+        if not event_date:
             continue
-        event_date = min(parsed)
 
         already_sent: list[str] = event.get("reminders_sent") or []
 
         for label, days_before in _INTERVALS.items():
             if label in already_sent:
                 continue
-            if today != event_date - timedelta(days=days_before):
+            # Due on its day, and still due the day after, so one missed 08:00 run (a restart) does
+            # not skip the notice for good. The sent mark stops a second one.
+            late = (today - (event_date - timedelta(days=days_before))).days
+            if late not in (0, 1) or today > event_date:
                 continue
 
             # Due — send notification and mark as sent
@@ -144,6 +153,93 @@ async def check_and_send_reminders() -> None:
                     event["event_name"],
                     e,
                 )
+
+
+def _profile_names() -> dict[str, str]:
+    """Every name a member can be stored under (name, Discord username, former names), lowercased, to their name."""
+    rows = supabase.table(Tables.PROFILES).select("name, discord_username, aliases").execute().data
+    names: dict[str, str] = {}
+    for row in rows:
+        for alias in row.get("aliases") or []:
+            names[alias.lower()] = row["name"]
+    # A current name or username wins over somebody else's former name.
+    for row in rows:
+        if row.get("discord_username"):
+            names[row["discord_username"].lower()] = row["name"]
+    for row in rows:
+        names[row["name"].lower()] = row["name"]
+    return names
+
+
+async def check_and_send_ride_reminders() -> None:
+    """"Sam vertrekt om 09:00 vanaf ..." to everyone in a car that leaves within the hour."""
+    settings = get_settings()
+    now = _local_now()
+
+    try:
+        rides = (
+            supabase.table(Tables.RIDES)
+            .select("*")
+            .gte("departure_time", now.strftime("%Y-%m-%d"))
+            .execute()
+            .data
+        )
+    except Exception as e:
+        logger.error("Ride reminders: DB fetch failed: %s", e)
+        return
+
+    due: list[tuple[dict, datetime]] = []
+    for ride in rides:
+        if ride.get("reminded_at") or ride.get("time_known") is False:
+            continue
+        try:
+            leaves = datetime.fromisoformat(str(ride.get("departure_time"))[:16])
+        except ValueError:
+            continue
+        if now < leaves <= now + _RIDE_LEAD:
+            due.append((ride, leaves))
+    if not due:
+        return
+
+    try:
+        names = _profile_names()
+    except Exception as e:
+        logger.error("Ride reminders: could not read the members: %s", e)
+        return
+
+    for ride, leaves in due:
+        # Marked first: a message that is not sent is better than one every five minutes.
+        try:
+            supabase.table(Tables.RIDES).update({"reminded_at": datetime.now(UTC).isoformat()}).eq("id", ride["id"]).execute()
+        except Exception as e:
+            logger.error("Ride reminders: could not mark ride %s (is migration v2.51 run?): %s", ride["id"], e)
+            continue
+
+        def resolve(stored: str) -> str:
+            return names.get(stored.lower(), stored)
+
+        driver = resolve(ride["driver"])
+        passengers = list(dict.fromkeys(n for p in ride.get("passengers") or [] if (n := resolve(p)) != driver))
+        time = leaves.strftime("%H:%M")
+        start = discord_bot.escape_markdown(ride.get("start_location") or "de afgesproken plek")
+        riders_line = f"👥 Met: {discord_bot.escape_markdown(', '.join(passengers))}" if passengers else "Er rijdt niemand met je mee."
+        messages_by_group = [
+            ({driver}, M.DM_RIDE_REMINDER_DRIVER.format(time=time, start_location=start, riders_line=riders_line)),
+        ]
+        if passengers:
+            messages_by_group.append((
+                set(passengers),
+                M.DM_RIDE_REMINDER_PASSENGER.format(driver=discord_bot.escape_markdown(driver), time=time, start_location=start),
+            ))
+        for recipients, content in messages_by_group:
+            notification_service.broadcast_category_dm(
+                settings.discord_bot_token,
+                NotificationCategory.RIDE_REMINDER,
+                content,
+                eligible_names=recipients,
+                url=f"/rides/{ride['id']}",
+            )
+        logger.info("Ride reminders: sent for ride %s", ride["id"])
 
 
 async def check_and_send_ticket_reminders() -> None:

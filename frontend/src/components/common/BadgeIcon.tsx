@@ -9,7 +9,7 @@ export function BadgeIcon({ badge, size = "sm" }: BadgeIconProps) {
   const dim = size === "sm" ? 20 : 28;
 
   return (
-    <img
+    <img loading="lazy" decoding="async"
       src={badge.image_url}
       alt={badge.name}
       title={badge.description}

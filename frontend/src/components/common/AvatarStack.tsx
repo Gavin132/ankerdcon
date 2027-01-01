@@ -32,14 +32,17 @@ export function AvatarStack({ names, max = 5, size = "md", ringClass, onDark = f
   const shown = people.slice(0, max);
   const rest = people.length - shown.length;
   return (
-    <span className={`flex shrink-0 ${OVERLAP[size]} ${className}`}>
+    <span
+      role="img"
+      aria-label={`${shown.map((p) => p.name).join(", ")}${rest > 0 ? ` en ${rest} ${rest === 1 ? "ander" : "anderen"}` : ""}`}
+      className={`flex shrink-0 ${OVERLAP[size]} ${className}`}
+    >
       {shown.map((p) => (
         <UserAvatar key={p.names[0]} name={p.name} user={p.user} className={`${SIZES[size]} ${ringClass}`} />
       ))}
       {rest > 0 && (
         <span
           className={`flex shrink-0 items-center justify-center rounded-full border-2 border-surface font-semibold ${onDark ? "bg-hero-ink/15 text-hero-ink" : "bg-sunken text-ink-2"} ${SIZES[size]} ${ringClass}`}
-          aria-label={`nog ${rest}`}
         >
           +{rest}
         </span>

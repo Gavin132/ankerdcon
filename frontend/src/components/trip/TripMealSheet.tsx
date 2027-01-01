@@ -1,6 +1,10 @@
-import { useEffect, useState } from "react";
-import { CalendarPlus } from "lucide-react";
+import { errorText } from "../../utils/errorText";
+import { parsePrice } from "../../utils/price";
+import { useEffect, useRef, useState } from "react";
+import { MapPin } from "lucide-react";
 import { TripSheet } from "./TripSheet";
+import { SheetSection } from "./SheetSection";
+import { splitWhere } from "../../utils/whereField";
 import { Button } from "../common/Button";
 import { CategoryPicker } from "../meal/CategoryPicker";
 import { DayChips } from "./DayChips";
@@ -9,6 +13,7 @@ import { defaultCategory } from "../../utils/mealCategory";
 import { toast } from "../../store/toast.store";
 import { toDateKey, todayKey } from "../../utils/date";
 import type { Trip } from "../../utils/trips";
+import { showMissing } from "../../utils/missingField";
 import { ToggleRow } from "../common/ToggleRow";
 
 interface TripMealSheetProps {
@@ -32,13 +37,14 @@ function defaultDayId(trip: Trip): string {
  */
 export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
   const createMutation = useCreateMeal();
+  const formRef = useRef<HTMLDivElement>(null);
   const { data: categories = [] } = useMealCategories();
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [dayId, setDayId] = useState(() => defaultDayId(trip));
   const [time, setTime] = useState("19:00");
-  const [location, setLocation] = useState("");
-  const [mapsUrl, setMapsUrl] = useState("");
+  // One field for either: a pasted link is the Maps link, anything else the place's name or address.
+  const [where, setWhere] = useState("");
   const [cost, setCost] = useState("");
   const [transport, setTransport] = useState(false);
 
@@ -47,8 +53,7 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
     setName("");
     setDayId(defaultDayId(trip));
     setTime("19:00");
-    setLocation("");
-    setMapsUrl("");
+    setWhere("");
     setCost("");
     setTransport(false);
     setCategoryId(null);
@@ -57,25 +62,28 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
   // Until someone picks one, the first soort (normally Eten) is selected.
   const category = categories.find((c) => c.id === categoryId) ?? defaultCategory(categories);
   const day = trip.days.find((d) => d.ev.id === dayId) ?? trip.days[0];
-  const canSave = name.trim().length > 0 && time.length > 0;
+  const badCost = category.has_cost && parsePrice(cost) === null;
+  const canSave = name.trim().length > 0 && time.length > 0 && !badCost;
 
   async function save() {
-    if (!canSave) return;
+    if (!canSave) {
+      if (!showMissing(formRef.current)) document.getElementById("meal-cost")?.focus();
+      return;
+    }
     try {
       await createMutation.mutateAsync({
         meal_name: name.trim(),
         time: `${toDateKey(day.date)}T${time}`,
-        location: location.trim() || undefined,
-        maps_url: mapsUrl.trim() || undefined,
-        cost: category.has_cost ? cost.trim() || undefined : undefined,
+        ...splitWhere(where),
+        cost: category.has_cost && cost.trim() ? String(parsePrice(cost) ?? 0) : undefined,
         transport_needed: category.has_transport && transport,
         linked_event_id: day.ev.id,
         category_id: category.id || undefined,
       });
       toast("success", `${name.trim()} toegevoegd`);
       onClose();
-    } catch {
-      toast("error", "Kon de activiteit niet toevoegen. Probeer opnieuw.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de activiteit niet toevoegen. Probeer opnieuw."));
     }
   }
 
@@ -83,24 +91,25 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
     <TripSheet
       open={open}
       onClose={onClose}
+      guard
       title="Activiteit toevoegen"
       subtitle={trip.title}
+      headerExtra={categories.length === 0 ? undefined : <CategoryPicker hideLabel categories={categories} value={category.id} onChange={(c) => setCategoryId(c.id)} />}
       footer={
-        <Button onClick={save} loading={createMutation.isPending} disabled={!canSave} className="w-full">
-          <CalendarPlus size={16} />
+        <Button onClick={save} loading={createMutation.isPending} className="w-full">
           Activiteit opslaan
         </Button>
       }
     >
-      <div className="space-y-5">
-        <CategoryPicker categories={categories} value={category.id} onChange={(c) => setCategoryId(c.id)} />
-
+      <div ref={formRef}>
+      <SheetSection className="space-y-4">
         <div>
-          <label htmlFor="meal-name" className="field-label">{category.is_meal ? "Waar eten we?" : "Wat gaan we doen?"}</label>
+          <label htmlFor="meal-name" className="field-label">{category.is_meal ? "Wat gaan we eten?" : "Wat gaan we doen?"}</label>
           <input
             id="meal-name"
+            aria-required
             className="input-field"
-            placeholder={category.is_meal ? "Bijv. Pizza bij Luigi's" : "Bijv. Bowlen of Groepsfoto"}
+            placeholder={category.is_meal ? "Pizza" : "Bowlen of groepsfoto"}
             maxLength={80}
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -114,65 +123,61 @@ export function TripMealSheet({ open, onClose, trip }: TripMealSheetProps) {
           </div>
         )}
 
-        <div className="max-w-[150px]">
-          <label htmlFor="meal-time" className="field-label">Tijd</label>
-          <input id="meal-time" type="time" className="input-field" value={time} onChange={(e) => setTime(e.target.value)} />
+        <div className={category.has_cost ? "grid grid-cols-2 gap-3" : "max-w-[150px]"}>
+          <div>
+            <label htmlFor="meal-time" className="field-label">Tijd</label>
+            <input id="meal-time" type="time" aria-required className="input-field" value={time} onChange={(e) => setTime(e.target.value)} />
+          </div>
+          {category.has_cost && (
+            <div>
+              <label htmlFor="meal-cost" className="field-label">Prijs p.p.</label>
+              <div className="relative">
+                <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3">€</span>
+                <input
+                  id="meal-cost"
+                  className="input-field pl-8"
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  maxLength={100}
+                  value={cost}
+                  onChange={(e) => setCost(e.target.value)}
+                  aria-invalid={badCost}
+                />
+              </div>
+              {badCost && <p role="alert" className="field-error">Vul een bedrag in, zoals 12,50.</p>}
+            </div>
+          )}
         </div>
 
         <div>
-          <label htmlFor="meal-location" className="field-label">Locatie (optioneel)</label>
-          <input
-            id="meal-location"
-            className="input-field"
-            placeholder={category.is_meal ? "Adres of naam van het restaurant" : "Adres of naam van de plek"}
-            maxLength={120}
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="meal-maps-url" className="field-label">Google Maps-link (optioneel)</label>
-          <input
-            id="meal-maps-url"
-            type="url"
-            className="input-field"
-            placeholder="https://maps.app.goo.gl/..."
-            value={mapsUrl}
-            onChange={(e) => setMapsUrl(e.target.value)}
-          />
-          <p className="mt-1.5 text-xs text-ink-3">
-            Opent direct de juiste plek vanaf de kaart, in plaats van dat iedereen er zelf naar moet zoeken. Vul ook
-            een locatie hierboven in, anders krijgt deze activiteit geen pin.
-          </p>
-        </div>
-
-        {category.has_cost && (
-        <div>
-          <label htmlFor="meal-cost" className="field-label">Prijs p.p. (optioneel)</label>
+          <label htmlFor="meal-where" className="field-label">Waar?</label>
           <div className="relative">
-            <span aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3">€</span>
+            <MapPin size={16} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3" />
             <input
-              id="meal-cost"
-              className="input-field pl-8"
-              inputMode="decimal"
-              placeholder="0,00"
-              value={cost}
-              onChange={(e) => setCost(e.target.value.replace(",", "."))}
+              id="meal-where"
+              className="input-field pl-10"
+              placeholder={category.is_meal ? "Luigi's, adres of Maps-link" : "Naam, adres of Maps-link"}
+              maxLength={500}
+              value={where}
+              onChange={(e) => setWhere(e.target.value)}
             />
           </div>
+          <p className="field-hint">Plak een Google Maps-link voor een exacte pin.</p>
         </div>
-        )}
+      </SheetSection>
 
-        {/* A real switch, so it reads as an on/off choice rather than an input. */}
-        {category.has_transport && (
-        <ToggleRow
-          label="Vervoer regelen"
-          hint="Er komt een rit naartoe waar mensen zich voor kunnen aanmelden."
-          checked={transport}
-          onChange={() => setTransport((v) => !v)}
-        />
-        )}
+      {/* A real switch, so it reads as an on/off choice rather than an input. */}
+      {category.has_transport && (
+        <SheetSection>
+          <ToggleRow
+            plain
+            label="Vervoer regelen"
+            hint="Mensen kunnen zich aanmelden voor een rit"
+            checked={transport}
+            onChange={() => setTransport((v) => !v)}
+          />
+        </SheetSection>
+      )}
       </div>
     </TripSheet>
   );

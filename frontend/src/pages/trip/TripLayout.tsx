@@ -1,11 +1,13 @@
 import { useEffect } from "react";
+import { rememberTrip } from "../../store/lastTrip";
+import { LoadFailed } from "../../components/common/LoadFailed";
 import { Link, Navigate, Outlet, useParams, useSearchParams } from "react-router-dom";
 import { CalendarDays } from "lucide-react";
 import { useCalendar } from "../../hooks/useCalendar";
 import { usePageHeader } from "../../hooks/usePageHeader";
 import { routes } from "../../config/routes";
 import { buildTrip, isTripTabId, visibleTripTabs, type TripTabId } from "../../utils/trips";
-import { rememberTripTab, type TripOutletContext } from "./tripContext";
+import { type TripOutletContext } from "./tripContext";
 import { EmptyState } from "../../components/common/EmptyState";
 
 /**
@@ -19,22 +21,22 @@ export function TripLayout() {
   const { tripId = "" } = useParams<{ tripId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data: events = [], isLoading } = useCalendar();
+  const { data: events = [], isLoading, isError, refetch } = useCalendar();
 
   const trip = isLoading ? null : buildTrip(events, tripId);
   // The bar gets a back arrow (and, where there is room, the trip's name), so the page does not look like the Agenda card
   // it was opened from. The name is the small line: a phone's bar is full of buttons and would cut a title to "A…".
-  usePageHeader({ title: "Event", subtitle: trip?.title ?? "Alles voor deze trip", backTo: routes.calendar });
+  usePageHeader({ title: "Event", subtitle: trip?.title ?? "Alles voor dit evenement", backTo: routes.calendar });
+
+  const shownTripId = trip?.id;
+  useEffect(() => {
+    if (shownTripId) rememberTrip(shownTripId);
+  }, [shownTripId]);
 
   const sheetParam = searchParams.get("sheet") ?? undefined;
   const activeTab: TripTabId = isTripTabId(sheetParam) ? sheetParam : "overview";
 
-  // A tab this trip does not have (Cosplay on a concert, Hotel without one) is never remembered, or the Event tab
-  // would keep reopening on it.
   const tabAvailable = !!trip && visibleTripTabs(trip).some((t) => t.id === activeTab);
-  useEffect(() => {
-    if (tabAvailable) rememberTripTab(activeTab);
-  }, [activeTab, tabAvailable]);
 
   if (isLoading) {
     return (
@@ -45,6 +47,8 @@ export function TripLayout() {
       </div>
     );
   }
+
+  if (!trip && isError && events.length === 0) return <LoadFailed onRetry={() => void refetch()} />;
 
   if (!trip) {
     // A day id of a multi-day event: send it to the whole trip, keeping the day.

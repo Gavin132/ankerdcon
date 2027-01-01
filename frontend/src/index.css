@@ -118,72 +118,9 @@
 .dark[data-accent="pink"] { --cyan-soft: 69 22 47; --cyan-text: 249 168 212; --selected: 219 39 119; --selected-icon: 255 255 255; }
 [data-accent="purple"] { --cyan: 130 66 240; --cyan-soft: 237 231 254; --cyan-text: 109 63 216; --selected-icon: 196 181 253; }   /* #8242F0 */
 .dark[data-accent="purple"] { --cyan-soft: 36 26 69; --cyan-text: 196 181 253; --selected: 130 66 240; --selected-icon: 255 255 255; }
-
-/* ─── Compact density ────────────────────────────────────────────────────────
-   Instellingen › Weergave › Compact. Tightens the app's own gap/space-y/padding
-   utilities by overriding Tailwind's generated classes at higher specificity
-   (.density-compact .gap-3 beats .gap-3) instead of every card/list/tile branching
-   on a density prop — new components need nothing extra to pick this up, as long
-   as they use these ordinary utility classes. Only the row/card range (1.5–5) is
-   touched; page-level spacing (6 and up) is left alone so density doesn't reflow
-   whole pages, only the density of what's on them. Applied via
-   store/theme.store.ts (`density-compact` class on <html>). */
-.density-compact .gap-1\.5 { gap: 0.25rem; }
-.density-compact .gap-2 { gap: 0.375rem; }
-.density-compact .gap-2\.5 { gap: 0.5rem; }
-.density-compact .gap-3 { gap: 0.5rem; }
-.density-compact .gap-3\.5 { gap: 0.625rem; }
-.density-compact .gap-4 { gap: 0.75rem; }
-.density-compact .gap-5 { gap: 0.875rem; }
-.density-compact .gap-x-1\.5 { column-gap: 0.25rem; }
-.density-compact .gap-x-2 { column-gap: 0.375rem; }
-.density-compact .gap-x-2\.5 { column-gap: 0.5rem; }
-.density-compact .gap-x-3 { column-gap: 0.5rem; }
-.density-compact .gap-x-3\.5 { column-gap: 0.625rem; }
-.density-compact .gap-x-4 { column-gap: 0.75rem; }
-.density-compact .gap-x-5 { column-gap: 0.875rem; }
-.density-compact .gap-y-1\.5 { row-gap: 0.25rem; }
-.density-compact .gap-y-2 { row-gap: 0.375rem; }
-.density-compact .gap-y-2\.5 { row-gap: 0.5rem; }
-.density-compact .gap-y-3 { row-gap: 0.5rem; }
-.density-compact .gap-y-3\.5 { row-gap: 0.625rem; }
-.density-compact .gap-y-4 { row-gap: 0.75rem; }
-.density-compact .gap-y-5 { row-gap: 0.875rem; }
-.density-compact .space-y-1\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.25rem; }
-.density-compact .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.375rem; }
-.density-compact .space-y-2\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
-.density-compact .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
-.density-compact .space-y-3\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.625rem; }
-.density-compact .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem; }
-.density-compact .space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.875rem; }
-.density-compact .space-x-1\.5 > :not([hidden]) ~ :not([hidden]) { margin-left: 0.25rem; }
-.density-compact .space-x-2 > :not([hidden]) ~ :not([hidden]) { margin-left: 0.375rem; }
-.density-compact .space-x-2\.5 > :not([hidden]) ~ :not([hidden]) { margin-left: 0.5rem; }
-.density-compact .space-x-3 > :not([hidden]) ~ :not([hidden]) { margin-left: 0.5rem; }
-.density-compact .space-x-3\.5 > :not([hidden]) ~ :not([hidden]) { margin-left: 0.625rem; }
-.density-compact .space-x-4 > :not([hidden]) ~ :not([hidden]) { margin-left: 0.75rem; }
-.density-compact .space-x-5 > :not([hidden]) ~ :not([hidden]) { margin-left: 0.875rem; }
-.density-compact .p-1\.5 { padding: 0.25rem; }
-.density-compact .p-2 { padding: 0.375rem; }
-.density-compact .p-2\.5 { padding: 0.5rem; }
-.density-compact .p-3 { padding: 0.5rem; }
-.density-compact .p-3\.5 { padding: 0.625rem; }
-.density-compact .p-4 { padding: 0.75rem; }
-.density-compact .p-5 { padding: 0.875rem; }
-.density-compact .px-1\.5 { padding-left: 0.25rem; padding-right: 0.25rem; }
-.density-compact .px-2 { padding-left: 0.375rem; padding-right: 0.375rem; }
-.density-compact .px-2\.5 { padding-left: 0.5rem; padding-right: 0.5rem; }
-.density-compact .px-3 { padding-left: 0.5rem; padding-right: 0.5rem; }
-.density-compact .px-3\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
-.density-compact .px-4 { padding-left: 0.75rem; padding-right: 0.75rem; }
-.density-compact .px-5 { padding-left: 0.875rem; padding-right: 0.875rem; }
-.density-compact .py-1\.5 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
-.density-compact .py-2 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
-.density-compact .py-2\.5 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
-.density-compact .py-3 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
-.density-compact .py-3\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
-.density-compact .py-4 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
-.density-compact .py-5 { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+/* The sky blue from before the redesign. Too light for a white label, so its fill carries ink. */
+[data-accent="sky"] { --cyan: 14 165 233; --cyan-soft: 224 242 254; --cyan-text: 3 105 161; --on-cyan: 15 21 25; --selected-icon: 125 211 252; }   /* #0EA5E9 */
+.dark[data-accent="sky"] { --cyan-soft: 12 42 62; --cyan-text: 125 211 252; --selected: 14 165 233; --selected-on: 15 21 25; --selected-icon: 15 21 25; }
 
 @layer base {
   html {
@@ -191,8 +128,34 @@
     -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* A control reached with the keyboard is scrolled clear of the sticky bar and the tab bar. */
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: 7rem;
+    /* Room for the scrollbar whether or not a page needs one, so nothing shifts sideways between pages. */
+    scrollbar-gutter: stable;
     /* Anchor height so dvh units work correctly */
     height: 100%;
+  }
+
+  /* The installed app has no double-tap zoom, but pinch zoom stays: the app has no text-size setting, so that is how
+     anyone who needs larger text gets it. */
+  @media (display-mode: standalone) {
+    html { touch-action: manipulation; }
+  }
+
+  /* Long words in a title or a typed text (an event called ANIMEFESTIVALWEEKENDKAMP, a 70-character location) wrap
+     instead of running out of their box. */
+  h1, h2, h3, .font-display, .whitespace-pre-wrap { overflow-wrap: anywhere; }
+
+  /* Whoever asked their phone for less motion gets none: smooth scrolling, pulses and slides become instant. */
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto !important; }
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 
   body {
@@ -293,6 +256,7 @@
   .icon-btn,
   .segmented-item,
   .btn-primary,
+  .btn-soft,
   .btn-secondary,
   .btn-tonal,
   .btn-ghost,
@@ -306,6 +270,7 @@
   .icon-btn::after,
   .segmented-item::after,
   .btn-primary::after,
+  .btn-soft::after,
   .btn-secondary::after,
   .btn-tonal::after,
   .btn-ghost::after,
@@ -317,52 +282,6 @@
     bottom: min(0px, calc((100% - 44px) / 2));
     left: min(0px, calc((100% - 44px) / 2));
     right: min(0px, calc((100% - 44px) / 2));
-  }
-
-  /* A data table that turns into a list of cards on a phone: no sideways scrolling to reach the edit and delete
-     buttons. Put it on the <table>, `cell-main` on the cell that names the row (it takes the first line) and
-     `cell-actions` on the cell with the buttons (pushed to the right). Cells with `hidden` stay hidden. */
-  @media (max-width: 639px) {
-    .stack-table,
-    .stack-table tbody {
-      display: block;
-      width: 100%;
-    }
-    .stack-table thead {
-      display: none;
-    }
-    .stack-table tbody tr {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem 0.75rem;
-      padding: 0.75rem 1rem;
-    }
-    .stack-table tbody td:not(.hidden) {
-      display: block;
-      width: auto;
-      padding: 0;
-      border: 0;
-    }
-    .stack-table tbody td[colspan] {
-      flex: 1 1 100%;
-      padding: 0;
-    }
-    .stack-table .cell-main {
-      flex: 1 1 0;
-      min-width: 0;
-    }
-    .stack-table .cell-main p {
-      max-width: none;
-    }
-    .stack-table .cell-actions {
-      flex-shrink: 0;
-      margin-left: auto;
-    }
-    /* "Verwijderen? Annuleren Verwijderen" (ConfirmInline) is wide: it gets a line of its own. */
-    .stack-table .cell-actions:has([data-confirm]) {
-      flex: 1 1 100%;
-    }
   }
 
   /* Square icon-only button (back, close, edit, delete): 36 px to look at, 44 px to hit. */
@@ -393,20 +312,21 @@
   .icon-tile-warn { @apply bg-warn-soft text-warn; }
   .icon-tile-bad { @apply bg-bad-soft text-bad; }
 
-  /* Filter chip: pick one of a few. 36 px to look at, 44 px to hit (see .hit-area). */
+  /* Filter chip: pick one of a few. 36 px to look at, 44 px to hit (see .hit-area). A fixed height, not a minimum:
+     next to a taller field a row stretched its chips with it. */
   .chip {
-    @apply inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-1.5 px-3.5 py-1.5 text-xs font-semibold transition-colors;
+    @apply inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-1.5 px-3.5 py-1.5 text-xs font-semibold transition-colors;
   }
   .chip-on { @apply border-transparent bg-selected text-selected-on; }
   .chip-off { @apply border-line bg-surface text-ink-2 hover:border-ink-3; }
 
   /* Segmented control: pick one of a few views of the same thing (Tickets / Recap). The track is a sunken
-     well, the chosen item a surface with the ink outline. 36 px to look at, 44 px to hit. Use <Segmented>. */
+     well, the chosen item a surface with the ink outline. As high as a chip (36 px), 44 px to hit. Use <Segmented>. */
   .segmented {
-    @apply inline-flex max-w-full gap-1 rounded-xl border-1.5 border-line bg-sunken p-[3px];
+    @apply inline-flex h-9 max-w-full shrink-0 gap-1 rounded-xl border-1.5 border-line bg-sunken p-[3px];
   }
   .segmented-item {
-    @apply inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 text-[13px] font-semibold text-ink-2 transition-colors hover:text-ink;
+    @apply inline-flex h-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold text-ink-2 transition-colors hover:text-ink;
   }
   .segmented-item[aria-pressed="true"] {
     @apply bg-surface text-ink shadow-[0_0_0_1.5px_rgb(var(--outline))];
@@ -416,18 +336,40 @@
   .field-label {
     @apply mb-1.5 block text-[12.5px] font-semibold text-ink-2;
   }
+  /* The line under a field or a setting that says what it does: people act on it, so ink-2 and 13 px, readable in
+     sunlight, not the quiet ink-3 of a caption. */
+  .field-hint {
+    @apply mt-1.5 text-[13px] leading-snug text-ink-2;
+  }
   .field-error {
     @apply mt-1.5 text-xs text-bad;
   }
 
-  /* Small uppercase mono label above a group ("Voor jou", "Deze week"). */
+  /* The label above a group ("Voor jou", "Deze week"), in plain sentence case. */
   .section-label {
-    @apply font-mono text-[12px] font-semibold uppercase tracking-[0.09em] text-ink-3;
+    @apply text-[13px] font-semibold text-ink-2 first-letter:uppercase;
+  }
+
+  /* Text in a sheet: a heading is ink and bigger, a label above a field is light, so a form is not a stack of bold lines. */
+  .sheet-body .section-label { @apply text-base leading-snug text-ink; }
+  .sheet-body .field-label { @apply text-[13px] font-normal; }
+  .input-field[data-missing] { @apply border-bad-line bg-bad-soft; }
+
+  /* Rows in a sheet (<SheetRows>): a hairline between two equal rows, inside the margins, never around them. */
+  .sheet-rows > li { position: relative; }
+  .sheet-rows > li + li::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 1.25rem;
+    right: 1.25rem;
+    height: 1px;
+    background-color: rgb(var(--line));
   }
 
   /* The quieter sibling of `.section-label`: kickers above a title and table headers. */
   .label-quiet {
-    @apply font-mono text-xs font-medium uppercase tracking-[0.06em] text-ink-3;
+    @apply text-xs font-medium text-ink-3;
   }
 
   /* Table header cell (admin tables). */
@@ -435,9 +377,9 @@
     @apply label-quiet whitespace-nowrap border-b-1.5 border-line px-4 py-2 text-left;
   }
 
-  /* Small uppercase tag next to a name ("Gast", "Kijker"). */
+  /* Small tag next to a name ("Gast", "Kijker"). */
   .tag {
-    @apply inline-flex items-center rounded-md border border-line px-1.5 font-mono text-xs uppercase tracking-[0.05em] text-ink-2;
+    @apply inline-flex items-center rounded-md border border-line px-1.5 text-xs font-medium text-ink-2;
   }
 
   .input-field {
@@ -446,11 +388,16 @@
     @apply focus:border-brand-text focus:outline-none;
   }
 
+  /* A required field that is empty or wrong: the field itself turns red, no message under it. */
+  .input-field.input-invalid {
+    @apply border-bad-line bg-bad-soft;
+  }
+
   .avatar {
     @apply flex items-center justify-center rounded-full font-bold text-avatar-on;
   }
 
-  /* Agenda ticket: two punched notches where the stub tears off. On phones the
+  /* The event page's ticket: two punched notches where the stub tears off. On phones the
      stub is the bottom 118px (incl. the 2px outline); from md it's the right
      column, 170px wide and 190px from lg. */
   .ticket-notch {
@@ -493,7 +440,9 @@
                   row, a tile header, an inline confirm pair); <Button size="sm"> is this one.
      A caller adds layout only (width, `flex-1`, `shrink-0`, margin, horizontal padding), never a height (`min-h-*`, `h-*`), vertical
      padding or text size. The 44 px a thumb needs is kept by the invisible box of `::after` above, so a 40 px button is still easy to hit.
-       .btn-primary      solid brand fill, white label: the standard action button, alone or in a row
+       .btn-primary      solid brand fill, white label: the main action of a block, one per block
+       .btn-soft         light brand tint, brand label: the other actions next to it (Iemand anders, Uitstappen,
+                         Details). Still filled, so it reads as a button
        .btn-secondary    transparent, 1px hairline: only the cancelling partner of a confirm (Annuleren) and a quiet extra
        .btn-tonal        lifted `bg-surface` fill with a hairline: a neutral action with a bit more body (sign in with Google)
        .btn-ghost        no fill, no border, quiet text: Annuleren, Terug
@@ -503,6 +452,7 @@
      tiers a darker border), pressed dims, keyboard focus is the brand ring with an offset, disabled is flat grey
      (`bg-sunken text-ink-3`, no outline, cursor-not-allowed). */
   .btn-primary,
+  .btn-soft,
   .btn-secondary,
   .btn-tonal,
   .btn-ghost,
@@ -517,12 +467,14 @@
     @apply min-h-10 text-[13px] lg:min-h-9;
   }
   .btn-primary { @apply bg-brand text-brand-on hover:enabled:opacity-90; }
+  .btn-soft { @apply bg-brand-soft text-brand-text hover:enabled:opacity-80; }
   .btn-secondary { @apply border border-line bg-transparent text-ink hover:enabled:border-ink-3 hover:enabled:bg-sunken/60; }
   .btn-tonal { @apply border border-line bg-surface text-ink hover:enabled:border-ink-3 hover:enabled:bg-sunken; }
   .btn-ghost { @apply bg-transparent text-ink-2 hover:enabled:bg-sunken hover:enabled:text-ink; }
   .btn-danger { @apply bg-bad-fill text-bad-on hover:enabled:opacity-90; }
   .btn-danger-soft { @apply bg-bad-soft text-bad hover:enabled:opacity-80; }
   .btn-primary:active:not(:disabled),
+  .btn-soft:active:not(:disabled),
   .btn-danger:active:not(:disabled) {
     opacity: 0.8;
   }
@@ -536,6 +488,7 @@
   /* Disabled reads as disabled, not as a pale button: flat grey, no outline, in every tier but the ghost,
      which has no fill to grey out and only loses its text colour. */
   .btn-primary:disabled,
+  .btn-soft:disabled,
   .btn-secondary:disabled,
   .btn-tonal:disabled,
   .btn-danger:disabled,
@@ -548,18 +501,8 @@
 }
 
 @layer utilities {
-  .focus-ring {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-text focus-visible:ring-offset-2;
-  }
-
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom, 0);
-  }
-
-  /* Diagonal stripes, used for travel days. */
-  .bg-hatch-surface {
-    background-color: rgb(var(--surface));
-    background-image: repeating-linear-gradient(135deg, rgb(var(--ink) / 0.07) 0 6px, transparent 6px 12px);
   }
 }
 
@@ -587,6 +530,11 @@
 /* Crew map, dark theme: OpenStreetMap only ships a light style, so its tiles
    are inverted (hue-rotated back so water stays blue). Pins and controls are
    outside the tile pane and keep their own colours. */
+/* Dragging a pin must not scroll the page, also on a map that lets one finger scroll past it. */
+.leaflet-marker-draggable {
+  touch-action: none;
+}
+
 .crew-map-dark .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.9) saturate(0.7);
 }
@@ -602,4 +550,18 @@
 /* Leaflet gives popup paragraphs a big margin; the crew map's popups are compact lists. */
 .leaflet-container .leaflet-popup-content p {
   margin: 0;
+}
+
+/* A row that scrolls sideways never scrolls up and down. The 44 px touch area of a chip or tab sticks out of a lower
+   row, which gave filter rows a scrollbar on desktop and let them wobble on a phone. */
+.overflow-x-auto {
+  overflow-y: hidden;
+}
+
+/* Map zoom buttons: Leaflet's own are 30 px, hard to hit with a thumb. */
+.leaflet-bar a.leaflet-control-zoom-in,
+.leaflet-bar a.leaflet-control-zoom-out {
+  width: 40px;
+  height: 40px;
+  line-height: 40px;
 }

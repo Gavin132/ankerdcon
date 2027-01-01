@@ -89,17 +89,17 @@ export function EventPicker({
           >
             <div className="flex items-center gap-2 rounded-xl border-1.5 border-outline bg-surface px-3 py-2">
               <CalendarDays size={14} className="shrink-0 text-ink" />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-ink truncate">
-                  {selectedEvent.event_name}
-                </p>
-                <p className="font-mono text-[12px] text-ink-3">
-                  {formatDateWithDay(selectedEvent.date)}
-                </p>
-              </div>
+              <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-my-2 flex min-h-[52px] min-w-0 flex-1 items-center gap-2 text-left">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-ink">{selectedEvent.event_name}</span>
+                  <span className="block text-[12px] text-ink-3">{formatDateWithDay(selectedEvent.date)}</span>
+                </span>
+                <span className="shrink-0 text-[13px] font-semibold text-brand-text">Wijzigen</span>
+              </button>
               <button
                 type="button"
                 onClick={handleClear}
+                aria-label="Evenement weghalen"
                 className="hit-area shrink-0 flex h-6 w-6 items-center justify-center rounded-md text-ink-3 hover:text-ink hover:bg-sunken transition-colors"
               >
                 <X size={12} />
@@ -109,8 +109,8 @@ export function EventPicker({
         )}
       </AnimatePresence>
 
-      {/* Search input */}
-      <div className="relative">
+      {/* Search input. With an event picked it is folded away behind "Wijzigen": two boxes under each other read as two questions. */}
+      {(!selectedEvent || open) && <div className="relative">
         <Search
           size={14}
           className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3"
@@ -127,8 +127,9 @@ export function EventPicker({
           onFocus={() => setOpen(true)}
           onClick={() => setOpen(true)}
           autoComplete="off"
+          autoFocus={!!selectedEvent}
         />
-      </div>
+      </div>}
 
       {/* Dropdown */}
       <AnimatePresence>

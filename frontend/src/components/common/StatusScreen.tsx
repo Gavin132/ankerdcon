@@ -21,13 +21,15 @@ interface StatusScreenProps {
   statusLink?: boolean;
   /** Above every other layer (the "Nieuwe versie" banner, toasts): the crash screen, whose buttons nothing may cover. */
   topmost?: boolean;
+  /** A chemistry joke under the buttons: for a harmless dead end (404), not for somebody at the gate without reception. */
+  joke?: boolean;
 }
 
 /**
  * The screens that replace the app when it cannot be shown (404, no access, server unreachable, a crash), built
- * once: mark, title, text, buttons, then the chemistry joke and, behind a disclosure, the technical details.
+ * once: mark, title, text, buttons, then (404 only) the chemistry joke and, behind a disclosure, the technical details.
  */
-export function StatusScreen({ kicker, mark, title, children, actions, details, statusLink, topmost }: StatusScreenProps) {
+export function StatusScreen({ kicker, mark, title, children, actions, details, statusLink, topmost, joke = false }: StatusScreenProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   return (
     <div
@@ -53,7 +55,7 @@ export function StatusScreen({ kicker, mark, title, children, actions, details, 
 
         <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">{actions}</div>
 
-        <ChemistryJoke className="mt-8" />
+        {joke && <ChemistryJoke className="mt-8" />}
 
         {details && (
           <div className="mt-4 flex w-full flex-col items-center">

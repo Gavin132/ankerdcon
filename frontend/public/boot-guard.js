@@ -27,6 +27,13 @@
     if (errors.length < 6 && text) errors.push(String(text).slice(0, 300));
   }
 
+  // A script or stylesheet of our own that fails to load says so only to the element itself, hence the capture.
+  window.addEventListener("error", function (e) {
+    var el = e.target;
+    var url = el && (el.tagName === "SCRIPT" ? el.src : el.tagName === "LINK" ? el.href : "");
+    if (url && url.indexOf(window.location.origin + "/") === 0) note("Niet geladen: " + url.split("/").pop());
+  }, true);
+
   window.addEventListener("error", function (e) {
     var where = e.filename ? " (" + String(e.filename).split("/").pop() + ":" + (e.lineno || 0) + ")" : "";
     note((e.message || "Fout") + where);
@@ -38,7 +45,8 @@
 
   function appStarted() {
     var root = document.getElementById("root");
-    return !!root && root.childNodes.length > 0;
+    // index.html puts a placeholder in there; React replaces it.
+    return !!root && root.childNodes.length > 0 && !root.querySelector("[data-boot]");
   }
 
   // A copy of the app that will not start is often the phone's own stale one (an old shell asking for scripts that are gone,
@@ -47,6 +55,7 @@
   // ten minutes, so a phone that really cannot start gets the message instead of a loop of reloads.
   var RECOVER_KEY = "ankerd-boot-recovered";
   var recovering = false;
+  var asked = false;
   function recoveredRecently() {
     try {
       var at = Number(sessionStorage.getItem(RECOVER_KEY));
@@ -93,8 +102,51 @@
     return true;
   }
 
+  // Starting over throws the saved copy away, so only when there is a server to fetch a new one from: without that the
+  // reload ends on the browser's own error page, or a blank one, with nothing left to open the app with.
+  function askServer(answer) {
+    try {
+      var request = new XMLHttpRequest();
+      request.open("GET", "/api/health");
+      request.timeout = 5000;
+      request.onreadystatechange = function () {
+        if (request.readyState === 4) answer(request.status === 200);
+      };
+      request.send();
+    } catch (e) {
+      answer(false);
+    }
+  }
+
+  // A stylesheet that is still on its way keeps the browser from painting anything at all: a request that hangs is a
+  // plain white page, with the app, the logo and the message below all there but invisible.
+  function missingStyles() {
+    var links = document.querySelectorAll('link[rel="stylesheet"]');
+    var missing = [];
+    for (var i = 0; i < links.length; i++) {
+      if (!links[i].sheet && links[i].href.indexOf(window.location.origin + "/") === 0) missing.push(links[i]);
+    }
+    return missing;
+  }
+  function drop(link) {
+    if (link.parentNode) link.parentNode.removeChild(link);
+  }
+  // Asked for once more, under another address so the browser does not just wait on the first request again.
+  function retryStyles(link) {
+    var copy = document.createElement("link");
+    copy.rel = "stylesheet";
+    copy.href = link.href + "?retry=1";
+    copy.onload = function () {
+      drop(link);
+    };
+    document.head.appendChild(copy);
+  }
+  var retried = false;
+
   function show() {
     if (box) return;
+    var missing = missingStyles();
+    for (var i = 0; i < missing.length; i++) drop(missing[i]); // or this message stays invisible too
     var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
     box = document.createElement("div");
     box.setAttribute("role", "alert");
@@ -135,6 +187,10 @@
 
   var timer = setInterval(function () {
     var seconds = (new Date().getTime() - startedAt) / 1000;
+    if (!retried && seconds >= 6) {
+      retried = true;
+      missingStyles().forEach(retryStyles);
+    }
     if (appStarted()) {
       hide();
       // Started: stop watching once it has had a moment to settle.
@@ -144,7 +200,16 @@
     if (box || recovering || !document.body) return;
     var failed = errors.length && seconds >= 4;
     // Nothing started and nothing said for 20 seconds is a request that hangs: try starting over once before giving up.
-    if ((failed || seconds >= 20) && !recoveredRecently() && recover()) return;
+    if ((failed || seconds >= 20) && !asked && !recoveredRecently()) {
+      asked = true;
+      recovering = true;
+      askServer(function (reachable) {
+        if (reachable && !appStarted() && recover()) return;
+        recovering = false;
+        if (!appStarted()) show();
+      });
+      return;
+    }
     if (failed || seconds >= 25) show();
   }, 1000);
 })();

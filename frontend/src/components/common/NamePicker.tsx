@@ -31,6 +31,9 @@ export function NamePicker(props: NamePickerProps) {
 
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  // Tapping the field lists everyone, so nobody has to type a name to find it. Picking one closes the list
+  // again (it would otherwise lie over the button under the field).
+  const [browsing, setBrowsing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -46,7 +49,7 @@ export function NamePicker(props: NamePickerProps) {
 
   // A single option (e.g. a member who can only act for themselves) is shown
   // straight away instead of waiting for a search that can only find one name.
-  const showAll = !query.trim() && options.length === 1;
+  const showAll = !query.trim() && (options.length === 1 || (browsing && options.length > 0));
 
   const filtered = showAll
     ? options
@@ -84,10 +87,8 @@ export function NamePicker(props: NamePickerProps) {
     if (isMulti) return;
     setTimeout(() => {
       const active = document.activeElement;
-      if (!containerRef.current?.contains(active) && !menuRef.current?.contains(active)) {
-        setOpen(false);
-        setQuery("");
-      }
+      // What was typed stays: emptied, the field would show the old name again as if that was chosen.
+      if (!containerRef.current?.contains(active) && !menuRef.current?.contains(active)) setOpen(false);
     }, 150);
   }
 
@@ -123,6 +124,7 @@ export function NamePicker(props: NamePickerProps) {
     (props as SingleProps).onChange(name);
     setQuery("");
     setOpen(false);
+    setBrowsing(false);
   }
 
   function handleMultiToggle(name: string) {
@@ -141,6 +143,8 @@ export function NamePicker(props: NamePickerProps) {
     setQuery("");
     setOpen(true);
     inputRef.current?.focus();
+    // After focus(), which would turn browsing on again.
+    setBrowsing(false);
   }
 
   function handleDeselect(name: string) {
@@ -151,6 +155,12 @@ export function NamePicker(props: NamePickerProps) {
   }
 
   const singleValue = !isMulti ? (props as SingleProps).value : "";
+
+  // Typed and never picked: nobody is chosen. The form around it does not save until somebody is, or the field is empty.
+  const unpicked = !isMulti && query.trim().length > 0;
+  useEffect(() => {
+    inputRef.current?.setCustomValidity(unpicked ? "Kies een naam uit de lijst." : "");
+  }, [unpicked]);
 
   return (
     <div ref={containerRef} className="space-y-1.5">
@@ -222,25 +232,40 @@ export function NamePicker(props: NamePickerProps) {
         />
         <input
           ref={inputRef}
-          className="input-field pl-8"
+          className={`input-field pl-8 ${props.invalid || (unpicked && !open) ? "input-invalid" : ""}`}
+          autoFocus={props.autoFocus}
           enterKeyHint="search"
           autoCorrect="off"
           placeholder={placeholder}
-          value={open ? query : !isMulti && singleValue ? singleValue : query}
+          aria-label={props.multiple ? undefined : props.ariaLabel}
+          value={open || unpicked ? query : singleValue}
           onChange={(e) => {
             setQuery(e.target.value);
             setOpen(true);
           }}
           onFocus={(e) => {
             setOpen(true);
+            setBrowsing(true);
             e.target.select();
           }}
           // onClick handles the case where the input is already focused (onFocus won't re-fire)
-          onClick={() => setOpen(true)}
+          onClick={() => { setOpen(true); setBrowsing(true); }}
           onBlur={handleBlur}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            // Never the form around it: Enter (Go on a phone) picks the first name that was found.
+            e.preventDefault();
+            if (!query.trim()) return;
+            const first = filtered.find((name) => !selected.includes(name));
+            if (!first) return;
+            if (isMulti) handleMultiToggle(first);
+            else handleSingleSelect(first);
+          }}
           autoComplete="off"
         />
       </div>
+
+      {unpicked && !open && <p role="alert" className="field-error">Nog niemand gekozen: kies een naam uit de lijst.</p>}
 
       {/* ── Options list — portaled so it escapes any clipping/scrolling ancestor ── */}
       {showMenu && menuRect && createPortal(
@@ -293,6 +318,7 @@ export function NamePicker(props: NamePickerProps) {
                         <span className="block text-[12px] text-ink-3 truncate">ook bekend als &ldquo;{matchedAlias}&rdquo;</span>
                       ) : null;
                     })()}
+                    {props.note?.(name) && <span className="block truncate text-[12px] text-ink-2">{props.note(name)}</span>}
                   </span>
                   {isSelected && (
                     <Check size={16} className={`shrink-0 ${tk.check}`} />

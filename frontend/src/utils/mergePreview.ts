@@ -15,6 +15,7 @@ const MOVED: [string, [string, string]][] = [
   ["parking_spots", ["parkeerplek", "parkeerplekken"]],
   ["feedback", ["feedbackbericht", "feedbackberichten"]],
   ["badges", ["badge", "badges"]],
+  ["discord_id", ["Discord ID", "Discord ID's"]],
 ];
 
 /** What is left out instead of moved (the member already has it, or it would be a payment to oneself). */

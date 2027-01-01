@@ -21,7 +21,7 @@ export function useUpdateFeedback() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: FeedbackStatus }) => updateAdminFeedback(id, status),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.adminFeedback }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminFeedback }),
   });
 }
 
@@ -29,6 +29,6 @@ export function useDeleteFeedback() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteAdminFeedback(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.adminFeedback }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminFeedback }),
   });
 }

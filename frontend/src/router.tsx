@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate, useLocation } from "react-router-dom";
 import { routes } from "./config/routes";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import { AdminRoute } from "./components/auth/AdminRoute";
+import { AdminTripTabRedirect } from "./pages/admin/AdminTripTabRedirect";
 import { AppShell } from "./components/layout/AppShell";
 import { LoginPage } from "./pages/LoginPage";
 import { RouteErrorFallback } from "./components/common/RouteErrorFallback";
@@ -13,6 +14,7 @@ import { RouteErrorFallback } from "./components/common/RouteErrorFallback";
 // dead weight on first load. LoginPage stays eager since it's the one page
 // a logged-out visitor needs before there's any other network activity to
 // hide a chunk fetch behind.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a lazy page takes whatever props its route gives it
 function lazyPage<T extends ComponentType<any>>(
   factory: () => Promise<Record<string, T>>,
   name: string,
@@ -47,7 +49,7 @@ const CrashTestPage = lazyPage(() => import("./pages/CrashTestPage"), "CrashTest
 
 const AdminLayout = lazyPage(() => import("./pages/admin/AdminLayout"), "AdminLayout");
 const AdminOnboardingPreviewPage = lazyPage(() => import("./pages/admin/AdminOnboardingPreviewPage"), "AdminOnboardingPreviewPage");
-const AdminDashboardPage = lazyPage(() => import("./pages/admin/AdminDashboardPage"), "AdminDashboardPage");
+const AdminHomePage = lazyPage(() => import("./pages/admin/AdminHomePage"), "AdminHomePage");
 const AdminUsersPage = lazyPage(() => import("./pages/admin/AdminUsersPage"), "AdminUsersPage");
 const AdminWhitelistPage = lazyPage(() => import("./pages/admin/AdminWhitelistPage"), "AdminWhitelistPage");
 const AdminRidesPage = lazyPage(() => import("./pages/admin/AdminRidesPage"), "AdminRidesPage");
@@ -57,11 +59,12 @@ const AdminBadgesPage = lazyPage(() => import("./pages/admin/AdminBadgesPage"), 
 const AdminMealCategoriesPage = lazyPage(() => import("./pages/admin/AdminMealCategoriesPage"), "AdminMealCategoriesPage");
 const AdminEventGroupsPage = lazyPage(() => import("./pages/admin/AdminEventGroupsPage"), "AdminEventGroupsPage");
 const AdminBetalingenPage = lazyPage(() => import("./pages/admin/AdminBetalingenPage"), "AdminBetalingenPage");
+const AdminTripPage = lazyPage(() => import("./pages/admin/AdminTripPage"), "AdminTripPage");
 const AdminAnnouncementsPage = lazyPage(() => import("./pages/admin/AdminAnnouncementsPage"), "AdminAnnouncementsPage");
 const AdminChangelogPage = lazyPage(() => import("./pages/admin/AdminChangelogPage"), "AdminChangelogPage");
-const AdminImpersonatePage = lazyPage(() => import("./pages/admin/AdminImpersonatePage"), "AdminImpersonatePage");
 const AdminFeedbackPage = lazyPage(() => import("./pages/admin/AdminFeedbackPage"), "AdminFeedbackPage");
 const AdminCdnPage = lazyPage(() => import("./pages/admin/AdminCdnPage"), "AdminCdnPage");
+const AdminParkingPage = lazyPage(() => import("./pages/admin/AdminParkingPage"), "AdminParkingPage");
 const AdminScreensPage = lazyPage(() => import("./pages/admin/AdminScreensPage"), "AdminScreensPage");
 const AdminTimeTravelPage = lazyPage(() => import("./pages/admin/AdminTimeTravelPage"), "AdminTimeTravelPage");
 
@@ -118,6 +121,14 @@ export const router = createBrowserRouter([
               { path: routes.event.pattern,         element: <EventDayRedirect /> },
               { path: routes.legacy.eventHotel,     element: <EventRoomsRedirect /> },
               { path: routes.legacy.eventCosplays,  element: <EventCosplayRedirect /> },
+
+              // ── Detail pages: inside the shell, so the tab bar and sidebar stay ──
+              { path: routes.settings, element: <SettingsPage /> },
+              { path: routes.profile.pattern, element: <ProfilePage /> },
+              { path: routes.meal.pattern, element: <MealDetailPage /> },
+              { path: routes.ride.pattern, element: <RideDetailPage /> },
+              { path: routes.notifications, element: <NotificationSettingsPage /> },
+              { path: routes.changelog, element: <ChangelogPage /> },
             ],
           },
 
@@ -130,31 +141,6 @@ export const router = createBrowserRouter([
           { path: routes.legacy.acties,        element: <LegacyRedirect to={routes.hub} /> },
           { path: routes.legacy.notifications, element: <LegacyRedirect to={routes.notifications} /> },
           { path: routes.legacy.changelog,     element: <LegacyRedirect to={routes.changelog} /> },
-
-          {
-            path: routes.settings,
-            element: <SettingsPage />,
-          },
-          {
-            path: routes.profile.pattern,
-            element: <ProfilePage />,
-          },
-          {
-            path: routes.meal.pattern,
-            element: <MealDetailPage />,
-          },
-          {
-            path: routes.ride.pattern,
-            element: <RideDetailPage />,
-          },
-          {
-            path: routes.notifications,
-            element: <NotificationSettingsPage />,
-          },
-          {
-            path: routes.changelog,
-            element: <ChangelogPage />,
-          },
           // ── Admin portal ──────────────────────────────────────────────
           {
             element: <AdminRoute />,
@@ -173,22 +159,26 @@ export const router = createBrowserRouter([
                 path: routes.admin.base,
                 element: <AdminLayout />,
                 children: [
-                  { index: true,                   element: <AdminDashboardPage /> },
+                  { index: true,                   element: <AdminHomePage /> },
+                  { path: routes.admin.trip.pattern, element: <AdminTripPage /> },
                   { path: routes.admin.users,      element: <AdminUsersPage /> },
                   { path: routes.admin.whitelist,  element: <AdminWhitelistPage /> },
                   { path: routes.admin.rides,      element: <AdminRidesPage /> },
+                  { path: routes.admin.planning,   element: <AdminTripTabRedirect tab="transport" /> },
                   { path: routes.admin.meals,      element: <AdminMealsPage /> },
                   { path: routes.admin.mealCategories, element: <AdminMealCategoriesPage /> },
                   { path: routes.admin.events,      element: <AdminEventsPage /> },
                   { path: routes.admin.eventGroups, element: <AdminEventGroupsPage /> },
                   { path: routes.admin.badges,      element: <AdminBadgesPage /> },
                   { path: routes.admin.betalingen,  element: <AdminBetalingenPage /> },
+                  { path: routes.admin.tickets,     element: <AdminTripTabRedirect tab="tickets" /> },
                   { path: routes.admin.announcements, element: <AdminAnnouncementsPage /> },
                   { path: routes.admin.changelog, element: <AdminChangelogPage /> },
-                  { path: routes.admin.impersonate, element: <AdminImpersonatePage /> },
+                  { path: routes.legacy.impersonate, element: <LegacyRedirect to={routes.admin.users} /> },
                   { path: routes.admin.timeTravel, element: <AdminTimeTravelPage /> },
                   { path: routes.admin.screens, element: <AdminScreensPage /> },
                   { path: routes.admin.cdn, element: <AdminCdnPage /> },
+                  { path: routes.admin.parking, element: <AdminParkingPage /> },
                   { path: routes.admin.feedback, element: <AdminFeedbackPage /> },
                 ],
               },

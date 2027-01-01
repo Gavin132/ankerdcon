@@ -41,6 +41,7 @@ def _send_one(settings: Settings, sub: dict, payload: str) -> bool:
             vapid_private_key=settings.vapid_private_key,
             vapid_claims={"sub": settings.vapid_subject},
             ttl=60 * 60 * 24,  # a day — long enough for a phone that was off, not stale after
+            timeout=10,  # an admin may be waiting for the answer
         )
         logger.info("Push: delivered to %s (%s)", sub["endpoint"][:60], getattr(resp, "status_code", "?"))
         return True
@@ -50,8 +51,8 @@ def _send_one(settings: Settings, sub: dict, payload: str) -> bool:
             logger.info("Push: subscription %s gone (%s), removing it", sub["endpoint"][:60], status_code)
             try:
                 supabase.table(Tables.PUSH_SUBSCRIPTIONS).delete().eq("id", sub["id"]).execute()
-            except Exception:
-                pass  # picked up again next time it 404s — non-fatal
+            except Exception as e:
+                logger.warning("Could not remove a dead push subscription, the next 404 tries again: %s", e)
         else:
             logger.warning("Push send to %s failed (%s): %s", sub["endpoint"][:60], status_code, e)
         return False
@@ -60,16 +61,17 @@ def _send_one(settings: Settings, sub: dict, payload: str) -> bool:
         return False
 
 
-def send_push(settings: Settings, user_names: list[str], title: str, body: str, url: str = "/") -> None:
-    """Push `title`/`body` to every subscribed device of these members.
+def send_push(settings: Settings, user_names: list[str], title: str, body: str, url: str = "/") -> int:
+    """Push `title`/`body` to every subscribed device of these members. Returns how many devices it was
+    delivered to, for a caller that has to say who was reached.
     Silently does nothing when push isn't configured (no VAPID key) or the
     list is empty — never an error for the caller. Logs a summary either
     way, since "was this even attempted" is otherwise invisible from outside."""
     if not settings.vapid_private_key:
         logger.info("Push: not configured (VAPID_PRIVATE_KEY empty), skipping %r", title)
-        return
+        return 0
     if not user_names:
-        return
+        return 0
     try:
         subs = (
             supabase.table(Tables.PUSH_SUBSCRIPTIONS)
@@ -81,14 +83,15 @@ def send_push(settings: Settings, user_names: list[str], title: str, body: str, 
         )
     except Exception as e:
         logger.error("Push: failed to fetch subscriptions for %s: %s", user_names, e)
-        return
+        return 0
     if not subs:
         logger.info("Push: no subscriptions for %s (%r) — nobody in that list has push on", user_names, title)
-        return
+        return 0
 
     payload = json.dumps({"title": title, "body": body, "url": url})
     delivered = sum(_send_one(settings, sub, payload) for sub in subs)
     logger.info("Push %r: delivered to %d/%d subscription(s) for %s", title, delivered, len(subs), user_names)
+    return delivered
 
 
 def headline(dm_content: str, title: str | None = None) -> str:
@@ -103,11 +106,19 @@ def headline(dm_content: str, title: str | None = None) -> str:
     exactly that, right after its emoji, the redundant part is dropped and
     only the detail (plus the emoji) is kept. Templates phrased as a full
     sentence ("Sam heeft een nieuwe rit aangemaakt") don't match this and are
-    left as they are."""
-    first_line = dm_content.strip().split("\n", 1)[0]
+    left as they are.
+
+    When the first line is nothing but the title (with at most a note in
+    brackets after it), the next line is what there is to say."""
+    first_line, _, others = dm_content.strip().partition("\n")
     emoji, _, rest = first_line.partition(" ")
     plain = rest.replace("**", "")
     if title and plain.startswith(f"{title}: "):
         plain = plain[len(title) + 2:]
+    elif title and (plain == title or plain.startswith(f"{title} (")):
+        note = plain[len(title):].strip()
+        following = others.strip().split("\n", 1)[0].replace("**", "")
+        if following:
+            plain = f"{note}: {following}" if note else following
     plain = f"{emoji} {plain}".strip()
     return plain if len(plain) <= 120 else plain[:117] + "…"

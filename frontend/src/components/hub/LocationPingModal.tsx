@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { Check, Crosshair, MapPin } from "lucide-react";
+import { Check, Crosshair } from "lucide-react";
 import { TripSheet } from "../trip/TripSheet";
+import { SheetSection } from "../trip/SheetSection";
+import { OptionalMark } from "../common/OptionalMark";
 import { Button } from "../common/Button";
 import { NamePicker } from "../common/NamePicker";
 import { useCurrentUser, usePingLocation, useActingPermissions } from "../../hooks/useUsers";
 import { toast } from "../../store/toast.store";
 
-const ZONES = ["Op locatie", "Hotel", "Onderweg", "Off-site", "Thuis"] as const;
+const ZONES = ["Bij het evenement", "Hotel", "Onderweg", "Ergens anders", "Thuis"] as const;
 
 interface Coords {
   lat: number;
@@ -21,7 +23,7 @@ interface Props {
 }
 
 /**
- * Tell the group where you are: tap "Gebruik mijn locatie" for a GPS pin (the
+ * Tell the group where you are: tap "Mijn locatie gebruiken" for a GPS pin (the
  * browser asks permission once), add a note, and it shows on Crew and profiles
  * for a couple of hours. The browser only gives a location while the app is
  * open, so this is a ping, not live tracking.
@@ -32,7 +34,9 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
   const pingMutation = usePingLocation();
 
   const [name, setName] = useState("");
-  const [zone, setZone] = useState<string>("Op locatie");
+  const [zone, setZone] = useState<string>(ZONES[0]);
+  // Sharing for someone else is rare, so the name picker waits behind a link.
+  const [forOther, setForOther] = useState(false);
   const [text, setText] = useState("");
   const [coords, setCoords] = useState<Coords | null>(null);
   const [locating, setLocating] = useState(false);
@@ -41,7 +45,8 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
   // Start fresh every time the sheet opens.
   useEffect(() => {
     if (!open) return;
-    setZone("Op locatie");
+    setZone(ZONES[0]);
+    setForOther(false);
     setText("");
     setCoords(null);
     setLocating(false);
@@ -84,10 +89,19 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
   }
 
   const hasPin = !!coords && isMe;
-  const canSubmit = !!name && (hasPin || text.trim().length > 0);
+  // "Hotel" says enough by itself; "Ergens anders" says nothing without the place.
+  const needsText = zone === "Ergens anders" && !hasPin;
+  // Pressed too early: only then does the form say what is missing.
+  const [tried, setTried] = useState(false);
+  useEffect(() => setTried(false), [open]);
+  const canSubmit = !!name && (!needsText || text.trim().length > 0);
 
   async function submit() {
-    if (!canSubmit) return;
+    if (!canSubmit) {
+      setTried(true);
+      document.getElementById("ping-text")?.focus();
+      return;
+    }
     try {
       await pingMutation.mutateAsync({
         user_name: name,
@@ -95,10 +109,10 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
         text: text.trim(),
         ...(hasPin ? { lat: coords!.lat, lng: coords!.lng, accuracy: coords!.accuracy } : {}),
       });
-      toast("success", "Locatie gepingd");
+      toast("success", "Gedeeld met de groep");
       onClose();
     } catch {
-      toast("error", "Kon je locatie niet pingen. Probeer opnieuw.");
+      toast("error", "Je locatie kon niet worden gedeeld. Probeer het opnieuw.");
     }
   }
 
@@ -106,19 +120,17 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
     <TripSheet
       open={open}
       onClose={onClose}
-      title="Locatie pingen"
-      subtitle="Laat de groep weten waar je bent"
+      title="Deel waar je bent"
+      subtitle="De groep ziet het 2 uur lang op Crew"
       footer={
-        <Button onClick={submit} loading={pingMutation.isPending} disabled={!canSubmit} className="w-full">
-          <MapPin size={16} />
-          Pingen
-        </Button>
+        <Button onClick={submit} loading={pingMutation.isPending} className="w-full">Delen</Button>
       }
     >
-      <div className="space-y-5">
+      <>
+        <SheetSection className="space-y-4">
         {isMe && (
           <div>
-            <p className="section-label mb-2">Jouw positie</p>
+            <p className="field-label">Jouw positie</p>
             {coords ? (
               <div className="flex items-center gap-3 notice-ok px-3.5 py-3">
                 <Check size={16} className="shrink-0 text-ok" />
@@ -131,9 +143,9 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
                 </button>
               </div>
             ) : (
-              <Button type="button" onClick={locate} loading={locating} className="w-full">
+              <Button type="button" variant="soft" onClick={locate} loading={locating} className="w-full">
                 <Crosshair size={16} />
-                Gebruik mijn locatie
+                Mijn locatie gebruiken
               </Button>
             )}
             {geoError && <p className="mt-2 text-xs text-bad">{geoError}</p>}
@@ -141,7 +153,7 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
         )}
 
         <div>
-          <p className="section-label mb-2">Zone</p>
+          <p className="field-label">Waar ongeveer</p>
           <div className="flex flex-wrap gap-1.5">
             {ZONES.map((z) => (
               <button
@@ -156,35 +168,47 @@ export function LocationPingModal({ open, onClose, userNames }: Props) {
             ))}
           </div>
         </div>
+        </SheetSection>
 
+        <SheetSection className="space-y-4">
         <div>
-          <label htmlFor="ping-text" className="section-label mb-2 block">
-            Details {hasPin ? "(optioneel)" : ""}
+          <label htmlFor="ping-text" className="field-label">
+            Details {!needsText && <OptionalMark />}
           </label>
           <input
             id="ping-text"
-            className="input-field"
+            className={`input-field ${tried && needsText && !text.trim() ? "input-invalid" : ""}`}
             placeholder="Bijv. Hal B, ingang links"
             maxLength={120}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
+          {tried && !canSubmit && <p className="field-error" role="alert">{name ? "Schrijf waar je bent, of gebruik je locatie." : "Kies voor wie je dit deelt."}</p>}
         </div>
 
-        <div>
-          <p className="section-label mb-2">Wie pingt?</p>
-          <NamePicker
-            options={actable(userNames)}
-            value={name}
-            onChange={(v) => {
-              setName(v);
-              setCoords(null);
-              setGeoError("");
-            }}
-            color="sky"
-          />
-        </div>
-      </div>
+        {forOther ? (
+          <div>
+            <p className="field-label">Voor wie</p>
+            <NamePicker
+              options={actable(userNames)}
+              value={name}
+              onChange={(v) => {
+                setName(v);
+                setCoords(null);
+                setGeoError("");
+              }}
+              color="sky"
+            />
+          </div>
+        ) : (
+          actable(userNames).length > 1 && (
+            <button type="button" onClick={() => setForOther(true)} className="hit-area text-[13px] font-semibold text-brand-text hover:underline">
+              Voor iemand anders delen
+            </button>
+          )
+        )}
+        </SheetSection>
+      </>
     </TripSheet>
   );
 }

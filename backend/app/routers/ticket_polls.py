@@ -10,19 +10,23 @@ resolved to the event, which the vote belongs to (one per trip).
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
+from app import dependencies
 from app import messages as M
 from app.config import Settings, get_settings
 from app.constants import Tables
 from app.core.database import supabase
 from app.core.logging import get_logger
-from app.dependencies import _profile_exists, act_for_anyone, get_admin_user, get_current_user
+from app.dependencies import _own_names, _profile_exists, act_for_anyone, get_admin_user, get_current_user
 from app.models.ticket_poll import (
     CastVoteRequest,
+    CloseTicketPollRequest,
     OpenTicketPollRequest,
+    SetTicketMarkRequest,
+    TicketMark,
     TicketPoll,
     TicketsBoughtRequest,
     TicketVote,
@@ -30,6 +34,7 @@ from app.models.ticket_poll import (
 from app.routes import TicketPollRoutes
 from app.services import notification_service
 from app.services.discord_bot import escape_markdown
+from app.services.discord_polls import event_title, post_poll, refresh_poll
 from app.services.notification_service import NotificationCategory
 
 logger = get_logger(__name__)
@@ -39,6 +44,7 @@ _DB_ERROR = "Databasefout. Probeer het opnieuw."
 _NO_EVENT = "Evenement niet gevonden."
 _NO_POLL = "Er is geen ticket poll voor dit evenement."
 _CLOSED = "De tickets zijn al gekocht. Je kunt niet meer stemmen."
+_NOT_OPEN = "De ticket poll is gesloten. Moet je keuze nog anders, vraag het een beheerder."
 _BAD_CHOICE = "Dat ticket staat niet in de poll. Kies een ticket uit de lijst."
 # Besides the ticket options, a member can say they do not know yet. Somebody who is not going just does not vote.
 _UNSURE = "unsure"
@@ -62,7 +68,7 @@ def _event_id(trip_id: str) -> str:
     return day[0]["event_id"]
 
 
-def _poll_row(event_id: str) -> Optional[dict[str, Any]]:
+def _poll_row(event_id: str) -> dict[str, Any] | None:
     try:
         rows = supabase.table(Tables.TICKET_POLLS).select("*").eq("event_id", event_id).execute().data
     except Exception as e:
@@ -93,6 +99,14 @@ def _open_poll(trip_id: str) -> dict[str, Any]:
     return poll
 
 
+def _must_accept_votes(poll: dict[str, Any], current_user: str) -> None:
+    """Once bought it is over for everybody; closed, only an admin still corrects a choice."""
+    if poll["status"] == "bought":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CLOSED)
+    if poll["status"] != "open" and not dependencies._is_admin(current_user):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_NOT_OPEN)
+
+
 def _tell_the_trip(background_tasks: BackgroundTasks, settings: Settings, event_id: str, content: str) -> None:
     """A DM or push to the people who asked for ticket votes, about this trip. Never fails the request."""
     try:
@@ -111,15 +125,11 @@ def _tell_the_trip(background_tasks: BackgroundTasks, settings: Settings, event_
 
 
 def _event_name(event_id: str) -> str:
-    try:
-        rows = supabase.table(Tables.EVENTS).select("title").eq("id", event_id).execute().data
-        return escape_markdown((rows[0].get("title") if rows else "") or "het evenement")
-    except Exception:
-        return "het evenement"
+    return escape_markdown(event_title(event_id))
 
 
-@router.get(TicketPollRoutes.TRIP, response_model=Optional[TicketPoll])
-def get_ticket_poll(trip_id: str, current_user: str = Depends(get_current_user)) -> Optional[TicketPoll]:
+@router.get(TicketPollRoutes.TRIP, response_model=TicketPoll | None)
+def get_ticket_poll(trip_id: str, current_user: str = Depends(get_current_user)) -> TicketPoll | None:
     poll = _poll_row(_event_id(trip_id))
     return _view(poll) if poll else None
 
@@ -152,14 +162,21 @@ def open_ticket_poll(
             options=", ".join(escape_markdown(o["label"]) for o in options),
         ),
     )
+    if settings.discord_bot_token and settings.discord_public_key and settings.discord_poll_channel_id:
+        background_tasks.add_task(post_poll, settings.discord_bot_token, settings.discord_poll_channel_id, row)
     return _view(row)
 
 
 @router.put(TicketPollRoutes.VOTE, status_code=status.HTTP_204_NO_CONTENT)
-def cast_ticket_vote(trip_id: str, body: CastVoteRequest, current_user: str = Depends(get_current_user)) -> None:
+def cast_ticket_vote(
+    trip_id: str,
+    body: CastVoteRequest,
+    background_tasks: BackgroundTasks,
+    current_user: str = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+) -> None:
     poll = _open_poll(trip_id)
-    if poll["status"] != "open":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CLOSED)
+    _must_accept_votes(poll, current_user)
     # Members ask around and fill the vote in for each other, so any member's name is accepted.
     voter = act_for_anyone(current_user, body.user_name, adding=True)
     if body.choice not in {o["id"] for o in poll.get("options") or []} | {_UNSURE}:
@@ -171,23 +188,55 @@ def cast_ticket_vote(trip_id: str, body: CastVoteRequest, current_user: str = De
         ).execute()
     except Exception as e:
         raise _db_error(f"save the vote of {voter}", e)
+    background_tasks.add_task(refresh_poll, settings.discord_bot_token, poll["id"])
 
 
 @router.delete(TicketPollRoutes.VOTE, status_code=status.HTTP_204_NO_CONTENT)
 def withdraw_ticket_vote(
     trip_id: str,
-    user_name: Optional[str] = None,
+    background_tasks: BackgroundTasks,
+    user_name: str | None = None,
     current_user: str = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
 ) -> None:
     """Take a vote back, your own or (like casting one) somebody else's. Withdrawing none is not an error."""
     poll = _open_poll(trip_id)
-    if poll["status"] != "open":
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CLOSED)
+    _must_accept_votes(poll, current_user)
     voter = act_for_anyone(current_user, user_name)
     try:
         supabase.table(Tables.TICKET_VOTES).delete().eq("poll_id", poll["id"]).eq("voter", voter).execute()
     except Exception as e:
         raise _db_error(f"withdraw the vote of {voter}", e)
+    background_tasks.add_task(refresh_poll, settings.discord_bot_token, poll["id"])
+
+
+@router.put(TicketPollRoutes.CLOSED, response_model=TicketPoll)
+def close_ticket_poll(
+    trip_id: str,
+    body: CloseTicketPollRequest,
+    background_tasks: BackgroundTasks,
+    settings: Settings = Depends(get_settings),
+    admin: str = Depends(get_admin_user),
+) -> TicketPoll:
+    """Stop the voting while everybody can still look at it, or open it again. Nobody gets a message."""
+    poll = _open_poll(trip_id)
+    if poll["status"] == "bought":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CLOSED)
+    try:
+        rows = (
+            supabase.table(Tables.TICKET_POLLS)
+            .update({"status": "closed" if body.closed else "open"})
+            .eq("id", poll["id"])
+            .eq("status", poll["status"])
+            .execute()
+            .data
+        )
+    except Exception as e:
+        raise _db_error(f"close or open the poll {poll['id']} (has migration v2.61 run?)", e)
+    if not rows:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="De poll is net veranderd. Ververs de pagina.")
+    background_tasks.add_task(refresh_poll, settings.discord_bot_token, poll["id"])
+    return _view(rows[0])
 
 
 @router.post(TicketPollRoutes.BOUGHT, response_model=TicketPoll)
@@ -199,7 +248,7 @@ def tickets_bought(
     admin: str = Depends(get_admin_user),
 ) -> TicketPoll:
     poll = _open_poll(trip_id)
-    if poll["status"] != "open":
+    if poll["status"] == "bought":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CLOSED)
     option = next((o for o in poll.get("options") or [] if o["id"] == body.option_id), None)
     if option is None:
@@ -216,6 +265,7 @@ def tickets_bought(
         )
     except Exception as e:
         raise _db_error(f"mark the tickets of {poll['id']} as bought", e)
+    background_tasks.add_task(refresh_poll, settings.discord_bot_token, poll["id"])
     _tell_the_trip(
         background_tasks, settings, poll["event_id"],
         M.DM_TICKET_VOTE_BOUGHT.format(
@@ -236,3 +286,37 @@ def delete_ticket_poll(trip_id: str, admin: str = Depends(get_admin_user)) -> No
         supabase.table(Tables.TICKET_POLLS).delete().eq("id", poll["id"]).execute()
     except Exception as e:
         raise _db_error(f"delete the poll {poll['id']}", e)
+
+
+@router.get(TicketPollRoutes.MARKS, response_model=list[TicketMark])
+def get_ticket_marks(trip_id: str, admin: str = Depends(get_admin_user)) -> list[TicketMark]:
+    """Who an admin has marked by hand as having a ticket or not (admins only; it is their list)."""
+    event_id = _event_id(trip_id)
+    try:
+        rows = supabase.table(Tables.TICKET_MARKS).select("user_name, has_ticket").eq("event_id", event_id).execute().data or []
+    except Exception as e:
+        # The migration may not have been run yet: an empty list is the honest answer then.
+        logger.warning("Ticket marks: could not read %s: %s", event_id, e)
+        return []
+    return [TicketMark(**r) for r in rows]
+
+
+@router.put(TicketPollRoutes.MARKS, status_code=status.HTTP_204_NO_CONTENT)
+def set_ticket_mark(trip_id: str, body: SetTicketMarkRequest, admin: str = Depends(get_admin_user)) -> None:
+    """Say by hand that somebody has a ticket (true), has none (false), or let the payment requests decide (null)."""
+    event_id = _event_id(trip_id)
+    name = body.user_name.strip()
+    names = _own_names(name) | {name}
+    try:
+        if body.has_ticket is None:
+            supabase.table(Tables.TICKET_MARKS).delete().eq("event_id", event_id).in_("user_name", list(names)).execute()
+        else:
+            # Marked before a rename: one mark per person, under the name of now.
+            if names - {name}:
+                supabase.table(Tables.TICKET_MARKS).delete().eq("event_id", event_id).in_("user_name", list(names - {name})).execute()
+            supabase.table(Tables.TICKET_MARKS).upsert(
+                {"event_id": event_id, "user_name": name, "has_ticket": body.has_ticket, "updated_at": "now()"},
+                on_conflict="event_id,user_name",
+            ).execute()
+    except Exception as e:
+        raise _db_error(f"mark {name} on {event_id}", e)

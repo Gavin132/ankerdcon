@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { BedDouble, Globe, MapPin, Music2, PartyPopper, Utensils } from "lucide-react";
 import { UserAvatar } from "../common/UserAvatar";
 import { AvatarStack } from "../common/AvatarStack";
+import { Countdown } from "../common/Countdown";
+import { useCountdownStore } from "../../store/countdown.store";
 import { InfoChip } from "../common/InfoChip";
 import { parseEventDate, todayKey, toDateKey } from "../../utils/date";
 import { formatDate, mapsUrl, siteLabel } from "../../utils/format";
@@ -35,7 +37,8 @@ function Chip({ children, tone = "plain" }: { children: React.ReactNode; tone?: 
  * "Vandaag" (events have a date, not a start time, so it cannot say that it has begun); once a multi-day trip is
  * under way it says "Nu bezig" and which day it is.
  */
-function Stub({ urgency, daysUntil, dayCount, dayNumber }: { urgency: EventUrgency; daysUntil: number; dayCount: number; dayNumber: number | null }) {
+function Stub({ urgency, startsOn, daysUntil, dayCount, dayNumber }: { urgency: EventUrgency; startsOn: Date | null; daysUntil: number; dayCount: number; dayNumber: number | null }) {
+  const live = useCountdownStore((s) => s.live);
   const today = urgency === "today";
   const underway = today && dayNumber !== null && dayNumber > 1;
   const big = underway ? "Nu" : today ? "Vandaag" : String(daysUntil);
@@ -44,14 +47,18 @@ function Stub({ urgency, daysUntil, dayCount, dayNumber }: { urgency: EventUrgen
   const sub = underway ? `dag ${dayNumber} van ${dayCount}` : "";
 
   return (
-    <div className="flex items-center justify-center gap-3 border-t-2 border-dashed border-outline bg-brand px-4 py-2.5 text-brand-on sm:flex-col sm:gap-2 sm:border-l-2 sm:border-t-0 sm:px-4 sm:py-5 sm:text-center">
+    <div className="flex items-center justify-center gap-3 border-t-2 border-dashed border-outline bg-brand px-4 py-2 text-brand-on sm:flex-col sm:gap-2 sm:border-l-2 sm:border-t-0 sm:px-4 sm:py-5 sm:text-center">
+      {live && !today && startsOn ? <Countdown to={startsOn} besideFrom="sm" /> : (
+      <>
       {!today && <span className="text-[12px] font-semibold">Nog</span>}
-      <span className={`font-display font-black leading-[0.8] ${big.length > 3 ? "text-[34px] sm:text-[38px]" : "text-[52px] sm:text-[88px]"}`}>{big}</span>
+      <span className={`font-display font-black leading-[0.8] ${big.length > 3 ? "text-[28px] sm:text-[38px]" : "text-[36px] sm:text-[88px]"}`}>{big}</span>
       {(unit || sub) && (
         <span className={`text-[12px] leading-snug ${sub ? "sm:w-full sm:border-t-1.5 sm:border-brand-on/35 sm:pt-2" : ""}`}>
           {unit && <b className="block text-[13px]">{unit}</b>}
           {sub}
         </span>
+      )}
+      </>
       )}
     </div>
   );
@@ -71,6 +78,8 @@ interface UpcomingEventCardProps {
   users: User[];
   onNavigate: (id: string) => void;
   onParticipantClick: (user: User, rect: AnchorRect) => void;
+  /** Along the bottom of the card, above its tap target: the ride buttons of the nearest event. */
+  actions?: ReactNode;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -92,6 +101,7 @@ export function UpcomingEventCard({
   users,
   onNavigate,
   onParticipantClick,
+  actions,
 }: UpcomingEventCardProps) {
   const [participantsExpanded, setParticipantsExpanded] = useState(false);
 
@@ -184,7 +194,7 @@ export function UpcomingEventCard({
                     Website
                   </InfoChip>
                 )}
-                {!isGroupEvent && hasMeal(event.id) && <InfoChip icon={<Utensils size={14} />}>Activiteit gepland</InfoChip>}
+                {!isGroupEvent && hasMeal(event.id) && <InfoChip icon={<Utensils size={14} className="text-warn-fill" />}>Activiteit gepland</InfoChip>}
               </div>
             )}
             {description && (
@@ -192,7 +202,7 @@ export function UpcomingEventCard({
             )}
           </div>
 
-          {/* Days of a multi-day trip — travel-only days are hatched */}
+          {/* Days of a multi-day trip; a travel-only day says "Reisdag" */}
           {isGroupEvent && (
             <div className="grid grid-cols-3 gap-2">
               {groupEvents!.map(({ ev: dayEv, date }) => {
@@ -203,17 +213,16 @@ export function UpcomingEventCard({
                     type="button"
                     onClick={() => onNavigate(dayEv.id)}
                     title={dayEv.event_name}
-                    className={`relative z-10 min-w-0 rounded-xl border-1.5 border-line px-1.5 py-2 text-center transition-colors hover:border-ink-3 ${
-                      isTravelDay ? "bg-hatch-surface" : "bg-surface"
-                    }`}
+                    className="relative z-10 min-w-0 rounded-xl border-1.5 border-line bg-surface px-1.5 py-2 text-center transition-colors hover:border-ink-3"
                   >
                     <span className="block text-[12px] capitalize leading-none text-ink-3" aria-label={formatDate(dayEv.date)}>
                       {dayShort(date)}
+                      {/* By the day, not by the head count: there it read as "20 people are coming to eat". */}
+                      {hasMeal(dayEv.id) && <Utensils size={12} className="ml-1 inline align-[-2px] text-warn-fill" aria-label="Activiteit gepland" />}
                     </span>
                     <span className="block font-display text-[26px] font-extrabold leading-none text-ink">{date.getDate()}</span>
                     <span className="mt-1 flex items-center justify-center gap-1 text-[12px] leading-none text-ink-2">
                       {isTravelDay ? <BedDouble size={12} className="shrink-0" /> : null}
-                      {hasMeal(dayEv.id) && <Utensils size={12} className="shrink-0" />}
                       <span className="truncate">{isTravelDay ? "Reisdag" : `${groupPeople(dayEv.participants ?? [], users).length} mee`}</span>
                     </span>
                   </button>
@@ -235,7 +244,7 @@ export function UpcomingEventCard({
                 <span className="text-[13px] text-ink-2 hover:text-ink">
                   {participantsExpanded
                     ? "Verbergen"
-                    : `${participants.length}${users.length > 0 ? ` van ${users.length}` : ""} gaan mee`}
+                    : `${participants.length}${users.length > 0 ? ` van ${users.filter((u) => !u.is_placeholder).length}` : ""} gaan mee`}
                 </span>
               </button>
 
@@ -261,7 +270,7 @@ export function UpcomingEventCard({
                               const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
                               onParticipantClick(u, { top: rect.top, left: rect.left, right: rect.right, height: rect.height });
                             }}
-                            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border-1.5 border-line px-2 py-1 text-[12px] font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
+                            className="hit-area pointer-events-auto inline-flex items-center gap-1.5 rounded-full border-1.5 border-line px-2 py-1 text-[12px] font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink"
                           >
                             <UserAvatar name={name} user={u} className="h-4 w-4 text-[7px] !border-0" />
                             {name}
@@ -275,9 +284,10 @@ export function UpcomingEventCard({
             </div>
           )}
         </div>
+        {actions && <div className="relative z-10 border-t-1.5 border-line bg-surface p-4 sm:px-6">{actions}</div>}
       </div>
 
-      <Stub urgency={urgency} daysUntil={daysUntil} dayCount={days.length} dayNumber={dayNumber} />
+      <Stub urgency={urgency} startsOn={eventDate} daysUntil={daysUntil} dayCount={days.length} dayNumber={dayNumber} />
     </div>
   );
 }

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from typing import Optional
 from pydantic import BaseModel
 from app.core.validation import ImageUrl, RequiredImageUrl
 
@@ -21,10 +20,10 @@ class CreateBadgeRequest(BaseModel):
 
 
 class UpdateBadgeRequest(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
+    name: str | None = None
+    description: str | None = None
     image_url: ImageUrl = None
-    display_order: Optional[int] = None
+    display_order: int | None = None
 
 
 class BadgeOrderItem(BaseModel):

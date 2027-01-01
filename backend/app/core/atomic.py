@@ -12,7 +12,8 @@ database beyond what is already there.
 from __future__ import annotations
 
 import json
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 from fastapi import HTTPException, status
 
@@ -94,3 +95,12 @@ def update_list(
 
     logger.warning("%s.%s of %s stayed busy for %d attempts", table, column, row_id, ATTEMPTS)
     raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_BUSY)
+
+
+def write_if_unchanged(table: str, row_id: str, column: str, old: Any, updates: dict | None) -> dict | None:
+    """Update a row, or delete it (`updates` None), only while the list in `column` is still `old`. Returns the row,
+    or None when somebody changed the list meanwhile (or the row is gone). Database errors are the caller's."""
+    query = supabase.table(table)
+    query = (query.delete() if updates is None else query.update(updates)).eq("id", row_id)
+    rows = _matches(query, column, old, jsonb=False).execute().data
+    return rows[0] if rows else None

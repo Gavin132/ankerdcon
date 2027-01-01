@@ -24,7 +24,11 @@ export function usePullToRefresh(
   useEffect(() => { onRefreshRef.current = onRefresh; }, [onRefresh]);
 
   const handleTouchStart = useCallback((e: TouchEvent) => {
+    startYRef.current = null;
+    pullingRef.current = false;
     if (window.scrollY > 0 || refreshingRef.current) return;
+    // Inside a sheet or a confirm the page below is not what the finger pulls.
+    if (e.target instanceof Element && e.target.closest('[role="dialog"], [aria-modal="true"]')) return;
     startYRef.current = e.touches[0].clientY;
   }, []);
 
@@ -42,7 +46,10 @@ export function usePullToRefresh(
   }, []);
 
   const handleTouchEnd = useCallback(async () => {
-    if (!pullingRef.current) return;
+    if (!pullingRef.current) {
+      startYRef.current = null;
+      return;
+    }
     pullingRef.current = false;
 
     const captured = pullDistRef.current;
@@ -68,7 +75,16 @@ export function usePullToRefresh(
     document.addEventListener("touchstart", handleTouchStart, { passive: true });
     document.addEventListener("touchmove",  handleTouchMove,  { passive: true });
     document.addEventListener("touchend",   handleTouchEnd);
+    // A call or a system gesture takes the touch away: the pull is over, not waiting for an end that never comes.
+    const cancel = () => {
+      startYRef.current = null;
+      pullingRef.current = false;
+      pullDistRef.current = 0;
+      setPullDistance(0);
+    };
+    document.addEventListener("touchcancel", cancel);
     return () => {
+      document.removeEventListener("touchcancel", cancel);
       document.removeEventListener("touchstart", handleTouchStart);
       document.removeEventListener("touchmove",  handleTouchMove);
       document.removeEventListener("touchend",   handleTouchEnd);

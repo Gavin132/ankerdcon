@@ -25,11 +25,26 @@ function parseExifDateString(raw: string): number | null {
   return new Date(y, mo - 1, d, h, mi, s).getTime();
 }
 
-/** Reads the capture time out of a JPEG's EXIF block, as epoch ms. `null` when
- * the buffer is not a JPEG or has no usable date. Never throws. */
+/** Where the EXIF block of a HEIC starts. It is stored among the image data, not at a fixed place at the top, so
+ * it is looked for: "Exif", two zeros and the byte order mark every EXIF block opens with. */
+function findHeicExif(view: DataView): number | null {
+  for (let i = 12; i + 10 <= view.byteLength; i++) {
+    if (view.getUint32(i) !== 0x45786966 || view.getUint16(i + 4) !== 0) continue;
+    const order = view.getUint16(i + 6);
+    if (order === 0x4949 || order === 0x4d4d) return i + 6;
+  }
+  return null;
+}
+
+/** Reads the capture time out of a HEIC's or a JPEG's EXIF block, as epoch ms. `null` when
+ * the buffer is neither or has no usable date. Never throws. */
 export function parseExifDate(buffer: ArrayBuffer): number | null {
   try {
     const view = new DataView(buffer);
+    if (view.byteLength >= 12 && view.getUint32(4) === 0x66747970 /* "ftyp" */) {
+      const tiff = findHeicExif(view);
+      return tiff === null ? null : readTiff(view, tiff);
+    }
     if (view.byteLength < 4 || view.getUint16(0) !== 0xffd8) return null;
 
     let offset = 2;
@@ -91,10 +106,15 @@ function readTiff(view: DataView, tiff: number): number | null {
   return modified ? parseExifDateString(readAscii(modified)) : null;
 }
 
+/** The part of a photo its date is in: the top of a JPEG, all of a HEIC (see findHeicExif). */
+function exifBytes(file: File): Promise<ArrayBuffer> {
+  return (/\.hei[cf]$/i.test(file.name) ? file : file.slice(0, HEADER_BYTES)).arrayBuffer();
+}
+
 /** Capture time of a picked file, in epoch ms. */
 export async function readCaptureTime(file: File): Promise<number> {
   try {
-    const head = await file.slice(0, HEADER_BYTES).arrayBuffer();
+    const head = await exifBytes(file);
     const taken = parseExifDate(head);
     if (taken) return taken;
   } catch {
@@ -110,7 +130,7 @@ export async function readCaptureTime(file: File): Promise<number> {
  */
 export async function readExifDay(file: File): Promise<string | null> {
   try {
-    const head = await file.slice(0, HEADER_BYTES).arrayBuffer();
+    const head = await exifBytes(file);
     const taken = parseExifDate(head);
     if (!taken) return null;
     const d = new Date(taken);

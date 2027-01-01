@@ -42,12 +42,12 @@ is easy to get wrong.
   never overwritten, which is why they can be cached as immutable.
 - **Payment links** may only point at the providers in `PAYMENT_LINK_DOMAINS`
   (`app/services/settle_up.py`). Bank details are never stored on a profile.
-- **`backend/app/routers/payments.py` is dead code**, deliberately not mounted.
 
 ## Before you finish a change
 
 - Backend: `cd backend && python -m pytest`. Add a test for a bug you fix.
-- Frontend: `cd frontend && npx tsc --noEmit && npm run build`.
+- Frontend: `cd frontend && npm run lint && npx vitest run && npm run build`.
+- Backend lint: `cd backend && ruff check .`. GitHub runs all of these on every push (`.github/workflows/checks.yml`).
 - **Colours: `cd frontend && npm run check-colors`** fails on a raw palette class, `text-white` or a hex literal; use the tokens
   (`text-ok`, `bg-warn-soft`, `bg-scrim/50` ...), `docs/design-system.md#colours`.
 - **A layout change: `npm run mobile-audit`** (dev server running): it opens every screen at phone widths on mock data

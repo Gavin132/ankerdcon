@@ -1,4 +1,6 @@
 import { ImagePlus, Loader2, UploadCloud } from "lucide-react";
+import { useState } from "react";
+import { StorySource, hasTouchCamera } from "./StorySource";
 import { useStoryPhotoPicker } from "../../hooks/useStoryPhotoPicker";
 import { usePendingStoryUploadsStore } from "../../store/pendingStoryUploads.store";
 
@@ -18,16 +20,19 @@ const DEFAULT_CLASS =
  * once and adds them in the order they were taken. */
 export function StoryUploadButton({ eventDayId, className }: StoryUploadButtonProps) {
   const picker = useStoryPhotoPicker(eventDayId);
+  const [choosing, setChoosing] = useState(false);
+  const start = () => (hasTouchCamera() ? setChoosing(true) : picker.open());
   const pendingCount = usePendingStoryUploadsStore((s) => s.items.filter((i) => i.eventDayId === eventDayId).length);
   const { progress } = picker;
 
   return (
     <>
       <input ref={picker.inputRef} {...picker.inputProps} />
+      <StorySource open={choosing} onClose={() => setChoosing(false)} onGallery={picker.open} onFiles={picker.addFiles} />
       <button
         type="button"
         disabled={picker.busy}
-        onClick={picker.open}
+        onClick={start}
         title={
           progress
             ? `${Math.min(progress.done + 1, progress.total)} van ${progress.total} wordt toegevoegd${progress.fraction !== undefined ? ` (${Math.round(progress.fraction * 100)}%)` : ""}`

@@ -30,6 +30,12 @@ import {
   getAdminEventDays,
   getAdminMeals,
   getAdminRides,
+  getPlanPins,
+  getAdminParking,
+  moveParkingSpot,
+  deleteAdminParkingSpot,
+  setPlanPin,
+  deletePlanPin,
   getAdminStats,
   getAdminUsers,
   removeAdminEventParticipant,
@@ -37,15 +43,18 @@ import {
   removeAdminPassenger,
   updateAdminEvent,
   updateAdminEventDay,
+  moveAdminEvent,
   updateAdminEventGroup,
   updateAdminMeal,
   updateAdminRide,
   updateAdminUser,
   adminDeleteHotelRoom,
   updateAdminExpense,
+  assignAdminReceiptItem,
   deleteAdminExpense,
   setAdminShareStatus,
   impersonateAdminUser,
+  getImpersonationLog,
   mergeAdminUser,
   type AdminCreateEventPayload,
   type AdminCreateEventDayPayload,
@@ -56,7 +65,7 @@ import {
   type AdminUpdateRidePayload,
   type AdminUpdateUserPayload,
 } from "../services/admin.service";
-import type { CreateRideRequest, ExpenseShare } from "../types";
+import type { CreateRideRequest, ExpenseShare, ParkingSpot, PlanPin } from "../types";
 
 // ── Queries ───────────────────────────────────────────────────────────────────
 
@@ -70,6 +79,75 @@ export function useAdminUsers() {
 
 export function useAdminRides() {
   return useQuery({ queryKey: QUERY_KEYS.adminRides, queryFn: getAdminRides });
+}
+
+export function useAdminParking() {
+  return useQuery({ queryKey: QUERY_KEYS.adminParking, queryFn: getAdminParking });
+}
+
+/** A parking spot moved shows at once, and goes back when the server refuses it. */
+export function useMoveParkingSpot() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, lat, lng }: { id: string; lat: number; lng: number }) => moveParkingSpot(id, lat, lng),
+    onMutate: async ({ id, lat, lng }) => {
+      await qc.cancelQueries({ queryKey: QUERY_KEYS.adminParking });
+      const before = qc.getQueryData<ParkingSpot[]>(QUERY_KEYS.adminParking);
+      qc.setQueryData<ParkingSpot[]>(QUERY_KEYS.adminParking, (spots = []) => spots.map((s) => (s.id === id ? { ...s, lat, lng } : s)));
+      return { before };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(QUERY_KEYS.adminParking, ctx?.before),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminParking });
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.parkingAll });
+    },
+  });
+}
+
+export function useDeleteParkingSpot() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deleteAdminParkingSpot(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminParking });
+      void qc.invalidateQueries({ queryKey: QUERY_KEYS.parkingAll });
+    },
+  });
+}
+
+export function usePlanPins() {
+  return useQuery({ queryKey: QUERY_KEYS.planPins, queryFn: getPlanPins });
+}
+
+/** A car placed or moved shows at once, and goes back when the server refuses it. */
+export function useSetPlanPin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ rideId, lat, lng }: { rideId: string; lat: number; lng: number }) => setPlanPin(rideId, lat, lng),
+    onMutate: async ({ rideId, lat, lng }) => {
+      await qc.cancelQueries({ queryKey: QUERY_KEYS.planPins });
+      const before = qc.getQueryData<PlanPin[]>(QUERY_KEYS.planPins);
+      qc.setQueryData<PlanPin[]>(QUERY_KEYS.planPins, (pins = []) => [...pins.filter((p) => p.ride_id !== rideId), { ride_id: rideId, lat, lng }]);
+      return { before };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(QUERY_KEYS.planPins, ctx?.before),
+    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.planPins }),
+  });
+}
+
+export function useDeletePlanPin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (rideId: string) => deletePlanPin(rideId),
+    onMutate: async (rideId) => {
+      await qc.cancelQueries({ queryKey: QUERY_KEYS.planPins });
+      const before = qc.getQueryData<PlanPin[]>(QUERY_KEYS.planPins);
+      qc.setQueryData<PlanPin[]>(QUERY_KEYS.planPins, (pins = []) => pins.filter((p) => p.ride_id !== rideId));
+      return { before };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(QUERY_KEYS.planPins, ctx?.before),
+    onSettled: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.planPins }),
+  });
 }
 
 export function useAdminMeals() {
@@ -162,7 +240,7 @@ export function useAdminMergeUser() {
       QUERY_KEYS.rides, QUERY_KEYS.rideCosts, QUERY_KEYS.meals, QUERY_KEYS.calendar, QUERY_KEYS.cosplays,
       QUERY_KEYS.expenses, QUERY_KEYS.settlements, QUERY_KEYS.badges,
       QUERY_KEYS.adminRides, QUERY_KEYS.adminMeals, QUERY_KEYS.adminEvents, QUERY_KEYS.adminEventDays, QUERY_KEYS.adminStats,
-      ["hotel-rooms"], ["admin", "hotel-rooms"], ["stories"], ["parking"],
+      QUERY_KEYS.hotelRoomsAll, QUERY_KEYS.adminHotelRoomsAll, QUERY_KEYS.storyAll, QUERY_KEYS.parkingAll,
     ]) {
       qc.invalidateQueries({ queryKey });
     }
@@ -179,6 +257,11 @@ export function useAdminImpersonateUser() {
   return useMutation({
     mutationFn: (id: string) => impersonateAdminUser(id),
   });
+}
+
+/** Always asked again: it is opened to see what just happened. */
+export function useImpersonationLog() {
+  return useQuery({ queryKey: QUERY_KEYS.adminImpersonationLog, queryFn: getImpersonationLog, staleTime: 0 });
 }
 
 // ── Ride mutations ────────────────────────────────────────────────────────────
@@ -356,12 +439,28 @@ export function useAdminCreateEventDay() {
   });
 }
 
+/** What hangs on a day moves with it. */
+function invalidateMoved(qc: ReturnType<typeof useQueryClient>) {
+  invalidateEventQueries(qc);
+  for (const queryKey of [QUERY_KEYS.rides, QUERY_KEYS.adminRides, QUERY_KEYS.meals, QUERY_KEYS.adminMeals, QUERY_KEYS.rideCosts, QUERY_KEYS.meetingsAll]) {
+    void qc.invalidateQueries({ queryKey });
+  }
+}
+
+export function useAdminMoveEvent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, firstDate }: { eventId: string; firstDate: string }) => moveAdminEvent(eventId, firstDate),
+    onSuccess: () => invalidateMoved(qc),
+  });
+}
+
 export function useAdminUpdateEventDay() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ dayId, payload }: { dayId: string; payload: { date?: string; has_con?: boolean } }) =>
       updateAdminEventDay(dayId, payload),
-    onSuccess: () => invalidateEventQueries(qc),
+    onSuccess: () => invalidateMoved(qc),
   });
 }
 
@@ -399,8 +498,8 @@ export function useAdminDeleteHotelRoom() {
     mutationFn: ({ eventId, roomId }: { eventId: string; roomId: string }) =>
       adminDeleteHotelRoom(eventId, roomId),
     onSuccess: (_d, { eventId }) => {
-      qc.invalidateQueries({ queryKey: ["hotel-rooms", eventId] });
-      qc.invalidateQueries({ queryKey: ["admin", "hotel-rooms", eventId] });
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.hotelRooms(eventId) });
+      qc.invalidateQueries({ queryKey: QUERY_KEYS.adminHotelRooms(eventId) });
     },
   });
 }
@@ -451,7 +550,7 @@ export function useAdminCreateEventGroup() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (name: string) => createAdminEventGroup(name),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
   });
 }
 
@@ -459,7 +558,7 @@ export function useAdminUpdateEventGroup() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, name }: { id: string; name: string }) => updateAdminEventGroup(id, name),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
   });
 }
 
@@ -467,7 +566,7 @@ export function useAdminDeleteEventGroup() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteAdminEventGroup(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
   });
 }
 
@@ -475,7 +574,7 @@ export function useAdminBulkDeleteEventGroups() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (groupIds: string[]) => bulkDeleteAdminEventGroups(groupIds),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.adminEventGroups }),
   });
 }
 
@@ -486,7 +585,16 @@ export function useAdminUpdateExpense() {
   return useMutation({
     mutationFn: ({ id, linkedEventId }: { id: string; linkedEventId: string | null }) =>
       updateAdminExpense(id, linkedEventId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+  });
+}
+
+export function useAdminAssignReceiptItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, itemId, participant }: { id: string; itemId: string; participant: string | null }) =>
+      assignAdminReceiptItem(id, itemId, participant),
+    onSettled: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }
 
@@ -494,7 +602,7 @@ export function useAdminDeleteExpense() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteAdminExpense(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }
 
@@ -503,6 +611,6 @@ export function useAdminSetShareStatus() {
   return useMutation({
     mutationFn: ({ shareId, status }: { shareId: string; status: ExpenseShare["status"] }) =>
       setAdminShareStatus(shareId, status),
-    onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: QUERY_KEYS.expenses }),
   });
 }

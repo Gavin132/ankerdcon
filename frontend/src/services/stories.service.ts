@@ -13,9 +13,10 @@ export async function getUserPhotos(identifier: string): Promise<UserStoryPhoto[
   return data;
 }
 
-export async function uploadStoryPhoto(eventDayId: string, blob: Blob, takenOn?: string | null): Promise<StoryPhoto> {
+export async function uploadStoryPhoto(eventDayId: string, blob: Blob, takenOn?: string | null, motion?: Blob | null): Promise<StoryPhoto> {
   const form = new FormData();
   form.append("file", blob, "photo.jpg");
+  if (motion) form.append("motion", motion, "motion.mp4");
   const { data } = await apiClient.post<StoryPhoto>(apiRoutes.stories.byDay(eventDayId, takenOn), form, {
     headers: { "Content-Type": "multipart/form-data" },
     timeout: UPLOAD_TIMEOUT_MS,

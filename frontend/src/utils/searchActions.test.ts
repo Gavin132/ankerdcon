@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { matchSearchActions, type ActionContext } from "./searchActions";
 
-const ctx: ActionContext = { hasTrip: true, tripOver: false, hasHotel: true, hasCon: true };
+const ctx: ActionContext = { hasTrip: true, tripOver: false, hasCon: true };
 const ids = (q: string, c: Partial<ActionContext> = {}) => matchSearchActions(q, { ...ctx, ...c }).map((a) => a.id);
 
 describe("matchSearchActions", () => {
@@ -46,8 +46,7 @@ describe("matchSearchActions", () => {
     expect(ids("foto", { tripOver: true })).toEqual(["photos"]);
   });
 
-  it("only offers hotel rooms and cosplay where the trip has them", () => {
-    expect(ids("kamer", { hasHotel: false })).toEqual([]);
+  it("only offers cosplay where the trip has it", () => {
     expect(ids("cosplay", { hasCon: false })).toEqual([]);
   });
 });

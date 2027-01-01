@@ -8,13 +8,32 @@ import type { HotelRoom, RoomMove, User } from "../types";
  */
 
 /** "kamer 12", or "een kamer zonder nummer" when the hotel has not handed out numbers yet. */
-export const roomLabel = (room: { room_number?: string | null }): string =>
-  room.room_number ? `kamer ${room.room_number}` : "een kamer zonder nummer";
+export const roomLabel = (room: { name?: string | null; room_number?: string | null }): string =>
+  room.name || (room.room_number ? `kamer ${room.room_number}` : "een kamer zonder nummer");
+
+/** The room as a sentence names it: "Robins kamer (kamer 412)", "kamer 412", "een kamer". */
+export const roomPhrase = (room: { name?: string | null; room_number?: string | null }): string => {
+  const number = room.room_number ? `kamer ${room.room_number}` : "";
+  if (!room.name) return number || "een kamer";
+  return number ? `${room.name} (${number})` : room.name;
+};
+
+/** What heads a room: its number, else its name, else whose it is. So two rooms without a number do not look alike. */
+export const roomHeading = (room: { name?: string | null; room_number?: string | null; occupants: string[] }): string =>
+  room.room_number || room.name || (room.occupants.length > 0 ? `Kamer van ${room.occupants[0]}` : "Lege kamer");
 
 /** "Sam", "Sam en Alex", "Sam, Alex en Noor". */
 export function joinNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`;
+}
+
+/** Your own room first, then by number (9 before 10); rooms without one come last. */
+export function roomsInOrder<T extends { room_number?: string | null }>(rooms: T[], isMine: (room: T) => boolean): T[] {
+  return [...rooms].sort((a, b) =>
+    Number(isMine(b)) - Number(isMine(a))
+    || Number(!a.room_number) - Number(!b.room_number)
+    || (a.room_number ?? "").localeCompare(b.room_number ?? "", "nl", { numeric: true }));
 }
 
 export interface RoomDuplicate {
@@ -82,7 +101,7 @@ export function roomMoveMessage(moved: RoomMove[], toRoomNumber: string | null |
   return [...byRoom.values()]
     .map((moves) => {
       const names = [...new Set(moves.map((m) => m.name))];
-      return `${joinNames(names)} ${names.length === 1 ? "is" : "zijn"} verplaatst van ${roomLabel(moves[0])} naar ${roomLabel({ room_number: toRoomNumber })}.`;
+      return `${joinNames(names)} ${names.length === 1 ? "is" : "zijn"} verplaatst van ${roomLabel({ room_number: moves[0].room_number })} naar ${roomLabel({ room_number: toRoomNumber })}.`;
     })
     .join(" ");
 }

@@ -1,4 +1,5 @@
 import { Check, Plus, Slash } from "lucide-react";
+import { colorName } from "../../utils/colorName";
 
 interface ColorSwatchProps {
   value: string;
@@ -34,8 +35,8 @@ export function ColorSwatch({ value, onChange, presets, customFallback, on = "su
           type="button"
           onClick={() => onChange(value === c ? "" : c)}
           aria-pressed={value === c}
-          aria-label={`Kleur ${c}`}
-          title={c}
+          aria-label={colorName(c)}
+          title={colorName(c)}
           className={`hit-area flex h-9 w-9 items-center justify-center rounded-full ring-2 ring-offset-2 ${offset} transition-shadow ${
             value === c ? "ring-outline" : "ring-transparent hover:ring-line"
           }`}

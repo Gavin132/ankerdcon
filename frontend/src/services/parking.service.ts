@@ -12,6 +12,3 @@ export async function setParkingSpot(tripId: string, payload: SetParkingSpotRequ
   return data;
 }
 
-export async function deleteParkingSpot(tripId: string, driver: string): Promise<void> {
-  await apiClient.delete(apiRoutes.parking.detail(tripId, driver));
-}

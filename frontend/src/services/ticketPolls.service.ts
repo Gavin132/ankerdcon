@@ -1,6 +1,17 @@
 import { apiClient } from "../lib/api/client";
 import { apiRoutes } from "../config/api-routes";
-import type { TicketPoll } from "../types";
+import type { TicketMark, TicketPoll } from "../types";
+
+/** Posts "who brings a car?" with a button per number of seats in the Discord channel. */
+export async function postCarCall(tripId: string): Promise<void> {
+  await apiClient.post(apiRoutes.discord.carCall(tripId));
+}
+
+/** Who answered "Ik weet het nog niet" on the car message and has not registered a car since (admins). */
+export async function getCarCallUnsure(tripId: string): Promise<string[]> {
+  const { data } = await apiClient.get<{ unsure: string[] }>(apiRoutes.discord.carCallUnsure(tripId));
+  return data.unsure;
+}
 
 /** The trip's ticket vote, or null when there is none. */
 export async function getTicketPoll(tripId: string): Promise<TicketPoll | null> {
@@ -28,6 +39,23 @@ export async function markTicketsBought(tripId: string, buyer: string, optionId:
   return data;
 }
 
+/** Stops the voting, or opens it again. */
+export async function closeTicketPoll(tripId: string, closed: boolean): Promise<TicketPoll> {
+  const { data } = await apiClient.put<TicketPoll>(apiRoutes.ticketPolls.closed(tripId), { closed });
+  return data;
+}
+
 export async function deleteTicketPoll(tripId: string): Promise<void> {
   await apiClient.delete(apiRoutes.ticketPolls.trip(tripId));
+}
+
+/** Who an admin marked by hand as having a ticket or not (admins). */
+export async function getTicketMarks(tripId: string): Promise<TicketMark[]> {
+  const { data } = await apiClient.get<TicketMark[]>(apiRoutes.ticketPolls.marks(tripId));
+  return data;
+}
+
+/** `hasTicket` null takes the mark away, so the payment requests decide again. */
+export async function setTicketMark(tripId: string, userName: string, hasTicket: boolean | null): Promise<void> {
+  await apiClient.put(apiRoutes.ticketPolls.marks(tripId), { user_name: userName, has_ticket: hasTicket });
 }

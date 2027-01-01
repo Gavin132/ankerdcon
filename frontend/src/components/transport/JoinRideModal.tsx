@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TripSheet } from "../trip/TripSheet";
 import { DayChips } from "../trip/DayChips";
+import { SheetRows } from "../trip/SheetRow";
 import { RideRow } from "./RideRow";
 import { useRides } from "../../hooks/useRides";
 import { useMeals } from "../../hooks/useMeals";
-import { useCurrentUser, useUsers } from "../../hooks/useUsers";
+import { useCurrentUser, useMyNames, useUsers } from "../../hooks/useUsers";
 import { useCalendar } from "../../hooks/useCalendar";
 import { parseEventDate, toDateKey } from "../../utils/date";
 import { planQuickRide } from "../../utils/quickRide";
-import { buildTrip, tripGaps, tripIdOf } from "../../utils/trips";
-import { dayForDateKey } from "../../utils/transportView";
+import { buildTrip, goesHomeDaily, tripGaps, tripIdOf, tripRides } from "../../utils/trips";
+import { MyWay } from "./MyWay";
+import { useIsViewer } from "../../hooks/useIsViewer";
+import { toast } from "../../store/toast.store";
+import { errorText } from "../../utils/errorText";
+import { useSetTransportAnswer, useTransportAnswers } from "../../hooks/useRides";
+import { dayForDateKey, needsAWay } from "../../utils/transportView";
 import { getNow } from "../../store/time.store";
 import type { CalendarEvent, Direction, Ride } from "../../types";
 
@@ -47,6 +53,10 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
   const trip = useMemo(() => buildTrip(allEvents, tripIdOf(event)), [allEvents, event]);
   const days = trip?.days ?? [];
 
+  const { data: answers = [] } = useTransportAnswers(trip?.id ?? "");
+  const setAnswer = useSetTransportAnswer(trip?.id ?? "", me?.name ?? "");
+  const viewer = useIsViewer();
+  const { isMine: isMyName } = useMyNames();
   const [activeDayId, setActiveDayId] = useState<string>(event.id);
   const [expandedRideId, setExpandedRideId] = useState<string | null>(null);
   const sectionRefs = useRef<Partial<Record<Direction, HTMLElement | null>>>({});
@@ -58,7 +68,7 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
     if (!open) return;
     setExpandedRideId(null);
     if (days.length > 0) {
-      const plan = planQuickRide(days.map((d) => d.date));
+      const plan = planQuickRide(days.map((d) => d.date), undefined, event.event_type === "concert");
       setActiveDayId(dayForDateKey(days, plan.departure.slice(0, 10)));
     }
     if (initialDirection === "Outbound") {
@@ -74,11 +84,8 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
   const activeKey = activeDay ? toDateKey(activeDay.date) : toDateKey(parseEventDate(event.date) ?? getNow());
 
   // A day with someone still without Heen or Terug gets the amber dot, as in the Vervoer sheet.
-  const gaps = trip ? tripGaps(trip, rides, meals, users).transport : [];
-  const dayNeedsAttention = (id: string) =>
-    !!trip &&
-    ((id === days[0]?.ev.id && gaps.some((g) => g.items.includes("Heen"))) ||
-      (id === days[days.length - 1]?.ev.id && gaps.some((g) => g.items.includes("Terug"))));
+  const gaps = trip ? tripGaps(trip, rides, meals, users, answers).transport : [];
+  const dayNeedsAttention = (id: string) => gaps.some((g) => g.dayIds.includes(id));
 
   // Still shown up to an hour after departure (dimmed), then dropped: no point offering a ride that's long gone.
   const dayRides = rides.filter((r) => {
@@ -93,6 +100,10 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
   const isMine = (r: Ride) =>
     !!me && (resolve(r.driver) === me.name || r.passengers.some((p) => resolve(p) === me.name));
 
+  // Nobody drives yet, or not your way: say you are looking, so whoever does drive sees it.
+  const asks = (direction: "Inbound" | "Outbound") =>
+    !viewer && !!me && !!trip && !!activeDay && needsAWay(trip, activeDay.ev.id, direction, tripRides(rides, meals, trip), isMyName);
+
   function close() {
     setExpandedRideId(null);
     onClose();
@@ -104,52 +115,54 @@ export function JoinRideModal({ open, onClose, event, initialDirection, onOfferI
   }
 
   return (
-    <TripSheet open={open} onClose={close} title="Meerijden" subtitle={`Ritten voor ${event.event_name}`}>
-      <div className="space-y-5">
-        {days.length > 1 && (
-          <DayChips days={days} value={activeDay.ev.id} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
-        )}
-
-        <div className="space-y-6">
-          {SECTIONS.map(({ direction, label }) => {
-            const sectionRides = dayRides.filter((r) => r.direction === direction).sort((a, b) => departureOf(a) - departureOf(b));
-            return (
-              <section
-                key={direction}
-                ref={(el) => { sectionRefs.current[direction] = el; }}
-                className="scroll-mt-2 space-y-2.5"
-              >
-                <h3 className="flex items-baseline gap-2 font-display text-[22px] font-extrabold uppercase leading-none text-ink">
-                  {label}
-                  {sectionRides.length > 0 && (
-                    <span className="font-mono text-[12px] font-semibold tabular-nums text-ink-3">{sectionRides.length}</span>
-                  )}
-                </h3>
-
-                {sectionRides.length === 0 ? (
-                  <p className="py-1 text-xs text-ink-3">Nog geen rit.</p>
-                ) : (
-                  <div className="card-surface divide-y divide-line overflow-hidden">
-                    {sectionRides.map((ride) => (
-                      <RideRow
-                        key={ride.id}
-                        ride={ride}
-                        userNames={userNames}
-                        mine={isMine(ride)}
-                        expanded={expandedRideId === ride.id}
-                        onToggle={() => setExpandedRideId((prev) => (prev === ride.id ? null : ride.id))}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
-            );
-          })}
-        </div>
-
-        <button type="button" onClick={onOfferInstead} className="text-xs font-semibold text-brand-text hover:underline">
-          Zelf een rit aanbieden?
-        </button>
+    <TripSheet
+      open={open}
+      onClose={close}
+      title="Meerijden"
+      subtitle={event.event_name}
+      // "Ik rijd" is the same thing.
+      footer={SECTIONS.some(({ direction }) => asks(direction)) ? undefined : <button type="button" onClick={onOfferInstead} className="btn-soft w-full">Rit aanbieden</button>}
+      headerExtra={days.length > 1 ? (
+        <DayChips days={days} value={activeDay.ev.id} onChange={(id) => id && pickDay(id)} attention={dayNeedsAttention} />
+      ) : undefined}
+    >
+      <div className="space-y-8">
+        {SECTIONS.map(({ direction, label }) => {
+          const sectionRides = dayRides.filter((r) => r.direction === direction).sort((a, b) => departureOf(a) - departureOf(b));
+          return (
+            <section key={direction} ref={(el) => { sectionRefs.current[direction] = el; }} className="scroll-mt-2">
+              <h3 className="section-label mb-2">{label}</h3>
+              {asks(direction) && (
+                <div className="mb-3">
+                  <MyWay
+                    direction={direction}
+                    answer={answers.find((a) => a.direction === direction && isMyName(a.user_name))?.answer ?? null}
+                    everyDay={!!trip && goesHomeDaily(trip) && days.length > 1}
+                    onDrive={onOfferInstead}
+                    onAnswer={(answer) => setAnswer.mutate(
+                      { direction, answer },
+                      { onError: (e) => toast("error", errorText(e, "Kon je antwoord niet opslaan. Probeer opnieuw.")) },
+                    )}
+                  />
+                </div>
+              )}
+              {sectionRides.length === 0 ? !asks(direction) && <p className="text-[15px] text-ink-2">Nog geen rit.</p> : (
+                <SheetRows label={label}>
+                  {sectionRides.map((ride) => (
+                    <RideRow
+                      key={ride.id}
+                      ride={ride}
+                      userNames={userNames}
+                      mine={isMine(ride)}
+                      expanded={expandedRideId === ride.id}
+                      onToggle={() => setExpandedRideId((prev) => (prev === ride.id ? null : ride.id))}
+                    />
+                  ))}
+                </SheetRows>
+              )}
+            </section>
+          );
+        })}
       </div>
     </TripSheet>
   );

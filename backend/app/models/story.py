@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Optional
 
 from pydantic import BaseModel, computed_field
+from app.core.thumbnails import motion_url_of
 
 VIDEO_EXTENSIONS = (".mp4", ".mov", ".webm")
 
@@ -18,19 +18,24 @@ class StoryPhoto(BaseModel):
     seq: int
     uploaded_by: str
     image_url: str
-    poster_url: Optional[str] = None
+    poster_url: str | None = None
     # Lighter copies for grids (thumb_url) and the story viewer (preview_url, only for a big photo);
     # None for what was added before they existed. The original is `image_url`.
-    thumb_url: Optional[str] = None
-    preview_url: Optional[str] = None
+    thumb_url: str | None = None
+    preview_url: str | None = None
     created_at: str
     # Only for a photo of a day with no event day of its own (see migration v2.43); None for a photo of the event day.
-    taken_on: Optional[str] = None
+    taken_on: str | None = None
 
     @computed_field
     @property
     def media_type(self) -> str:
         return media_type_of(self.image_url)
+
+    @computed_field
+    @property
+    def motion_url(self) -> str | None:
+        return motion_url_of(self.image_url)
 
 
 class StorySeenState(BaseModel):
@@ -62,14 +67,14 @@ class UserStoryPhoto(BaseModel):
     """A photo on someone's profile: the photo plus which event it was taken at."""
     id: str
     image_url: str
-    poster_url: Optional[str] = None
-    thumb_url: Optional[str] = None
-    preview_url: Optional[str] = None
+    poster_url: str | None = None
+    thumb_url: str | None = None
+    preview_url: str | None = None
     created_at: str
     event_day_id: str
-    event_id: Optional[str] = None
-    event_name: Optional[str] = None
-    date: Optional[str] = None
+    event_id: str | None = None
+    event_name: str | None = None
+    date: str | None = None
 
     @computed_field
     @property
