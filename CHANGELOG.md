@@ -7,13 +7,15 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 - **Counting down to the second:** Instellingen has "Aftellen tot op de seconde". With it on, the Hub and the event page show days, hours,
   minutes and seconds until an event begins. Off to start with.
-- **The ride buttons on the Hub are in the card of the event** they are for. "Instappen" shows once somebody else drives. On an event day
+- **The ride buttons on the Hub are in the card of the event** they are for. On an event day
   they stay straight under today's plan.
 - **Rooms:** the list of names says who already sleeps where. **Programma** shows long activity names on two lines.
 - **Admins: Beheer uses the whole screen on a computer.** Mensen is a table of who misses what, Vervoer has the map beside the cars, Tickets
   shows who has one beside who has not, Geld shows people and expenses together, and every event on the start page has its numbers.
 - **Ticketkeuze is calmer:** your own choice on top, and under it one row each for who has not chosen yet and choosing for somebody else. What
   only admins can do is behind "Poll beheren".
+- **Admins: Beheer slides on a phone.** A page comes in from the right over the menu, and a swipe to the right brings the menu back, where you
+  left it.
 - **Admins: giving a badge is easy to find.** Badges has a button "Badge geven", an opened badge has "Geef deze badge aan", and a member under
   Leden has a row with their badges.
 - **A ticket poll can be closed** without saying who bought the tickets. Everybody can still look (the tab has a lock), only an admin can

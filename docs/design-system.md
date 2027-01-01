@@ -348,6 +348,11 @@ beside each other what is one tap further on a phone: `OpenPointsTable`, the map
 `AdminList` puts its rows in two columns there (`single` when it already stands beside something). A page that is one short form stays
 `width="narrow"`. The phone layout does not change with it.
 
+**Below `lg` the menu (`AdminHomePage`) stays mounted and every other page slides in over it from the right** (`AdminSlide`), so it is where you
+left it. The arrow, the phone's back button and a swipe to the right (`utils/swipeBack.ts`) slide the page away; the swipe always goes to the menu.
+It leaves alone what needs a sideways finger (a map, a slider, a strip that scrolls), the 20 px at the edge that belong to the phone's own
+gesture, and selecting or sorting. With reduced motion nothing slides. From `lg` there is the sidebar and nothing moves.
+
 An admin page shows the list or the answer, and hides the tools until they are asked for.
 
 - **`AdminPage`** is the frame, **`AdminHead`** the title with at most one main button. In a section with more pages the title is the switch
