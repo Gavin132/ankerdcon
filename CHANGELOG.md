@@ -7,6 +7,7 @@ All notable changes to Ankerd Con are documented here.
 ## [Unreleased]
 
 ## [2.3.4] - Not announced yet
+- **Hotel** is in order again: first the hotel itself, then one list of rooms with yours on top and the rest by number.
 - **Admins: a reminder also counts for who uses push.** "Herinneren" said they could not be reached, although their phone got the message.
 - **Counting down to the second:** Instellingen has "Aftellen tot op de seconde". With it on, the Hub and the event page show days, hours,
   minutes and seconds until an event begins. Off to start with.

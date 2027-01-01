@@ -28,6 +28,14 @@ export function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} en ${names[names.length - 1]}`;
 }
 
+/** Your own room first, then by number (9 before 10); rooms without one come last. */
+export function roomsInOrder<T extends { room_number?: string | null }>(rooms: T[], isMine: (room: T) => boolean): T[] {
+  return [...rooms].sort((a, b) =>
+    Number(isMine(b)) - Number(isMine(a))
+    || Number(!a.room_number) - Number(!b.room_number)
+    || (a.room_number ?? "").localeCompare(b.room_number ?? "", "nl", { numeric: true }));
+}
+
 export interface RoomDuplicate {
   person: Person;
   /** The rooms this person is in, in the order the rooms come. Always two or more. */

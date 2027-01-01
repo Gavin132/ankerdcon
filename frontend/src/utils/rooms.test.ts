@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duplicateNotice, moveHint, otherRoomsOf, peopleInOtherRooms, peopleInSeveralRooms, roomLabel, roomMoveMessage } from "./rooms";
+import { duplicateNotice, moveHint, otherRoomsOf, peopleInOtherRooms, peopleInSeveralRooms, roomLabel, roomMoveMessage, roomsInOrder } from "./rooms";
 import type { HotelRoom, User } from "../types";
 
 const user = (extra: Partial<User> & { name: string }): User => ({ ...({} as User), ...extra });
@@ -119,5 +119,12 @@ describe("roomLabel", () => {
   it("is the number, or a room without one", () => {
     expect(roomLabel({ room_number: "214" })).toBe("kamer 214");
     expect(roomLabel({ room_number: null })).toBe("een kamer zonder nummer");
+  });
+});
+
+describe("roomsInOrder", () => {
+  it("puts your room first, then counts like a person, with rooms without a number last", () => {
+    const rooms = [{ room_number: "101" }, { room_number: null }, { room_number: "99" }, { room_number: "216" }];
+    expect(roomsInOrder(rooms, (r) => r.room_number === "216").map((r) => r.room_number)).toEqual(["216", "99", "101", null]);
   });
 });

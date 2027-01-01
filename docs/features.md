@@ -308,8 +308,9 @@ back on the last is enough, without one every day somebody goes needs both.
 
 ## Hotel rooms
 
-The sheet starts with the address, the name the hotel is booked under (`hotel_booking_name`, filled in with the event) and the
-hotel's notes, then the rooms.
+The sheet has two parts. **Het hotel**: the address, the name the hotel is booked under (`hotel_booking_name`, filled in with the
+event) and the hotel's notes. **Kamers**: one list with your own room on top and the others by number (`roomsInOrder`), each saying
+"vol" or how many beds are free, and as the last row who has no room yet.
 
 `pages/trip/TripRoomsTab.tsx`, `backend/app/routers/calendar.py`. Rooms belong to
 the trip's parent event. A room may exist before it has a number (hotels assign

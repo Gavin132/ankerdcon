@@ -35,6 +35,7 @@ import {
   roomHeading,
   roomLabel,
   roomMoveMessage,
+  roomsInOrder,
   type RoomDuplicate,
 } from "../../utils/rooms";
 import { roomCreatePayload, roomEditPayload, type RoomFormValues } from "../../utils/roomForm";
@@ -461,52 +462,10 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
   }
 
   const isMine = (r: HotelRoom) => r.occupants.some((n) => myNames.includes(n));
-  const isFull = (r: HotelRoom) => r.capacity != null && groupPeople(r.occupants, users).length >= r.capacity;
-  const groups = [
-    { label: "Jouw kamer", rooms: rooms.filter(isMine) },
-    { label: "Nog plek", rooms: rooms.filter((r) => !isMine(r) && !isFull(r)) },
-    { label: "Vol", rooms: rooms.filter((r) => !isMine(r) && isFull(r)) },
-  ].filter((g) => g.rooms.length > 0);
+  const myRoom = rooms.find(isMine);
   const numbered = rooms.some((r) => !!r.room_number);
   const address = info.hotel_location || info.location;
-  const facts = (address || info.hotel_booking_name || info.hotel_info) && (
-    <SheetRows label="Het hotel">
-      {info.hotel_booking_name && <SheetRow title="Geboekt op naam van" sub={info.hotel_booking_name} />}
-      {address && (
-        <ClosedRow label="Adres" answer={address.split(",")[0]} open={fact === "address"} onToggle={() => setFact(fact === "address" ? null : "address")}>
-          <a href={`https://maps.google.com/?q=${encodeURIComponent(address)}`} target="_blank" rel="noopener noreferrer" className="block break-words text-[15px] text-brand-text hover:underline">{address}</a>
-        </ClosedRow>
-      )}
-      {info.hotel_info && (
-        <ClosedRow label="Goed om te weten" answer={info.hotel_info} open={fact === "info"} onToggle={() => setFact(fact === "info" ? null : "info")}>
-          <p className="whitespace-pre-wrap break-words text-[15px] text-ink">{info.hotel_info}</p>
-        </ClosedRow>
-      )}
-    </SheetRows>
-  );
-  const group = (g: (typeof groups)[number]) => (
-    <section key={g.label}>
-      <h3 className="section-label mb-2">{g.label}</h3>
-      <SheetRows label={g.label}>
-        {g.rooms.map((room) => (
-          <RoomRow
-            key={room.id}
-            room={room}
-            eventId={id!}
-            users={users}
-            currentUserName={currentUserName}
-            myNames={myNames}
-            duplicates={duplicates}
-            canEdit={canEdit}
-            myRoom={rooms.find(isMine)}
-            numbered={numbered}
-            onEdit={setModalRoom}
-          />
-        ))}
-      </SheetRows>
-    </section>
-  );
-  const mineFirst = groups[0]?.label === "Jouw kamer";
+  const toggleFact = (key: string) => setFact(fact === key ? null : key);
 
   return (
     <TripSheet
@@ -517,27 +476,69 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
       footer={canEdit && (isAdmin || !isTripOver(trip)) ? <button type="button" onClick={() => setModalRoom("new")} className="btn-soft w-full">Nieuwe kamer</button> : undefined}
     >
       <div className="space-y-8">
-        {/* Rooms made before "a person sleeps in one room" can still hold somebody twice: they fix it by picking a room again. */}
-        {duplicates.length > 0 && showDuplicates && (
-          <div className="notice-warn px-4 py-3" role="status">
-            <p className="break-words text-[15px] font-semibold leading-snug text-warn">{duplicateNotice(duplicates)}</p>
-            <p className="mt-1 text-[13px] leading-snug text-ink-2">Open de juiste kamer, tik op &quot;Kamer wijzigen&quot; en kies {duplicates.length === 1 ? "die persoon" : "ze"} daar opnieuw.</p>
-          </div>
+        {(address || info.hotel_booking_name || info.hotel_info) && (
+          <section aria-label="Het hotel">
+            <h3 className="section-label mb-2">Het hotel</h3>
+            <SheetRows label="Het hotel">
+              {address && (
+                <SheetRow title="Adres" sub={address.split(",")[0]} expanded={fact === "address"} onClick={() => toggleFact("address")}>
+                  {fact === "address" && <a href={`https://maps.google.com/?q=${encodeURIComponent(address)}`} target="_blank" rel="noopener noreferrer" className="block break-words px-5 pb-4 text-[15px] text-brand-text hover:underline">{address}</a>}
+                </SheetRow>
+              )}
+              {info.hotel_booking_name && <SheetRow title="Geboekt op naam van" sub={info.hotel_booking_name} />}
+              {info.hotel_info && (
+                <SheetRow title="Goed om te weten" sub={fact === "info" ? undefined : <span className="line-clamp-1">{info.hotel_info}</span>} expanded={fact === "info"} onClick={() => toggleFact("info")}>
+                  {fact === "info" && <p className="whitespace-pre-wrap break-words px-5 pb-4 text-[15px] text-ink">{info.hotel_info}</p>}
+                </SheetRow>
+              )}
+            </SheetRows>
+          </section>
         )}
 
-        {mineFirst && group(groups[0])}
-        {facts}
-        {isLoading ? <div className="h-40 animate-pulse rounded-xl bg-sunken" /> : rooms.length === 0 ? (
-          <EmptyState compact icon={<BedDouble size={22} />} title="Nog geen kamers" description={canEdit ? "Maak de eerste kamer aan." : undefined} />
-        ) : groups.slice(mineFirst ? 1 : 0).map(group)}
-
-        {unassigned.length > 0 && rooms.length > 0 && (
-          <SheetRows label="Zonder kamer">
-            <ClosedRow label="Nog geen kamer" answer={`${unassigned.length} ${unassigned.length === 1 ? "persoon" : "mensen"}`} open={fact === "without"} onToggle={() => setFact(fact === "without" ? null : "without")}>
-              <p className="text-[15px] text-ink">{joinNames(unassigned.map((n) => findUser(users, n)?.name ?? n))}</p>
-            </ClosedRow>
-          </SheetRows>
-        )}
+        <section aria-label="Kamers">
+          <h3 className="section-label mb-2">Kamers</h3>
+          {/* Rooms made before "a person sleeps in one room" can still hold somebody twice: they fix it by picking a room again. */}
+          {duplicates.length > 0 && showDuplicates && (
+            <div className="notice-warn mb-2 px-4 py-3" role="status">
+              <p className="break-words text-[15px] font-semibold leading-snug text-warn">{duplicateNotice(duplicates)}</p>
+              <p className="mt-1 text-[13px] leading-snug text-ink-2">Open de juiste kamer, tik op &quot;Kamer wijzigen&quot; en kies {duplicates.length === 1 ? "die persoon" : "ze"} daar opnieuw.</p>
+            </div>
+          )}
+          {isLoading ? <div className="h-40 animate-pulse rounded-xl bg-sunken" /> : rooms.length === 0 ? (
+            <EmptyState compact icon={<BedDouble size={22} />} title="Nog geen kamers" description={canEdit ? "Maak de eerste kamer aan." : undefined} />
+          ) : (
+            <SheetRows label="Kamers">
+              {/* One list by number, so a room is where you look for it; "vol" or "2 vrij" is on the row. */}
+              {roomsInOrder(rooms, isMine).map((room) => (
+                <RoomRow
+                  key={room.id}
+                  room={room}
+                  eventId={id!}
+                  users={users}
+                  currentUserName={currentUserName}
+                  myNames={myNames}
+                  duplicates={duplicates}
+                  canEdit={canEdit}
+                  myRoom={myRoom}
+                  numbered={numbered}
+                  onEdit={setModalRoom}
+                />
+              ))}
+              {unassigned.length > 0 && (
+                <SheetRow
+                  // The space of a room number, so the words line up with the names above.
+                  lead={numbered && <span aria-hidden className="min-w-[50px] shrink-0" />}
+                  title="Nog geen kamer"
+                  right={`${unassigned.length} ${unassigned.length === 1 ? "persoon" : "mensen"}`}
+                  expanded={fact === "without"}
+                  onClick={() => toggleFact("without")}
+                >
+                  {fact === "without" && <p className={`break-words pb-4 pr-5 text-[13px] leading-relaxed text-ink-2 ${numbered ? "pl-[82px]" : "pl-5"}`}>{joinNames(unassigned.map((n) => findUser(users, n)?.name ?? n))}</p>}
+                </SheetRow>
+              )}
+            </SheetRows>
+          )}
+        </section>
       </div>
 
       {/* ── Create / Edit modal ─────────────────────────────────────── */}
