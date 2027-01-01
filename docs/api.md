@@ -98,7 +98,7 @@ one place, `backend/app/routes.py`, and mirrored for the frontend in
 | `PATCH /rides/{id}` | owner | fill in or change `departure_time` and `start_location`, and `total_seats`, `end_location` and `parking_info` when sent (400 below the number of people in the car). `time_known: false` on a ride without a time saves the rest and leaves the time open; passengers get a message about a new time or place |
 | `DELETE /rides/{id}` | owner | remove a ride; passengers get a message |
 | `POST /rides/{id}/remove` | owner, admin | take the car away and put passengers in other cars: `{moves: [{name, ride_id}]}`. Only cars the same way that day; all moves or none (409 when a car filled up, the ride then stays). Everyone hears where they are now |
-| `POST /rides/{id}/late` | in the car | `{minutes}`: tells the others in your car that you are later. Only on the day of the ride (400), nothing is stored |
+| `POST /rides/{id}/late` | in the car | `{minutes}`: tells the others in your car that you are later. Only on the day of the ride or within six hours of leaving (400), nothing is stored |
 | `POST /rides/{id}/claim`, `…/leave` | member | take or leave a seat. 409 when somebody already sits in another car going the same way that day; with `switch: true` they leave that one (a driver cannot) |
 | `GET /rides/answers/{trip_id}` | member | who is looking for a lift (`lift`) or arranges it themselves (`self`), per direction |
 | `PUT /rides/answers/{trip_id}` | member | your own answer for a `direction`; `answer: null` takes it back |
@@ -161,7 +161,7 @@ Best-effort throughout; neither resolving means no pin.
 | `POST /expenses/` | member | add one. The shares must be positive, unique per person and add up to the bill exactly, except with `open_split` (no shares; everyone fills in their own). Optional `payment_url`, same providers as a settlement. |
 | `PUT /expenses/{id}/my-share` | member | open bills only: set what you owe (`amount`, 0 removes it); never more than what is still unclaimed, and fixed once paid or in a settlement |
 | `PUT /expenses/{id}` | payer (or admin) | change it. Text, date and event always; amount, currency, payer and split only while nobody else has paid or reported paying (409), and not at all while in an open settlement |
-| `DELETE /expenses/{id}` | owner | remove (refused with 409 while a share is in an open settlement) |
+| `DELETE /expenses/{id}` | owner | remove (409 while a share is in an open settlement, and, unless you are an admin, once somebody other than the payer has paid for it) |
 | `POST /expenses/receipt` | member | upload the photo of a receipt, returns its `url` |
 | `GET /admin/parking`, `PUT` / `DELETE /admin/parking/{spot_id}` | admin | every saved parking spot of every trip; `PUT {lat, lng}` moves one (and sets `placed_by` to the admin), `DELETE` clears it (Beheer > Alle lijsten > Parkeren) |
 | `GET /admin/planning/pins`, `PUT` / `DELETE /admin/planning/pins/{ride_id}` | admin | where each car stands on the planning map (`ride_plan_pins`) |
@@ -184,7 +184,7 @@ Best-effort throughout; neither resolving means no pin.
 | `POST /settlements/{id}/paid` | the payer | "I paid" a request |
 | `POST /settlements/{id}/confirm` | the receiver | "I received it": settles every covered share |
 | `POST /settlements/{id}/undo` | the receiver | take "I received it" back, within 15 minutes: the settlement and its shares are as before |
-| `DELETE /settlements/{id}` | either party | withdraw, or say it never arrived. Not once confirmed. |
+| `DELETE /settlements/{id}` | either party | withdraw, or say it never arrived. Not once confirmed. `?seen=requested` or `claimed` is the status on your screen: 409 when it is another one by now. |
 
 ### Content — `/badges`, `/announcements`, `/changelog`
 
@@ -318,7 +318,7 @@ and description are left out. Only registered when the built frontend exists.
 | Feedback | `GET /admin/feedback` (newest first), `PUT /admin/feedback/{id}` (status `new`, `seen` or `done`), `DELETE /admin/feedback/{id}` |
 | Meal categories (`/admin/meal-categories`) | list, create, update (name, order, switches), delete (409 while in use) |
 | Rides, meals | list, create, update, delete, bulk delete, remove one passenger or participant |
-| Events | list events and days, create, update (only the fields sent), delete (409 while rides, activities or expenses are linked to one of its days; who signed up gets a message), add a day, update or delete a day, `POST /admin/events/{id}/move` (`{first_date}`: every day by as much, with the rides and activities on them), remove one participant, bulk RSVP, bulk delete, bulk set group |
+| Events | list events and days, create, update (only the fields sent), delete (409 while rides, activities, expenses or photos are linked to one of its days; who signed up gets a message), add a day, update or delete a day, `POST /admin/events/{id}/move` (`{first_date}`: every day by as much, with the rides and activities on them), remove one participant, bulk RSVP, bulk delete, bulk set group |
 | Hotel rooms | list, delete (editing is for every member, see Calendar) |
 | Event groups | list, create, update, delete, bulk delete |
 | Badges | list, create, update, delete, reorder |

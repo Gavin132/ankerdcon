@@ -2,6 +2,8 @@ import re
 from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.core.names import RESERVED, clean_aliases, clean_name, name_key
+
 
 _HEX_RE = re.compile(r"#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 
@@ -53,11 +55,13 @@ class UpdateNameRequest(BaseModel):
     @field_validator("new_name")
     @classmethod
     def validate_name(cls, v: str) -> str:
-        v = v.strip()
+        v = clean_name(v)
         if len(v) < 2 or len(v) > 30:
             raise ValueError("Naam moet tussen 2 en 30 tekens zijn")
         if not re.match(r"^[\w\s\-\.]+$", v, re.UNICODE):
             raise ValueError("Naam mag alleen letters, cijfers, spaties, koppeltekens en punten bevatten")
+        if name_key(v) in RESERVED:
+            raise ValueError("Deze naam gebruikt de app zelf al. Kies een andere.")
         return v
 
 
@@ -99,6 +103,11 @@ class UpdatePreferencesRequest(BaseModel):
         if self.quiet_hours_start is not None and self.quiet_hours_start == self.quiet_hours_end:
             raise ValueError("De stille uren mogen niet op hetzelfde uur beginnen en eindigen.")
         return self
+
+    @field_validator("aliases")
+    @classmethod
+    def valid_aliases(cls, v: list[str] | None) -> list[str] | None:
+        return v if v is None else clean_aliases(v)
 
     @field_validator("notification_categories")
     @classmethod
@@ -168,6 +177,11 @@ class CompleteOnboardingRequest(BaseModel):
     allow_dm: bool = True
     aliases: list[str] | None = None
     notification_categories: list[str] | None = None
+
+    @field_validator("aliases")
+    @classmethod
+    def valid_aliases(cls, v: list[str] | None) -> list[str] | None:
+        return v if v is None else clean_aliases(v)
 
     @field_validator("notification_categories")
     @classmethod

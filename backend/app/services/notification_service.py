@@ -201,14 +201,15 @@ def send_waiting() -> None:
 
 
 def _deliver(bot_token: str, profiles: list[dict], category: str, content: str, url: str) -> int:
-    """A Discord DM to who takes those, and a push to all of them. How many DMs went out."""
+    """A push to all of them, and a Discord DM to who takes those. How many DMs went out. The push goes first: when Discord
+    does not answer, every DM waits for its time-out."""
+    title = _PUSH_TITLES.get(category, _APP_TITLE)
+    push_service.send_push(get_settings(), [p["name"] for p in profiles], title, push_service.headline(content, title), url)
     dm_sent = 0
     for profile in profiles:
         if bot_token and profile.get("allow_dm", True) and profile.get("discord_id"):
             discord_bot.send_dm(bot_token, profile["discord_id"], content)
             dm_sent += 1
-    title = _PUSH_TITLES.get(category, _APP_TITLE)
-    push_service.send_push(get_settings(), [p["name"] for p in profiles], title, push_service.headline(content, title), url)
     return dm_sent
 
 
@@ -327,6 +328,6 @@ def send_personal_dm(bot_token: str, profile_id: str, content: str, title: str =
     profile = rows[0]
     if not profile.get("is_active", True):
         return
+    push_service.send_push(get_settings(), [profile["name"]], title, push_service.headline(content, title))
     if bot_token and profile.get("allow_dm", True) and profile.get("discord_id"):
         discord_bot.send_dm(bot_token, profile["discord_id"], content)
-    push_service.send_push(get_settings(), [profile["name"]], title, push_service.headline(content, title))

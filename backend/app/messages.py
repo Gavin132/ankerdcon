@@ -59,6 +59,7 @@ DM_EVENT_REMINDER_DAY_OF = "🎉 **Vandaag is het zover: {event_name}!**{locatio
 DM_EVENT_MOVED = "📅 **{event_name} is verplaatst naar {date}**\nJe aanmelding, ritten en activiteiten zijn mee verplaatst. Kun je dan niet? Meld je dan af in de app.{link_line}"
 DM_EVENT_DAY_ADDED = "📅 **{event_name} heeft er een dag bij: {date}**\nKom je die dag ook? Meld je aan in de app, want dat gaat niet vanzelf.{link_line}"
 DM_EVENT_DELETED = "📅 **{event_name} gaat niet door**\nHet staat niet meer in de app en je aanmelding is vervallen."
+DM_EVENT_DAY_GONE = "📅 **{event_name} gaat niet door op {date}**\nDie dag staat niet meer in de app en je aanmelding ervoor is vervallen."
 DM_RIDE_CREATED = "🚗 **{driver} heeft een nieuwe rit aangemaakt**\n🕐 Vertrek: {departure_time}\n📍 Vanaf: {start_location}\n\nOpen de app om je aan te melden."
 DM_RIDE_REMINDER_DRIVER = "🚗 **Je vertrekt om {time} vanaf {start_location}**\n{riders_line}"
 DM_RIDE_REMINDER_PASSENGER = "🚗 **{driver} vertrekt om {time} vanaf {start_location}**\nZorg dat je er op tijd bent."

@@ -6,7 +6,7 @@ import { CalendarDays } from "lucide-react";
 import { useCalendar } from "../../hooks/useCalendar";
 import { usePageHeader } from "../../hooks/usePageHeader";
 import { routes } from "../../config/routes";
-import { buildTrip, isTripTabId, visibleTripTabs, type TripTabId } from "../../utils/trips";
+import { buildTrip, isTripTabId, tripIdOf, visibleTripTabs, type TripTabId } from "../../utils/trips";
 import { type TripOutletContext } from "./tripContext";
 import { EmptyState } from "../../components/common/EmptyState";
 
@@ -56,6 +56,9 @@ export function TripLayout() {
     if (dayEvent?.multi_day_id) {
       return <Navigate to={routes.trip.view(dayEvent.multi_day_id, activeTab, dayEvent.id)} replace />;
     }
+    // The event had more days when this link was shared, and goes by the id of its one day now.
+    const onlyDay = events.find((e) => e.event_id === tripId);
+    if (onlyDay) return <Navigate to={routes.trip.view(tripIdOf(onlyDay), activeTab)} replace />;
     return (
       <EmptyState
         icon={<CalendarDays size={22} />}

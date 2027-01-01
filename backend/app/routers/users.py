@@ -12,6 +12,7 @@ from app.config import Settings, get_settings
 from app.constants import Tables
 from app.core import minio_client
 from app.core.logging import get_logger
+from app.core.names import name_key
 from app.core.uploads import clean_image, read_capped
 from app.dependencies import _is_admin, _names_left_on_records, act_as, get_current_user, _strip_discriminator
 from app.models.user import CompleteOnboardingRequest, LocationPingRequest, UpdateNameRequest, UpdatePreferencesRequest, User
@@ -58,7 +59,7 @@ def _names_claimed_by_others(names: list[str], current_user: str) -> list[str]:
     """Names that already belong to someone else — as their current name or
     one of their former names (aliases). Rides, meals and trips record people
     by name, so claiming one of those would hand you their sign-ups."""
-    wanted = {n.strip().casefold(): n for n in names if n and n.strip()}
+    wanted = {name_key(n): n for n in names if n and n.strip()}
     if not wanted:
         return []
     try:
@@ -70,20 +71,33 @@ def _names_claimed_by_others(names: list[str], current_user: str) -> list[str]:
     for row in rows:
         if row["name"] == current_user:
             continue
-        taken.update(n.casefold() for n in [row["name"], row.get("discord_username"), *(row.get("aliases") or [])] if n)
+        taken.update(name_key(n) for n in [row["name"], row.get("discord_username"), *(row.get("aliases") or [])] if n)
     # A deleted member's name stays on their expenses and rides. Handing it to a new member would
     # let them request payment for the debts left under it, so those names are taken too, unless
     # they are one of the caller's own (a former name of theirs is still theirs).
-    mine = {current_user.casefold()}
+    mine = {name_key(current_user)}
     for row in rows:
         if row["name"] == current_user:
-            mine.update(a.casefold() for a in (row.get("aliases") or []) if a)
+            mine.update(name_key(a) for a in (row.get("aliases") or []) if a)
     taken.update(_names_left_on_records() - mine)
     return [original for key, original in wanted.items() if key in taken]
 
 
+def keep_names_in_use(removed: set[str]) -> None:
+    """A former name still stands on expenses and rides. Without it those belong to nobody: a debt would be gone."""
+    if not removed:
+        return
+    on_records = _names_left_on_records()
+    in_use = sorted(n for n in removed if name_key(n) in on_records)
+    if in_use:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"{' en '.join(in_use)} kan niet weg: er staan nog ritten of uitgaven onder die naam.",
+        )
+
+
 def _reject_claimed_aliases(aliases: list[str] | None, current_user: str) -> None:
-    if not aliases:
+    if aliases is None:
         return
     # Only aliases being added now: an overlap already in older data
     # shouldn't stop someone from saving the rest of their profile.
@@ -93,6 +107,7 @@ def _reject_claimed_aliases(aliases: list[str] | None, current_user: str) -> Non
         logger.error("Failed to fetch aliases for %s: %s", current_user, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     existing = set((row.data[0].get("aliases") or []) if row.data else [])
+    keep_names_in_use(existing - set(aliases))
     claimed = _names_claimed_by_others([a for a in aliases if a not in existing], current_user)
     if claimed:
         raise HTTPException(
@@ -313,7 +328,7 @@ def complete_onboarding(
         updates["color"] = body.color
     if body.banner_color is not None:
         updates["banner_color"] = body.banner_color
-    if body.aliases is not None:
+    if body.aliases:
         _reject_claimed_aliases(body.aliases, current_user)
         updates["aliases"] = body.aliases
     if body.notification_categories is not None:
@@ -321,8 +336,6 @@ def complete_onboarding(
         updates["notification_categories"] = body.notification_categories
     # Nicknames are optional (somebody without one typed something just to get past the step). Sending none keeps
     # what an admin already typed in, rather than wiping it.
-    if not any(a.strip() for a in body.aliases or []):
-        updates.pop("aliases", None)
 
     try:
         supabase.table(Tables.PROFILES).update(updates).eq("name", current_user).execute()
@@ -511,8 +524,8 @@ def export_my_data(current_user: str = Depends(get_current_user)) -> Response:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Profiel niet gevonden.")
     profile = resp.data[0]
     aliases = [a for a in (profile.get("aliases") or []) if a]
-    taken = {a.casefold() for a in _names_claimed_by_others(aliases, current_user)}
-    names = [profile["name"], *[a for a in aliases if a.casefold() not in taken]]
+    taken = {name_key(a) for a in _names_claimed_by_others(aliases, current_user)}
+    names = [profile["name"], *[a for a in aliases if name_key(a) not in taken]]
 
     data = member_export.build_export(profile, names)
     body = json.dumps(data, ensure_ascii=False, indent=2, default=str)

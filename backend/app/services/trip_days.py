@@ -37,17 +37,28 @@ def _shifted(when: Any, days: int) -> str | None:
     return (date.fromisoformat(text[:10]) + timedelta(days=days)).isoformat() + text[10:]
 
 
-def move_activity_cars(meal: dict, new_time: str | None) -> None:
-    """An activity gets another time: the ride to it moves just as far, and gets its reminder again. Never raises."""
-    if not new_time or not meal.get("id"):
+def move_activity_cars(meal: dict, updates: dict) -> None:
+    """An activity gets another time or day (`updates`, of the meal that was): the ride to it moves just as far, and gets
+    its reminder again. Never raises."""
+    new_time = updates.get("time")
+    other_day = updates.get("linked_event_id", meal.get("linked_event_id")) != meal.get("linked_event_id")
+    if not (new_time or other_day) or not meal.get("id"):
         return
     try:
-        by = datetime.fromisoformat(str(new_time)[:16]) - datetime.fromisoformat(str(meal.get("time") or "")[:16])
-        if not by:
+        by = timedelta()
+        if new_time:
+            by = datetime.fromisoformat(str(new_time)[:16]) - datetime.fromisoformat(str(meal.get("time") or "")[:16])
+        if not by and not other_day:
             return
         for ride in supabase.table(Tables.RIDES).select("*").eq("linked_meal_id", meal["id"]).eq("direction", "Restaurant").execute().data or []:
-            leaves = datetime.fromisoformat(str(ride.get("departure_time") or "")[:16]) + by
-            after = {"departure_time": leaves.isoformat(timespec="minutes"), **({"reminded_at": None} if ride.get("reminded_at") else {})}
+            after: dict[str, Any] = {}
+            if by:
+                leaves = datetime.fromisoformat(str(ride.get("departure_time") or "")[:16]) + by
+                after = {"departure_time": leaves.isoformat(timespec="minutes"), **({"reminded_at": None} if ride.get("reminded_at") else {})}
+            if other_day and ride.get("linked_event_id"):
+                after["linked_event_id"] = updates["linked_event_id"]
+            if not after:
+                continue
             supabase.table(Tables.RIDES).update(after).eq("id", ride["id"]).execute()
     except Exception as e:
         logger.error("Could not move the cars to activity %s along: %s", meal["id"], e)
@@ -65,7 +76,10 @@ def move_days(days: list[dict], moves: dict[str, date], old_date: Callable[[str]
             after = {column: new, **(extra or {})}
             writes.append((table, row["id"], {k: row.get(k) for k in after}, after))
 
-    for day in days:
+    # An event has each date once, so the day at the front of the move goes first and makes room for the next.
+    first = next(((moves[d["id"]], was) for d in days if moves.get(d["id"]) and (was := old_date(d["date"]))), None)
+    later = bool(first and first[0] > first[1])
+    for day in sorted(days, key=lambda d: old_date(d["date"]) or date.min, reverse=later):
         target = moves.get(day["id"])
         was = old_date(day["date"])
         if not target or not was or target == was:

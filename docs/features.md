@@ -162,7 +162,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   to buy one) — that stays under Info.
 - **Tickets on the bill**: the new-expense form offers "Tickets <trip> invullen" for each priced ticket vote of a trip that is not
   over (and of the linked one). Everyone who picked a ticket is filled in under "Handmatig" at that ticket's price, so it is
-  one bill with different amounts and stays editable; "Weet ik nog niet" is left out and named (`TicketImport.tsx`,
+  one bill with different amounts and stays editable; "Weet ik nog niet" and who voted but is not signed up are left out and named (`TicketImport.tsx`,
   `utils/ticketShares.ts`). The buyer becomes "Betaald door" when you may pay in their name. "Bestelkosten" takes the
   fees of all the orders together and puts the same amount on everyone's ticket; cents that do not divide go to the payer.
 - **Nog niet gekozen** in the Ticketkeuze sheet has, for admins and while the vote is open, "Herinneren": a personal message to who has not voted (`/admin/trips/{id}/remind` with `vote`).
@@ -302,7 +302,7 @@ Whoever signed up gets a personal message when somebody else changes the time or
 - **Removing a car with people in it** opens `RemoveCarSheet` (the driver under Vervoer, an admin on the ride page, Ritten and
   Planning): per passenger another car the same way that day, already filled in with the emptiest first (`utils/rehome.ts`).
   `POST /rides/{id}/remove` moves them and deletes the ride in one step, and everyone gets a message.
-- **Ben je later?** (`LateCard.tsx`) is on the ride page on the day itself, for who is in the car: 5, 10, 15 or 30 minutes, sent
+- **Ben je later?** (`LateCard.tsx`) is on the ride page on the day itself and within six hours of leaving (so also at 23:50 for 00:30), for who is in the car: 5, 10, 15 or 30 minutes, sent
   to the others in that car. Nothing is kept.
 - The Vervoer sheet's third section is called Activiteiten and lists every activity with a car.
 
@@ -573,7 +573,8 @@ lines (one person per line) and their share is the sum of them; what nobody tick
   such as "Zwarte Opel Corsa" and a colour from the dots or one of their own; `car_description`, `car_color`, set
   under "Auto" on the profile page, shown with a colour dot on the profile card and on the page of a ride they drive)
   and, on the current trip, room. A name or alias belongs to one account only: the backend refuses (409) a nickname
-  that is somebody else's name or nickname, ignoring case, so one nickname cannot be on two accounts. Others see a popup with a "Bekijk profiel" button
+  that is somebody else's name or nickname, ignoring case, spaces and letters that only look the same (`core/names.py`), so one nickname cannot be on two accounts. A name
+  with rides, expenses or other data under it cannot be taken off either (409): what is stored under it would be nobody's. Others see a popup with a "Bekijk profiel" button
   (`components/common/UserProfilePopup.tsx`); it scrolls inside itself on small screens.
 - Renaming keeps history: old data stays under the old name, which becomes an alias. A list that shows people
   (who goes, the avatars, the counts, who is missing a ride) therefore groups the names that belong to one member

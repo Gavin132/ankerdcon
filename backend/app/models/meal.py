@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 
 from app.models.names import OneOrMoreNames
-from app.core.validation import WebUrl
+from app.core.validation import Cost, Moment, WebUrl
 from app.models.meal_category import MealCategory
 
 
@@ -31,7 +31,7 @@ class Meal(BaseModel):
 
 class CreateMealRequest(BaseModel):
     meal_name: str = Field(max_length=100)
-    time: str
+    time: Moment
     location: str = Field(default="", max_length=200)
     maps_url: WebUrl = None
     cost: str = Field(default="", max_length=100)
@@ -48,10 +48,10 @@ class CreateMealRequest(BaseModel):
 
 class UpdateMealRequest(BaseModel):
     meal_name: str | None = Field(default=None, max_length=100)
-    time: str | None = None
+    time: Moment | None = None
     location: str | None = Field(default=None, max_length=200)
     maps_url: WebUrl = None
-    cost: float | None = None
+    cost: Cost | None = None
     transport_needed: bool | None = None
     linked_event_id: str | None = None
     website: WebUrl = None

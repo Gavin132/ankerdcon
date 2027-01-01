@@ -12,6 +12,8 @@ from app.constants import Tables
 from app.core import impersonation
 from app.core.atomic import update_list
 from app.core.logging import get_logger
+from app.core.names import name_key
+from app.core.paging import fetch_all
 from app.core.meal_categories import default_category_id, list_meals_with_category, require_category
 from app.core.updates import build_updates
 from app.dependencies import _unique_profile_name, forget_viewer, get_admin_user
@@ -54,8 +56,10 @@ from app.models.calendar import Event, EventDay, HotelRoom
 from app.routers.calendar import _hotel_group_key
 from app.routers.expenses import assign_receipt_item, expense_in_open_settlement, share_in_open_settlement
 from app.routers.rides import _notify_ride_created
+from app.routers.users import keep_names_in_use
 from app.routers.settlements import confirm_settlement_of_share
 from app.services import change_messages
+from app.services.settle_up import build_name_resolver
 from app.services.reminder_scheduler import _parse_date as parse_day, countdown_date
 from app.services.trip_days import move_activity_cars, move_days, rename_trip
 from app.services.geocoding_service import resolve_location
@@ -139,15 +143,15 @@ def admin_list_users(_: str = Depends(get_admin_user)) -> list[User]:
     return users
 
 
-def _reject_taken_aliases(aliases: list[str]) -> None:
+def _reject_taken_aliases(aliases: list[str], member_id: str | None = None) -> None:
     """A new member may not be given a name somebody else goes by: their sign-ups are stored under it."""
     try:
-        rows = supabase.table(Tables.PROFILES).select("name, aliases").execute().data or []
+        rows = supabase.table(Tables.PROFILES).select("id, name, aliases").execute().data or []
     except Exception as e:
         logger.error("Failed to check aliases against other profiles: %s", e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
-    taken = {n.casefold() for r in rows for n in [r["name"], *(r.get("aliases") or [])] if n}
-    claimed = [a for a in aliases if a.casefold() in taken]
+    taken = {name_key(n) for r in rows if not member_id or r.get("id") != member_id for n in [r["name"], *(r.get("aliases") or [])] if n}
+    claimed = [a for a in aliases if name_key(a) in taken]
     if claimed:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -354,6 +358,7 @@ def _remove_user_from_all_events(row: dict, background_tasks: BackgroundTasks, *
     name = row["name"]
     names = {n for n in [name, row.get("discord_username"), *(row.get("aliases") or [])] if n}
     _drive_no_more(names, name, background_tasks)
+    _take_back_answers(names)
 
     def drop(current: list, _row: dict) -> list | None:
         kept = [m for m in current if m not in names]
@@ -411,6 +416,17 @@ def _remove_user_from_all_events(row: dict, background_tasks: BackgroundTasks, *
                 background_tasks.add_task(change_messages.activity_cars_changed, item, was, after, name)
 
 
+def _take_back_answers(names: set[str]) -> None:
+    """Their choice in a ticket poll that is not bought yet, and whether they look for a lift: nobody waits for those."""
+    try:
+        polls = [p["id"] for p in supabase.table(Tables.TICKET_POLLS).select("id, status").execute().data or [] if p["status"] != "bought"]
+        if polls:
+            supabase.table(Tables.TICKET_VOTES).delete().in_("poll_id", polls).in_("voter", sorted(names)).execute()
+        supabase.table(Tables.TRANSPORT_ANSWERS).delete().in_("user_name", sorted(names)).execute()
+    except Exception as e:
+        logger.error("Could not take back the votes and answers of %s: %s", sorted(names), e)
+
+
 def _after_deactivation(row: dict, settings: Settings, background_tasks: BackgroundTasks) -> None:
     """What deactivating a member also does, however it was done (one by one or in bulk): they come off every
     list that is still to come, and they get a Discord message when they allow one."""
@@ -464,7 +480,7 @@ def admin_update_user(
     user_id: str,
     body: AdminUpdateUserRequest,
     background_tasks: BackgroundTasks,
-    _: str = Depends(get_admin_user),
+    admin_name: str = Depends(get_admin_user),
     settings: Settings = Depends(get_settings),
 ) -> None:
     updates = {k: v for k, v in body.model_dump().items() if v is not None}
@@ -485,6 +501,17 @@ def admin_update_user(
     if not current.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Gebruiker niet gevonden.")
     row = current.data[0]
+
+    # Nobody locks themselves out, so there is always an admin left.
+    if row["name"] == admin_name and (body.is_admin is False or body.is_active is False or body.is_viewer):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Je kunt je eigen beheerrechten of account niet uitzetten. Vraag een andere beheerder.",
+        )
+    if body.aliases is not None:
+        had = set(row.get("aliases") or [])
+        keep_names_in_use(had - set(body.aliases))
+        _reject_taken_aliases([a for a in body.aliases if a not in had], user_id)
 
     if "discord_id" in updates:
         updates["discord_id"] = updates["discord_id"] or None
@@ -525,6 +552,42 @@ def _report_bulk_failures(failed: int, total: int, background_tasks: BackgroundT
         )
 
 
+def _refuse_with_open_money(row: dict) -> None:
+    """What is still to be paid, in either direction, would be gone for the other one too. Money with somebody who is no
+    longer a member either cannot be settled any more, so that does not hold it back."""
+    mine = {n for n in [row["name"], *(row.get("aliases") or [])] if n}
+    try:
+        resolve = build_name_resolver(supabase.table(Tables.PROFILES).select("id, name, aliases").execute().data or [])
+        payer = {e["id"]: e["paid_by"] for e in fetch_all(lambda: supabase.table(Tables.EXPENSES).select("id, paid_by").order("id"))}
+        shares = fetch_all(lambda: (
+            supabase.table(Tables.EXPENSE_SHARES).select("id, expense_id, participant, amount, status").neq("status", "confirmed").order("id")
+        ))
+    except Exception as e:
+        logger.error("Could not look up the open money of %s: %s", row["name"], e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    others: set[str] = set()
+    for share in shares:
+        pair = (share["participant"], payer.get(share["expense_id"], share["participant"]))
+        if float(share.get("amount") or 0) <= 0 or (pair[0] in mine) == (pair[1] in mine):
+            continue
+        other = pair[1] if pair[0] in mine else pair[0]
+        if resolve(other):
+            others.add(other)
+    if others:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"{row['name']} heeft nog geld openstaan met {', '.join(sorted(others))}. Rond dat eerst af, of zet Account actief uit.",
+        )
+
+
+def _forget_phones(name: str) -> None:
+    """Otherwise the next member with this name has their messages on this phone."""
+    try:
+        supabase.table(Tables.PUSH_SUBSCRIPTIONS).delete().eq("user_name", name).execute()
+    except Exception as e:
+        logger.error("Could not remove the phones of %s: %s", name, e)
+
+
 @router.delete(AdminRoutes.USER_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
 def admin_delete_user(
     user_id: str,
@@ -548,6 +611,7 @@ def admin_delete_user(
         )
 
     if row.get("name"):
+        _refuse_with_open_money(row)
         _remove_user_from_all_events(row, background_tasks, keep_past=False)
 
     try:
@@ -555,6 +619,7 @@ def admin_delete_user(
     except Exception as e:
         logger.error("Failed to delete user %s: %s", user_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    _forget_phones(row["name"])
     _revoke_whitelist(row)
 
     if row.get("allow_dm", True) and row.get("discord_id"):
@@ -572,6 +637,7 @@ def admin_bulk_delete_users(
     settings: Settings = Depends(get_settings),
 ) -> None:
     failed = 0
+    refused: list[str] = []
     for user_id in body.user_ids:
         try:
             current = supabase.table(Tables.PROFILES).select("name, discord_id, discord_username, email, allow_dm, aliases").eq("id", user_id).execute()
@@ -586,6 +652,11 @@ def admin_bulk_delete_users(
             failed += 1  # never your own account
             continue
         if row.get("name"):
+            try:
+                _refuse_with_open_money(row)
+            except HTTPException as e:
+                refused.append(str(e.detail))
+                continue
             _remove_user_from_all_events(row, background_tasks, keep_past=False)
         try:
             supabase.table(Tables.PROFILES).delete().eq("id", user_id).execute()
@@ -593,12 +664,16 @@ def admin_bulk_delete_users(
             logger.error("Failed to delete user %s during bulk delete: %s", user_id, e)
             failed += 1
             continue
+        _forget_phones(row["name"])
         _revoke_whitelist(row)
         if row.get("allow_dm", True) and row.get("discord_id"):
             try:
                 discord_bot.send_removed_dm(settings.discord_bot_token, row["discord_id"])
             except Exception as e:
                 logger.warning("Failed to send removal DM to %s: %s", row.get("discord_id"), e)
+    if refused:
+        _send_now(background_tasks)
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=" ".join(refused))
     _report_bulk_failures(failed, len(body.user_ids), background_tasks)
 
 
@@ -919,7 +994,7 @@ async def admin_update_meal(
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
     if not resp.data:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Maaltijd niet gevonden.")
-    await run_in_threadpool(move_activity_cars, before, updates.get("time"))
+    await run_in_threadpool(move_activity_cars, before, updates)
     background_tasks.add_task(change_messages.activity_changed, before, dict(updates), admin)
 
 
@@ -1085,7 +1160,7 @@ def admin_list_event_days(_: str = Depends(get_admin_user)) -> list[EventDay]:
 
 
 def _linked_to(day_ids: list[str]) -> str:
-    """What still hangs on these days, as "2 ritten, 1 uitgave"; empty when nothing does."""
+    """What still hangs on these days, as "2 ritten, 1 foto"; empty when nothing does."""
     if not day_ids:
         return ""
     found = [
@@ -1094,6 +1169,8 @@ def _linked_to(day_ids: list[str]) -> str:
             (Tables.RIDES, "rit", "ritten"), (Tables.MEALS, "activiteit", "activiteiten"), (Tables.EXPENSES, "uitgave", "uitgaven"),
         )
     ]
+    # The database would throw these away together with the day.
+    found.append((len(supabase.table(Tables.STORY_PHOTOS).select("id").in_("event_day_id", day_ids).execute().data or []), "foto", "foto's"))
     return ", ".join(f"{n} {one if n == 1 else many}" for n, one, many in found if n)
 
 
@@ -1387,19 +1464,14 @@ def admin_update_event_day(
 
 
 @router.delete(AdminRoutes.EVENT_DAY_DETAIL, status_code=status.HTTP_204_NO_CONTENT)
-def admin_delete_event_day(day_id: str, _: str = Depends(get_admin_user)) -> None:
+def admin_delete_event_day(day_id: str, background_tasks: BackgroundTasks, admin: str = Depends(get_admin_user)) -> None:
     try:
-        linked = {
-            label: len(supabase.table(table).select("id").eq("linked_event_id", day_id).execute().data or [])
-            for label, table in (("ritten", Tables.RIDES), ("activiteiten", Tables.MEALS), ("uitgaven", Tables.EXPENSES))
-        }
-        linked = {label: n for label, n in linked.items() if n}
+        linked = _linked_to([day_id])
         if linked:
             # Deleting would silently unlink them, leaving rides and bills that belong to no day.
-            parts = ", ".join(f"{n} {label}" for label, n in linked.items())
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Deze dag heeft nog {parts}. Verplaats of verwijder die eerst.",
+                detail=f"Deze dag heeft nog {linked}. Verplaats of verwijder die eerst.",
             )
         day = supabase.table(Tables.EVENT_DAYS).select("event_id").eq("id", day_id).execute().data
         before = _event_days(day[0]["event_id"]) if day else []
@@ -1410,6 +1482,13 @@ def admin_delete_event_day(day_id: str, _: str = Depends(get_admin_user)) -> Non
             if len(left) == 1:
                 # One day left: the trip goes by that day's id again.
                 rename_trip(day[0]["event_id"], left[0])
+            gone = next((d for d in before if d["id"] == day_id), None)
+            when = parse_day(gone["date"]) if gone else None
+            if when and gone.get("participants"):
+                event = supabase.table(Tables.EVENTS).select("event_name").eq("id", day[0]["event_id"]).execute().data or [{}]
+                background_tasks.add_task(
+                    change_messages.event_day_gone, event[0].get("event_name") or "", gone["participants"], when.isoformat(), admin,
+                )
     except HTTPException:
         raise
     except Exception as e:

@@ -99,6 +99,7 @@ def test_what_an_admin_may_help_with(method, path):
 def client(monkeypatch):
     monkeypatch.setattr(deps, "_authenticate", lambda _credentials, _settings: "Sam")
     monkeypatch.setattr(deps, "_is_viewer", lambda _name: False)
+    monkeypatch.setattr(deps, "_is_admin", lambda name: name == "Gavin")
     logged = []
     monkeypatch.setattr(deps.logger, "warning", lambda text, *args: logged.append(text % args))
     app = FastAPI()
@@ -119,8 +120,12 @@ def test_an_admin_cannot_send_a_payment_request_as_a_member(client):
     refused = _post(client, "/api/settlements/", iss=impersonation.ISSUER, act={"sub": "Gavin"})
     assert refused.status_code == 403
     assert "Sam zelf" in refused.json()["detail"]
-    # One handed out before tokens said who was behind them.
-    assert _post(client, "/api/settlements/", iss=impersonation.ISSUER).status_code == 403
+    # One that does not say who is behind it.
+    assert _post(client, "/api/settlements/", iss=impersonation.ISSUER).status_code == 401
+
+
+def test_who_is_no_longer_an_admin_is_no_longer_logged_in_as_somebody(client):
+    assert _post(client, "/api/rides/", iss=impersonation.ISSUER, act={"sub": "Demoted"}).status_code == 401
 
 
 def test_the_log_says_which_admin_changed_something(client):
@@ -143,6 +148,7 @@ def app_with_log(monkeypatch):
 
     monkeypatch.setattr(deps, "_authenticate", lambda _credentials, _settings: "Sam")
     monkeypatch.setattr(deps, "_is_viewer", lambda _name: False)
+    monkeypatch.setattr(deps, "_is_admin", lambda name: name == "Gavin")
     kept = []
     monkeypatch.setattr(impersonation_log, "record", lambda *line: kept.append(line))
     return TestClient(main.app), kept

@@ -9,6 +9,8 @@ class CalendarEvent(BaseModel):
     id: str
     event_group_id: str | None = None
     multi_day_id: str | None = None
+    # Always the event the day belongs to, so a link to it keeps working when one day is left.
+    event_id: str | None = None
     event_name: str
     date: str
     has_con: bool = True
@@ -124,7 +126,7 @@ class CreateHotelRoomRequest(BaseModel):
     room_number: str | None = Field(default=None, max_length=30)
     floor: str | None = Field(default=None, max_length=30)
     instructions: str | None = Field(default=None, max_length=1000)
-    capacity: int | None = None
+    capacity: int | None = Field(default=None, ge=1, le=20)
     occupants: list[str] = []
 
 

@@ -22,7 +22,7 @@ def test_a_day_with_rides_cannot_be_deleted(env):  # noqa: F811
     fake.db["expenses"] = [{"id": "x1", "linked_event_id": "d1"}]
     refused = client.delete("/api/admin/event-days/d1")
     assert refused.status_code == 409
-    assert "2 ritten" in refused.json()["detail"] and "1 uitgaven" in refused.json()["detail"]
+    assert "2 ritten" in refused.json()["detail"] and "1 uitgave" in refused.json()["detail"]
     assert fake.db["event_days"]
 
 

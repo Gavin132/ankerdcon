@@ -4,7 +4,8 @@ import re
 from datetime import date
 
 from pydantic import BaseModel, Field, field_validator
-from app.core.validation import ImageUrl, WebUrl
+from app.core.names import clean_aliases, clean_name
+from app.core.validation import Cost, EventDate, ImageUrl, Moment, WebUrl
 from app.models.calendar import EventType
 
 
@@ -51,7 +52,7 @@ class AdminCreateUserRequest(BaseModel):
     @classmethod
     def _clean_name(cls, v: str) -> str:
         # The name ends up in file names, messages and links; no slashes or control characters, no stray spaces.
-        v = v.strip()
+        v = clean_name(v)
         if not v or "/" in v or "\\" in v or any(ord(ch) < 32 for ch in v):
             raise ValueError("Deze naam mag geen slashes of stuurtekens bevatten.")
         return v
@@ -91,115 +92,125 @@ class AdminUpdateUserRequest(BaseModel):
 
     _check_discord_id = field_validator("discord_id")(_discord_id)
 
+    @field_validator("aliases")
+    @classmethod
+    def _valid_aliases(cls, v: list[str] | None) -> list[str] | None:
+        return v if v is None else clean_aliases(v)
+
 
 class AdminUpdateRideRequest(BaseModel):
-    direction: str | None = None
-    vehicle_type: str | None = None
-    driver: str | None = None
-    departure_time: str | None = None
-    start_location: str | None = None
+    direction: str | None = Field(default=None, max_length=20)
+    vehicle_type: str | None = Field(default=None, max_length=30)
+    driver: str | None = Field(default=None, max_length=100)
+    departure_time: Moment | None = None
+    start_location: str | None = Field(default=None, max_length=200)
     end_location: str | None = Field(default=None, max_length=200)
-    total_seats: int | None = None
-    parking_info: str | None = None
-    maps_link: str | None = None
+    total_seats: int | None = Field(default=None, ge=0, le=100)
+    parking_info: str | None = Field(default=None, max_length=5000)
+    maps_link: str | None = Field(default=None, max_length=1000)
     car_available: bool | None = None
     action_required: bool | None = None
     linked_event_id: str | None = None
 
 
 class AdminCreateMealRequest(BaseModel):
-    meal_name: str
-    time: str
-    location: str = ""
+    meal_name: str = Field(max_length=100)
+    time: Moment
+    location: str = Field(default="", max_length=200)
     maps_url: WebUrl = None
-    cost: float = 0.0
+    cost: Cost = 0.0
     transport_needed: bool = False
     linked_event_id: str | None = None
     website: WebUrl = None
     menu_url: WebUrl = None
-    description: str | None = None
-    dietary_options: str | None = None
-    parking_info: str | None = None
-    extra_notes: str | None = None
+    description: str | None = Field(default=None, max_length=5000)
+    dietary_options: str | None = Field(default=None, max_length=1000)
+    parking_info: str | None = Field(default=None, max_length=5000)
+    extra_notes: str | None = Field(default=None, max_length=5000)
     category_id: str | None = None
 
 
 class AdminUpdateMealRequest(BaseModel):
-    meal_name: str | None = None
-    time: str | None = None
-    location: str | None = None
+    meal_name: str | None = Field(default=None, max_length=100)
+    time: Moment | None = None
+    location: str | None = Field(default=None, max_length=200)
     maps_url: WebUrl = None
-    cost: float | None = None
+    cost: Cost | None = None
     transport_needed: bool | None = None
     linked_event_id: str | None = None
     website: WebUrl = None
     menu_url: WebUrl = None
-    description: str | None = None
-    dietary_options: str | None = None
-    parking_info: str | None = None
-    extra_notes: str | None = None
+    description: str | None = Field(default=None, max_length=5000)
+    dietary_options: str | None = Field(default=None, max_length=1000)
+    parking_info: str | None = Field(default=None, max_length=5000)
+    extra_notes: str | None = Field(default=None, max_length=5000)
     category_id: str | None = None
 
 
+class TicketType(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    price: Cost = 0
+
+
 class AdminCreateEventRequest(BaseModel):
-    event_name: str
+    event_name: str = Field(max_length=120)
     event_group_id: str | None = None
     is_hotel: bool = False
     event_type: EventType | None = None
-    hotel_location: str | None = None
+    hotel_location: str | None = Field(default=None, max_length=200)
     hotel_location_maps_url: WebUrl = None
-    hotel_info: str | None = None
+    hotel_info: str | None = Field(default=None, max_length=5000)
     hotel_booking_name: str | None = Field(default=None, max_length=120)
     image_url: ImageUrl = None
-    description: str | None = None
-    location: str | None = None
+    description: str | None = Field(default=None, max_length=5000)
+    location: str | None = Field(default=None, max_length=200)
     location_maps_url: WebUrl = None
     website: WebUrl = None
     ticket_url: WebUrl = None
     ticket_sale_start: str | None = None
-    ticket_types: list[dict] | None = None
-    locker_info: str | None = None
-    parking_info: str | None = None
-    special_instructions: str | None = None
-    what_to_bring: str | None = None
+    ticket_types: list[TicketType] | None = Field(default=None, max_length=30)
+    locker_info: str | None = Field(default=None, max_length=5000)
+    parking_info: str | None = Field(default=None, max_length=5000)
+    special_instructions: str | None = Field(default=None, max_length=5000)
+    what_to_bring: str | None = Field(default=None, max_length=5000)
 
 
 class AdminUpdateEventRequest(BaseModel):
-    event_name: str | None = None
+    event_name: str | None = Field(default=None, max_length=120)
     event_group_id: str | None = None
     is_hotel: bool | None = None
     event_type: EventType | None = None
-    hotel_location: str | None = None
+    hotel_location: str | None = Field(default=None, max_length=200)
     hotel_location_maps_url: WebUrl = None
-    hotel_info: str | None = None
+    hotel_info: str | None = Field(default=None, max_length=5000)
     hotel_booking_name: str | None = Field(default=None, max_length=120)
     image_url: ImageUrl = None
-    description: str | None = None
-    location: str | None = None
+    description: str | None = Field(default=None, max_length=5000)
+    location: str | None = Field(default=None, max_length=200)
     location_maps_url: WebUrl = None
     website: WebUrl = None
     ticket_url: WebUrl = None
     ticket_sale_start: str | None = None
-    ticket_types: list[dict] | None = None
-    locker_info: str | None = None
-    parking_info: str | None = None
-    special_instructions: str | None = None
-    what_to_bring: str | None = None
+    ticket_types: list[TicketType] | None = Field(default=None, max_length=30)
+    locker_info: str | None = Field(default=None, max_length=5000)
+    parking_info: str | None = Field(default=None, max_length=5000)
+    special_instructions: str | None = Field(default=None, max_length=5000)
+    what_to_bring: str | None = Field(default=None, max_length=5000)
 
 
 class CreateEventDayRequest(BaseModel):
-    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    date: EventDate
     has_con: bool = True
 
 
 class UpdateEventDayRequest(BaseModel):
-    date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    date: EventDate | None = None
     has_con: bool | None = None
 
 
 class MoveEventRequest(BaseModel):
     """The new date of its first day."""
-    first_date: date
+    first_date: date = Field(ge=date(2000, 1, 1), le=date(2100, 12, 31))
 
 
 class EventGroup(BaseModel):

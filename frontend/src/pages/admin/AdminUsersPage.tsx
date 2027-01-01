@@ -201,7 +201,7 @@ function UserEditDrawer({
   const {
     register,
     handleSubmit,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, dirtyFields },
     watch,
     setValue,
   } = useForm<EditForm>({
@@ -234,15 +234,14 @@ function UserEditDrawer({
       if (!ok) return;
     }
     try {
-      // is_viewer only when it was changed: a database without the column yet must still save everything else.
-      const { is_viewer, is_active, discord_id, ...rest } = values;
+      // Only what was changed here: this sheet can have been open for a while, and the member may have renamed
+      // themselves or changed their profile meanwhile.
+      const changed = Object.fromEntries(Object.entries(values).filter(([key]) => dirtyFields[key as keyof EditForm]));
+      const names = withTypedAlias(aliases, aliasInput);
       await updateMutation.mutateAsync({
         id: user!.id!,
-        ...rest,
-        aliases: withTypedAlias(aliases, aliasInput),
-        ...((discord_id ?? "") !== (user?.discord_id ?? "") ? { discord_id } : {}),
-        ...((is_viewer ?? false) !== (user?.is_viewer ?? false) ? { is_viewer } : {}),
-        ...((is_active ?? true) !== (user?.is_active !== false) ? { is_active } : {}),
+        ...changed,
+        ...(JSON.stringify(names) !== JSON.stringify(initialAliases.current) ? { aliases: names } : {}),
       });
       toast("success", `${user!.name} bijgewerkt.`);
       onClose();

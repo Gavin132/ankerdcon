@@ -601,6 +601,8 @@ export function ProfilePage() {
         setSaveState("saved");
       } catch (err) {
         setSavedSnapshot((prev) => prev && { ...prev, ...before });
+        // A nickname has no field to correct: put back what is still stored.
+        if (before.aliases) setDraftAliases(before.aliases);
         setSaveState("error");
         toast("error", errorText(err, "Kon je profiel niet opslaan. Probeer het opnieuw."));
       }

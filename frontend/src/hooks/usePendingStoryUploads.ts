@@ -13,7 +13,9 @@ const RETRY_INTERVAL_MS = 20_000;
 /** Only an answer that says the photo itself is wrong (bad request, too big, wrong type, rejected day) is final.
  * A sign-in problem (401, 403), a missing route or any server error says nothing about the photo, so it stays queued. */
 export function isFinalRejection(err: unknown): boolean {
-  return err instanceof ApiError && [400, 413, 415, 422].includes(err.status);
+  if (!(err instanceof ApiError)) return false;
+  // The day was deleted: our own answer, not the "Not Found" of a route that is missing.
+  return [400, 413, 415, 422].includes(err.status) || (err.status === 404 && err.message.startsWith("Evenementdag"));
 }
 
 let flushing = false;

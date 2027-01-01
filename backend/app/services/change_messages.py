@@ -174,6 +174,14 @@ def event_deleted(event_name: str, names: list[str], last_date: str, actor: str)
     tell(names, actor, M.DM_EVENT_DELETED.format(event_name=escape_markdown(event_name or "Het evenement")), "Evenement gaat niet door")
 
 
+def event_day_gone(event_name: str, names: list[str], day: str, actor: str) -> None:
+    if is_over(day):
+        return
+    tell(names, actor, M.DM_EVENT_DAY_GONE.format(
+        event_name=escape_markdown(event_name or "Het evenement"), date=_day(day),
+    ), "Een dag gaat niet door")
+
+
 def event_moved(event: dict, names: list[str], first_date: str, trip_id: str, actor: str) -> None:
     if is_over(first_date):
         return

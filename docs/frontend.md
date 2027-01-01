@@ -184,6 +184,8 @@ disappears the instant the browser's `online` event fires. The full picture is i
 - **Tokens, not colours.** Use `bg-surface`, `text-ink-2`, `border-line`, `text-bad`, `bg-warn-soft` so dark mode works
   by itself, and never a palette class (`bg-rose-100`), `text-white` or a hex value; `npm run check-colors` fails on them
   ([design-system.md](design-system.md#colours)).
+- **The night after the last day belongs to the event** until five: `isTripOver`, `tripPhase` and "today" on a trip go by
+  `tripTodayKey(trip.days)` (`utils/trips.ts`), not `todayKey()`.
 - **Names resolve through aliases.** A stored name may be a former name; look it up with
   `name`, `discord_username` or `aliases` (see `UserAvatar`, `TripParticipants`).
 - **One source for URLs and keys:** `routes`, `apiRoutes`, `QUERY_KEYS`.

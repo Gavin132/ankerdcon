@@ -85,6 +85,7 @@ def _load_calendar_rows() -> list[dict]:
         rows.append({
             "id": day["id"],
             "event_group_id": event.get("event_group_id"),
+            "event_id": event["id"],
             "multi_day_id": event["id"] if days_per_event[event["id"]] > 1 else None,
             "event_name": event["event_name"],
             "date": day["date"],

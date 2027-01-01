@@ -66,6 +66,8 @@ Only people who sign up with Google can link Discord (Instellingen), not the oth
   account that is on the whitelist with a matching id; otherwise the person gets a profile of their own and
   an admin merges the placeholder into it by hand ([below](#placeholders-and-merging)).
 - Deactivating or deleting a member cuts off access at once, takes them (and their former names) off every ride, activity, trip day, hotel room and restaurant car, and sends them a DM. Deactivating leaves what is over as it was. The cars they were still going to drive are deleted, and who sat in them gets a message.
+- Somebody with open money (to pay or to get, with a member who is still there) cannot be deleted (409), deactivating can. A deleted member's phones get no more pushes.
+- An admin cannot take away their own admin rights, deactivate themselves or make themselves read-only.
 - A newcomer never gets a name a deleted member left on an expense or ride: their debts would come with it. Only an admin can give it back, by creating the member under that name.
 - Deactivating in bulk does the same as the switch in the edit sheet.
 
@@ -98,7 +100,7 @@ use the app as another member, mainly for guest profiles that have no login.
 
 - Admin only. It refuses deactivated profiles and **other admins**.
 - The backend mints a token for that profile (`sub` = the profile id), signed **HS256**
-  with the server's own key (`core/impersonation.py`: derived from `IMPERSONATION_SECRET`, or from the service key when that is empty), valid **30 minutes**. The frontend shows a banner while
+  with the server's own key (`core/impersonation.py`: derived from `IMPERSONATION_SECRET`, or from the service key when that is empty), valid **30 minutes**, and refused (401) as soon as the admin behind it is no longer an admin. The frontend shows a banner while
   it is active and clears its cached data on entering and leaving.
 - The token names the admin behind it (`act`). Every use, and every change made with it, is written to the server log
   with the admin and the member ("Impersonation: admin … as …: POST /api/…"). The logins and the changes that went

@@ -20,6 +20,7 @@ import jwt
 from app.config import Settings, get_settings
 from app.constants import Tables
 from app.core import impersonation
+from app.core.names import RESERVED, clean_name, name_key
 from app.core.database import supabase
 from app.core.logging import get_logger
 from app.services import discord_bot, notification_service
@@ -280,7 +281,7 @@ def _verified_identity(user_id: str) -> VerifiedIdentity | None:
 
 
 def _names_left_on_records() -> set[str]:
-    """Casefolded names on expenses (payer, shares) and rides (driver); a failed lookup only skips this extra check."""
+    """Names (as `name_key`) on expenses (payer, shares) and rides (driver); a failed lookup only skips this extra check."""
     found: set[str] = set()
     for table, column in (
         (Tables.EXPENSES, "paid_by"), (Tables.EXPENSE_SHARES, "participant"), (Tables.RIDES, "driver"),
@@ -290,8 +291,11 @@ def _names_left_on_records() -> set[str]:
         except Exception as e:
             logger.warning("Could not read %s.%s to protect names: %s", table, column, e)
             continue
-        found.update(str(r[column]).casefold() for r in rows if r.get(column))
+        found.update(name_key(str(r[column])) for r in rows if r.get(column))
     return found
+
+
+MAX_NAME = 40
 
 
 def _unique_profile_name(candidate: str, *, by_admin: bool = False) -> str:
@@ -302,14 +306,16 @@ def _unique_profile_name(candidate: str, *, by_admin: bool = False) -> str:
     Google display names or names people picked themselves here. Nor one a deleted member left on expenses or
     rides: with it would come their debts. An admin may use such a name on purpose, to give it back (`by_admin`)."""
     rows = supabase.table("profiles").select("name, aliases").execute().data or []
-    taken = {n.casefold() for r in rows for n in [r.get("name"), *(r.get("aliases") or [])] if n}
+    taken = {name_key(n) for r in rows for n in [r.get("name"), *(r.get("aliases") or [])] if n} | RESERVED
     if not by_admin:
         taken |= _names_left_on_records()
-    if candidate.casefold() not in taken:
+    # A Google display name can hold anything: no commas or slashes, which the app uses itself.
+    candidate = clean_name(re.sub(r"[,/\\]", " ", candidate))[:MAX_NAME] or "Nieuw lid"
+    if name_key(candidate) not in taken:
         return candidate
     for suffix in range(2, 100):
         attempt = f"{candidate}{suffix}"
-        if attempt.casefold() not in taken:
+        if name_key(attempt) not in taken:
             return attempt
     return f"{candidate}-{uuid.uuid4().hex[:6]}"
 
@@ -389,6 +395,11 @@ def get_current_user(
     name = _authenticate(credentials, settings)
     admin = impersonation.acting_admin(credentials.credentials)
     if admin:
+        # The token cannot be taken back, so whoever is no longer an admin is stopped here.
+        if not _is_admin(admin):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail=_AUTH_FAILED, headers={"WWW-Authenticate": "Bearer"},
+            )
         if impersonation.is_theirs_alone(request.method, request.url.path):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=_THEIRS_ALONE.format(name=name))
         if request.method not in _SAFE_METHODS:
@@ -928,7 +939,8 @@ def require_admin_for_finished_trip(current_user: str, day_id: str, names: list[
     except Exception as e:
         logger.error("Failed to look up the days of %s: %s", day_id, e)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Databasefout. Probeer het opnieuw.")
-    today = datetime.now(ZoneInfo("Europe/Amsterdam")).date().isoformat()
+    # The night after the last day still belongs to it (`tripTodayKey` in the frontend).
+    today = (datetime.now(ZoneInfo("Europe/Amsterdam")) - timedelta(hours=5)).date().isoformat()
     if days and max(str(d["date"])[:10] for d in days) < today:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

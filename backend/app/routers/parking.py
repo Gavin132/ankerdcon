@@ -43,7 +43,9 @@ def _can_manage(user_name: str, trip_id: str, driver: str) -> bool:
     driver themselves, anyone who shares one of the driver's rides for this
     trip (either direction — matches "it shouldn't matter who places the
     pin"), or an admin."""
-    if user_name == driver or _is_admin(user_name):
+    # The app sends the name as it is stored on the ride, which can be one from before a rename.
+    me = {user_name} | _own_names(user_name)
+    if driver in me or _is_admin(user_name):
         return True
     try:
         day_ids = _day_ids_for_trip(trip_id)
@@ -58,7 +60,7 @@ def _can_manage(user_name: str, trip_id: str, driver: str) -> bool:
     except Exception as e:
         logger.error("Failed to check ride membership for %s/%s: %s", trip_id, driver, e)
         return False
-    return any(user_name in (r.get("passengers") or []) for r in rides)
+    return any(me & set(r.get("passengers") or []) for r in rides)
 
 
 def _visible_drivers(user_name: str, trip_id: str) -> set[str]:

@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.core.validation import Moment
 from app.models.names import OneOrMoreNames
 
 
@@ -60,7 +61,7 @@ class CreateRideRequest(BaseModel):
     direction: Literal["Inbound", "Outbound", "Restaurant"]
     vehicle_type: Literal["Car", "Public Transport"]
     driver: str = Field(min_length=1, max_length=100)
-    departure_time: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}$")
+    departure_time: Moment = Field(pattern=r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}$")
     time_known: bool = True
     start_location: str = Field(max_length=200)
     total_seats: int = Field(ge=0, le=100)
@@ -81,7 +82,7 @@ class CreateRideRequest(BaseModel):
 
 class UpdateRideRequest(BaseModel):
     """What a driver fills in later, or changes."""
-    departure_time: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+    departure_time: Moment = Field(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
     start_location: str = Field(min_length=1, max_length=200)
     # Left out: the car keeps the seats it has. The driver counts as one.
     total_seats: int | None = Field(default=None, ge=1, le=100)

@@ -57,6 +57,19 @@ def build_export(profile: dict, names: list[str]) -> dict[str, Any]:
     meals = _rows(Tables.MEALS, lambda m: in_list(m.get("participants")) or m.get("created_by") in mine)
     expenses = _rows(Tables.EXPENSES, lambda e: e.get("paid_by") in mine)
     shares = _rows(Tables.EXPENSE_SHARES, lambda s: s.get("participant") in mine)
+    trips: dict[str, str | None] = {**events, **{d["id"]: events.get(d["event_id"]) for d in _rows(Tables.EVENT_DAYS, lambda _: True, "id, event_id")}}
+    me = profile.get("id")
+    rooms = _rows(Tables.HOTEL_ROOMS, lambda r: in_list(r.get("occupants")), optional=True)
+    settlements = _rows(Tables.SETTLEMENTS, lambda s: bool(me) and me in (s.get("from_user_id"), s.get("to_user_id")), optional=True)
+    activity_cars = [
+        {"departure_time": r.get("departure_time"), "as": "bestuurder" if car.get("name") in mine else "passagier"}
+        for r in _rows(Tables.RIDES, lambda r: bool(r.get("restaurant_drivers")))
+        for car in r["restaurant_drivers"] if car.get("name") in mine or in_list(car.get("passengers"))
+    ]
+    answers = _rows(Tables.TRANSPORT_ANSWERS, lambda a: a.get("user_name") in mine, optional=True)
+    marks = _rows(Tables.TICKET_MARKS, lambda a: a.get("user_name") in mine, optional=True)
+    parked = _rows(Tables.PARKING_SPOTS, lambda s: s.get("driver") in mine or s.get("placed_by") in mine, optional=True)
+    phones = _rows(Tables.PUSH_SUBSCRIPTIONS, lambda s: s.get("user_name") in mine, "user_name, created_at", optional=True)
     return {
         "profile": {k: v for k, v in profile.items() if k not in _PROFILE_HIDDEN},
         "names": names,
@@ -66,6 +79,15 @@ def build_export(profile: dict, names: list[str]) -> dict[str, Any]:
         "meals": _only(meals, "meal_name", "time", "location", "cost"),
         "expenses_paid": _only(expenses, "description", "amount", "created_at"),
         "expense_shares": _only(shares, "amount", "status"),
+        "settlements": [{**_only([s], "amount", "currency", "status", "created_at")[0],
+                         "as": "betaler" if s.get("from_user_id") == me else "ontvanger"} for s in settlements],
+        "hotel_rooms": [{"event": trips.get(str(r.get("event_id"))), **_only([r], "name", "room_number", "floor")[0]} for r in rooms],
+        "activity_cars": activity_cars,
+        "transport_answers": [{"event": trips.get(str(a.get("event_id"))), **_only([a], "direction", "answer")[0]} for a in answers],
+        "has_ticket": [{"event": trips.get(str(m.get("event_id"))), "has_ticket": m.get("has_ticket")} for m in marks],
+        "ride_costs": _rows(Tables.RIDE_COSTS, lambda c: c.get("driver") in mine, optional=True),
+        "parking_spots": parked,
+        "push_devices": _only(phones, "created_at"),
         "cosplays": _rows(Tables.COSPLAYS, lambda c: c.get("user_name") in mine),
         "photos": _only(_rows(Tables.STORY_PHOTOS, lambda p: p.get("uploaded_by") in mine), "image_url", "taken_on", "created_at"),
         "ticket_votes": _only(_rows(Tables.TICKET_VOTES, lambda v: v.get("voter") in mine, optional=True), "choice", "updated_at"),

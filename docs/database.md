@@ -163,6 +163,7 @@ order, not the number in the title.
 | `migration_v2.51_ride_reminder` | `rides.reminded_at`, and the "Vertrek" notification for members who already chose some. Run before the deploy: without it no departure message is sent. |
 | `migration_v2.52_meeting_points` | `meeting_points` and `meeting_answers` tables, and the "Verzamelpunt" notification. Run before the deploy: without it a meeting point cannot be saved. |
 | `migration_v2.53_meeting_purpose` | `meeting_points.purpose`. Run before the deploy: without it a meeting point with a "waarvoor" cannot be saved. |
+| `migration_v2.62_ride_cost_link_amount` | `ride_costs.link_amount`: the amount per person the driver's payment link was made for. Before or after the deploy; until it is run a link stays when that amount changes. |
 | `migration_v2.61_close_ticket_poll` | `ticket_polls.status` may be `closed`. Before or after the deploy; until it is run "Poll sluiten" fails. |
 | `migration_v2.60_ride_cost_paid` | `ride_costs.paid_names`: who the driver ticked off as paid. Before or after the deploy; until it is run ticking fails and nobody shows as paid. |
 | `migration_v2.59_booking_and_ride_link` | `events.hotel_booking_name`, `ride_costs.payment_url` and `ride_costs.asked_at`. **Run before the deploy**: without it saving an event and asking for ride costs fail. |
@@ -229,6 +230,7 @@ Run in the SQL editor:
 | v2.53 | `select 1 from information_schema.columns where table_name = 'meeting_points' and column_name = 'purpose'` returns a row |
 | v2.54 | `select 1 from information_schema.columns where table_name = 'profiles' and column_name = 'car_color'` returns a row |
 | v2.55 | `select to_regclass('public.car_call_unsure')` is not null |
+| v2.62 | `select 1 from information_schema.columns where table_name = 'ride_costs' and column_name = 'link_amount'` returns a row |
 | v2.61 | `select pg_get_constraintdef(oid) from pg_constraint where conname = 'ticket_polls_status_check'` mentions `closed` |
 | v2.60 | `select 1 from information_schema.columns where table_name = 'ride_costs' and column_name = 'paid_names'` returns a row |
 | v2.59 | `select 1 from information_schema.columns where table_name = 'events' and column_name = 'hotel_booking_name'` returns a row |

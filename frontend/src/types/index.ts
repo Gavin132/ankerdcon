@@ -603,6 +603,8 @@ export type EventType = "con" | "gathering" | "concert";
 export interface CalendarEvent {
   id: string;
   event_group_id?: string;
+  /** The event this day belongs to, also when it is its only day. */
+  event_id?: string;
   multi_day_id?: string;
   event_name: string;
   date: string;

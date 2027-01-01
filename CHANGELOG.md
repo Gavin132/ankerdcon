@@ -19,6 +19,21 @@ All notable changes to Ankerd Con are documented here.
   a ticket that changed gets a message. "Nog niet gekozen" has a button to remind those people.
 - **Admins:** an event with rides, activities or expenses on it can no longer be deleted by accident. Two admins can change the same event without
   undoing each other's work. Switching a member off leaves past events as they were and tells the people who would have ridden along.
+- **After midnight the event goes on.** On the last evening "Vandaag", your ride home and "Rit aanbieden" stay until five in the morning,
+  and "Ik ben later" also works just before midnight for a ride just after it.
+- **Your old name stays yours.** A former name with rides or expenses under it can no longer be taken off your profile, as your debts would have
+  gone with it. Nicknames that look the same as somebody else's are refused.
+- **Receipts:** a discount on the whole bill comes off everybody's lines instead of only the last ones, the amount left to pay is the total, and
+  "12,-" and the tip are read too.
+- **Financiën keeps currencies apart.** Yen and pounds are no longer counted as euros, and a bill in yen is split in whole yen.
+- **Money that was settled stays settled.** An expense somebody already paid for is only deleted by an admin. Withdrawing a request from an old
+  screen no longer throws away "Ik heb betaald". The payment link for the ride costs goes when the amount per person changes.
+- **Ticket poll:** who chose a ticket but is not signed up is named, and is not on the bill made from it.
+- **You hear it when a day of an event is cancelled,** and an old link to an event keeps working.
+- **Reminders of an event** still come when the server was down at eight, and never say "morgen" on the day itself.
+- **Admins:** moving an event by a day works for events of several days. A day or event with photos is not deleted. Somebody with open money is not
+  deleted before it is settled. You cannot take away your own admin rights.
+- **Mijn gegevens** now also has your rooms, payments, parking spots, answers and phones.
 - **Admins: seats per event.** Under the name of an event in Beheer is how many seats there are in all the cars together.
 
 ## [2.3.4] - Not announced yet
