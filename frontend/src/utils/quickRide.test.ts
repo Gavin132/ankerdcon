@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Ride } from "../types";
-import { hasRideToJoin, planQuickRide } from "./quickRide";
+import { planQuickRide } from "./quickRide";
 
 const day = new Date(2027, 0, 5);
 const at = (d: number, h: number) => new Date(2027, 0, d, h, 0);
@@ -16,16 +15,5 @@ describe("planQuickRide", () => {
     expect(planQuickRide([day], at(5, 16)).direction).toBe("Outbound");
     expect(planQuickRide([day], at(5, 16), true).direction).toBe("Inbound");
     expect(planQuickRide([day], at(5, 23), true).direction).toBe("Outbound");
-  });
-});
-
-describe("hasRideToJoin", () => {
-  const ride = (driver: string, direction = "Inbound") => ({ driver, direction, departure_time: "2027-01-05 09:00:00" }) as Ride;
-  const isMine = (name: string) => name === "Sam";
-
-  it("wants a car of somebody else that has not left", () => {
-    expect(hasRideToJoin([ride("Alex")], isMine, at(4, 12))).toBe(true);
-    expect(hasRideToJoin([ride("Alex")], isMine, at(5, 11))).toBe(false);
-    expect(hasRideToJoin([ride("Sam"), ride("Alex", "Restaurant")], isMine, at(4, 12))).toBe(false);
   });
 });

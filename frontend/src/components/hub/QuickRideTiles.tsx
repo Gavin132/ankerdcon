@@ -2,12 +2,10 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Car, Users } from "lucide-react";
 import { routes } from "../../config/routes";
-import { useMeals } from "../../hooks/useMeals";
-import { useMyNames } from "../../hooks/useUsers";
 import { useCalendar } from "../../hooks/useCalendar";
 import { parseEventDate, toDateKey } from "../../utils/date";
-import { hasRideToJoin, planQuickRide } from "../../utils/quickRide";
-import { buildTrip, tripIdOf, tripRides } from "../../utils/trips";
+import { planQuickRide } from "../../utils/quickRide";
+import { tripIdOf } from "../../utils/trips";
 import { RideFormSheet } from "../transport/RideFormSheet";
 import { JoinRideModal } from "../transport/JoinRideModal";
 import { RestaurantQuickDriverModal } from "../transport/RestaurantQuickDriverModal";
@@ -64,12 +62,6 @@ export function QuickRideTiles({ event, restaurantMeal, rides = [] }: QuickRideT
     ? rides.find((r) => r.direction === "Restaurant" && r.linked_meal_id === restaurantMeal!.id)
     : undefined;
 
-  // Without a car of somebody else "Instappen" only led to an empty list. Asking for a lift is in "Voor jou" and Vervoer.
-  const { data: meals = [] } = useMeals();
-  const { isMine } = useMyNames();
-  const trip = buildTrip(allEvents, tripIdOf(event));
-  const canJoin = isRestaurantLeg ? !!existingRestaurantRide : !!trip && hasRideToJoin(tripRides(rides, meals, trip), isMine);
-
   function handleOfferClick() {
     if (isRestaurantLeg) setRestaurantOfferOpen(true);
     else setOfferOpen(true);
@@ -78,15 +70,17 @@ export function QuickRideTiles({ event, restaurantMeal, rides = [] }: QuickRideT
   function handleJoinClick() {
     if (!isRestaurantLeg) { setJoinOpen(true); return; }
     if (existingRestaurantRide) navigate(routes.ride.view(existingRestaurantRide.id));
+    else navigate(routes.trip.view(tripIdOf(event), "transport"), { state: { tab: "Restaurant" } });
   }
 
   return (
     <>
       {/* The heading of the two buttons, so it reads as theirs: "Naar hotel · nu". */}
       <p className="mb-2 text-[13px] font-semibold text-ink-2">{hint}</p>
-      <div className={`grid gap-3 ${canJoin ? "grid-cols-2" : ""}`}>
+      {/* Always both: with nobody driving yet, "Instappen" is where you say you are looking for a lift. */}
+      <div className="grid grid-cols-2 gap-3">
         <QuickButton soft icon={<Car size={16} />} title="Rit aanbieden" onClick={handleOfferClick} />
-        {canJoin && <QuickButton icon={<Users size={16} />} title="Instappen" onClick={handleJoinClick} />}
+        <QuickButton icon={<Users size={16} />} title="Instappen" onClick={handleJoinClick} />
       </div>
 
       {isRestaurantLeg ? (

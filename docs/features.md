@@ -66,7 +66,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
 - **Quick ride buttons** (`QuickRideTiles.tsx`, along the bottom of the nearest event's card, on an event day straight under today's plan; **today's meals**, `MealTodayCard.tsx`, is the
   shortcut card after it): offer or join a ride to/from the event or hotel. The
   direction and time are guessed from the clock (`utils/quickRide.ts`).
-  One line above the two buttons ("Rit aanbieden", "Instappen") says where to and when ("Naar hotel · nu"). "Instappen" is there once somebody else drives and has not left (`hasRideToJoin`); without that it led to an empty list. It is the same day chips and Heen/Terug rows as the Vervoer sheet (`JoinRideModal.tsx` reuses
+  One line above the two buttons ("Rit aanbieden", "Instappen") says where to and when ("Naar hotel · nu"). Both are always there: with nobody driving yet "Instappen" is where you say you are looking for a lift. It is the same day chips and Heen/Terug rows as the Vervoer sheet (`JoinRideModal.tsx` reuses
   `RideRow`). Where a new ride starts and ends is `defaultRideEnds` (`utils/rideLocations.ts`),
   shared with the Vervoer sheet: the venue on the event side and, on a hotel trip, the hotel on
   the other side except for the first Heen and the last Terug (those are from and to home). On a travel day (no con) the

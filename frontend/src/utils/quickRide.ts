@@ -1,7 +1,7 @@
 import { getNow } from "../store/time.store";
 import { toDateKey, toDateTimeLocal } from "./date";
 import { dayShort, monthShort } from "./multiDay";
-import type { Direction, Ride } from "../types";
+import type { Direction } from "../types";
 
 /** From this hour on the day is done, so the next ride is tomorrow's. */
 export const NIGHT_START_HOUR = 20;
@@ -67,13 +67,4 @@ export function planQuickRide(days: Date[], now: Date = getNow(), evening = fals
   const asap = new Date(now);
   asap.setMinutes(Math.ceil(asap.getMinutes() / 5) * 5, 0, 0);
   return { direction: hour >= (evening ? EVENING_OVER_HOUR : HEADING_BACK_HOUR) ? "Outbound" : "Inbound", departure: toDateTimeLocal(asap), when: "nu" };
-}
-
-/** Whether somebody else drives there or back and has not left yet (the sheet drops a ride an hour after it left). */
-export function hasRideToJoin(rides: Ride[], isMine: (name: string) => boolean, now: Date = getNow()): boolean {
-  return rides.some((r) => {
-    if (r.direction !== "Inbound" && r.direction !== "Outbound") return false;
-    const left = new Date(r.departure_time.replace(" ", "T")).getTime();
-    return !isMine(r.driver) && now.getTime() - left < 3_600_000;
-  });
 }
