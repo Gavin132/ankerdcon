@@ -4,7 +4,7 @@ import { DayChips } from "../../../components/trip/DayChips";
 import { SheetRow, SheetRows } from "../../../components/trip/SheetRow";
 import { useTripRsvp } from "../../../hooks/useTripRsvp";
 import { useUsers } from "../../../hooks/useUsers";
-import { groupPeople, type Person } from "../../../utils/people";
+import { groupPeople, isIn, type Person } from "../../../utils/people";
 import { stayNote } from "../../../utils/planning";
 import { tripPeople, type Trip } from "../../../utils/trips";
 import { AdminDrawer } from "../AdminDrawer";
@@ -17,7 +17,9 @@ export function GoingSheet({ trip, open, onClose }: { trip: Trip; open: boolean;
   const [busy, setBusy] = useState(false);
 
   const day = trip.days.find((d) => d.ev.id === dayId);
-  const people = day ? groupPeople(day.ev.participants, users) : tripPeople(trip, users);
+  // Always with every name they are on the event by: on another day it can be an older one.
+  const everybody = tripPeople(trip, users);
+  const people = day ? everybody.filter((p) => groupPeople(day.ev.participants, users).some((q) => isIn(p, q.identities))) : everybody;
 
   async function signOff(person: Person) {
     setBusy(true);

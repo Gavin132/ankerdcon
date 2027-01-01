@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseReceipt } from "./receiptParse";
 
 const TEXT = `RESTAURANT DE HAVEN
@@ -13,6 +13,20 @@ TOTAAL            EUR 32,50
 PIN                  32,50`;
 
 describe("parseReceipt", () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-20T12:00:00")); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("takes a discount off the lines before it, however the till prints it", () => {
+    expect(parseReceipt("Brood 2,50\nKaas 6,00\nBonus korting -2,00\nTotaal 6,50").lines).toEqual([{ label: "Brood", amount: 2.5 }, { label: "Kaas", amount: 4 }]);
+    expect(parseReceipt("Brood 2,50\nKaas 1,00\nKorting 1,50-").lines).toEqual([{ label: "Brood", amount: 2 }]);
+  });
+
+  it("does not believe a date in the future or over a year ago", () => {
+    expect(parseReceipt("10-12-2029").date).toBeUndefined();
+    expect(parseReceipt("10-12-2020").date).toBeUndefined();
+    expect(parseReceipt("20-12-2026").date).toBe("2026-12-20");
+  });
+
   it("reads the lines, total, date and time, and leaves sums and payment out", () => {
     expect(parseReceipt(TEXT)).toEqual({
       lines: [

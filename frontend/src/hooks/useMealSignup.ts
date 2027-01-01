@@ -48,7 +48,8 @@ export function useMealSignup(meal: Meal | undefined) {
     if (!meal) return null;
     const given = await release.ask(who, { names, meal, mayTakeCars: true });
     if (given === null || !(await remove(names))) return null;
-    if (given !== "nothing") await release.release(given);
+    // What could not be given up is already said: then nobody is told it is all free.
+    if (given !== "nothing" && !(await release.release(given))) return null;
     return given;
   }
 

@@ -113,7 +113,16 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   const [receiptRows, setReceiptRows]         = useState<ReceiptRow[]>([]);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
   /** What the receipt filled in: another photo may replace that, never what somebody typed. */
-  const fromReceipt = useRef<{ amount?: number; description?: string }>({});
+  const fromReceipt = useRef<{ amount?: number; description?: string; date?: string }>({});
+  /** The camera is in front: the phone may throw the page away behind it, so the form is kept although nothing is in it yet. */
+  const [cameraOpen, setCameraOpen]           = useState(false);
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === "visible") setCameraOpen(false); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, []);
+  /** Picked by hand or brought back: the event is no longer ours to fill in. */
+  const eventFixed = useRef(false);
   /** A closed form's photo may still be on its way: the next form starts with a fresh editor. */
   const [formNo, setFormNo]                   = useState(0);
   /** The row that is open; the others show their answer. */
@@ -151,8 +160,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
 
   // The drawer stays mounted, so pick up the trip filter (or else the nearest event) each time it opens.
   useEffect(() => {
-    if (open) setValue("linked_event_id", defaultEventId ?? closestEvent ?? "");
-  }, [open, defaultEventId, closestEvent, setValue]);
+    if (open && !expense && !eventFixed.current) setValue("linked_event_id", defaultEventId ?? closestEvent ?? "");
+  }, [open, expense, defaultEventId, closestEvent, setValue]);
 
   // A form that was open when the page was thrown away (the camera was in front) comes back as it was.
   const restored = useRef(false);
@@ -162,6 +171,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     const draft = loadExpenseDraft();
     if (!draft) return;
     setFromDraft(true);
+    eventFixed.current = !!draft.form.linked_event_id;
+    if (draft.cameraOpen && !draft.receiptUrl) toast("info", "Je telefoon heeft de app opnieuw geladen, dus de foto is er niet bij. Maak hem opnieuw, of kies hem uit je galerij.");
     reset(draft.form as FormValues);
     setSplitMode(draft.splitMode as SplitMode);
     setSplitParticipants(draft.splitParticipants);
@@ -243,7 +254,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     if (!open || expense) return;
     saveExpenseDraft({
       form: formValues, splitMode, splitParticipants, fixedAmountStr, manualRows, fromTickets, orderCostsStr, paymentUrl, receiptUrl,
-      receiptRows,
+      receiptRows, cameraOpen,
     });
   });
 
@@ -258,6 +269,11 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   function buildShares(): CreateExpenseShareInput[] {
     if (splitMode === "gelijk") {
       if (splitParticipants.length === 0) return [];
+      // Nothing about the money changed: then the odd cent stays with who had it, or a partly paid bill is refused.
+      if (expense && !expense.open_split && watch("paid_by") === expense.paid_by && Math.round(totalAmount * 100) === Math.round(expense.amount * 100)
+        && splitParticipants.length === expense.shares.length && expense.shares.every((s) => splitParticipants.includes(s.participant))) {
+        return expense.shares.map((s) => ({ participant: s.participant, amount: s.amount }));
+      }
       // Split in whole cents so the shares add up to the total exactly; any
       // leftover cents go to the payer first, so everyone else pays the even amount.
       const cents = Math.round(totalAmount * 100);
@@ -282,6 +298,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
   // The shares have to be the whole bill, to the cent — settling up works from them.
   const splitMatches = Math.round(sharesSum * 100) === Math.round(totalAmount * 100);
   const open_split   = splitMode === "zelf";
+  // People already typed what was theirs: the backend takes a photo then, but no lines.
+  const amountsTyped = !!expense?.open_split && !expense.receipt_items?.length && expense.shares.length > 0;
   const linkProblem  = paymentLinkProblem(paymentUrl);
   const receiptSum   = open_split ? filledRows(receiptRows).reduce((s, r) => s + Math.round(rowAmount(r) * 100), 0) : 0;
   const receiptOver  = receiptSum > Math.round(totalAmount * 100);
@@ -365,6 +383,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
     setReceiptUrl("");
     setReceiptRows([]);
     setUploadingReceipt(false);
+    setCameraOpen(false);
+    eventFixed.current = false;
     fromReceipt.current = {};
     setFormNo((n) => n + 1);
     setRow(null);
@@ -453,7 +473,9 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
           {/* First, because it fills in the rest. */}
           <ReceiptEditor
             key={formNo}
-            lines={splitMode === "zelf"}
+            lines={splitMode === "zelf" && !amountsTyped}
+            readable={!expense || (!!expense.open_split && !amountsTyped)}
+            onPick={() => setCameraOpen(true)}
             onUploading={setUploadingReceipt}
             url={receiptUrl}
             onUrl={setReceiptUrl}
@@ -470,13 +492,17 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                 fromReceipt.current.description = shop;
                 setValue("description", shop, { shouldValidate: true, shouldDirty: true });
               }
+              if (date && [todayKey(), fromReceipt.current.date].includes(getValues("date"))) {
+                fromReceipt.current.date = date;
+                setValue("date", date);
+              }
               if (totalRef.current > 0 && totalRef.current !== fromReceipt.current.amount) return;
+              if (!total && totalRef.current > 0) setValue("amount", "" as unknown as number, { shouldDirty: true });
               if (total) {
                 fromReceipt.current.amount = total;
                 setValue("amount", asField(total), { shouldValidate: true, shouldDirty: true });
                 toast("success", `Totaal ${formatAmount(total, currency)} ingevuld van de bon.`);
               }
-              if (date) setValue("date", date);
             }}
           >
             {/* The one question a receipt leaves, without looking for it under "Verdeling". */}
@@ -720,6 +746,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
               value={watch("linked_event_id") || undefined}
               onChange={(id) => {
                 setEventChosen(true);
+                eventFixed.current = true;
                 setValue("linked_event_id", id ?? "", { shouldDirty: true });
               }}
               placeholder="Zoek een evenement…"

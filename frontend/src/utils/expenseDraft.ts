@@ -19,12 +19,14 @@ export interface ExpenseDraft {
   paymentUrl: string;
   receiptUrl: string;
   receiptRows: { id?: string; label: string; amount: string }[];
+  /** The camera or gallery was in front when this was kept. */
+  cameraOpen?: boolean;
   savedAt?: number;
 }
 
 /** Something was filled in by hand. The form fills in the day, the payer and the event by itself: that alone is not worth bringing back. */
 export function isDraftFilled(d: ExpenseDraft): boolean {
-  return !!(String(d.form.amount ?? "").trim() || String(d.form.description ?? "").trim() || d.manualRows.length || d.paymentUrl || d.receiptUrl || d.receiptRows.length || d.fixedAmountStr);
+  return !!(d.cameraOpen || String(d.form.amount ?? "").trim() || String(d.form.description ?? "").trim() || d.manualRows.length || d.paymentUrl || d.receiptUrl || d.receiptRows.length || d.fixedAmountStr);
 }
 
 /** Keeps the form, or forgets it while there is nothing in it: an empty form must not open by itself after a reload. */

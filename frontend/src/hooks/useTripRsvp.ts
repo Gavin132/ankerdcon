@@ -86,12 +86,13 @@ export function useTripRsvp() {
     const given = await release.ask("me", { names: myNames, dayIds, rooms, mayTakeCars: true });
     if (given === null) return false;
     for (const d of removed) if (!(await leave(d.id, d.names))) return false;
-    if (given !== "nothing") await release.release(given, dayId);
+    // What could not be given up is already said: then do not say it is free.
+    if (given !== "nothing" && !(await release.release(given, dayId))) return true;
     // A car that was taken away cannot be put back with everybody in it, so there is no undo that says it does.
     if (!release.canRestore(given)) toast("success", `${text}. Je auto is ook weg.`);
     else toastUndo(given === "nothing" ? text : `${text}. Je plekken zijn vrij.`, () => {
       void (async () => {
-        for (const d of removed) if (!(await rsvp(d.id, d.names))) return;
+        for (const d of removed) if (!(await rsvp(d.id, groupPeople(d.names, users).map((p) => p.name)))) return;
         if (given !== "nothing") await release.restore(given, dayId);
       })();
     });
@@ -134,7 +135,7 @@ export function useTripRsvp() {
       .map((d) => ({ id: d.ev.id, names: groupPeople(d.ev.participants.filter((p) => names.includes(p)), users).map((p) => p.name) }))
       .filter((d) => d.names.length > 0);
     for (const id of eventIds) if (!(await leave(id, names))) return;
-    if (given !== "nothing") await release.release(given, dayId);
+    if (given !== "nothing" && !(await release.release(given, dayId))) return;
     const text = `${onlyMe ? "Je bent" : `${listNames(shown)} ${shown.length === 1 ? "is" : "zijn"}`} afgemeld${given === "nothing" ? "" : ", en de plekken zijn vrij"}.`;
     if (!release.canRestore(given)) toast("success", text);
     else toastUndo(text, () => {

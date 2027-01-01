@@ -24,6 +24,8 @@ const newRow = (label = "", amount = ""): ReceiptRow => ({ id: Math.random().toS
 interface Props {
   /** Everybody takes their own lines, so the lines are shown. Without it the photo only fills in the form. */
   lines: boolean;
+  /** Whether the photo is read at all; an expense that is fixed already only keeps it. */
+  readable: boolean;
   url: string;
   onUrl: (url: string) => void;
   rows: ReceiptRow[];
@@ -35,12 +37,14 @@ interface Props {
   onRead: (receipt: ParsedReceipt) => void;
   /** The photo is on its way: saving now would leave it out. */
   onUploading: (busy: boolean) => void;
+  /** The camera or gallery goes in front of the app now. */
+  onPick: () => void;
   /** Between the photo and its lines. */
   children?: ReactNode;
 }
 
 /** The photo of a receipt and its lines, read from the photo and corrected by the payer, for the others to pick from. */
-export function ReceiptEditor({ lines, url, onUrl, rows, onRows, currency, total, onUseSum, onRead, onUploading, children }: Props) {
+export function ReceiptEditor({ lines, readable, url, onUrl, rows, onRows, currency, total, onUseSum, onRead, onUploading, onPick, children }: Props) {
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const [touch] = useState(hasTouchCamera);
@@ -53,8 +57,11 @@ export function ReceiptEditor({ lines, url, onUrl, rows, onRows, currency, total
   // Reading takes seconds; whatever was typed in the meantime must not be overwritten.
   const latestRows = useRef(rows);
   latestRows.current = rows;
-  // Lines nobody sees cannot have been corrected: another photo replaces them.
-  const mayReplace = () => !lines || filledRows(latestRows.current).length === 0;
+  const latestLines = useRef(lines);
+  latestLines.current = lines;
+  // Lines as the last photo gave them make place for those of the next one; once somebody changed a line they stay.
+  const lastRead = useRef<ReceiptRow[] | null>(null);
+  const mayReplace = () => filledRows(latestRows.current).length === 0 || latestRows.current === lastRead.current;
   const sum = filledRows(rows).reduce((s, r) => s + Math.round(rowAmount(r) * 100), 0) / 100;
   const change = (id: string, patch: Partial<ReceiptRow>) => onRows(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
@@ -68,7 +75,7 @@ export function ReceiptEditor({ lines, url, onUrl, rows, onRows, currency, total
       if (!alive.current) return;
       onUrl(stored);
       setPhoto(prepared);
-      if (mayReplace()) void read(prepared);
+      if (readable) void read(prepared);
     } catch (e) {
       if (alive.current) toast("error", errorText(e, "Uploaden mislukt. Probeer het opnieuw."));
     } finally {
@@ -82,14 +89,16 @@ export function ReceiptEditor({ lines, url, onUrl, rows, onRows, currency, total
     try {
       const receipt = parseReceipt(await scanReceipt(blob));
       if (!alive.current) return;
-      if (receipt.lines.length === 0 && (lines || !receipt.total)) {
-        toast("info", lines ? "Geen regels gevonden op de foto. Typ ze zelf, of probeer een scherpere foto." : "Het bedrag is niet te lezen op de foto. Vul het zelf in.");
-      } else if (mayReplace()) {
-        onRows(receipt.lines.map((l) => newRow(l.label, priceText(l.amount))));
+      if (mayReplace()) {
+        lastRead.current = receipt.lines.map((l) => newRow(l.label, priceText(l.amount)));
+        onRows(lastRead.current);
+      }
+      if (receipt.lines.length === 0 && (latestLines.current || !receipt.total)) {
+        toast("info", latestLines.current ? "Geen regels gevonden op de foto. Typ ze zelf, of probeer een scherpere foto." : "Het bedrag is niet te lezen op de foto. Vul het zelf in.");
       }
       onRead(receipt);
     } catch (e) {
-      if (alive.current) toast("error", errorText(e, lines ? "De bon lezen is niet gelukt. Typ de regels zelf." : "De bon lezen is niet gelukt. Vul het bedrag zelf in."));
+      if (alive.current) toast("error", errorText(e, latestLines.current ? "De bon lezen is niet gelukt. Typ de regels zelf." : "De bon lezen is niet gelukt. Vul het bedrag zelf in."));
     } finally {
       setReading(false);
     }
@@ -107,18 +116,18 @@ export function ReceiptEditor({ lines, url, onUrl, rows, onRows, currency, total
       ) : (
         <div className={touch ? "grid grid-cols-2 gap-2" : ""}>
           {touch && (
-            <button type="button" className="btn-primary min-w-0 px-2" onClick={() => camera.current?.click()}>
+            <button type="button" className="btn-primary min-w-0 px-2" onClick={() => { onPick(); camera.current?.click(); }}>
               <Camera size={16} />
               {url ? "Nieuwe foto" : "Foto maken"}
             </button>
           )}
-          <button type="button" className="btn-primary w-full min-w-0 px-2" onClick={() => gallery.current?.click()}>
+          <button type="button" className="btn-primary w-full min-w-0 px-2" onClick={() => { onPick(); gallery.current?.click(); }}>
             <ImagePlus size={16} />
             {url ? "Andere kiezen" : "Foto kiezen"}
           </button>
         </div>
       )}
-      {!url && !uploading && <p className="field-hint">Het bedrag, de datum en de winkel worden van de bon gelezen.</p>}
+      {readable && !url && !uploading && <p className="field-hint">Het bedrag, de datum en de winkel worden van de bon gelezen.</p>}
       {children}
       {reading && (
         <p role="status" className="flex items-center gap-2 text-[13px] text-ink-2">

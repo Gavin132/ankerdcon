@@ -5,6 +5,7 @@ import { useUsers } from "./useUsers";
 import { askChoice } from "../store/confirm.store";
 import { toast } from "../store/toast.store";
 import { errorText } from "../utils/errorText";
+import { groupPeople } from "../utils/people";
 import { ridersOf, suggestCars } from "../utils/rehome";
 import { hangsAnything, hangsOn, hangsText, type HangsOn } from "../utils/signOff";
 import type { HotelRoom, Meal } from "../types";
@@ -46,8 +47,8 @@ export function useRelease() {
     return answer === "no" ? null : answer === "alt" ? "nothing" : left;
   }
 
-  /** Gives it all up. One that fails does not keep the others: it is said once, at the end. */
-  async function release(h: HangsOn, roomDayId?: string): Promise<void> {
+  /** Gives it all up. One that fails does not keep the others: it is said once, at the end. False when something is still theirs. */
+  async function release(h: HangsOn, roomDayId?: string): Promise<boolean> {
     const steps: (() => Promise<unknown>)[] = [
       ...h.seats.map(({ on, names }) => () => leaveSeat.mutateAsync({ id: on.id, payload: { user_names: names } })),
       ...h.cars.map((ride) => () => {
@@ -71,18 +72,21 @@ export function useRelease() {
       }
     }
     if (failed) toast("error", errorText(failed, "Niet alles is vrijgegeven. Kijk bij Vervoer, de activiteiten en Hotel wat er nog staat."));
+    return !failed;
   }
 
   /** Back in the same seats, activities and bed. A car that was taken away does not come back by itself. */
   async function restore(h: HangsOn, roomDayId?: string): Promise<void> {
+    // Only the name somebody has now can be signed up; the lists may have had an older one.
+    const now = (stored: string[]) => groupPeople(stored, users).map((p) => p.name);
     try {
-      for (const { on, names } of h.meals) await rsvpMeal.mutateAsync({ id: on.id, payload: { user_names: names } });
-      for (const { on, names } of h.seats) await claim.mutateAsync({ id: on.id, payload: { user_names: names } });
+      for (const { on, names } of h.meals) await rsvpMeal.mutateAsync({ id: on.id, payload: { user_names: now(names) } });
+      for (const { on, names } of h.seats) await claim.mutateAsync({ id: on.id, payload: { user_names: now(names) } });
       for (const { on, names, driver } of h.mealSeats) {
-        await claim.mutateAsync({ id: on.id, payload: { user_names: names } });
-        if (driver) await assignCar.mutateAsync({ id: on.id, payload: { user_names: names, driver_name: driver } });
+        await claim.mutateAsync({ id: on.id, payload: { user_names: now(names) } });
+        if (driver) await assignCar.mutateAsync({ id: on.id, payload: { user_names: now(names), driver_name: driver } });
       }
-      if (roomDayId) for (const { on, names } of h.rooms) await assignRoom.mutateAsync({ eventId: roomDayId, roomId: on.id, userNames: names });
+      if (roomDayId) for (const { on, names } of h.rooms) await assignRoom.mutateAsync({ eventId: roomDayId, roomId: on.id, userNames: now(names) });
     } catch (e) {
       toast("error", errorText(e, "Niet alles kon terug. Kijk of je plek er nog is."));
     }
