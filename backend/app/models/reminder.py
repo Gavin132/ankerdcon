@@ -2,12 +2,12 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-OpenPoint = Literal["ticket", "ride_there", "ride_back", "room", "payment"]
+OpenPoint = Literal["ticket", "ride_there", "ride_back", "room", "vote", "payment"]
 
 
 class RemindPerson(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
-    items: list[OpenPoint] = Field(..., min_length=1, max_length=5)
+    items: list[OpenPoint] = Field(..., min_length=1, max_length=6)
 
 
 class RemindRequest(BaseModel):

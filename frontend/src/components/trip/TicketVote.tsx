@@ -1,6 +1,7 @@
 import { parsePrice } from "../../utils/price";
 import { errorText } from "../../utils/errorText";
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { AvatarStack } from "../common/AvatarStack";
 import { Button } from "../common/Button";
@@ -9,12 +10,16 @@ import { SheetDanger } from "./SheetDanger";
 import { SheetRow, SheetRows } from "./SheetRow";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import {
-  useCastTicketVote, useCloseTicketPoll, useDeleteTicketPoll, useOpenTicketPoll, useTicketsBought, useWithdrawTicketVote,
+  useCastTicketVote, useCloseTicketPoll, useDeleteTicketPoll, useEditTicketOptions, useOpenTicketPoll, useTicketsBought, useWithdrawTicketVote,
 } from "../../hooks/useTicketPoll";
 import { useMyNames, useUsers } from "../../hooks/useUsers";
+import { remindPeople } from "../../services/admin.service";
+import { askConfirm } from "../../store/confirm.store";
 import { toast } from "../../store/toast.store";
-import { formatAmount, ticketSaleLine } from "../../utils/format";
+import { countOf, formatAmount, ticketSaleLine } from "../../utils/format";
 import { groupPeople } from "../../utils/people";
+import { remindSummary } from "../../utils/remindSummary";
+import { joinNames } from "../../utils/rooms";
 import { myTicketChoice, notVotedYet, tallyTicketPoll, ticketChoiceOf, VOTE_UNSURE, type TicketTally } from "../../utils/ticketPoll";
 import { tripInfo, tripPeople, type Trip } from "../../utils/trips";
 import type { TicketPoll, TicketPollOption } from "../../types";
@@ -126,6 +131,23 @@ export function TicketVoteView({ trip, poll, onManage }: { trip: Trip; poll: Tic
     }
   }
 
+  // You need no message from yourself.
+  const toRemind = missing.filter((p) => !myNames.includes(p.name)).map((p) => p.name);
+  const remind = useMutation({
+    mutationFn: () => remindPeople(trip.id, toRemind.map((name) => ({ name, items: ["vote" as const] }))),
+    onSuccess: (result) => toast(result.sent > 0 ? "success" : "error", remindSummary(result)),
+    onError: (e) => toast("error", errorText(e, "Kon geen herinnering sturen. Probeer opnieuw.")),
+  });
+  async function sendReminder() {
+    const sure = await askConfirm({
+      title: `${countOf(toRemind.length, "persoon", "mensen")} herinneren?`,
+      message: "Een persoonlijk bericht op Discord of als pushmelding, dat ze nog een ticket moeten kiezen.",
+      confirmLabel: "Versturen",
+      cancelLabel: "Annuleren",
+    });
+    if (sure) remind.mutate();
+  }
+
   const peopleOf = (names: { name: string }[]) => names.map((p) => p.name);
 
   return (
@@ -185,6 +207,11 @@ export function TicketVoteView({ trip, poll, onManage }: { trip: Trip; poll: Tic
                   {[...missing.filter((p) => myNames.includes(p.name)).map(() => "jij"), ...missing.filter((p) => !myNames.includes(p.name)).map((p) => p.name)].join(", ")}
                 </p>
               )}
+              {showMissing && !!me?.is_admin && !closed && toRemind.length > 0 && (
+                <div className="px-5 pb-5">
+                  <Button variant="soft" className="w-full" loading={remind.isPending} onClick={() => void sendReminder()}>Herinneren</Button>
+                </div>
+              )}
             </SheetRow>
           )}
           {canVote && (
@@ -219,6 +246,7 @@ export function TicketPollManage({ trip, poll, onDone }: { trip: Trip; poll: Tic
   const [buyer, setBuyer] = useState("");
   const [optionId, setOptionId] = useState<string>(poll.options[0]?.id ?? "");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [tried, setTried] = useState(false);
 
   async function submit() {
@@ -245,6 +273,11 @@ export function TicketPollManage({ trip, poll, onDone }: { trip: Trip; poll: Tic
   return (
     <div>
       <SheetRows label="Poll beheren">
+        {!closed && (
+          <SheetRow title="Tickets en prijzen aanpassen" sub="De stemmen blijven staan" expanded={editing} onClick={() => setEditing((v) => !v)}>
+            {editing && <EditTickets trip={trip} poll={poll} onDone={onDone} />}
+          </SheetRow>
+        )}
         <SheetRow
           title={closed ? "Poll weer openen" : "Poll sluiten"}
           sub={closed ? "Dan kan iedereen weer kiezen" : "Iedereen kan nog kijken, niemand meer kiezen"}
@@ -319,17 +352,20 @@ export function TicketBoughtView({ trip, poll }: { trip: Trip; poll: TicketPoll 
 
 interface DraftOption {
   key: number;
+  /** Of a ticket that is in the vote already. */
+  id?: string;
   label: string;
   price: string;
 }
 
-/** Admins only: start a vote. The tickets of the event are filled in already and can be changed. */
-export function StartTicketVote({ trip }: { trip: Trip }) {
-  const open = useOpenTicketPoll(trip.id);
-  const info = tripInfo(trip);
-  const [options, setOptions] = useState<DraftOption[]>(() =>
-    (info.ticket_types ?? []).map((t, i) => ({ key: i, label: t.title, price: String(t.price) })),
-  );
+/** The tickets of a vote: a name and a price each, to start one with or to change it while people vote. */
+function TicketOptionsForm({ initial, submitLabel, loading, onSubmit }: {
+  initial: { id?: string; label: string; price: number }[];
+  submitLabel: string;
+  loading: boolean;
+  onSubmit: (options: { id?: string; label: string; price: number }[]) => Promise<void>;
+}) {
+  const [options, setOptions] = useState<DraftOption[]>(() => initial.map((o, i) => ({ key: i, id: o.id, label: o.label, price: String(o.price).replace(".", ",") })));
   const [counter, setCounter] = useState(options.length);
   const [tried, setTried] = useState(false);
 
@@ -339,19 +375,11 @@ export function StartTicketVote({ trip }: { trip: Trip }) {
 
   async function submit() {
     if (!ready) { setTried(true); return; }
-    try {
-      await open.mutateAsync(options.map((o) => ({ label: o.label.trim(), price: parsePrice(o.price) ?? 0 })));
-      toast("success", "De ticket poll is geopend.");
-    } catch (e) {
-      toast("error", errorText(e, "Kon de poll niet openen. Probeer opnieuw."));
-    }
+    await onSubmit(options.map((o) => ({ ...(o.id ? { id: o.id } : {}), label: o.label.trim(), price: parsePrice(o.price) ?? 0 })));
   }
 
   return (
     <div className="space-y-3">
-      <p className="text-[13px] leading-relaxed text-ink-2">
-        Laat iedereen stemmen welk ticket ze willen, bijvoorbeeld alleen zaterdag of het hele weekend.
-      </p>
       {options.map((o) => (
         <div key={o.key} className="flex items-center gap-2">
           <input
@@ -390,9 +418,70 @@ export function StartTicketVote({ trip }: { trip: Trip }) {
           <Plus size={14} /> Nog een ticketsoort
         </button>
       )}
-      <Button className="w-full" onClick={submit} loading={open.isPending}>
-        Poll openen
-      </Button>
+      <Button className="w-full" onClick={submit} loading={loading}>{submitLabel}</Button>
+    </div>
+  );
+}
+
+/** Admins only: start a vote. The tickets of the event are filled in already and can be changed. */
+export function StartTicketVote({ trip }: { trip: Trip }) {
+  const open = useOpenTicketPoll(trip.id);
+
+  async function start(options: { label: string; price: number }[]) {
+    try {
+      await open.mutateAsync(options);
+      toast("success", "De ticket poll is geopend.");
+    } catch (e) {
+      toast("error", errorText(e, "Kon de poll niet openen. Probeer opnieuw."));
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-[13px] leading-relaxed text-ink-2">
+        Laat iedereen stemmen welk ticket ze willen, bijvoorbeeld alleen zaterdag of het hele weekend.
+      </p>
+      <TicketOptionsForm
+        initial={(tripInfo(trip).ticket_types ?? []).map((t) => ({ label: t.title, price: t.price }))}
+        submitLabel="Poll openen"
+        loading={open.isPending}
+        onSubmit={start}
+      />
+    </div>
+  );
+}
+
+/** Admins only, while people vote: other names and prices, a ticket more or less. Votes stay with their ticket. */
+function EditTickets({ trip, poll, onDone }: { trip: Trip; poll: TicketPoll; onDone: () => void }) {
+  const { data: users = [] } = useUsers();
+  const edit = useEditTicketOptions(trip.id);
+
+  async function save(options: { id?: string; label: string; price: number }[]) {
+    const gone = tallyTicketPoll(poll, users).options.filter((o) => o.people.length > 0 && !options.some((x) => x.id === o.option.id));
+    if (gone.length > 0) {
+      const people = gone.flatMap((o) => o.people.map((p) => p.name));
+      const sure = await askConfirm({
+        title: `${joinNames(gone.map((o) => o.option.label))} weghalen?`,
+        message: `${joinNames(people)} ${people.length === 1 ? "koos dit en moet" : "kozen dit en moeten"} opnieuw kiezen. Daar gaat een bericht over uit.`,
+        confirmLabel: "Weghalen",
+        cancelLabel: "Annuleren",
+        destructive: true,
+      });
+      if (!sure) return;
+    }
+    try {
+      await edit.mutateAsync(options);
+      toast("success", "De tickets zijn aangepast.");
+      onDone();
+    } catch (e) {
+      toast("error", errorText(e, "De tickets zijn niet aangepast. Probeer opnieuw."));
+    }
+  }
+
+  return (
+    <div className="space-y-3 px-5 pb-5 pt-1">
+      <p className="text-[13px] leading-relaxed text-ink-2">Wie al koos, houdt die keuze en krijgt een bericht als dat ticket verandert.</p>
+      <TicketOptionsForm initial={poll.options} submitLabel="Opslaan" loading={edit.isPending} onSubmit={save} />
     </div>
   );
 }

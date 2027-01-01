@@ -55,6 +55,7 @@ export const apiRoutes = {
     trip:   (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}`,
     vote:   (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/vote`,
     bought: (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/bought`,
+    options: (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/options`,
     closed: (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/closed`,
     marks:  (tripId: string) => `/api/ticket-polls/${encodeURIComponent(tripId)}/marks`,
   },

@@ -9,6 +9,7 @@ from app import dependencies
 from app.models.ticket_poll import (
     CastVoteRequest,
     CloseTicketPollRequest,
+    EditTicketOptionsRequest,
     OpenTicketPollRequest,
     SetTicketMarkRequest,
     TicketOption,
@@ -314,3 +315,37 @@ def test_the_discord_message_of_a_closed_poll_keeps_the_counts_without_buttons()
     message = poll_message(poll, "Con", [{"choice": "o1"}])
     assert message["components"] == []
     assert "gesloten" in message["content"] and "**1**" in message["content"]
+
+
+def edit(*options):
+    body = EditTicketOptionsRequest(options=[TicketOption(id=i, label=label, price=price) for i, label, price in options])
+    tasks = BackgroundTasks()
+    return router.edit_ticket_options("E", body, tasks, SETTINGS, "Admin"), tasks
+
+
+def test_changing_the_tickets_keeps_the_votes_and_tells_who_it_touches(db, monkeypatch):
+    open_poll()
+    router.cast_ticket_vote("E", CastVoteRequest(choice="o1"), BackgroundTasks(), "Sam", SETTINGS)
+    router.cast_ticket_vote("E", CastVoteRequest(choice="o2"), BackgroundTasks(), "Pip", SETTINGS)
+    poll, tasks = edit(("o1", "Za + Zo", 95), ("", "Zo", 40))
+    assert [(o.label, o.price) for o in poll.options] == [("Za + Zo", 95), ("Zo", 40)]
+    assert poll.options[1].id not in ("", "o1", "o2")
+    assert [(v.voter, v.choice) for v in poll.votes] == [("Sam", "o1")]  # Pip's ticket is gone, so Pip chooses again
+
+    told = []
+    change = next(t for t in tasks.tasks if t.func is router.change_messages.ticket_options_changed)
+    monkeypatch.setattr(router.change_messages, "tell", lambda names, _actor, text, _title: told.append((names, text)))
+    change.func(*change.args)
+    assert [names for names, _ in told] == [["Sam"], ["Pip"]]
+    assert "€ 85,00" in told[0][1] and "€ 95,00" in told[0][1]
+
+
+def test_tickets_cannot_be_changed_with_an_old_list_or_once_it_is_closed(db):
+    open_poll()
+    with pytest.raises(HTTPException) as e:
+        edit(("o7", "Za", 50))
+    assert e.value.status_code == 409
+    router.close_ticket_poll("E", CloseTicketPollRequest(closed=True), BackgroundTasks(), SETTINGS, "Admin")
+    with pytest.raises(HTTPException) as e:
+        edit(("o1", "Za + Zo", 95))
+    assert e.value.status_code == 409

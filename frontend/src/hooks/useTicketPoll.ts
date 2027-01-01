@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  castTicketVote, closeTicketPoll, deleteTicketPoll, getTicketMarks, getTicketPoll, markTicketsBought, openTicketPoll, setTicketMark, withdrawTicketVote,
+  castTicketVote, closeTicketPoll, deleteTicketPoll, editTicketOptions, getTicketMarks, getTicketPoll, markTicketsBought, openTicketPoll, setTicketMark, withdrawTicketVote,
 } from "../services/ticketPolls.service";
 import { QUERY_KEYS, STALE_TIME } from "../constants";
 import type { TicketMark, TicketPoll } from "../types";
@@ -63,6 +63,14 @@ export function useTicketsBought(tripId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ buyer, optionId }: { buyer: string; optionId: string }) => markTicketsBought(tripId, buyer, optionId),
+    onSuccess: (poll) => qc.setQueryData(QUERY_KEYS.ticketPoll(tripId), poll),
+  });
+}
+
+export function useEditTicketOptions(tripId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (options: { id?: string; label: string; price: number }[]) => editTicketOptions(tripId, options),
     onSuccess: (poll) => qc.setQueryData(QUERY_KEYS.ticketPoll(tripId), poll),
   });
 }

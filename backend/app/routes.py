@@ -173,6 +173,7 @@ class TicketPollRoutes:
     TRIP = "/{trip_id}"
     VOTE = "/{trip_id}/vote"
     BOUGHT = "/{trip_id}/bought"
+    OPTIONS = "/{trip_id}/options"  # PUT, an admin changes the tickets and prices; votes stay
     CLOSED = "/{trip_id}/closed"  # PUT, an admin closes the vote or opens it again
     MARKS = "/{trip_id}/marks"  # GET / PUT, an admin says by hand who has a ticket and who has not
 

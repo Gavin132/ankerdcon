@@ -485,7 +485,7 @@ export async function setAdminShareStatus(shareId: string, status: ExpenseShare[
 /** `unreachable`: no Discord known or messages off. `refused`: Discord did not pass it on. `problem`: it is the bot, not them. */
 export interface RemindResult { sent: number; unreachable: string[]; refused: string[]; problem: string | null }
 
-export async function remindPeople(tripId: string, people: { name: string; items: OpenPoint[] }[]): Promise<RemindResult> {
+export async function remindPeople(tripId: string, people: { name: string; items: (OpenPoint | "vote")[] }[]): Promise<RemindResult> {
   const { data } = await apiClient.post<RemindResult>(apiRoutes.admin.remind(tripId), { people });
   return data;
 }

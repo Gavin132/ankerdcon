@@ -100,3 +100,9 @@ def test_a_push_still_arrives_without_a_bot(env):
     told["settings"].discord_bot_token = ""
     answer = remind(client, "e1", ("Sam", ["ticket"]), ("Kim", ["ticket"])).json()
     assert answer["sent"] == 1 and "bot" in answer["problem"] and answer["unreachable"] == []
+
+
+def test_who_has_not_voted_can_be_reminded(env):
+    client, told = env
+    assert remind(client, "e1", ("Sam", ["vote"])).json()["sent"] == 1
+    assert "ticket poll" in told["1"]

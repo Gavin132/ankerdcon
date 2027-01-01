@@ -23,7 +23,7 @@ import { Button } from "../../components/common/Button";
 import { toast, toastUndo } from "../../store/toast.store";
 import { askConfirm } from "../../store/confirm.store";
 import { isTripOver, stayRange } from "../../utils/trips";
-import { tripInfo, tripRoomGaps } from "../../utils/trips";
+import { bedsLine, tripInfo, tripRoomGaps } from "../../utils/trips";
 import { findUser, groupPeople } from "../../utils/people";
 import {
   duplicateNotice,
@@ -437,6 +437,7 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
 
   const userNames = users.map((u) => u.name);
 
+  const beds = isTripOver(trip) ? null : bedsLine(trip, rooms, users);
   const unassigned = tripRoomGaps(trip, rooms, users);
   const duplicates = peopleInSeveralRooms(rooms, users);
   // For who can sort it out: an admin, or the person themselves. Others see it at the name, in the room.
@@ -496,7 +497,12 @@ export function TripRoomsSheet({ open, onClose }: { open: boolean; onClose: () =
         )}
 
         <section aria-label="Kamers">
-          <h3 className="section-label mb-2">Kamers</h3>
+          <h3 className={`section-label ${beds ? "" : "mb-2"}`}>Kamers</h3>
+          {beds && (
+            <p className="mb-2 text-[13px] text-ink-2">
+              {beds.text}{beds.short > 0 && <b className="font-semibold text-warn"> · {beds.short} te weinig</b>}
+            </p>
+          )}
           {/* Rooms made before "a person sleeps in one room" can still hold somebody twice: they fix it by picking a room again. */}
           {duplicates.length > 0 && showDuplicates && (
             <div className="notice-warn mb-2 px-4 py-3" role="status">

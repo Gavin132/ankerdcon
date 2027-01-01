@@ -135,6 +135,39 @@ def activity_cars_changed(ride: dict, before: list[dict], after: list[dict], act
             ), "Er rijdt iemand niet meer mee")
 
 
+def _trip_link(trip_id: str) -> str:
+    base = (get_settings().app_url or "").rstrip("/")
+    return f"\n{base}/trips/{trip_id}" if base else ""
+
+
+def event_day_added(event_name: str, names: list[str], day: str, trip_id: str, actor: str) -> None:
+    """Who goes already is not signed up for the new day by itself: they have to hear that it is there."""
+    if is_over(day):
+        return
+    tell(names, actor, M.DM_EVENT_DAY_ADDED.format(
+        event_name=escape_markdown(event_name or "Het evenement"), date=_day(day), link_line=_trip_link(trip_id),
+    ), "Er is een dag bij gekomen")
+
+
+def _ticket(option: dict) -> str:
+    price = f"{option.get('price') or 0:.2f}".replace(".", ",")
+    return f"{escape_markdown(option['label'])} (€ {price})" if option.get("price") else escape_markdown(option["label"])
+
+
+def ticket_options_changed(event_name: str, trip_id: str, before: list[dict], after: list[dict], votes: list[dict], actor: str) -> None:
+    """Only who picked a ticket that is different now, or gone: the others have nothing to look at again."""
+    now = {o["id"]: o for o in after}
+    for option in before:
+        new = now.get(option["id"])
+        if new and _ticket(new) == _ticket(option):
+            continue
+        voters = [v["voter"] for v in votes if v["choice"] == option["id"]]
+        text = M.DM_TICKET_OPTION_CHANGED if new else M.DM_TICKET_OPTION_GONE
+        tell(voters, actor, text.format(
+            event_name=escape_markdown(event_name), was=_ticket(option), now=_ticket(new) if new else "", link_line=_trip_link(trip_id),
+        ), "Je ticket is aangepast" if new else "Kies een ander ticket")
+
+
 def event_deleted(event_name: str, names: list[str], last_date: str, actor: str) -> None:
     if is_over(last_date):
         return

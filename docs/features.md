@@ -165,6 +165,9 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   one bill with different amounts and stays editable; "Weet ik nog niet" is left out and named (`TicketImport.tsx`,
   `utils/ticketShares.ts`). The buyer becomes "Betaald door" when you may pay in their name. "Bestelkosten" takes the
   fees of all the orders together and puts the same amount on everyone's ticket; cents that do not divide go to the payer.
+- **Nog niet gekozen** in the Ticketkeuze sheet has, for admins and while the vote is open, "Herinneren": a personal message to who has not voted (`/admin/trips/{id}/remind` with `vote`).
+- **A day added** to an event people already go to sends them a message (`event_day_added`); nobody is signed up for it by themselves.
+- **Hotel** has "20 bedden voor 24 slapers · 4 te weinig" above the rooms (`bedsLine` in `utils/trips.ts`).
 - **A closed vote** ("Poll beheren" > "Poll sluiten", status `closed`) is there to look at: the Ticketkeuze tab gets a lock, the sheet opens on Mijn ticket, the
   Discord message keeps its counts without buttons, and only an admin can still change a choice or open it again.
 - **Kaartverkoop (the ticket vote)** (`TicketVote.tsx`, `hooks/useTicketPoll.ts`, `app/routers/ticket_polls.py`): what
@@ -174,7 +177,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   Members ask around, so the sheet has a row "Kies voor iemand anders": choose a member and the choices and "Intrekken" are theirs, until "Terug naar mijn keuze". While the vote is open the
   Ticket row is labelled "Ticketkeuze", with a bar per ticket, and "Kies je ticket" is under Nog doen for whoever has not
   chosen; the sheet has the choices, and under them one row each for who has not voted yet, choosing for somebody else and, for admins,
-  "Poll beheren": a view of its own with "Poll sluiten", "Tickets zijn gekocht" (pick the buyer and the
+  "Poll beheren": a view of its own with "Tickets en prijzen aanpassen" (votes stay; only who picked a ticket that changed gets a message), "Poll sluiten", "Tickets zijn gekocht" (pick the buyer and the
   ticket: one person buys for everyone) and "Poll verwijderen". After that nobody can vote, but the Ticketkeuze tab still shows the result: the row is
   a "Gekocht door Sam" line and the sheet says so. Money is not kept here: the buyer adds an expense in Financiën.
   People are counted once even when they voted under two names (`utils/ticketPoll.ts`, `groupPeople`).

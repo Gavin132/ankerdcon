@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTrip, currentTripId, tripRoomGaps, tripRoomSummary } from "./trips";
+import { bedsLine, buildTrip, currentTripId, tripRoomGaps, tripRoomSummary } from "./trips";
 import type { CalendarEvent, HotelRoom, User } from "../types";
 
 const members = [
@@ -59,4 +59,15 @@ describe("currentTripId", () => {
     expect(currentTripId(events, ["Robin"])).toBe("con");
     expect(currentTripId(events)).toBe("borrel");
   });
+});
+
+describe("bedsLine", () => {
+  it("says how many beds are short", () => {
+    expect(bedsLine(trip, [room("a", 1)], members)).toEqual({ text: "1 bed voor 2 slapers", short: 1 });
+    expect(bedsLine(trip, [room("a", 2), room("b", 2)], members)).toEqual({ text: "4 bedden voor 2 slapers", short: 0 });
+  });
+  it("does not call it short while a room has no number of beds", () => {
+    expect(bedsLine(trip, [room("a", 1), room("b", null)], members)).toEqual({ text: "1 bed voor 2 slapers, 1 kamer zonder aantal bedden", short: 0 });
+  });
+  it("is silent without rooms", () => expect(bedsLine(trip, [], members)).toBeNull());
 });

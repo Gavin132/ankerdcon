@@ -11,6 +11,7 @@ resolved to the event, which the vote belongs to (one per trip).
 from __future__ import annotations
 
 from typing import Any
+from uuid import uuid4
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
@@ -24,6 +25,7 @@ from app.dependencies import _own_names, _profile_exists, act_for_anyone, get_ad
 from app.models.ticket_poll import (
     CastVoteRequest,
     CloseTicketPollRequest,
+    EditTicketOptionsRequest,
     OpenTicketPollRequest,
     SetTicketMarkRequest,
     TicketMark,
@@ -32,7 +34,7 @@ from app.models.ticket_poll import (
     TicketVote,
 )
 from app.routes import TicketPollRoutes
-from app.services import notification_service
+from app.services import change_messages, notification_service
 from app.services.discord_bot import escape_markdown
 from app.services.discord_polls import event_title, post_poll, refresh_poll
 from app.services.notification_service import NotificationCategory
@@ -208,6 +210,47 @@ def withdraw_ticket_vote(
     except Exception as e:
         raise _db_error(f"withdraw the vote of {voter}", e)
     background_tasks.add_task(refresh_poll, settings.discord_bot_token, poll["id"])
+
+
+@router.put(TicketPollRoutes.OPTIONS, response_model=TicketPoll)
+def edit_ticket_options(
+    trip_id: str,
+    body: EditTicketOptionsRequest,
+    background_tasks: BackgroundTasks,
+    settings: Settings = Depends(get_settings),
+    admin: str = Depends(get_admin_user),
+) -> TicketPoll:
+    """Change names and prices, add a ticket or take one away while people vote. Votes stay with their ticket; who
+    picked one that is gone has no vote any more. Only who picked a ticket that changed gets a message."""
+    poll = _open_poll(trip_id)
+    if poll["status"] != "open":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=_CLOSED if poll["status"] == "bought" else "De ticket poll is gesloten. Open hem eerst weer, dan kun je de tickets aanpassen.",
+        )
+    before = poll.get("options") or []
+    kept = [o.id for o in body.options if o.id]
+    if len(set(kept)) != len(kept) or not set(kept) <= {o["id"] for o in before}:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="De poll is net veranderd. Ververs de pagina.")
+    # A new ticket never gets the number of one that was taken away: an old button in Discord would vote for it.
+    options = [{"id": o.id or f"o{uuid4().hex[:8]}", "label": o.label.strip(), "price": round(o.price, 2)} for o in body.options]
+    if any(not o["label"] for o in options):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Elk ticket heeft een naam nodig.")
+    gone = [o["id"] for o in before if o["id"] not in kept]
+    try:
+        votes = supabase.table(Tables.TICKET_VOTES).select("voter, choice").eq("poll_id", poll["id"]).execute().data or []
+        rows = supabase.table(Tables.TICKET_POLLS).update({"options": options}).eq("id", poll["id"]).eq("status", "open").execute().data
+        if rows and gone:
+            supabase.table(Tables.TICKET_VOTES).delete().eq("poll_id", poll["id"]).in_("choice", gone).execute()
+    except Exception as e:
+        raise _db_error(f"change the tickets of {poll['id']}", e)
+    if not rows:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="De poll is net veranderd. Ververs de pagina.")
+    background_tasks.add_task(refresh_poll, settings.discord_bot_token, poll["id"])
+    background_tasks.add_task(
+        change_messages.ticket_options_changed, event_title(poll["event_id"]), trip_id, before, options, votes, admin,
+    )
+    return _view(rows[0])
 
 
 @router.put(TicketPollRoutes.CLOSED, response_model=TicketPoll)

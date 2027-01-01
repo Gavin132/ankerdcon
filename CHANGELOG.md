@@ -13,6 +13,10 @@ All notable changes to Ankerd Con are documented here.
   own car instead. The reminder before leaving for an activity now reaches everybody in every car, at the new time if the activity moved.
 - **Quiet hours** no longer swallow the reminder of an event or a ticket sale: it comes when they are over.
 - **After changing your name** you still hear about new activities, expenses and polls of your own events.
+- **A day added to an event** you already go to: you get a message, and sign up for that day yourself if you come.
+- **Hotel** says how many beds there are for how many sleepers, and how many short that is.
+- **Admins: the ticket poll can be changed while people vote.** Other prices and names, a ticket more or less: the votes stay, and only who picked
+  a ticket that changed gets a message. "Nog niet gekozen" has a button to remind those people.
 - **Admins:** an event with rides, activities or expenses on it can no longer be deleted by accident. Two admins can change the same event without
   undoing each other's work. Switching a member off leaves past events as they were and tells the people who would have ridden along.
 - **Admins: seats per event.** Under the name of an event in Beheer is how many seats there are in all the cars together.

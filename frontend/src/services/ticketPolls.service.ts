@@ -39,6 +39,12 @@ export async function markTicketsBought(tripId: string, buyer: string, optionId:
   return data;
 }
 
+/** All the tickets as they have to be: one with an `id` keeps its votes, one without is new, one left out goes. */
+export async function editTicketOptions(tripId: string, options: { id?: string; label: string; price: number }[]): Promise<TicketPoll> {
+  const { data } = await apiClient.put<TicketPoll>(apiRoutes.ticketPolls.options(tripId), { options });
+  return data;
+}
+
 /** Stops the voting, or opens it again. */
 export async function closeTicketPoll(tripId: string, closed: boolean): Promise<TicketPoll> {
   const { data } = await apiClient.put<TicketPoll>(apiRoutes.ticketPolls.closed(tripId), { closed });

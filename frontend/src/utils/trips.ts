@@ -407,6 +407,19 @@ export function tripRoomSummary(trip: Trip, rooms: HotelRoom[], users: User[] = 
   return { rooms: rooms.length, seats, people, assigned };
 }
 
+/** "20 bedden voor 24 slapers", and how many short that is. Null without rooms or sleepers; rooms that do not say how
+ *  many beds they have are named, and then nothing is known to be short. */
+export function bedsLine(trip: Trip, rooms: HotelRoom[], users: User[] = []): { text: string; short: number } | null {
+  const { people } = tripRoomSummary(trip, rooms, users);
+  if (rooms.length === 0 || people === 0) return null;
+  const beds = rooms.reduce((sum, r) => sum + (r.capacity ?? 0), 0);
+  const unknown = rooms.filter((r) => r.capacity == null).length;
+  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const text = `${count(beds, "bed", "bedden")} voor ${count(people, "slaper", "slapers")}`;
+  if (unknown > 0) return { text: `${text}, ${count(unknown, "kamer", "kamers")} zonder aantal bedden`, short: 0 };
+  return { text, short: Math.max(0, people - beds) };
+}
+
 /** The nights of the stay as a range, "di 17 – do 19 nov": the hotel days, or the whole trip when none is marked. */
 export function stayRange(trip: Trip): string {
   const stay = trip.days.filter((d) => d.ev.is_hotel);

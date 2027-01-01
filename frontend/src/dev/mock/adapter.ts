@@ -220,7 +220,14 @@ export function makeAdapter(fx: Fixtures, delayMs: number): AxiosAdapter {
       // The reminder of "Wie moet nog wat": the last person has no Discord, so that line shows too.
       if (/^\/api\/admin\/trips\/[^/]+\/remind$/.test(path)) {
         const names = (sent.people as { name: string }[]).map((p) => p.name);
-        data = { sent: Math.max(1, names.length - 1), unreachable: names.slice(1).slice(-1) };
+        data = { sent: Math.max(1, names.length - 1), unreachable: names.slice(1).slice(-1), refused: [], problem: null };
+      }
+      const edited = method === "put" ? path.match(/^\/api\/ticket-polls\/([^/]+)\/options$/) : null;
+      if (edited) {
+        const tickets = (sent.options as { id?: string; label: string; price: number }[]).map((o, i) => ({ ...o, id: o.id ?? `new-${i}` }));
+        fx.ticketPolls = fx.ticketPolls.map((p) => (p.trip_id === decodeURIComponent(edited[1])
+          ? { ...p, options: tickets, votes: p.votes.filter((v) => v.choice === "unsure" || tickets.some((o) => o.id === v.choice)) } : p));
+        data = fx.ticketPolls.find((p) => p.trip_id === decodeURIComponent(edited[1]));
       }
       const poll = method === "put" ? path.match(/^\/api\/ticket-polls\/([^/]+)\/closed$/) : null;
       if (poll) {

@@ -1225,7 +1225,7 @@ def admin_create_event_day(
     event_id: str,
     body: CreateEventDayRequest,
     background_tasks: BackgroundTasks,
-    _: str = Depends(get_admin_user),
+    admin: str = Depends(get_admin_user),
     settings: Settings = Depends(get_settings),
 ) -> EventDay:
     try:
@@ -1237,7 +1237,7 @@ def admin_create_event_day(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Evenement niet gevonden.")
 
     try:
-        existing_days = supabase.table(Tables.EVENT_DAYS).select("id, date, has_con").eq("event_id", event_id).execute().data
+        existing_days = supabase.table(Tables.EVENT_DAYS).select("id, date, has_con, participants").eq("event_id", event_id).execute().data
         if any(str(parse_day(d["date"])) == body.date for d in existing_days):
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Dit evenement heeft deze dag al.")
         resp = supabase.table(Tables.EVENT_DAYS).insert({
@@ -1255,6 +1255,11 @@ def admin_create_event_day(
     if len(existing_days) == 1:
         # From now on the trip goes by the event's id.
         rename_trip(existing_days[0]["id"], event_id)
+    going = list(dict.fromkeys(n for d in existing_days for n in d.get("participants") or []))
+    if going:
+        background_tasks.add_task(
+            change_messages.event_day_added, event_resp.data[0]["event_name"], going, body.date, event_id, admin,
+        )
     if not existing_days:
         # First day added to a brand-new event — this is the moment there's
         # actually a date to announce, so the "event created" DM fires here

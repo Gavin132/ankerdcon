@@ -267,7 +267,7 @@ function DaysSection({ eventId, days }: { eventId: string; days: EventDay[] }) {
           </label>
         </div>
         <button type="button" onClick={() => void handleAddDay()} disabled={createDay.isPending} className="btn-soft mt-3 w-full">Dag toevoegen</button>
-        <p className="field-hint">Zonder vinkje bij Con is het een dag om te reizen of in het hotel te zijn.</p>
+        <p className="field-hint">Zonder vinkje bij Con is het een dag om te reizen of in het hotel te zijn. Wie al is aangemeld krijgt een bericht, en meldt zich zelf voor deze dag aan.</p>
       </div>
     </div>
   );

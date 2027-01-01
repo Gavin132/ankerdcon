@@ -15,6 +15,11 @@ class OpenTicketPollRequest(BaseModel):
     options: list[TicketOption] = Field(..., min_length=1, max_length=8)
 
 
+class EditTicketOptionsRequest(BaseModel):
+    """All the tickets as they have to be: one with its `id` stays (with its votes), one without is new, one left out goes."""
+    options: list[TicketOption] = Field(..., min_length=1, max_length=8)
+
+
 class TicketVote(BaseModel):
     voter: str
     # An option id, or "unsure".

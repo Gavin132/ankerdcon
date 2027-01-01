@@ -57,6 +57,7 @@ DM_EVENT_REMINDER_7D = "📆 **Over een week is het zover: {event_name}**\n📅 
 DM_EVENT_REMINDER_1D = "⏰ **Morgen is het zover: {event_name}**\n📅 {date}{location_line}"
 DM_EVENT_REMINDER_DAY_OF = "🎉 **Vandaag is het zover: {event_name}!**{location_line}"
 DM_EVENT_MOVED = "📅 **{event_name} is verplaatst naar {date}**\nJe aanmelding, ritten en activiteiten zijn mee verplaatst. Kun je dan niet? Meld je dan af in de app.{link_line}"
+DM_EVENT_DAY_ADDED = "📅 **{event_name} heeft er een dag bij: {date}**\nKom je die dag ook? Meld je aan in de app, want dat gaat niet vanzelf.{link_line}"
 DM_EVENT_DELETED = "📅 **{event_name} gaat niet door**\nHet staat niet meer in de app en je aanmelding is vervallen."
 DM_RIDE_CREATED = "🚗 **{driver} heeft een nieuwe rit aangemaakt**\n🕐 Vertrek: {departure_time}\n📍 Vanaf: {start_location}\n\nOpen de app om je aan te melden."
 DM_RIDE_REMINDER_DRIVER = "🚗 **Je vertrekt om {time} vanaf {start_location}**\n{riders_line}"
@@ -77,6 +78,7 @@ OPEN_POINTS = {
     "ride_there": "Je hebt nog geen rit heen",
     "ride_back": "Je hebt nog geen rit terug",
     "room": "Je hebt nog geen kamer",
+    "vote": "Je hebt nog geen ticket gekozen in de ticket poll",
     "payment": "Je hebt nog iets te betalen (zie Financiën)",
 }
 DM_OPEN_POINTS = "👋 **Dit staat voor jou nog open voor {event_name}**\n{points}\n\nRegel het in de app.{link_line}"
@@ -87,6 +89,8 @@ DM_FEEDBACK_SUBMITTED = "💬 **Nieuwe feedback ({kind}){from_line}**\n{message}
 DM_DELETION_REQUEST = "🗑️ **{name} wil het account laten verwijderen**\nVerwijder het account en de gegevens onder Beheer → Leden.{link_line}"
 DM_NEW_USER = "👋 **{name} heeft voor het eerst ingelogd**\nIs dit iemand van een placeholder? Voeg samen via Beheer → Leden.{link_line}"
 DM_TICKET_VOTE_OPENED = "🎟️ **Kies je ticket voor {event_name}**\nStem in de app welk ticket je wilt: {options}."
+DM_TICKET_OPTION_CHANGED = "🎟️ **Het ticket dat je koos voor {event_name} is aangepast**\nHet was {was}, het is nu {now}. Je keuze blijft staan. Wil je toch een ander ticket? Kies dan opnieuw in de app.{link_line}"
+DM_TICKET_OPTION_GONE = "🎟️ **Het ticket dat je koos voor {event_name} is er niet meer**\nJe koos {was}. Kies een ander ticket in de app.{link_line}"
 DM_TICKET_VOTE_BOUGHT = "🎟️ **De tickets voor {event_name} zijn gekocht door {buyer}**\nGekozen: {option}."
 DM_MEAL_CREATED = "{emoji} **Nieuwe activiteit: {meal_name}**\n🕐 {time}{location_line}\n\nOpen de app om je aan te melden."
 

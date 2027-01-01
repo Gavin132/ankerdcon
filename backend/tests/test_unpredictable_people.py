@@ -155,3 +155,12 @@ def test_starting_your_own_car_tells_the_driver_you_were_with(e):  # noqa: F811
         t.func(*t.args)
     assert e.ride("r")["passengers"] == ["Sam"]
     assert told(e) == [("sam", "Er rijdt iemand niet meer mee")]
+
+
+# ── A day that comes later ──
+def test_who_goes_already_hears_about_a_new_day_but_is_not_signed_up(e):  # noqa: F811
+    e.me = "Ada"
+    e.db["event_days"][0]["participants"] = ["Sam", "Kim"]
+    assert e.c.post("/api/admin/events/ev/days", json={"date": "2099-07-11"}).status_code == 201
+    assert told(e) == [("kim", "Er is een dag bij gekomen"), ("sam", "Er is een dag bij gekomen")]
+    assert not e.db["event_days"][1].get("participants")
