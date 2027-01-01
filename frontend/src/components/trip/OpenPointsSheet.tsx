@@ -30,7 +30,7 @@ interface Props {
 }
 
 /**
- * For admins: everybody who still has something to arrange for this event, to remind them on Discord or to copy their
+ * For admins: everybody who still has something to arrange for this event, to remind them or to copy their
  * names. Everybody is ticked but yourself: you need no message from yourself.
  */
 export function OpenPointsSheet({ open, onClose, trip, rows, title = "Wie moet nog wat", only, onlyPerson }: Props) {
@@ -64,7 +64,7 @@ export function OpenPointsSheet({ open, onClose, trip, rows, title = "Wie moet n
     // Opened as a list to read, so ask first. Opened by "Herinneren", this sheet was the question.
     if (!only && !(await askConfirm({
       title: `${countOf(picked.length, "persoon", "mensen")} herinneren?`,
-      message: "Een persoonlijk bericht op Discord, met wat er nog openstaat.",
+      message: "Een persoonlijk bericht op Discord of als pushmelding, met wat er nog openstaat.",
       confirmLabel: "Versturen",
       cancelLabel: "Annuleren",
     }))) return;
@@ -88,7 +88,7 @@ export function OpenPointsSheet({ open, onClose, trip, rows, title = "Wie moet n
   );
 
   return (
-    <TripSheet open={open} onClose={onClose} title={title} subtitle={only ? "Een persoonlijk bericht op Discord" : trip.title} footer={footer}>
+    <TripSheet open={open} onClose={onClose} title={title} subtitle={only ? "Op Discord of als pushmelding" : trip.title} footer={footer}>
       {rows.length === 0 ? (
         <EmptyState icon={<CheckCircle2 size={22} />} title="Iedereen is klaar" description="Niemand mist nog een ticket, rit of kamer, en alles is betaald." />
       ) : (

@@ -65,44 +65,52 @@ def remind_people(
     base = (settings.app_url or "").rstrip("/")
     link_line = f"\n{base}/trips/{trip_id}" if base else ""
     by_name = {p["name"]: p for p in profiles}
-    messages: list[tuple[str, str, str]] = []  # name, Discord id, text
+    title = f"Nog regelen: {event_name}"
+    people: list[tuple[dict, str]] = []  # profile, text
     unreachable: list[str] = []
     for person in {p.name: p for p in body.people}.values():
         profile = by_name.get(person.name)
         theirs = {profile["name"], profile.get("discord_username"), *(profile.get("aliases") or [])} if profile else set()
         # Only for people of this event: the list on the screen may be older than somebody's sign-off.
-        if not profile or not theirs & signed_up:
+        if not profile or not theirs & signed_up or not profile.get("is_active", True):
             unreachable.append(person.name)
             continue
-        if not (profile.get("is_active", True) and profile.get("discord_id") and profile.get("allow_dm", True)):
-            unreachable.append(person.name)
-            on_discord = False
-        else:
-            on_discord = True
-        content = M.DM_OPEN_POINTS.format(
+        people.append((profile, M.DM_OPEN_POINTS.format(
             event_name=escape_markdown(event_name),
             points="\n".join(f"• {M.OPEN_POINTS[i]}" for i in dict.fromkeys(person.items)),
             link_line=link_line,
-        )
-        if on_discord:
-            messages.append((person.name, profile["discord_id"], content))
-        # Also when Discord cannot reach them: a phone notification may still.
-        if profile.get("is_active", True):
-            title = f"Nog regelen: {event_name}"
-            background_tasks.add_task(push_service.send_push, settings, [profile["name"]], title, push_service.headline(content, title), f"/trips/{trip_id}")
+        )))
 
-    if not messages:
-        return RemindResult(sent=0, unreachable=unreachable)
-    if not settings.discord_bot_token:
-        return RemindResult(sent=0, unreachable=unreachable, problem=_NO_BOT)
-    # Waited for, not in the background: "sent" has to mean that Discord took it.
+    def push(profile: dict, content: str) -> int:
+        return push_service.send_push(settings, [profile["name"]], title, push_service.headline(content, title), f"/trips/{trip_id}")
+
+    def deliver(entry: tuple[dict, str]) -> tuple[str, bool]:
+        """What Discord said ("off" when it is not theirs to use), and whether the person has the message at all."""
+        profile, content = entry
+        outcome = "off"
+        if profile.get("discord_id") and profile.get("allow_dm", True):
+            outcome = discord_bot.deliver_dm(settings.discord_bot_token, profile["discord_id"], content) if settings.discord_bot_token else "no_bot"
+        if outcome == "sent":
+            # An extra, for who has both: nobody waits for it.
+            background_tasks.add_task(push, profile, content)
+            return outcome, True
+        # Choosing push in the app switches Discord off, so for them this is the message: it has to count.
+        return outcome, bool(push(profile, content))
+
+    # Waited for, not in the background: "sent" has to mean that it was taken.
     with ThreadPoolExecutor(max_workers=_AT_ONCE) as pool:
-        outcomes = list(pool.map(lambda m: discord_bot.deliver_dm(settings.discord_bot_token, m[1], m[2]), messages))
-    sent = outcomes.count("sent")
+        results = list(pool.map(deliver, people))
+    sent = sum(reached for _, reached in results)
+    missed = [(profile["name"], outcome) for (profile, _), (outcome, reached) in zip(people, results, strict=True) if not reached]
+    off = {*unreachable, *(name for name, outcome in missed if outcome == "off")}
+    unreachable = [name for name in dict.fromkeys(p.name for p in body.people) if name in off]
+    outcomes = {outcome for outcome, _ in results}
     problem = None
-    if "token" in outcomes:
+    if "no_bot" in outcomes:
+        problem = _NO_BOT
+    elif "token" in outcomes:
         problem = _BAD_TOKEN
     elif sent == 0 and "failed" in outcomes:
         problem = _DISCORD_DOWN
-    refused = [name for (name, _, _), outcome in zip(messages, outcomes, strict=True) if outcome != "sent"]
+    refused = [name for name, outcome in missed if outcome not in ("off", "no_bot")]
     return RemindResult(sent=sent, unreachable=unreachable, refused=refused, problem=problem)

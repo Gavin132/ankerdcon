@@ -143,7 +143,7 @@ today are the left column and "Voor jou" with the shortcuts the right one):
   is Financiën's answer.
 - **Wie moet nog wat** (admins, `OpenPointsSheet.tsx`, `utils/openPoints.ts`): everybody who still misses a ticket (on none of the
   ticket requests, or marked by hand), a ride there or back, a room or a payment, with a filter per kind. "Kopieer namen" copies
-  who is ticked; "Herinner" sends each of them a personal Discord message with only their own points
+  who is ticked; "Herinner" sends each of them a personal message (Discord, or a push for who chose that) with only their own points
   (`POST /admin/trips/{trip}/remind`), after a confirmation, and says who cannot be reached. During the trip only the way home and money count,
   afterwards only money.
 - Rows open as **sheets** over the page (`TripSheet.tsx`). Vervoer, Hotel, Foto's and

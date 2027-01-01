@@ -30,7 +30,7 @@ def env(monkeypatch):
         admin_reminders.discord_bot, "deliver_dm",
         lambda _token, discord_id, content: told.update({discord_id: content}) or told.get("answer", {}).get(discord_id, "sent"),
     )
-    monkeypatch.setattr(admin_reminders.push_service, "send_push", lambda *_a: None)
+    monkeypatch.setattr(admin_reminders.push_service, "send_push", lambda _s, names, *_a: told.get("push", {}).get(names[0], 0))
     settings = SimpleNamespace(discord_bot_token="t", app_url="https://x.nl")
     main.app.dependency_overrides[get_settings] = lambda: settings
     told["settings"] = settings
@@ -83,3 +83,20 @@ def test_says_when_it_is_the_bot_and_not_the_people(env):
     told["settings"].discord_bot_token = ""
     answer = remind(client, "e1", ("Sam", ["ticket"])).json()
     assert answer["sent"] == 0 and "bot" in answer["problem"]
+
+
+def test_a_push_counts_for_who_has_discord_off(env):
+    """Choosing push switches Discord off: the admin was told that nobody on push could be reached."""
+    client, told = env
+    told["push"] = {"Kim": 1, "Lou": 2}
+    told["answer"] = {"2": "closed"}
+    answer = remind(client, "e1", ("Sam", ["ticket"]), ("Kim", ["ticket"]), ("Lou", ["ticket"])).json()
+    assert answer == {"sent": 3, "unreachable": [], "refused": [], "problem": None}
+
+
+def test_a_push_still_arrives_without_a_bot(env):
+    client, told = env
+    told["push"] = {"Kim": 1}
+    told["settings"].discord_bot_token = ""
+    answer = remind(client, "e1", ("Sam", ["ticket"]), ("Kim", ["ticket"])).json()
+    assert answer["sent"] == 1 and "bot" in answer["problem"] and answer["unreachable"] == []
