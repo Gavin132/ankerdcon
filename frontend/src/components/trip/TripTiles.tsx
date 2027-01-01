@@ -190,8 +190,10 @@ export function tripCosts(trip: Trip, expenses: Expense[], myNames: string[]) {
   const isMine = sameName(myNames);
   const ids = new Set(trip.eventIds);
   const list = expenses.filter((e) => e.linked_event_id && ids.has(e.linked_event_id));
-  const total = list.reduce((s, e) => s + e.amount, 0);
-  const myShares = list.flatMap((e) => e.shares.filter((s) => isMine(s.participant)).map((s) => ({ s, e })));
+  // Only euros add up; an expense in yen is in the list and on Financiën.
+  const euros = list.filter((e) => (e.currency || "EUR") === "EUR");
+  const total = euros.reduce((s, e) => s + e.amount, 0);
+  const myShares = euros.flatMap((e) => e.shares.filter((s) => isMine(s.participant)).map((s) => ({ s, e })));
   const myTotal = myShares.reduce((sum, x) => sum + x.s.amount, 0);
   const open = myShares.filter((x) => x.s.status === "pending" && !isMine(x.e.paid_by)).reduce((sum, x) => sum + x.s.amount, 0);
   return { list, total, myTotal, open };

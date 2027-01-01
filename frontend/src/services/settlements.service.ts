@@ -25,8 +25,10 @@ export async function confirmSettlement(id: string): Promise<void> {
   await apiClient.post(apiRoutes.settlements.confirm(id));
 }
 
-export async function withdrawSettlement(id: string): Promise<void> {
-  await apiClient.delete(apiRoutes.settlements.byId(id));
+/** `seen` is the status it had on your screen: when it is another one by now the server refuses, so "Ik heb betaald" of a
+ * moment ago is not thrown away. */
+export async function withdrawSettlement({ id, seen }: { id: string; seen: string }): Promise<void> {
+  await apiClient.delete(`${apiRoutes.settlements.byId(id)}?seen=${seen}`);
 }
 
 /** Takes back "Ontvangen" or "Al ontvangen", for a short while after. */

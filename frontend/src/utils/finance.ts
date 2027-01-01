@@ -11,21 +11,46 @@ function isTikkie(url: string): boolean {
   }
 }
 
+/** What you still pay and get in one currency, and who with. Amounts in two currencies are never added up. */
+export interface CurrencyTotals {
+  currency: string;
+  pay: number;
+  get: number;
+  payTo: string[];
+  getFrom: string[];
+}
+
+/** Adds amounts up per currency; `all` is what is open, euros first. */
+function perCurrency() {
+  const totals = new Map<string, CurrencyTotals>();
+  const add = (currency: string, side: "pay" | "get", amount: number, who?: string) => {
+    const total = totals.get(currency) ?? { currency, pay: 0, get: 0, payTo: [], getFrom: [] };
+    totals.set(currency, total);
+    total[side] += amount;
+    const names = side === "pay" ? total.payTo : total.getFrom;
+    if (who && !names.includes(who)) names.push(who);
+  };
+  const all = () =>
+    [...totals.values()]
+      .filter((t) => t.pay >= 0.01 || t.get >= 0.01)
+      .sort((a, b) => Number(b.currency === "EUR") - Number(a.currency === "EUR") || a.currency.localeCompare(b.currency));
+  return { add, all };
+}
+
 /**
  * What the signed-in member owes and is owed on the open (not yet confirmed) shares. An expense or share carries the
  * name it was made under, so "mine" is any of the member's own names (`myNames`), not just the current one.
  */
-export function personalBalance(expenses: Expense[], myNames: string[]): { iOwe: number; othersOweMe: number } {
-  let iOwe = 0;
-  let othersOweMe = 0;
+export function personalBalance(expenses: Expense[], myNames: string[]): CurrencyTotals[] {
+  const { add, all } = perCurrency();
   for (const exp of expenses) {
     for (const share of exp.shares) {
       if (share.status === "confirmed") continue;
-      if (isOwnName(myNames, share.participant)) iOwe += share.amount;
-      else if (isOwnName(myNames, exp.paid_by)) othersOweMe += share.amount;
+      if (isOwnName(myNames, share.participant)) add(exp.currency || "EUR", "pay", share.amount);
+      else if (isOwnName(myNames, exp.paid_by)) add(exp.currency || "EUR", "get", share.amount);
     }
   }
-  return { iOwe, othersOweMe };
+  return all();
 }
 
 /** How long a Tikkie can be paid: an older one is not worth filling in again. */
@@ -73,33 +98,19 @@ export function amountLines(expenses: Expense[], myNames: string[], theirNames: 
 
 /**
  * What you still have to pay and still get, per person after what you owe each other cancels out: the same amounts as
- * the rows of Afrekenen. What you said you paid no longer counts as to pay. Null while unknown or with other currencies.
+ * the rows of Afrekenen. What you said you paid no longer counts as to pay. Null while unknown.
  */
-export function settleTotals(overview: SettleUpOverview | undefined, meId: string | undefined): { pay: number; get: number; payTo: string[]; getFrom: string[] } | null {
+export function settleTotals(overview: SettleUpOverview | undefined, meId: string | undefined): CurrencyTotals[] | null {
   if (!overview || !meId) return null;
-  const open = overview.settlements.filter((s) => s.status !== "confirmed");
-  if ([...overview.items, ...open].some((x) => x.currency !== "EUR")) return null;
-  let pay = 0;
-  let get = 0;
-  const payTo = new Set<string>();
-  const getFrom = new Set<string>();
+  const { add, all } = perCurrency();
   for (const i of overview.items) {
-    if (i.direction === "i_owe") {
-      pay += i.amount;
-      payTo.add(i.counterparty);
-    } else if (i.direction === "owes_me") {
-      get += i.amount;
-      getFrom.add(i.counterparty);
-    }
+    if (i.direction === "i_owe") add(i.currency, "pay", i.amount, i.counterparty);
+    else if (i.direction === "owes_me") add(i.currency, "get", i.amount, i.counterparty);
   }
-  for (const s of open) {
-    if (s.to_user_id === meId) {
-      get += s.amount;
-      getFrom.add(s.from_user);
-    } else if (s.status === "requested") {
-      pay += s.amount;
-      payTo.add(s.to_user);
-    }
+  for (const s of overview.settlements) {
+    if (s.status === "confirmed") continue;
+    if (s.to_user_id === meId) add(s.currency, "get", s.amount, s.from_user);
+    else if (s.status === "requested") add(s.currency, "pay", s.amount, s.to_user);
   }
-  return { pay, get, payTo: [...payTo], getFrom: [...getFrom] };
+  return all();
 }

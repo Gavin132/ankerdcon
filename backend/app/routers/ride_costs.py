@@ -85,6 +85,15 @@ class _Data:
         """Who the driver ticked off as having paid."""
         return {self.name(n) for n in (self.rows.get((trip_id, driver)) or {}).get("paid_names") or []}
 
+    def link(self, trip_id: str, sheet: calc.Sheet) -> str | None:
+        """The driver's payment link, while it still asks for what everybody owes: with one passenger more or less it is
+        another amount. A link from before migration v2.62 has no amount, and stays."""
+        row = self.rows.get((trip_id, sheet.driver)) or {}
+        made_for = row.get("link_amount")
+        if made_for is not None and sheet.passengers and round(float(made_for), 2) != sheet.passengers[0].amount:
+            return None
+        return row.get("payment_url")
+
     def sheet(self, trip_id: str, driver: str) -> calc.Sheet:
         legs = self.legs[trip_id]
         group = [person for person, pays in calc.payers(legs).items() if pays == driver]
@@ -106,13 +115,13 @@ def _overview(data: _Data, me: str) -> RideCostOverview:
                     passengers=[RidePassengerCost(name=p.name, amount=p.amount, paid=p.name in paid) for p in sheet.passengers],
                     own_share=sheet.own_share, rides=len(mine),
                     last_ride=max(leg.departure_time for leg in mine)[:10],
-                    payment_url=row.get("payment_url"), asked_at=row.get("asked_at"),
+                    payment_url=data.link(trip_id, sheet), asked_at=row.get("asked_at"),
                 ))
             else:
                 for p in sheet.passengers:
                     if p.name == me:
                         as_passenger.append(PassengerCostLine(
-                            trip_id=trip_id, driver=driver, amount=p.amount, payment_url=row.get("payment_url"), paid=me in paid,
+                            trip_id=trip_id, driver=driver, amount=p.amount, payment_url=data.link(trip_id, sheet), paid=me in paid,
                         ))
     as_driver.sort(key=lambda s: s.last_ride, reverse=True)
     return RideCostOverview(as_driver=as_driver, as_passenger=as_passenger)
@@ -213,9 +222,19 @@ def ask_ride_cost(
         _asked[(trip_id, current_user, name)] = (now, owed[name], link)
     row = data.rows[(trip_id, current_user)]
     try:
-        done = supabase.table(Tables.RIDE_COSTS).update(
-            {"payment_url": link, "asked_at": datetime.now(UTC).isoformat()}
-        ).eq("trip_id", trip_id).eq("driver", row["driver"]).eq("total_amount", row["total_amount"]).execute().data
+        def save(asked: dict[str, Any]) -> list[dict]:
+            return (
+                supabase.table(Tables.RIDE_COSTS).update(asked)
+                .eq("trip_id", trip_id).eq("driver", row["driver"]).eq("total_amount", row["total_amount"]).execute().data
+            )
+
+        asked = {"payment_url": link, "asked_at": datetime.now(UTC).isoformat()}
+        try:
+            done = save({**asked, "link_amount": owed[names[0]] if link else None})
+        except Exception as e:
+            if "link_amount" not in str(e):
+                raise
+            done = save(asked)  # migration v2.62 has not been run yet
         if not done:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Het bedrag is net veranderd. Kijk het na en vraag het opnieuw.")
         event = _trip_name(trip_id)

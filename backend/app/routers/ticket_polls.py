@@ -47,6 +47,7 @@ _NO_EVENT = "Evenement niet gevonden."
 _NO_POLL = "Er is geen ticket poll voor dit evenement."
 _CLOSED = "De tickets zijn al gekocht. Je kunt niet meer stemmen."
 _NOT_OPEN = "De ticket poll is gesloten. Moet je keuze nog anders, vraag het een beheerder."
+_POLL_CHANGED = "De poll is net veranderd. Ververs de pagina."
 _BAD_CHOICE = "Dat ticket staat niet in de poll. Kies een ticket uit de lijst."
 # Besides the ticket options, a member can say they do not know yet. Somebody who is not going just does not vote.
 _UNSURE = "unsure"
@@ -107,6 +108,22 @@ def _must_accept_votes(poll: dict[str, Any], current_user: str) -> None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CLOSED)
     if poll["status"] != "open" and not dependencies._is_admin(current_user):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_NOT_OPEN)
+
+
+def vote_came_too_late(poll_id: str, voter: str, choice: str, by_admin: bool = False) -> bool:
+    """Looks again after the vote was written: an admin can close the poll or take the ticket away in between. Then the
+    vote goes again. A failed look leaves it: the poll was open a moment ago."""
+    try:
+        now = supabase.table(Tables.TICKET_POLLS).select("status, options").eq("id", poll_id).execute().data
+        if now:
+            open_to = ("open", "closed") if by_admin else ("open",)
+            if now[0]["status"] in open_to and choice in {o["id"] for o in now[0].get("options") or []} | {_UNSURE}:
+                return False
+        supabase.table(Tables.TICKET_VOTES).delete().eq("poll_id", poll_id).eq("voter", voter).eq("choice", choice).execute()
+    except Exception as e:
+        logger.error("Ticket vote: could not check the vote of %s on %s again: %s", voter, poll_id, e)
+        return False
+    return True
 
 
 def _tell_the_trip(background_tasks: BackgroundTasks, settings: Settings, event_id: str, content: str) -> None:
@@ -190,6 +207,8 @@ def cast_ticket_vote(
         ).execute()
     except Exception as e:
         raise _db_error(f"save the vote of {voter}", e)
+    if vote_came_too_late(poll["id"], voter, body.choice, dependencies._is_admin(current_user)):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_POLL_CHANGED)
     background_tasks.add_task(refresh_poll, settings.discord_bot_token, poll["id"])
 
 

@@ -4,6 +4,7 @@ import type { SharedDetails } from "./SharedLinkSheet";
 import { ShareTip } from "./ShareTip";
 import { TicketImport } from "./TicketImport";
 import { addOrderCosts } from "../../utils/ticketShares";
+import { equalShares } from "../../utils/equalShares";
 import type { TicketBill } from "../../utils/ticketShares";
 import { buildTrip, tripPeople, type Trip } from "../../utils/trips";
 import { ParticipantsField } from "./ParticipantsField";
@@ -276,13 +277,7 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
       }
       // Split in whole cents so the shares add up to the total exactly; any
       // leftover cents go to the payer first, so everyone else pays the even amount.
-      const cents = Math.round(totalAmount * 100);
-      const base  = Math.floor(cents / splitParticipants.length);
-      let extra   = cents - base * splitParticipants.length;
-      const payer = watch("paid_by");
-      const order = [...splitParticipants].sort((a, b) => Number(b === payer) - Number(a === payer));
-      const amountOf = new Map(order.map((p) => [p, base + (extra-- > 0 ? 1 : 0)]));
-      return splitParticipants.map((p) => ({ participant: p, amount: amountOf.get(p)! / 100 }));
+      return equalShares(totalAmount, splitParticipants, watch("paid_by"), currency);
     }
     if (splitMode === "vast") {
       const fixed = parsePrice(fixedAmountStr);
@@ -560,9 +555,8 @@ export function CreateExpenseDrawer({ open, onClose, me, defaultEventId, expense
                   <p className="text-[13px] tabular-nums text-ink-2">
                     {formatAmount(totalAmount, currency)} ÷ {splitParticipants.length} = {" "}
                     <span className="font-semibold text-ink">
-                      {formatAmount(Math.floor(Math.round(totalAmount * 100) / splitParticipants.length) / 100, currency)}
-                      {Math.round(totalAmount * 100) % splitParticipants.length !== 0 &&
-                        ` of ${formatAmount((Math.floor(Math.round(totalAmount * 100) / splitParticipants.length) + 1) / 100, currency)}`}
+                      {[...new Set(equalShares(totalAmount, splitParticipants, watch("paid_by"), currency).map((s) => s.amount))]
+                        .sort((a, b) => a - b).map((a) => formatAmount(a, currency)).join(" of ")}
                       {" "}per persoon
                     </span>
                   </p>

@@ -42,11 +42,19 @@ export function saveExpenseDraft(draft: ExpenseDraft): void {
   }
 }
 
+/** Kept by an older version of the app it can have another shape, and the form would fall over on it. */
+function isDraft(d: unknown): d is ExpenseDraft {
+  const x = d as ExpenseDraft | null;
+  return !!x && typeof x === "object" && !!x.form && typeof x.form === "object"
+    && [x.splitParticipants, x.manualRows, x.receiptRows].every(Array.isArray)
+    && [x.splitMode, x.fixedAmountStr, x.paymentUrl, x.receiptUrl].every((s) => typeof s === "string");
+}
+
 export function loadExpenseDraft(): ExpenseDraft | null {
   try {
     const raw = sessionStorage.getItem(KEY);
-    const draft = raw ? (JSON.parse(raw) as ExpenseDraft) : null;
-    return draft && Date.now() - (draft.savedAt ?? 0) < MAX_AGE_MS ? draft : null;
+    const draft: unknown = raw ? JSON.parse(raw) : null;
+    return isDraft(draft) && Date.now() - (draft.savedAt ?? 0) < MAX_AGE_MS ? draft : null;
   } catch {
     return null;
   }

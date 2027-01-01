@@ -2,7 +2,7 @@ import { useQueries } from "@tanstack/react-query";
 import { Ticket } from "lucide-react";
 import { getTicketPoll } from "../../services/ticketPolls.service";
 import { QUERY_KEYS, STALE_TIME } from "../../constants";
-import { buildTrips, isTripOver, tripIdForEvent, type Trip } from "../../utils/trips";
+import { buildTrips, isTripOver, tripIdForEvent, tripPeople, type Trip } from "../../utils/trips";
 import { ticketBill, type TicketBill } from "../../utils/ticketShares";
 import type { CalendarEvent, User } from "../../types";
 
@@ -24,7 +24,7 @@ export function TicketImport({ events, users, eventId, onImport }: Props) {
   const bills = trips.flatMap((trip, i) => {
     const poll = polls[i]?.data;
     if (!poll) return [];
-    const bill = ticketBill(poll, users);
+    const bill = ticketBill(poll, users, tripPeople(trip, users));
     return bill.shares.length > 0 ? [{ trip, bill, buyer: poll.buyer }] : [];
   });
   if (bills.length === 0) return null;
@@ -39,6 +39,9 @@ export function TicketImport({ events, users, eventId, onImport }: Props) {
           </button>
           {bill.unsure.length > 0 && (
             <p className="field-hint">Weet het nog niet, dus niet meegeteld: {bill.unsure.join(", ")}.</p>
+          )}
+          {bill.notGoing.length > 0 && (
+            <p className="field-hint">Stemde wel maar is niet aangemeld, dus niet meegeteld: {bill.notGoing.join(", ")}.</p>
           )}
         </div>
       ))}

@@ -12,8 +12,10 @@ database beyond what is already there.
 from __future__ import annotations
 
 import json
+import threading
 from typing import Any
 from collections.abc import Callable
+from urllib.parse import quote
 
 from fastapi import HTTPException, status
 
@@ -25,6 +27,11 @@ logger = get_logger(__name__)
 # A change is retried this many times when someone else changed the list first.
 # With a friend group, one retry is already rare.
 ATTEMPTS = 6
+
+# The old value goes along in the address of the request, and a server refuses an address of more than some 8 kB: a
+# receipt of 60 lines. Longer lists are compared here, one change at a time (the backend is one process).
+_MAX_IN_URL = 4000
+_long_lists = threading.Lock()
 
 _BUSY = "Er wordt net iets anders aangepast. Probeer het opnieuw."
 _DB_ERROR = "Databasefout. Probeer het opnieuw."
@@ -84,8 +91,11 @@ def update_list(
             return row, current
 
         try:
-            query = supabase.table(table).update({column: new}).eq("id", row_id)
-            done = _matches(query, column, old, jsonb).execute().data
+            if jsonb and len(quote(json.dumps(old, ensure_ascii=False))) > _MAX_IN_URL:
+                done = _update_long(table, row_id, column, old, new)
+            else:
+                query = supabase.table(table).update({column: new}).eq("id", row_id)
+                done = _matches(query, column, old, jsonb).execute().data
         except Exception as e:
             logger.error("Failed to update %s.%s of %s: %s", table, column, row_id, e)
             raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
@@ -95,6 +105,14 @@ def update_list(
 
     logger.warning("%s.%s of %s stayed busy for %d attempts", table, column, row_id, ATTEMPTS)
     raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_BUSY)
+
+
+def _update_long(table: str, row_id: str, column: str, old: Any, new: list) -> list[dict]:
+    with _long_lists:
+        now = supabase.table(table).select(column).eq("id", row_id).execute().data
+        if not now or now[0].get(column) != old:
+            return []
+        return supabase.table(table).update({column: new}).eq("id", row_id).execute().data
 
 
 def write_if_unchanged(table: str, row_id: str, column: str, old: Any, updates: dict | None) -> dict | None:

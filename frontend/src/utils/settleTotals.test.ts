@@ -42,13 +42,16 @@ describe("settleTotals", () => {
   } as unknown as SettleUpOverview;
 
   it("adds up the rows of Afrekenen, without what you already said you paid", () => {
-    const t = settleTotals(overview, "me")!;
+    const [t] = settleTotals(overview, "me")!;
     expect(t.pay).toBeCloseTo(39.4);
     expect(t.get).toBeCloseTo(6.75);
   });
 
-  it("says nothing with other currencies in it", () => {
-    expect(settleTotals({ ...overview, items: [{ ...overview.items[0], currency: "GBP" }] }, "me")).toBeNull();
+  it("keeps another currency apart", () => {
+    const items = [...overview.items, { ...overview.items[0], amount: 3000, currency: "JPY", counterparty: "Kim" }];
+    const totals = settleTotals({ ...overview, items }, "me")!;
+    expect(totals.map((x) => [x.currency, x.payTo.includes("Kim")])).toEqual([["EUR", false], ["JPY", true]]);
+    expect([totals[1].pay, totals[0].pay]).toEqual([3000, settleTotals(overview, "me")![0].pay]);
   });
 });
 

@@ -16,7 +16,7 @@ from app.core.paging import fetch_all
 from app.core.uploads import clean_image, read_capped
 from app.services import receipt_scan
 from app.routers.settlements import valid_payment_url
-from app.dependencies import _own_names, act_as, get_current_user, require_owner_or_admin
+from app.dependencies import _is_admin, _own_names, act_as, get_current_user, require_owner_or_admin
 from app.models.expense import (
     ClaimItemRequest,
     CreateExpenseRequest,
@@ -624,6 +624,21 @@ def delete_expense(expense_id: str, current_user: str = Depends(get_current_user
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Deze uitgave zit in een lopende afrekening. Rond die eerst af of trek hem in.",
+        )
+
+    # What somebody paid for it, or had taken off what they are owed, would be gone without a trace.
+    try:
+        shares = supabase.table(Tables.EXPENSE_SHARES).select("participant, status").eq("expense_id", expense_id).execute().data or []
+    except Exception as e:
+        logger.error("Failed to fetch the shares of expense %s: %s", expense_id, e)
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_DB_ERROR)
+    payer = _own_names(row.data["paid_by"]) | {row.data["paid_by"]}
+    paid = sorted({s["participant"] for s in shares if s["status"] == "confirmed" and s["participant"] not in payer})
+    if paid and not _is_admin(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"{', '.join(paid)} heeft hier al voor betaald. Verwijderen kan alleen een beheerder."
+            if len(paid) == 1 else f"{', '.join(paid)} hebben hier al voor betaald. Verwijderen kan alleen een beheerder.",
         )
 
     try:

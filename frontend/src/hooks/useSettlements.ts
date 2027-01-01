@@ -34,7 +34,7 @@ function useSettlementMutation<T, R>(fn: (arg: T) => Promise<R>) {
 export const useCreateSettlement   = () => useSettlementMutation((p: CreateSettlementRequest) => createSettlement(p));
 export const useMarkSettlementPaid = () => useSettlementMutation((id: string) => markSettlementPaid(id));
 export const useConfirmSettlement  = () => useSettlementMutation((id: string) => confirmSettlement(id));
-export const useWithdrawSettlement = () => useSettlementMutation((id: string) => withdrawSettlement(id));
+export const useWithdrawSettlement = () => useSettlementMutation(withdrawSettlement);
 export const useUndoSettlement     = () => useSettlementMutation((id: string) => undoSettlement(id));
 
 /** Only sends a message, so nothing has to be refreshed. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addOrderCosts, ticketBill } from "./ticketShares";
+import { groupPeople } from "./people";
 import type { TicketPoll, User } from "../types";
 
 const poll = (votes: [string, string][]) =>
@@ -10,7 +11,7 @@ const poll = (votes: [string, string][]) =>
 
 describe("ticketBill", () => {
   it("asks everyone the price of the ticket they picked, to the cent", () => {
-    const bill = ticketBill(poll([["Sam", "o1"], ["Kim", "o2"], ["Noor", "unsure"]]), []);
+    const bill = ticketBill(poll([["Sam", "o1"], ["Kim", "o2"], ["Noor", "unsure"]]), [], groupPeople(["Sam", "Kim", "Noor"], []));
     expect(bill.shares).toEqual([{ participant: "Sam", amount: 64.1 }, { participant: "Kim", amount: 38.2 }]);
     expect(bill.total).toBe(102.3);
     expect(bill.unsure).toEqual(["Noor"]);
@@ -18,7 +19,14 @@ describe("ticketBill", () => {
 
   it("counts somebody who voted under two names once", () => {
     const users = [{ name: "Sam", aliases: ["Sammie"] }] as unknown as User[];
-    expect(ticketBill(poll([["Sam", "o1"], ["Sammie", "o1"]]), users).shares).toHaveLength(1);
+    expect(ticketBill(poll([["Sam", "o1"], ["Sammie", "o1"]]), users, groupPeople(["Sam"], users)).shares).toHaveLength(1);
+  });
+
+  it("leaves out who signed off after voting, unless the tickets were bought already", () => {
+    const votes = poll([["Sam", "o1"], ["Kim", "o2"]]);
+    const going = groupPeople(["Sam"], []);
+    expect(ticketBill(votes, [], going)).toMatchObject({ shares: [{ participant: "Sam" }], total: 64.1, notGoing: ["Kim"] });
+    expect(ticketBill({ ...votes, status: "bought" }, [], going).shares).toHaveLength(2);
   });
 });
 

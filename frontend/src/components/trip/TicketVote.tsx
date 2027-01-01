@@ -8,6 +8,7 @@ import { Button } from "../common/Button";
 import { NamePicker } from "../common/NamePicker";
 import { SheetDanger } from "./SheetDanger";
 import { SheetRow, SheetRows } from "./SheetRow";
+import { votersNotGoing } from "../../utils/ticketShares";
 import { useIsViewer } from "../../hooks/useIsViewer";
 import {
   useCastTicketVote, useCloseTicketPoll, useDeleteTicketPoll, useEditTicketOptions, useOpenTicketPoll, useTicketsBought, useWithdrawTicketVote,
@@ -97,6 +98,8 @@ export function TicketVoteView({ trip, poll, onManage }: { trip: Trip; poll: Tic
   const tally = tallyTicketPoll(poll, users);
   const myChoice = myTicketChoice(poll, myNames);
   const missing = notVotedYet(tripPeople(trip, users), tally);
+  // Their vote still shows at the ticket, so whoever buys has to know not to count them.
+  const notGoing = votersNotGoing(poll, users, tripPeople(trip, users)).map((p) => p.name);
   const withdraw = useWithdrawTicketVote(trip.id);
   const closed = poll.status === "closed";
   // Closed: to look at. An admin can still put a choice right.
@@ -194,6 +197,9 @@ export function TicketVoteView({ trip, poll, onManage }: { trip: Trip; poll: Tic
         ))}
         <ChoiceButton label="Weet ik nog niet" chosen={shownChoice === VOTE_UNSURE} people={peopleOf(tally.unsure)} disabled={!canVote} onClick={() => pick(VOTE_UNSURE)} />
         </SheetRows>
+        {notGoing.length > 0 && (
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-2">Heeft gekozen, maar is niet aangemeld voor dit evenement: {notGoing.join(", ")}.</p>
+        )}
       </div>
 
       {/* All that is not your own choice: one row each, closed until it is needed. */}

@@ -266,7 +266,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
         <SheetRows label="Betaalgegevens">
           {s.iban && <CopyField label="IBAN" value={s.iban} display={formatIban(s.iban)} />}
           {s.iban && s.account_name && <CopyField label="Op naam van" value={s.account_name} />}
-          <CopyField label="Bedrag" value={s.amount.toFixed(2).replace(".", ",")} display={formatAmount(s.amount, s.currency)} />
+          <CopyField label="Bedrag" value={s.amount.toFixed(s.currency === "JPY" ? 0 : 2).replace(".", ",")} display={formatAmount(s.amount, s.currency)} />
         </SheetRows>
       </div>
     );
@@ -310,7 +310,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
             Ontvangen
           </Button>
           <Button variant="soft" className="w-full" disabled={busy}
-            onClick={() => run(() => withdraw.mutateAsync(s.id), "Verzoek ingetrokken.", "Kon het verzoek niet intrekken.")}>
+            onClick={() => run(() => withdraw.mutateAsync({ id: s.id, seen: s.status }), "Verzoek ingetrokken.", "Kon het verzoek niet intrekken.")}>
             Verzoek intrekken
           </Button>
         </div>
@@ -328,7 +328,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
             Ontvangen bevestigen
           </Button>
           <Button variant="soft" className="w-full" disabled={busy}
-            onClick={() => run(() => withdraw.mutateAsync(s.id), `${d.other} krijgt bericht dat het nog niet binnen is.`, "Kon niet bijwerken.")}>
+            onClick={() => run(() => withdraw.mutateAsync({ id: s.id, seen: s.status }), `${d.other} krijgt bericht dat het nog niet binnen is.`, "Kon niet bijwerken.")}>
             Niet ontvangen
           </Button>
         </div>
@@ -337,7 +337,7 @@ export function SettlementDrawer({ target, onClose, users, meId, initialRequestU
       body = <Note>{d.other} moet nog bevestigen dat het bedrag binnen is.</Note>;
       footer = (
         <Button variant="soft" className="w-full" loading={busy}
-          onClick={() => run(() => withdraw.mutateAsync(s.id), "Melding ingetrokken.", "Kon niet intrekken.")}>
+          onClick={() => run(() => withdraw.mutateAsync({ id: s.id, seen: s.status }), "Melding ingetrokken.", "Kon niet intrekken.")}>
           Toch niet betaald
         </Button>
       );

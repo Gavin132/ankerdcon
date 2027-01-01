@@ -59,9 +59,9 @@ describe("the money of a renamed member", () => {
 
   it("counts what is owed under the old name too", () => {
     const mine = ownNames(me, members);
-    expect(personalBalance(expenses, mine)).toEqual({ iOwe: 10, othersOweMe: 20 });
+    expect(personalBalance(expenses, mine)).toMatchObject([{ currency: "EUR", pay: 10, get: 20 }]);
     // Under the current name alone the old expense went missing.
-    expect(personalBalance(expenses, ["Sam"])).toEqual({ iOwe: 10, othersOweMe: 0 });
+    expect(personalBalance(expenses, ["Sam"])).toMatchObject([{ currency: "EUR", pay: 10, get: 0 }]);
   });
 
   it("lets the payer confirm and the debtor pay under the old name", () => {

@@ -12,15 +12,20 @@ export interface ParsedReceipt {
   time?: string;
 }
 
-// A price at the end of a line: "12,50", "€ 1.234,50", "3.00 B" (a letter for the VAT rate).
-const PRICE_AT_END = /(?:€|eur)?\s*(-?\s?\d{1,3}(?:[.\s]\d{3})*[.,]\d{2}-?)\s*(?:€|eur)?\s*[a-z*]?\s*$/i;
+// A price at the end of a line: "12,50", "€ 1.234,50", "3.00 B" (a letter for the VAT rate), "12,-".
+const PRICE_AT_END = /(?:€|eur)?\s*(-?\s?\d{1,3}(?:[.\s]\d{3})*[.,](?:\d{2}-?|[-–—]{1,2}))\s*(?:€|eur)?\s*[a-z*]?\s*$/i;
 const TOTAL = /\b(totaal|total|te betalen)\b/i;
+/** What is left to pay after a discount on the whole bill: that one counts, whatever "totaal" was printed above it. */
+const TO_PAY = /\bte betalen\b/i;
 // Sums, tax and how it was paid: not something anybody ate.
-const NOT_AN_ITEM = /\b(sub\s*totaal|subtotal|totaal|total|btw|vat|incl|excl|pin|pinnen|contant|cash|wisselgeld|retour|betaald|betaling|bankpas|maestro|visa|mastercard|v-?pay|te betalen|fooi|tip|afronding)\b/i;
+const NOT_AN_ITEM = /\b(sub\s*totaal|subtotal|totaal|total|btw|vat|incl|excl|pin|pinnen|contant|cash|wisselgeld|retour|betaald|betaling|bankpas|maestro|visa|mastercard|v-?pay|te betalen|afronding)\b/i;
 const MAX_SPLIT = 20;
+/** What an expense can hold (`receipt_items` in the backend). */
+const MAX_LINES = 100;
 
-/** "2,00-" is how many tills print a discount. */
-const toAmount = (text: string) => (text.includes("-") ? -1 : 1) * Number(text.replace(/-/g, "").replace(/\s/g, "").replace(/[.,](?=\d{3}\b)/g, "").replace(",", "."));
+/** "2,00-" is how many tills print a discount; "12,-" is a whole amount. */
+const toAmount = (raw: string) => signed(raw.replace(/([.,])[-–—]{1,2}$/, "$100"));
+const signed = (text: string) => (text.includes("-") ? -1 : 1) * Number(text.replace(/-/g, "").replace(/\s/g, "").replace(/[.,](?=\d{3}\b)/g, "").replace(",", "."));
 
 function readDate(text: string): string | undefined {
   const match = text.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2}|\d{2})\b/);
@@ -49,25 +54,59 @@ function readShop(rows: string[]): string | undefined {
   return undefined;
 }
 
+/** Takes `off` cents from the last of `lines`, and what is left of it from the one before. */
+function takeOffLast(lines: ParsedReceipt["lines"], off: number) {
+  for (let i = lines.length - 1; i >= 0 && off > 0; i--) {
+    const cut = Math.min(off, Math.round(lines[i].amount * 100));
+    lines[i].amount = (Math.round(lines[i].amount * 100) - cut) / 100;
+    off -= cut;
+  }
+}
+
+/** Takes `off` cents from every line in proportion, to the cent; what does not divide comes off the dearest lines. */
+function spreadOff(lines: ParsedReceipt["lines"], off: number) {
+  const cents = lines.map((l) => Math.round(l.amount * 100));
+  const sum = cents.reduce((a, b) => a + b, 0);
+  if (sum === 0) return;
+  const wanted = Math.min(off, sum);
+  const cuts = cents.map((c) => Math.floor((c * wanted) / sum));
+  let rest = wanted - cuts.reduce((a, b) => a + b, 0);
+  for (const i of cents.map((_, n) => n).sort((a, b) => cents[b] - cents[a])) if (rest > 0 && cuts[i] < cents[i]) { cuts[i] += 1; rest -= 1; }
+  lines.forEach((l, i) => { l.amount = (cents[i] - cuts[i]) / 100; });
+}
+
 export function parseReceipt(text: string): ParsedReceipt {
+  const split = readLines(text, true);
+  // Twenty times "6 Bier" is more lines than an expense holds: then a count stays one line.
+  const parsed = split.lines.length > MAX_LINES ? readLines(text, false) : split;
+  return { ...parsed, lines: parsed.lines.slice(0, MAX_LINES) };
+}
+
+function readLines(text: string, splitCounts: boolean): ParsedReceipt {
   const lines: ParsedReceipt["lines"] = [];
   let total: number | undefined;
+  let toPay: number | undefined;
+  // A discount below the last item is on the whole bill; one with more items below it belongs to the item above it.
+  let discount = 0;
+  const sumOf = () => lines.reduce((s, l) => s + Math.round(l.amount * 100), 0);
 
   for (const raw of text.split("\n")) {
     const price = raw.match(PRICE_AT_END);
     if (!price) continue;
     const amount = toAmount(price[1]);
     const before = raw.slice(0, price.index).trim();
-    if (amount > 0 && TOTAL.test(before) && !/sub/i.test(before)) total = Math.max(total ?? 0, amount);
+    if (amount > 0 && TOTAL.test(before) && !/sub/i.test(before)) {
+      if (TO_PAY.test(before)) toPay = amount;
+      total = Math.max(total ?? 0, amount);
+    }
     if (NOT_AN_ITEM.test(before)) continue;
     if (amount < 0) {
-      // A discount is nobody's own line: it comes off what was bought just before it.
-      let off = Math.round(-amount * 100);
-      for (let i = lines.length - 1; i >= 0 && off > 0; i--) {
-        const cut = Math.min(off, Math.round(lines[i].amount * 100));
-        lines[i].amount = (Math.round(lines[i].amount * 100) - cut) / 100;
-        off -= cut;
+      // Nobody's own line. Printed under a total that did not have it in yet, it comes off that too.
+      const off = Math.round(-amount * 100);
+      if (total !== undefined && Math.round(total * 100) === sumOf() - discount && off < Math.round(total * 100)) {
+        total = (Math.round(total * 100) - off) / 100;
       }
+      discount += off;
       continue;
     }
 
@@ -81,16 +120,20 @@ export function parseReceipt(text: string): ParsedReceipt {
       .slice(0, 80);
     if (!/\p{L}{2}/u.test(label)) continue;
 
+    takeOffLast(lines, discount);
+    discount = 0;
     // One person per line, so three beers become three lines, when the price divides evenly.
     const cents = Math.round(amount * 100);
-    if (count > 1 && count <= MAX_SPLIT && cents % count === 0) {
+    if (splitCounts && count > 1 && count <= MAX_SPLIT && cents % count === 0) {
       for (let i = 0; i < count; i++) lines.push({ label, amount: cents / count / 100 });
     } else {
       lines.push({ label: count > 1 ? `${count}x ${label}`.slice(0, 80) : label, amount });
     }
   }
 
+  spreadOff(lines, discount);
   for (let i = lines.length - 1; i >= 0; i--) if (lines[i].amount <= 0) lines.splice(i, 1);
+  total = toPay ?? total;
 
   // No "totaal" line found (or read): the lines add up to it, near enough to start from.
   if (total === undefined && lines.length > 0) total = Math.round(lines.reduce((s, l) => s + Math.round(l.amount * 100), 0)) / 100;

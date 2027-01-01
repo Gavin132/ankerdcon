@@ -1,4 +1,4 @@
-import { groupPeople } from "./people";
+import { groupPeople, isIn, type Person } from "./people";
 import type { CreateExpenseShareInput, TicketPoll, User } from "../types";
 
 export interface TicketBill {
@@ -7,15 +7,24 @@ export interface TicketBill {
   total: number;
   /** People who voted "weet ik nog niet": they are on no bill yet. */
   unsure: string[];
+  /** Voted, but signed off since: on no bill, unless the tickets were bought already. */
+  notGoing: string[];
+}
+
+/** Who voted and is not on the trip's list (`going`): signed off since, or never signed up. */
+export function votersNotGoing(poll: Pick<TicketPoll, "votes">, users: User[], going: Person[]): Person[] {
+  return groupPeople(poll.votes.map((v) => v.voter), users).filter((voter) => !going.some((p) => isIn(voter, p.identities)));
 }
 
 /** The ticket vote as a bill. One person can have voted under two names (a rename); they pay once. */
-export function ticketBill(poll: TicketPoll, users: User[]): TicketBill {
+export function ticketBill(poll: TicketPoll, users: User[], going: Person[]): TicketBill {
   const prices = new Map(poll.options.map((o) => [o.id, Math.round(o.price * 100)]));
   const shares: CreateExpenseShareInput[] = [];
   const unsure: string[] = [];
+  const notGoing = poll.status === "bought" ? [] : votersNotGoing(poll, users, going).map((p) => p.name);
   let cents = 0;
   for (const person of groupPeople(poll.votes.map((v) => v.voter), users)) {
+    if (notGoing.includes(person.name)) continue;
     const vote = poll.votes.find((v) => person.identities.has(v.voter.toLowerCase()));
     const price = vote ? prices.get(vote.choice) : undefined;
     if (price === undefined) unsure.push(person.name);
@@ -24,7 +33,7 @@ export function ticketBill(poll: TicketPoll, users: User[]): TicketBill {
       cents += price;
     }
   }
-  return { shares, total: cents / 100, unsure };
+  return { shares, total: cents / 100, unsure, notGoing };
 }
 
 /**

@@ -161,14 +161,13 @@ export function FinancePage() {
   // By any of the member's own names: after a rename their old expenses and shares still carry the old one.
   // These are the amounts of Afrekenen below, so the two always agree. Always over everything: a payment covers more
   // than one event, so an amount per event would be one nobody has to pay.
-  const { iOwe, othersOweMe, toPay, toGet } = useMemo(() => {
-    const totals = settleTotals(settleUp, me?.id);
-    return totals
-      ? { iOwe: totals.pay, othersOweMe: totals.get, toPay: totals.payTo, toGet: totals.getFrom }
-      : { ...personalBalance(allExpenses, myNames), toPay: [], toGet: [] };
-  }, [settleUp, me?.id, allExpenses, myNames]);
-
-  const allSettled = iOwe < 0.01 && othersOweMe < 0.01;
+  const balances = useMemo(
+    () => settleTotals(settleUp, me?.id) ?? personalBalance(allExpenses, myNames),
+    [settleUp, me?.id, allExpenses, myNames],
+  );
+  // Euros on top; another currency is never added to them, and gets its own line.
+  const [main, ...otherCurrencies] = balances;
+  const allSettled = !main;
 
   // ── Loading ───────────────────────────────────────────────────
   if (isError && allExpenses.length === 0) return <LoadFailed onRetry={() => void refetch()} />;
@@ -183,7 +182,7 @@ export function FinancePage() {
   }
 
   // What you have to do comes first: one net amount hid that you still had to pay somebody.
-  const mustPay = iOwe >= 0.01;
+  const mustPay = !!main && main.pay >= 0.01;
 
   return (
     <div className="space-y-5 pb-20 md:pb-0">
@@ -195,7 +194,7 @@ export function FinancePage() {
           {/* ── Personal balance ─────────────────────────────── */}
           <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="card-surface order-1 overflow-hidden xl:order-none">
             <div className="px-4 pb-4 pt-5">
-              {allSettled ? (
+              {allSettled || !main ? (
                 <>
                   <h2 className="font-display text-[28px] font-extrabold uppercase leading-none text-ink">Alles betaald</h2>
                   <p className="mt-1.5 text-[14px] text-ink-2">Je hoeft niets te betalen en krijgt niets meer.</p>
@@ -203,15 +202,23 @@ export function FinancePage() {
               ) : (
                 <>
                   <p className="text-[14px] text-ink-2">{mustPay ? "Je betaalt nog" : "Je krijgt nog"}</p>
-                  <h2 className="font-display text-[44px] font-extrabold leading-none text-ink tabular-nums">{formatAmount(mustPay ? iOwe : othersOweMe)}</h2>
-                  {(mustPay ? toPay : toGet).length > 0 && (
-                    <p className="mt-1.5 text-[14px] text-ink-2">{mustPay ? "aan" : "van"} {joinNames(mustPay ? toPay : toGet)}</p>
+                  <h2 className="font-display text-[44px] font-extrabold leading-none text-ink tabular-nums">{formatAmount(mustPay ? main.pay : main.get, main.currency)}</h2>
+                  {(mustPay ? main.payTo : main.getFrom).length > 0 && (
+                    <p className="mt-1.5 text-[14px] text-ink-2">{mustPay ? "aan" : "van"} {joinNames(mustPay ? main.payTo : main.getFrom)}</p>
                   )}
-                  {mustPay && othersOweMe >= 0.01 && (
+                  {mustPay && main.get >= 0.01 && (
                     <p className="mt-2 text-[13px] text-ink-3">
-                      Je krijgt zelf nog {formatAmount(othersOweMe)}{toGet.length > 0 ? ` van ${joinNames(toGet)}` : ""}.
+                      Je krijgt zelf nog {formatAmount(main.get, main.currency)}{main.getFrom.length > 0 ? ` van ${joinNames(main.getFrom)}` : ""}.
                     </p>
                   )}
+                  {otherCurrencies.map((t) => (
+                    <p key={t.currency} className="mt-2 text-[13px] text-ink-2">
+                      {[
+                        t.pay >= 0.01 && `je betaalt ook nog ${formatAmount(t.pay, t.currency)}${t.payTo.length > 0 ? ` aan ${joinNames(t.payTo)}` : ""}`,
+                        t.get >= 0.01 && `je krijgt ook nog ${formatAmount(t.get, t.currency)}${t.getFrom.length > 0 ? ` van ${joinNames(t.getFrom)}` : ""}`,
+                      ].filter(Boolean).join(", ").replace(/^j/, "J")}.
+                    </p>
+                  ))}
                 </>
               )}
             </div>

@@ -17,6 +17,8 @@ import time
 from datetime import datetime, UTC
 from urllib.parse import urlsplit
 
+from typing import Literal
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from app import messages as M
@@ -56,6 +58,9 @@ _ASK_AGAIN_SECONDS = 24 * 3600
 _asked: dict[tuple[str, str, str], float] = {}
 # Confirmed settlements shown in the history, newest first.
 _HISTORY_LIMIT = 20
+
+
+_CHANGED_MEANWHILE = "Deze afrekening is net veranderd. Kijk opnieuw voor je hem intrekt."
 
 
 def _utcnow() -> str:
@@ -595,11 +600,13 @@ def undo_confirm(
 def withdraw(
     settlement_id: str,
     background_tasks: BackgroundTasks,
+    seen: Literal["requested", "claimed"] | None = None,
     current_user: str = Depends(get_current_user),
     settings: Settings = Depends(get_settings),
 ):
     """Withdraw a request or a payment, or (as the receiver) say it never
-    arrived. The covered shares go back to open."""
+    arrived. The covered shares go back to open. `seen` is the status the member was looking at: a request
+    withdrawn from an old screen must not throw away "Ik heb betaald" of a moment ago."""
     profiles = _profiles()
     me = _me(profiles, current_user)
     row = _settlement(settlement_id)
@@ -607,6 +614,8 @@ def withdraw(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Dit is niet jouw afrekening.")
     if row["status"] == "confirmed":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Een bevestigde afrekening kan niet meer worden ingetrokken.")
+    if seen and row["status"] != seen:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CHANGED_MEANWHILE)
 
     # Delete the settlement first, and only while it is not confirmed: if the receiver confirmed a
     # moment ago there is nothing to delete and nothing is reopened. The shares it covered are
@@ -616,13 +625,13 @@ def withdraw(
             r["id"] for r in
             supabase.table(Tables.EXPENSE_SHARES).select("id").eq("settlement_id", settlement_id).execute().data or []
         ]
-        gone = supabase.table(Tables.SETTLEMENTS).delete().eq("id", settlement_id).neq("status", "confirmed").execute().data
+        gone = supabase.table(Tables.SETTLEMENTS).delete().eq("id", settlement_id).eq("status", row["status"]).execute().data
     except Exception as e:
         raise _db_error(f"delete settlement {settlement_id}", e)
     if not gone:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Deze afrekening is net bevestigd en kan niet meer worden ingetrokken.",
+            detail=_CHANGED_MEANWHILE,
         )
     if covered:
         try:

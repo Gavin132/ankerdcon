@@ -16,7 +16,7 @@ from app.constants import Tables
 from app.core.database import supabase
 from app.core.logging import get_logger
 from app.dependencies import get_admin_user
-from app.routers.ticket_polls import _event_id
+from app.routers.ticket_polls import _event_id, vote_came_too_late
 from app.routes import DiscordRoutes
 from app.services.discord_bot import escape_markdown
 from app.services import discord_cars
@@ -99,8 +99,10 @@ def _vote(discord_id: str, custom_id: str, saved: list[str]) -> dict:
     if not polls:
         return _tell("Deze poll bestaat niet meer.")
     poll = polls[0]
-    if poll["status"] != "open":
+    if poll["status"] == "bought":
         return _tell("De tickets zijn al gekocht. Je kunt niet meer stemmen.")
+    if poll["status"] != "open":
+        return _tell("De ticket poll is gesloten. Moet je keuze nog anders, vraag het een beheerder.")
     if choice not in {o["id"] for o in poll.get("options") or []} | {"unsure", "none"}:
         return _tell("Dat ticket staat niet in de poll.")
 
@@ -112,6 +114,8 @@ def _vote(discord_id: str, custom_id: str, saved: list[str]) -> dict:
             {"poll_id": poll_id, "voter": member["name"], "choice": choice, "updated_at": "now()"},
             on_conflict="poll_id,voter",
         ).execute()
+        if vote_came_too_late(poll_id, member["name"], choice):
+            return _tell("De poll is net veranderd. Kies opnieuw.")
 
     saved.append(poll_id)
     if choice == "none":
