@@ -5,6 +5,9 @@ All notable changes to Ankerd Con are documented here.
 ---
 
 ## [Unreleased]
+
+## [2.3.4] - Not announced yet
+- **Admins: a reminder also counts for who uses push.** "Herinneren" said they could not be reached, although their phone got the message.
 - **Counting down to the second:** Instellingen has "Aftellen tot op de seconde". With it on, the Hub and the event page show days, hours,
   minutes and seconds until an event begins. Off to start with.
 - **The ride buttons on the Hub are in the card of the event** they are for. On an event day
